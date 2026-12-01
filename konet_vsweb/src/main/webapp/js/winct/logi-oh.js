@@ -5052,6 +5052,7 @@ function ssOutQty(o){
       if(r.trxYn==="Y") g.trx=true;   // 직접판매 묶음 표시 — 대사 대상이 아니라는 뜻
       var kk=_ohKey(r); if(kk) g.sKeys[kk]=1;
       var it=item(g, r.itemCd, r.itemNm); it.sQty+=(+r.outQty||0); it.sAmt+=(+r.saleAmt||0);
+      if(r.trxYn==="Y") it.trx=true;  // 직접판매 품목 — 정산−출고 대사에서 뺀다(2026-12-01)
       (function(){ var d=_ohYmd(r.dlvDt)||'', e=it.dts[d]||(it.dts[d]={oQty:0,sQty:0,price:null});
                    e.sQty+=(+r.outQty||0); if(e.price==null && r.salePrice!=null) e.price=+r.salePrice; })();
       it.sRows=(it.sRows||0)+1;   // [⑤차이탭] '정산서가 온 품목'인지 판정용 — 수량이 0인 정산행도 온 것으로 본다
@@ -5276,6 +5277,7 @@ function ssOutQty(o){
            −  출고 > 정산 = 보냈는데 청구가 덜 됐다(청구 누락 후보) */
     var rows=[], tO=0, tS=0, sMore=0, oMore=0, skipNB=0, dcN=0, nbN=0;
     G.forEach(function(g){
+      if(g.trx) return;                                           // 직접판매는 판매가 곧 출고 — 정산−출고 차이 대상이 아니다(2026-12-01)
       var hasS=(g.sRows>0);                                        // 이 출고장에 정산서가 왔는가
       if(hasS) dcN++;
       g.itemOrd.forEach(function(k){
@@ -5512,13 +5514,14 @@ function ssOutQty(o){
     return '<td style="text-align:right;'+(bold?'font-weight:800;':'font-weight:700;')+'color:#137a6c" title="'+tip+'">'
       +_cnum(s+e)+(e?' <span style="color:#a85700;font-weight:600;font-size:11px">추정</span>':'')+'</td>';
   }
+  /* 직접판매 수량차이 칸 — 판매전표·발주 등록은 그 판매가 곧 출고라 정산−출고로 재지 않는다(2026-12-01 「직접판매는 정산−출고가 아님」) */
+  function _ohTrxDash(){ return '<td style="text-align:right;color:#9aa7b3" title="직접판매(판매전표·발주 등록)는 판매가 곧 출고입니다 — 정산−출고로 재지 않습니다">—</td>'; }
+  function _ohTrxQty(g){ return g && g.trx ? (+g.sQty||0) : 0; }   // 묶음 안 직접판매 정산수량(빼고 잰다)
   // 숫자 칸 8개(출고건수~정산금액) — ①탭 1·2단 공용
   function _ohDcCells(o){
     var gap=o.sQty-o.oQty, ok=Math.abs(gap)<1e-6, aq=_ohAmtQ(o);
     // 직접판매는 출고 짝이 없는 게 정상 — 수량차이를 숫자로 띄우면 어긋난 것처럼 보인다
-    var gapCell = o.trx
-      ? '<td style="text-align:right;color:#9aa7b3" title="직접판매 전표라 대사 대상이 아닙니다">—</td>'
-      : _ohGapCell(gap);
+    var gapCell = o.trx ? _ohTrxDash() : _ohGapCell(gap);
     return '<td style="text-align:right">'+o.oRows.toLocaleString()+'</td><td style="text-align:right">'+_ohQ(o.oQty)+'</td>'
       +'<td style="text-align:right">'+o.sRows.toLocaleString()+'</td><td style="text-align:right">'+_ohQ(o.sQty)+'</td>'
       +gapCell
@@ -5544,7 +5547,7 @@ function ssOutQty(o){
     h+='<tr class="close-total"><td>■ 총합계</td>'
       +'<td style="text-align:right">'+_ohShip.length.toLocaleString()+'</td><td style="text-align:right">'+_ohQ(oQ)+'</td>'
       +'<td style="text-align:right">'+_ohSales.length.toLocaleString()+'</td><td style="text-align:right">'+_ohQ(sQ)+'</td>'
-      +'<td style="text-align:right">'+_ohQ(oQ-(sQ-tQ2))+'</td>'
+      +'<td style="text-align:right" title="정산수량 − 출고수량 (직접판매 '+_ohQ(tQ2)+' 은 빼고 잼)">'+_ohQ((sQ-tQ2)-oQ)+'</td>'
       +'<td style="text-align:right">'+(_ohAmtQ(T)?_cnum(_ohAmt(T)/_ohAmtQ(T)):'')+'</td>'
       +_ohAmtCell(T,true)+'<td></td></tr>';
     // 지역명 → 대시보드 그룹 (KONET_DC_R 로 코드 환원 후 CLOSE_DCGROUP 조회 — 매핑 원천 재사용)
@@ -5584,14 +5587,14 @@ function ssOutQty(o){
         +'<td colspan="9"><span class="ccar">'+(dsecCol?'▶':'▼')+'</span> 📅 <b>일자별 합계</b>'
         +' <span style="font-weight:600;color:#5a6b7a">(최근순 · '+DBYD.length+'일 · 납품일자 기준'+(dsecCol?' · 접힘, 클릭해 펼치기':'')+')</span></td></tr>');
       if(!dsecCol) DBYD.forEach(function(D){
-        var dk='dt:'+D.date, dCol=_ohIsCol2(dk, false), dgap=D.tot.oQty-(D.tot.sQty-(D.tot.tQty||0));   /* 직접판매 몫은 뺀다(2026-10-31) */
+        var dk='dt:'+D.date, dCol=_ohIsCol2(dk, false), dgap=(D.tot.sQty-(D.tot.tQty||0))-D.tot.oQty;   /* 정산−출고(머리글과 같은 부호, 2026-12-01 바로잡음) */   /* 직접판매 몫은 뺀다(2026-10-31) */
         var dSt=D.tot.trx ? D.tot : { oRows:D.tot.oRows, oQty:D.tot.oQty, sRows:D.tot.sRows-(D.tot.tRows||0), sQty:D.tot.sQty-(D.tot.tQty||0), sOnly:D.tot.sOnly, oOnly:D.tot.oOnly };   /* 상태 판정도 정산서 몫만 */
         R.push('<tr class="close-grp" onclick="ohGrp(\''+encodeURIComponent(dk)+'\')" title="클릭 → '+_ohDateFmt(D.date)+' 소속 출고장 접기/펼치기">'
           +'<td style="padding-left:22px"><span class="ccar">'+(dCol?'▶':'▼')+'</span> 🗓️ '+_ohDateFmt(D.date)
           +' <span style="font-weight:600;color:#5a6b7a">('+D.kids.length+'곳)</span></td>'
           +'<td style="text-align:right">'+D.tot.oRows.toLocaleString()+'</td><td style="text-align:right">'+_ohQ(D.tot.oQty)+'</td>'
           +'<td style="text-align:right">'+D.tot.sRows.toLocaleString()+'</td><td style="text-align:right">'+_ohQ(D.tot.sQty)+'</td>'
-          +_ohGapCell(dgap)
+          +(D.tot.trx ? _ohTrxDash() : _ohGapCell(dgap))
           +'<td style="text-align:right">'+(_ohAmtQ(D.tot)?_cnum(_ohAmt(D.tot)/_ohAmtQ(D.tot)):'')+'</td>'
           +_ohAmtCell(D.tot,true)
           +_ohStCellGrp(dSt)+'</tr>');
@@ -5669,14 +5672,14 @@ function ssOutQty(o){
         +'<td style="white-space:nowrap;color:#37475a" title="'+_ohDateFmt(dt)+'">'+_dtLbl(dt)+'</td>'
         +'<td style="text-align:right">'+_ohQ(oq)+'</td>'
         +'<td style="text-align:right;'+(sq<0?'color:#c0392b':'')+'">'+_ohQ(sq)+'</td>'
-        +_ohGapCell(d, true)
+        +(it.trx ? _ohTrxDash() : _ohGapCell(d, true))
         +'<td style="text-align:right">'+(pr==null?'':_cnum(pr))+'</td>'
         +_amtCell(sq*(+pr||0))+'</tr>';
     };
-    var TA=0; G.forEach(function(g){ TA+=_setAmtG(g); });
+    var TA=0, TQ=0; G.forEach(function(g){ TA+=_setAmtG(g); TQ+=_ohTrxQty(g); });   // TQ = 직접판매 정산수량(수량차이에서 뺀다)
     h+='<tr class="close-total"><td colspan="3">■ 총합계'+dBtn+'</td>'
       +'<td style="text-align:right">'+_ohQ(oQ)+'</td><td style="text-align:right">'+_ohQ(sQ)+'</td>'
-      +'<td style="text-align:right">'+_ohQ(sQ-oQ)+'</td><td></td>'
+      +'<td style="text-align:right" title="정산수량 − 출고수량 (직접판매 '+_ohQ(TQ)+' 은 빼고 잼)">'+_ohQ((sQ-TQ)-oQ)+'</td><td></td>'
       +_amtCell(TA,true).replace('</td>', '<br><span style="font-weight:400;font-size:11.5px">'+_ohVatTxt(TA)+'</span></td>')+'</tr>';
     /* ══ [일자별로 나누기] 켜짐 = 날짜를 맨 위 그룹으로 (2026-08-02 사용자 확정) ══
          납품일자 ▸ 출고장 ▸ 품목. 물류센터 묶음(🗂️) 단계는 이 모드에서 뺀다 —
@@ -5690,10 +5693,10 @@ function ssOutQty(o){
           var it=g.items[k], dd=it.dts||{};
           Object.keys(dd).forEach(function(d){
             var e=dd[d], pr=(e.price!=null?e.price:it.price)||0, amt=(+e.sQty||0)*pr;
-            var D=DM[d]; if(!D){ D=DM[d]={ date:d, gs:{}, gOrd:[], oQty:0, sQty:0, amt:0, items:0 }; dOrd.push(d); }
+            var D=DM[d]; if(!D){ D=DM[d]={ date:d, gs:{}, gOrd:[], oQty:0, sQty:0, tQty:0, amt:0, items:0 }; dOrd.push(d); }
             var GG=D.gs[gi]; if(!GG){ GG=D.gs[gi]={ gi:gi, keys:[], oQty:0, sQty:0, amt:0 }; D.gOrd.push(gi); }
             GG.keys.push(k); GG.oQty+=(+e.oQty||0); GG.sQty+=(+e.sQty||0); GG.amt+=amt;
-            D.oQty+=(+e.oQty||0); D.sQty+=(+e.sQty||0); D.amt+=amt; D.items++;
+            D.oQty+=(+e.oQty||0); D.sQty+=(+e.sQty||0); D.amt+=amt; D.items++; if(it.trx) D.tQty+=(+e.sQty||0);
           });
         });
       });
@@ -5714,7 +5717,7 @@ function ssOutQty(o){
         });
       });
       var _dRow=function(d){
-        var D=DM[d], col=_ohIsCol2('dt:'+d,_ohAllCol), gap=D.sQty-D.oQty;
+        var D=DM[d], col=_ohIsCol2('dt:'+d,_ohAllCol), gap=(D.sQty-D.tQty)-D.oQty;   // 직접판매 몫은 뺀다
         return '<tr class="close-grp" onclick="ohGrp(\''+encodeURIComponent('dt:'+d)+'\')"><td colspan="3">'
           +'<span class="ccar">'+(col?'▶':'▼')+'</span> 📅 <b>'+(d?_ohDateFmt(d):'(납품일자 없음)')+'</b>'
           +' <span style="font-weight:600;color:#5a6b7a">('+D.gOrd.length+'곳 · '+D.items+'품목)</span></td>'
@@ -5723,13 +5726,13 @@ function ssOutQty(o){
           +_amtCell(D.amt)+'</tr>';
       };
       var _dGrpRow=function(d, gi){
-        var GG=DM[d].gs[gi], col=_ohIsCol2('dtg:'+d+'|'+gi,_ohAllCol), gap=GG.sQty-GG.oQty;
+        var GG=DM[d].gs[gi], col=_ohIsCol2('dtg:'+d+'|'+gi,_ohAllCol), gap=GG.sQty-GG.oQty, gtrx=!!G[gi].trx;
         return '<tr class="close-sub" style="cursor:pointer" onclick="ohGrp(\''+encodeURIComponent('dtg:'+d+'|'+gi)+'\')">'
           +'<td colspan="3" style="padding-left:24px">'
           +'<span class="ccar">'+(col?'▶':'▼')+'</span> 🏭 '+_cesc(G[gi].label)
           +' <span style="font-weight:600;color:#5a6b7a">('+GG.keys.length+'품목)</span></td>'
           +'<td style="text-align:right">'+_ohQ(GG.oQty)+'</td><td style="text-align:right">'+_ohQ(GG.sQty)+'</td>'
-          +_ohGapCell(gap)+'<td></td>'
+          +(gtrx ? _ohTrxDash() : _ohGapCell(gap))+'<td></td>'
           +_amtCell(GG.amt)+'</tr>';
       };
       _ohMount(wrap, h, dlist, function(r){
@@ -5746,6 +5749,7 @@ function ssOutQty(o){
       var lbl=_ohDcGrp(g.dc);
       var e=lm[lbl]; if(!e){ e=lm[lbl]={ label:lbl, gis:[], oQty:0, sQty:0, sAmt:0, eQty:0, eAmt:0, items:0 }; L0s.push(e); }
       e.gis.push(gi); e.oQty+=g.oQty; e.sQty+=g.sQty; e.sAmt+=g.sAmt; e.eQty+=g.eQty; e.eAmt+=g.eAmt; e.items+=g.itemOrd.length;
+      e.tQty=(e.tQty||0)+_ohTrxQty(g); if(g.trx) e.trxN=(e.trxN||0)+1;
     });
     L0s.sort(function(a,b){ return a.label.localeCompare(b.label,'ko'); });
     var sorted=[], list=[];
@@ -5767,11 +5771,11 @@ function ssOutQty(o){
       });
     });
     var L0Row=function(e){
-      var col=_ohIsCol2('d2:'+e.label,false), gap=e.sQty-e.oQty;
+      var col=_ohIsCol2('d2:'+e.label,false), gap=(e.sQty-(e.tQty||0))-e.oQty, allT=(e.trxN||0)===e.gis.length;
       return '<tr class="close-grp" onclick="ohGrp(\''+encodeURIComponent('d2:'+e.label)+'\')"><td colspan="3">'
         +'<span class="ccar">'+(col?'▶':'▼')+'</span> 🗂️ '+_cesc(e.label)+' <span style="font-weight:600;color:#5a6b7a">('+e.gis.length+'곳 · '+e.items+'품목)</span></td>'
         +'<td style="text-align:right">'+_ohQ(e.oQty)+'</td><td style="text-align:right">'+_ohQ(e.sQty)+'</td>'
-        +_ohGapCell(gap)+'<td></td>'
+        +(allT ? _ohTrxDash() : _ohGapCell(gap))+'<td></td>'
         +_amtCell(e.gis.reduce(function(s,gi){ return s+_setAmtG(G[gi]); },0))+'</tr>';
     };
     var grpRow=function(gi, ind){
@@ -5779,7 +5783,7 @@ function ssOutQty(o){
       return '<tr class="close-sub" style="cursor:pointer" onclick="ohGrp(\''+encodeURIComponent('i:'+g.dc)+'\')"><td colspan="3"'+(ind?' style="padding-left:24px"':'')+'>'
         +'<span class="ccar">'+(col?'▶':'▼')+'</span> 🏭 '+_cesc(g.label)+' <span style="font-weight:600;color:#5a6b7a">('+g.itemOrd.length+'품목)</span></td>'
         +'<td style="text-align:right">'+_ohQ(g.oQty)+'</td><td style="text-align:right">'+_ohQ(g.sQty)+'</td>'
-        +_ohGapCell(gap)+'<td></td>'
+        +(g.trx ? _ohTrxDash() : _ohGapCell(gap))+'<td></td>'
         +_amtCell(_setAmtG(g))+'</tr>';
     };
     var itRow=function(gi,k){
@@ -5788,7 +5792,7 @@ function ssOutQty(o){
         +_dtCell(it)
         +'<td style="text-align:right">'+_ohQ(it.oQty)+'</td>'
         +'<td style="text-align:right;'+(it.sQty<0?'color:#c0392b':'')+'">'+_ohQ(it.sQty)+'</td>'
-        +_ohGapCell(d, true)
+        +(it.trx ? _ohTrxDash() : _ohGapCell(d, true))
         +'<td style="text-align:right">'+(it.price==null?'':_cnum(it.price))+'</td>'
         +_amtCell(_setAmt(it))+'</tr>';
     };
@@ -5842,7 +5846,7 @@ function ssOutQty(o){
       if(hit){
         if(!g.used[kk]){ g.used[kk]=1; g.oQty+=hit.q; }
         if(!tUsed[kk]){ tUsed[kk]=1; tO+=hit.q; }
-      } else g.miss++;
+      } else if(r.trxYn!=='Y') g.miss++;   // 직접판매는 출고 짝이 없는 게 정상 — 출고미상으로 세지 않는다
     });
     S.sort(function(a,b){ return a.dc.localeCompare(b.dc,'ko'); });
     h+='<tr class="close-total"><td colspan="6">■ 총합계</td><td></td>'
@@ -5895,7 +5899,7 @@ function ssOutQty(o){
         +'<td style="text-align:right">'+(r.ordQty==null?'':_ohQ(r.ordQty))+'</td>'
         +'<td style="text-align:right;'+((+r.outQty||0)<0?'color:#c0392b':'')+'">'+(r.outQty==null?'':_ohQ(r.outQty))+'</td>'
         +'<td style="text-align:right" title="같은 납기일자·출고장·품목코드의 출고 합계입니다(사업장 여러 곳이면 합쳐진 값).">'
-        +(oq==null?'<span style="color:#c0392b">출고미상</span>':_ohQ(oq))+'</td>'
+        +(r.trxYn==='Y' ? '<span style="color:#1a73c7" title="직접판매(판매전표·발주 등록) — 판매가 곧 출고입니다">직접판매</span>' : oq==null?'<span style="color:#c0392b">출고미상</span>':_ohQ(oq))+'</td>'
         +'<td style="text-align:right">'+_cnum(r.salePrice)+'</td>'+_ohVatCells(r.saleAmt,false)
         +'<td style="text-align:right;font-weight:700;color:#137a6c">'+_cnum(r.saleAmt)+'</td>'
         +'<td class="txt-l" style="color:#9aa7b3">'+_cesc(r.srcFile)+'</td></tr>';
