@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -n \"^</div>$\\\\|^<script>$\" src/main/webapp/WEB-INF/jsp/main/mangr/salesReg.jsp)",
+      "Bash(node -e ' *)",
+      "Bash(node prt_test.js)",
+      "Bash(grep -n \"modal_Open\\\\|function fn_Modify\\\\|selectedRow\\\\b.*data\\(\\)\\\\|\\\\$\\('#'+key\\)\\\\|\\\\$\\(\\\\\"#\\\\\"+key\\)\" src/main/webapp/WEB-INF/jsp/main/mangr/compcd.jsp)",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\user\\\\git\\\\konet\\\\konet_vsweb\"; & \"D:\\\\egv\\\\apache-maven-3.8.4\\\\bin\\\\mvn.cmd\" -o compile -DskipTests 2>&1 | Select-String \"BUILD|ERROR\" | Select-Object -First 10; \"exit=$LASTEXITCODE\"; \\(Get-Item \"target\\\\classes\\\\egovframework\\\\sejong\\\\user\\\\model\\\\CompMdDTO.class\"\\).LastWriteTime)",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\user\\\\git\\\\konet\\\\konet_vsweb\"; & \"D:\\\\egv\\\\apache-maven-3.8.4\\\\bin\\\\mvn.cmd\" -o package -DskipTests 2>&1 | Select-String \"BUILD|ERROR|\\\\.war\" | Select-Object -First 15; \"exit=$LASTEXITCODE\")",
+      "Bash(python -c ' *)",
+      "Read(//c/Users/user/.m2/repository/com/sun/mail/**)",
+      "Read(//c/Users/user/.m2/repository/javax/**)",
+      "Read(//c/Users/user/.m2/repository/jakarta/**)",
+      "Bash(cd \"C:/Users/user/git/konet/konet_vsweb\" && ls ~/.m2/repository/com/sun/mail/javax.mail/ 2>/dev/null && ls ~/.m2/repository/javax/mail/ 2>/dev/null && find ~/.m2/repository -name \"*mail*.jar\" 2>/dev/null | head -10)",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\user\\\\git\\\\konet\\\\konet_vsweb\"; & \"D:\\\\egv\\\\apache-maven-3.8.4\\\\bin\\\\mvn.cmd\" -o package -DskipTests 2>&1 | Select-String \"BUILD|ERROR|Building war\" | Select-Object -First 8; \"exit=$LASTEXITCODE\"; \\(Get-Item \"target\\\\konet_web-1.0.0.war\"\\).LastWriteTime.ToString\\(\"yyyy-MM-dd HH:mm:ss\"\\))",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\user\\\\git\\\\konet\\\\konet_vsweb\"; & \"D:\\\\egv\\\\apache-maven-3.8.4\\\\bin\\\\mvn.cmd\" -o package -DskipTests 2>&1 | Select-String \"BUILD SUCCESS|ERROR\" | Select-Object -First 5; \\(Get-Item \"target\\\\konet_web-1.0.0.war\"\\).LastWriteTime.ToString\\(\"HH:mm:ss\"\\); & \"C:\\\\Program Files\\\\Git\\\\usr\\\\bin\\\\file.exe\" src\\\\main\\\\webapp\\\\WEB-INF\\\\jsp\\\\main\\\\mangr\\\\salesReg.jsp CLAUDE.md 2>$null)",
+      "Bash(node --check src/main/webapp/asset/js/stmt-sheet.js)",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\user\\\\git\\\\konet\\\\konet_vsweb\"; & \"D:\\\\egv\\\\apache-maven-3.8.4\\\\bin\\\\mvn.cmd\" -o package -DskipTests 2>&1 | Select-String \"BUILD SUCCESS|ERROR\" | Select-Object -First 5; \\(Get-Item \"target\\\\konet_web-1.0.0.war\"\\).LastWriteTime.ToString\\(\"HH:mm:ss\"\\))",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\user\\\\git\\\\konet\\\\konet_vsweb\"; try { $x=New-Object System.Xml.XmlDocument; $x.XmlResolver=$null; $x.Load\\(\"src\\\\main\\\\resources\\\\egovframework\\\\sqlmap\\\\mapper\\\\User_SQL.xml\"\\); \"XML OK\" } catch { \"XML ERROR: \"+$_.Exception.Message }; & \"D:\\\\egv\\\\apache-maven-3.8.4\\\\bin\\\\mvn.cmd\" -o package -DskipTests 2>&1 | Select-String \"BUILD SUCCESS|ERROR\" | Select-Object -First 5; \\(Get-Item \"target\\\\konet_web-1.0.0.war\"\\).LastWriteTime.ToString\\(\"HH:mm:ss\"\\))",
+      "Bash(node pub_test.js)",
+      "Bash(node cmp_test.js)",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\user\\\\git\\\\konet\\\\konet_vsweb\"; & \"D:\\\\egv\\\\apache-maven-3.8.4\\\\bin\\\\mvn.cmd\" -o package -DskipTests 2>&1 | Select-String \"BUILD SUCCESS|ERROR\" | Select-Object -First 5; \\(Get-Item \"target\\\\konet_web-1.0.0.war\"\\).LastWriteTime.ToString\\(\"HH:mm:ss\"\\); & \"C:\\\\Program Files\\\\Git\\\\usr\\\\bin\\\\file.exe\" src\\\\main\\\\webapp\\\\asset\\\\js\\\\stmt-sheet.js src\\\\main\\\\webapp\\\\WEB-INF\\\\jsp\\\\main\\\\mangr\\\\salesReg.jsp CLAUDE.md 2>$null)",
+      "Bash(node hint_test.js)"
+    ]
+  }
+}
