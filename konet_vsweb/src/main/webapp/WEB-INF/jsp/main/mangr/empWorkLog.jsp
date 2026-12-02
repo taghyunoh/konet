@@ -75,12 +75,13 @@
   .cols.fixed #dtl{ flex:1 1 auto; max-height:none; min-height:80px; }
   /* 격자 */
   table.g{ border-collapse:separate; border-spacing:0; min-width:100%; font-size:13px; }
-  table.g th{ background:#eaf2f0; color:#125a4e; font-weight:600; font-size:12.5px; border-bottom:1px solid #cfe0da; border-right:1px solid #d8e6e1; padding:7px 8px; text-align:center; position:sticky; top:0; z-index:3; white-space:nowrap; }
-  table.g th.dt{ left:0; z-index:4; min-width:112px; }
-  table.g th small{ display:block; color:#4e7f75; font-weight:500; font-size:11px; }
+  table.g th{ background:#eaf2f0; color:#125a4e; font-weight:700; font-size:15px; border-bottom:1px solid #cfe0da; border-right:1px solid #d8e6e1; padding:9px 8px; text-align:center; position:sticky; top:0; z-index:3; white-space:nowrap; }
+  table.g th.dt{ left:0; z-index:4; min-width:128px; }
+  table.g th .cnt{ margin-left:6px; color:#3f6e64; font-weight:600; font-size:13px; }
+  table.g th small{ display:block; margin-top:2px; color:#3f6e64; font-weight:600; font-size:13px; }
   table.g td{ border-bottom:1px solid #c9d4de; border-right:1px solid #c9d4de; padding:0; vertical-align:top; min-width:210px; }
-  table.g td.dt{ position:sticky; left:0; background:#f7faf9; z-index:2; text-align:center; font-weight:700; padding:8px 6px; min-width:112px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  table.g td.dt small{ display:block; color:var(--dim); font-weight:500; font-size:11px; }
+  table.g td.dt{ position:sticky; left:0; background:#f7faf9; z-index:2; text-align:center; font-weight:700; padding:10px 8px; min-width:128px; white-space:nowrap; font-variant-numeric:tabular-nums; font-size:15px; }
+  table.g td.dt small{ display:block; margin-top:3px; color:#4a5a66; font-weight:600; font-size:13.5px; }
   table.g td.dt.sat{ color:#1f5fbf; }  table.g td.dt.sun{ color:#c0392b; }
   table.g td.empty{ color:var(--dim); padding:30px 0; text-align:center; }
   .cell{ padding:6px 8px 7px; cursor:pointer; min-height:34px; }
@@ -329,7 +330,7 @@ function render(){
   if(TAB==='emp'){ renderEmp(V); return; }
   if(TAB==='write'){ wPrevUpd(); return; }
   var head='<tr><th class="dt">날짜</th>';
-  colList.forEach(function(u){ var n=V.filter(function(g){ return g.userId===u.userId; }).reduce(function(a,g){ return a+g.items.length; },0); head+='<th>'+esc(u.userNm)+'<small>'+n+'건</small></th>'; });
+  colList.forEach(function(u){ var n=V.filter(function(g){ return g.userId===u.userId; }).reduce(function(a,g){ return a+g.items.length; },0); head+='<th>'+esc(u.userNm)+'<span class="cnt">('+n+'건)</span></th>'; });
   head+='</tr>';
   document.getElementById('gHead').innerHTML=head;
   if(!dayList.length){ document.getElementById('gBody').innerHTML='<tr><td class="empty" colspan="'+(colList.length+1)+'">'+(MSGS.length?'이 조건에 맞는 일지가 없습니다.':'기간 안에 메신저 글이 없습니다.')+'</td></tr>'; return; }
