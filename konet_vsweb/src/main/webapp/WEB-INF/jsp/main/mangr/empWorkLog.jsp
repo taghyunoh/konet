@@ -78,7 +78,7 @@
   table.g th{ background:#eaf2f0; color:#125a4e; font-weight:600; font-size:12.5px; border-bottom:1px solid #cfe0da; border-right:1px solid #d8e6e1; padding:7px 8px; text-align:center; position:sticky; top:0; z-index:3; white-space:nowrap; }
   table.g th.dt{ left:0; z-index:4; min-width:112px; }
   table.g th small{ display:block; color:#4e7f75; font-weight:500; font-size:11px; }
-  table.g td{ border-bottom:1px solid #eef1f5; border-right:1px solid #eef1f5; padding:0; vertical-align:top; min-width:210px; }
+  table.g td{ border-bottom:1px solid #c9d4de; border-right:1px solid #c9d4de; padding:0; vertical-align:top; min-width:210px; }
   table.g td.dt{ position:sticky; left:0; background:#f7faf9; z-index:2; text-align:center; font-weight:700; padding:8px 6px; min-width:112px; white-space:nowrap; font-variant-numeric:tabular-nums; }
   table.g td.dt small{ display:block; color:var(--dim); font-weight:500; font-size:11px; }
   table.g td.dt.sat{ color:#1f5fbf; }  table.g td.dt.sun{ color:#c0392b; }
