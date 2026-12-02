@@ -54,6 +54,7 @@
   .logi-wrap { font-family:'맑은 고딕','Malgun Gothic',sans-serif; font-size:14px; }
   .logi-wrap input, .logi-wrap select, .logi-wrap button, .logi-wrap textarea { font-family:inherit; }
 
+  
   /* 전체 셸: 좌측 사이드바 + 우측 콘텐츠 */
   .logi-wrap { display:flex; min-height:100vh; background:#fff; font-weight:700; }
   /* 전역 글자 진하게: 기본 700, 강조 800~900 */
