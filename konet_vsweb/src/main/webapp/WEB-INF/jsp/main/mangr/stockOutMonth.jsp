@@ -148,6 +148,7 @@
   .dtl table.fx th:nth-child(-n+2){ z-index:3; }
   .dtl table.fx th:nth-child(2){ box-shadow:inset -2px 0 0 #c3d0db; }
   .dtl td.l{ text-align:left; } .dtl td.r{ text-align:right; font-weight:700; }
+  .dtl tr.dcr td{ background:#f4f1fd; } .dcb{ display:inline-block; padding:0 6px; border-radius:9px; background:#e4dcfb; color:#4b2f9a; border:1px solid #c9bbf3; font-size:10.5px; font-weight:700; white-space:nowrap; vertical-align:1px; }   /* 합쳐 보인 DC 입고 줄 (2026-12-03) */
   .dtl td.src-s{ color:#1f6fb3; } .dtl td.src-o{ color:#6b7a89; } .dtl td.src-t{ color:#8a4c0d; font-weight:600; } .dtl td.src-d{ color:#6b3fa0; font-weight:600; }
   /* 출고코드(거래처 매칭코드) — 품목별재고현황의 ↳ 줄과 같은 주황 */
   .dtl td .xc{ color:#c8741a; font-weight:700; } .dtl td .xn{ color:#a06a2c; font-size:12px; }
@@ -394,7 +395,23 @@ function somBuild(){
     var k=ym+'|'+gk+'|'+cd; cell[k]=(cell[k]||0)+q0;
   }
   (RAW.months||[]).forEach(function(r){ put(r, false); });
-  held.forEach(function(r){ if(pset[''+(r.prodCd||'')]) put(r, true); });
+  /* ★DC 입고는 «따로 두지 않고» 걸러진 사업장 칸에 합친다 (2026-12-03 사용자 「dc 도 출고장, 정산서 개념이라서 dc 분리하지말고 통합하고 하단출고내역만 구분해서 보여줘」) —
+       같은 날 앞서는 「DC 입고(…) · 걸러진 품목의 DC」 묶음을 옆에 따로 세웠는데, DC 도 매장 출고와 같은 출고(출고장 · 정산서)라 한 칸에서 보는 것이 맞다.
+       합칠 곳 = 친 글자가 «사업장 이름»에 걸린 묶음(hit) 중 그 품목이 있는 곳(여럿이면 그 품목 출고가 가장 많은 곳). 그 칸 · 품목 합계 · 달 합계에 그대로 더하고,
+       묶음에 g.dc[품목]={ names, tot } 를 적어 둔다 — 칸 머리 「DC 입고 n 포함」 · 하단 출고내역이 DC 줄을 함께 받아 «DC» 표로 구분한다(somDetail).
+       이름에 걸린 사업장에 그 품목이 없으면(다른 사업장이 품목명으로만 걸린 경우) 합칠 곳을 알 수 없어 종전처럼 「DC 입고」 묶음으로 둔다(via).
+       ⚠거르기가 없거나 품목 코드 · 이름으로 걸렀을 때는 합칠 사업장을 알 수 없다 — DC 입고는 종전대로 제 칸에 있다 */
+  var hitOf={};
+  gord.forEach(function(gk){ var g=grp[gk]; if(!g.hit) return; g.iord.forEach(function(cd){ var t=g.items[cd].tot, h0=hitOf[cd]; if(!h0 || t>h0.t) hitOf[cd]={ gk:gk, t:t }; }); });
+  held.forEach(function(r){
+    var cd=''+(r.prodCd||''), ym=''+(r.ym||''), q0=Number(r.outQty)||0; if(!pset[cd]) return;
+    var h0=hitOf[cd]; if(!h0 || !ym){ put(r, true); return; }
+    var g=grp[h0.gk], it=g.items[cd], dn=(''+(r.bizNm||'')).trim();
+    it.tot+=q0; g.tot+=q0;
+    if(!(ym in yms)){ yms[ym]=0; yord.push(ym); } yms[ym]+=q0;
+    var k=ym+'|'+h0.gk+'|'+cd; cell[k]=(cell[k]||0)+q0;
+    var d=(g.dc||(g.dc={}))[cd]||(g.dc[cd]={ names:{}, tot:0 }); d.names[dn]=1; d.tot+=q0; g.dcTot=(g.dcTot||0)+q0;
+  });
   /* ★매칭 이름이 없는 매칭코드 묶음은 «코드»를 칸 이름으로 (2026-12-03 사용자 「다른것도 확인부탁」 — 대상 발주가 어디 있는지 찾다가) —
        매칭코드 「공용」은 매칭 이름이 비어 있고 사업장 1,400여 곳이 쓴다. 서버가 주는 이름은 품목마다 «그 안의 아무 사업장 이름»(MAX)이라
        칸 머리가 「(데블다이스) 서면1호점」처럼 첫 줄 사업장 이름으로 떴다 — 그 한 칸에 대상주식회사(급식) 월 3만~10만 개가 들어 있는데 이름만 보고는 알 수 없었다.
@@ -529,10 +546,10 @@ function somPaint(force){
   /* 머리 1단 = 사업장(창 안에 든 열 수만큼 colspan) */
   h+='<thead><tr class="r1"><th class="cn">년월 / 사업장</th><th class="rt">합계</th>'+(spL?'<th class="sp"></th>':'');
   var i=0; while(i<cols.length){ var gk=cols[i].g, j=i; while(j<cols.length && cols[j].g===gk) j++; var g=m.grp[gk];
-    h+='<th class="gh'+(cols[i].first?' gs':'')+(gk==='#ALL'?' al':'')+'" colspan="'+(j-i)+'" title="'+esc(g.nm)+(g.via?' — 사업장이 없는 출고(DC 입고)라, 사업장 이름으로 걸러도 걸러진 품목의 것은 함께 보여 줍니다':'')+(g.mix?' — 매칭 이름이 없는 매칭코드라 여러 사업장이 이 한 칸에 모여 있습니다. 칸을 누르면 아래에 사업장별 내역이 나옵니다':'')+'"><span class="gl">'+esc(g.nm)+'<small>'+num(g.iord.length)+'품목 · '+num(g.tot)+(g.via?' · 걸러진 품목의 DC':'')+(g.mix?(g.nm===g.key?' · 여러 사업장':' · 매칭코드 '+esc(g.key)):'')+'</small></span></th>'; i=j; }
+    h+='<th class="gh'+(cols[i].first?' gs':'')+(gk==='#ALL'?' al':'')+'" colspan="'+(j-i)+'" title="'+esc(g.nm)+(g.via?' — 사업장이 없는 출고(DC 입고)라, 사업장 이름으로 걸러도 걸러진 품목의 것은 함께 보여 줍니다':'')+(g.mix?' — 매칭 이름이 없는 매칭코드라 여러 사업장이 이 한 칸에 모여 있습니다. 칸을 누르면 아래에 사업장별 내역이 나옵니다':'')+(g.dcTot?' — 이 사업장 품목의 DC 입고(물류센터로 나간 출고) '+num(g.dcTot)+'개가 같은 칸에 들어 있습니다. 칸을 누르면 아래 출고내역에 DC 줄이 따로 표시됩니다':'')+'"><span class="gl">'+esc(g.nm)+'<small>'+num(g.iord.length)+'품목 · '+num(g.tot)+(g.via?' · 걸러진 품목의 DC':'')+(g.dcTot?' · DC 입고 '+num(g.dcTot)+' 포함':'')+(g.mix?(g.nm===g.key?' · 여러 사업장':' · 매칭코드 '+esc(g.key)):'')+'</small></span></th>'; i=j; }
   h+=(spR?'<th class="sp"></th>':'')+'</tr><tr class="r2"><th class="cn">품목</th><th class="rt"></th>'+(spL?'<th class="sp"></th>':'');
   cols.forEach(function(c){ var it=m.grp[c.g].items[c.cd];
-    h+='<th class="it'+(c.first?' gs':'')+(c.g==='#ALL'?' al':'')+'" data-pcd="'+esc(c.cd)+'" title="'+esc(c.cd+' '+it.nm)+' — 누르면 상품 정보"><span class="cd">'+esc(c.cd)+'</span><span class="nm">'+esc(shortNm(it.nm, m.grp[c.g].nm))+'</span></th>'; });   /* data-pcd = 상품 정보 창 (2026-11-05) */
+    h+='<th class="it'+(c.first?' gs':'')+(c.g==='#ALL'?' al':'')+'" data-pcd="'+esc(c.cd)+'" title="'+esc(c.cd+' '+it.nm)+((m.grp[c.g].dc && m.grp[c.g].dc[c.cd])?' — DC 입고 '+num(m.grp[c.g].dc[c.cd].tot)+' 포함':'')+' — 누르면 상품 정보"><span class="cd">'+esc(c.cd)+'</span><span class="nm">'+esc(shortNm(it.nm, m.grp[c.g].nm))+'</span></th>'; });   /* data-pcd = 상품 정보 창 (2026-11-05) */
   h+=(spR?'<th class="sp"></th>':'')+'</tr></thead><tbody>';
   var L=spL?'<td class="sp"></td>':'', R=spR?'<td class="sp"></td>':'';
   function cell(cls, ym, c, txt){ var k=ym+'|'+c.g+'|'+c.cd; return '<td class="'+cls+(c.first?' gs':'')+(c.g==='#ALL'?' al':'')+(_somPick===k?' pick':'')+'" data-ym="'+esc(ym)+'" data-g="'+esc(c.g)+'" data-cd="'+esc(c.cd)+'">'+txt+'</td>'; }
@@ -635,13 +652,31 @@ function somDetail(sel){
   DTL_LAST=sel;
   var fr=document.getElementById('frDt').value.replace(/-/g,''), to=document.getElementById('toDt').value.replace(/-/g,'');
   var box=document.getElementById('dtl'); box.style.display='block';
-  document.getElementById('dtlHead').innerHTML='② <b>'+(sel.ym?ymLabel(sel.ym):(dt8(fr)+' ~ '+dt8(to)))+'</b> · 사업장 <b>'+esc(sel.g.nm)+'</b>'+(sel.g.key.charAt(0)==='~'?'':' <span style="color:#6b7a89;font-weight:600">'+(sel.g.key.indexOf('STRX:')===0?'[판매전표 거래처 '+esc(sel.g.key.slice(5))+']':'[매칭코드 '+esc(sel.g.key)+']')+'</span>')+' · 품목 <b>'+esc(sel.it.cd)+'</b> '+esc(sel.it.nm)
+  document.getElementById('dtlHead').innerHTML='② <b>'+(sel.ym?ymLabel(sel.ym):(dt8(fr)+' ~ '+dt8(to)))+'</b> · 사업장 <b>'+esc(sel.g.nm)+'</b>'+(sel.g.key.charAt(0)==='~'?'':' <span style="color:#6b7a89;font-weight:600">'+(sel.g.key.indexOf('STRX:')===0?'[판매전표 거래처 '+esc(sel.g.key.slice(5))+']':'[매칭코드 '+esc(sel.g.key)+']')+'</span>')+((sel.g.dc && sel.g.dc[sel.it.cd])?' <span class="dcb" title="이 칸에는 DC 입고(물류센터로 나간 출고)가 합쳐져 있습니다 — 아래 출고내역에서 DC 줄을 따로 표시합니다">+ '+esc(Object.keys(sel.g.dc[sel.it.cd].names).join(' · '))+'</span>':'')
+    +' · 품목 <b>'+esc(sel.it.cd)+'</b> '+esc(sel.it.nm)
     +'<button class="x" onclick="somDetailClose()">✕ 닫기</button>';
   document.getElementById('dtlOut').innerHTML=qprog('출고내역을 조회하는 중…'); document.getElementById('dtlIn').innerHTML=qprog('입고내역을 조회하는 중…');
   document.getElementById('dtlOutSum').textContent=''; document.getElementById('dtlInSum').textContent='';
   var gk=sel.g.key, body='ym='+encodeURIComponent(sel.ym)+'&frDt='+fr+'&toDt='+to+'&prodCd='+encodeURIComponent(sel.it.cd)+'&prodSeq='+encodeURIComponent(sel.it.seq||'')
     +(gk==='#ALL' ? '' : (gk.charAt(0)==='~' ? '&bizNm='+encodeURIComponent(sel.g.nm) : '&bizKey='+encodeURIComponent(gk)));   /* ■ 품목 합계 = 사업장 조건 없이 (2026-11-16) */
   /* ★같은 셀을 다시 누르면 서버에 안 묻고 바로 (2026-11-05 속도) — 조회 버튼을 누르면 비운다(somDetailCache). 응답은 그대로 두고 그리기만 다시 */
+  /* ★이 칸에 DC 입고가 합쳐져 있으면(somBuild g.dc) 그 줄도 함께 받는다 (2026-12-03 「하단출고내역만 구분해서」) — DC 줄은 사업장 코드가 없어 매칭코드 조건으로는 안 온다.
+       같은 주소를 «사업장 이름 = DC 입고(…)»로 한 번 더 불러 출고 줄에 붙이고(_dc), 납기일자 내림차순으로 다시 세운다. 입고내역 등 나머지는 첫 응답 그대로 */
+  var dcN=(gk!=='#ALL' && gk.charAt(0)!=='~' && sel.g.dc && sel.g.dc[sel.it.cd]) ? Object.keys(sel.g.dc[sel.it.cd].names) : [];
+  var base0='ym='+encodeURIComponent(sel.ym)+'&frDt='+fr+'&toDt='+to+'&prodCd='+encodeURIComponent(sel.it.cd)+'&prodSeq='+encodeURIComponent(sel.it.seq||'');
+  if(dcN.length){
+    var ckd=body+'|dc:'+dcN.join('|');
+    if(_dtlCache[ckd]){ somDetailRender(sel, _dtlCache[ckd], fr, to); somFit(); box.scrollIntoView({behavior:'smooth', block:'nearest'}); return; }
+    var post=function(b){ return fetch(CTX+'/prod/stockOutDetail.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:b }).then(function(r){ return r.json(); }); };
+    Promise.all([post(body)].concat(dcN.map(function(nm){ return post(base0+'&bizNm='+encodeURIComponent(nm)); })))
+      .then(function(a){ var j0=a[0]||{}, o=(j0.out||[]).slice(), i, jm={}, kk;
+        for(i=1;i<a.length;i++) ((a[i]&&a[i].out)||[]).forEach(function(r){ r._dc=1; o.push(r); });
+        o.sort(function(x,y){ return (''+(y.dlvDt||'')).localeCompare(''+(x.dlvDt||'')); });
+        for(kk in j0) jm[kk]=j0[kk]; jm.out=o; _dtlCache[ckd]=jm;
+        if(DTL_LAST!==sel) return; somDetailRender(sel, jm, fr, to); somFit(); box.scrollIntoView({behavior:'smooth', block:'nearest'}); })
+      .catch(function(e){ document.getElementById('dtlOut').innerHTML='<div class="none">조회 실패: '+esc(e.message)+'</div>'; });
+    return;
+  }
   var ck=body; if(_dtlCache[ck]){ var jc=_dtlCache[ck]; somDetailRender(sel, jc, fr, to); somFit(); box.scrollIntoView({behavior:'smooth', block:'nearest'}); return; }
   fetch(CTX+'/prod/stockOutDetail.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:body })
     .then(function(r){ return r.json(); })
@@ -955,13 +990,14 @@ function somDetailRender(sel, j, fr, to){
     return '<span class="led-part" style="display:inline-block;margin-right:5px;padding:0 5px;border-radius:9px;background:#fff4e5;color:#9a5a00;border:1px solid #f0cf9a;font-size:10.5px;font-weight:700;white-space:nowrap"'
          +' title="정산서에 이 발주는 '+num(lo)+'개 중 '+num(lv)+'개만 출고된 것으로 왔습니다. 정산서에는 사업장별 수량이 없어, 출고된 '+num(lv)+'개를 발주 비율로 나눈 값입니다(이 사업장 발주 '+num(oq)+' → '+num(q)+'). 실제로 어느 사업장이 받았는지는 정산서로는 알 수 없습니다.">발주 '+num(oq)+' → '+num(q)+' (전체 '+num(lo)+' → '+num(lv)+')</span>';   /* 글자 = 문장으로 (2026-11-24 사용자 「이렇게 하면 사용자는 무슨말인지 잘모름」 — 종전 「발주 4 · 8개 중 2개 출고」는 매장 발주와 전체 발주가 한 줄에 섞여 읽히지 않았다) */
   };
+  var dcCnt=0, dcQty=0;   /* 합쳐 보인 DC 입고 줄(r._dc) — 머리에 따로 적는다 */
   var out=j.out||[], os=0, h='', ds=somDelSalesRows(sel, fr, to, j.ledger), of=somOffRows(sel, fr, to);   /* ds = 삭제된 판매전표 줄 · of = 재고 미적용 줄(둘 다 맨 위 · 합계에는 안 든다) */
   if(!out.length && !ds.n && !of.nOut) h='<div class="none">출고가 없습니다.</div>';
   else { h='<table class="fx"><thead><tr><th>납기일자</th><th>사업장 [사업장코드]</th><th>물류센터</th><th>거래처 매칭코드 · 품목명</th><th>원천</th><th>수량</th><th title="그 납기일자의 발주현황표·정산서를 처음 올린 시간 · 뒤의 ↻ = 그 재고 줄이 다시 만들어진 때(정산서 도착·재집계) — 최근 조정보다 먼저 올린 출고는 수량 앞에 「수정재고에 포함」">올린 시간</th><th title="앞 = 그 납기일자의 발주현황표·정산서를 처음 올린 사람 · 뒤의 ↻ = 그 재고 줄을 다시 만든 사람(정산서를 올렸거나 재집계를 돌린 사람)">등록자</th></tr></thead><tbody>'+of.outH+ds.h;
-    out.forEach(function(r){ var q=Number(r.qty)||0; os+=q; var s=(''+(r.src||''));
-      h+='<tr><td>'+dt8(r.dlvDt)+'</td><td class="l" title="'+esc(r.bizNm||r.mtNm)+((r.mtNm && r.bizNm && (''+r.mtNm)!==(''+r.bizNm))?(' · '+esc(r.mtNm)):'')+'">'+esc(r.bizNm||r.mtNm)+'</td><td>'+esc(r.dcNm)+'</td><td class="l">'+((r.itemCd && (''+r.itemCd)!==(''+sel.it.cd))?('<span class="xc">↳ '+esc(r.itemCd)+'</span> <span class="xn">'+esc(r.itemNm||'')+'</span>'):'')+'</td><td class="'+srcCls(s)+'">'+srcIco(s)+esc(s)+somOutAct(r, String(sel.it.cd).trim())+'</td><td class="r" style="white-space:nowrap">'+preOf(r)+(function(){ var k=(''+(r.dlvDt||'')).replace(/[^0-9]/g,'').slice(0,8); if(!RM || RM.day[k]==null || runDay[k]) return ''; runDay[k]=1; return somRunPill(RM, RM.day[k], true); })()+partOf(r)+num(q)+'</td><td style="white-space:nowrap">'+tmOf(r)+'</td><td style="white-space:nowrap">'+userOf(r)+'</td></tr>'; });
+    out.forEach(function(r){ var q=Number(r.qty)||0; os+=q; var s=(''+(r.src||'')); if(r._dc){ dcCnt++; dcQty+=q; }
+      h+='<tr'+(r._dc?' class="dcr"':'')+'><td>'+dt8(r.dlvDt)+'</td><td class="l" title="'+esc(r.bizNm||r.mtNm)+((r.mtNm && r.bizNm && (''+r.mtNm)!==(''+r.bizNm))?(' · '+esc(r.mtNm)):'')+'">'+(r._dc?'<span class="dcb" title="DC 입고 — 매장이 아니라 물류센터로 나간 출고(DC 발주 · 그 날 정산서)">DC</span> ':'')+esc(r.bizNm||r.mtNm)+'</td><td>'+esc(r.dcNm)+'</td><td class="l">'+((r.itemCd && (''+r.itemCd)!==(''+sel.it.cd))?('<span class="xc">↳ '+esc(r.itemCd)+'</span> <span class="xn">'+esc(r.itemNm||'')+'</span>'):'')+'</td><td class="'+srcCls(s)+'">'+srcIco(s)+esc(s)+somOutAct(r, String(sel.it.cd).trim())+'</td><td class="r" style="white-space:nowrap">'+preOf(r)+(function(){ var k=(''+(r.dlvDt||'')).replace(/[^0-9]/g,'').slice(0,8); if(!RM || RM.day[k]==null || runDay[k]) return ''; runDay[k]=1; return somRunPill(RM, RM.day[k], true); })()+partOf(r)+num(q)+'</td><td style="white-space:nowrap">'+tmOf(r)+'</td><td style="white-space:nowrap">'+userOf(r)+'</td></tr>'; });
     h+='</tbody></table>'; }
-  document.getElementById('dtlOut').innerHTML=h; document.getElementById('dtlOutSum').textContent=(out.length?(out.length+'건 · '+num(os)):'')+(ds.n?((out.length?' · ':'')+'삭제된 판매전표 '+ds.n+'건'):'')+(of.nOut?(((out.length||ds.n)?' · ':'')+'재고 미적용 '+of.nOut+'건'):'');
+  document.getElementById('dtlOut').innerHTML=h; document.getElementById('dtlOutSum').textContent=(out.length?(out.length+'건 · '+num(os)):'')+(dcCnt?(' (매장 '+(out.length-dcCnt)+'건 · '+num(os-dcQty)+' + DC 입고 '+dcCnt+'건 · '+num(dcQty)+')'):'')+(ds.n?((out.length?' · ':'')+'삭제된 판매전표 '+ds.n+'건'):'')+(of.nOut?(((out.length||ds.n)?' · ':'')+'재고 미적용 '+of.nOut+'건'):'');
   /* 고정 칸 — 둘째 칸(사업장)이 설 자리 = 첫 칸(납기일자)의 실제 폭. 못 재면(숨은 화면·시뮬) CSS 기본값 94px */
   try{ var fxT=document.getElementById('dtlOut').querySelector('table.fx'), fxW=fxT && fxT.rows[0] && fxT.rows[0].cells[0].offsetWidth; if(fxW>0) fxT.style.setProperty('--c1w', fxW+'px'); }catch(e){}
   /* 입고내역 — 원장에서 출고(O) 뺀 행, 년월로 거른다 */
