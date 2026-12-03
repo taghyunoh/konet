@@ -30,6 +30,11 @@
     · 붙여넣기 칸 (같은 날 「카피할 때 이미지도 되게」 · 「복사 영역 확대 기능, 복원 기능」) — [⤢ 크게]·[⤡ 원래대로] 로 칸 크기를 바꾼다.
         사진을 붙여넣었는데 건이 안 열려 있으면(또는 붙여넣기 칸 안에서 붙였으면) 「담아 둔 사진」(tkPend · PENDP)에 둔다 →
         메시지를 골라 건을 만들면 그 건에 자동으로 붙고, 건을 열면 [열린 건에 붙이기]가 나온다. 화면을 새로 열면 담아 둔 것은 사라진다(서버에 안 올라간 상태).
+    · 받은 파일 폴더 (2026-12-03 사용자 「본인한테 오는 카톡 내용 및 문서(파일) 저장하여 프로그램으로」 → 「PC 카톡 받은 파일 폴더 연결하는 것만 해도 생큐」 · 「주고받은 대화 내용 포함」)
+        카톡 일반 대화는 프로그램이 읽어 갈 공식 길이 없다 → PC 카톡이 파일을 받아 두는 폴더를 이 화면(브라우저)이 «읽기만» 한다(tkFold — 크롬 · 엣지).
+        그 폴더의 최근 파일을 보여 주고 고른 것만 가져온다 : 「대화 내보내기」 파일 = 왼쪽 대화로 · 사진 = 건 사진 · 문서(pdf · 엑셀 · 한글 …) = 건 문서.
+        건 문서 = 건 상세의 「문서」 줄(dFileBox). 표 = docs/sql/20261203_talk_file.sql (없으면 안내만 뜨고 나머지는 그대로). 600KB 조각으로 나눠 올린다.
+        폴더는 이 PC 의 브라우저에만 기억된다(IndexedDB) — 서버·다른 PC 와 무관. 가져온 파일 표시도 이 브라우저(localStorage)에만.
     ⚠이 파일에 mybatis 식 해시-중괄호 글자와 자바스크립트 템플릿 문자열의 달러-중괄호를 쓰지 말 것(JSP EL).
 --%>
 <style>
@@ -70,6 +75,30 @@
   .paste.big textarea{ height:56vh; }
   .pend{ display:none; margin-top:8px; padding:7px 9px; border:1px solid #9cc3e6; background:#f1f7fd; border-radius:8px; gap:7px; align-items:center; flex-wrap:wrap; font-size:12.5px; font-weight:700; color:#1f4f80; }
   .pend img{ width:44px; height:44px; object-fit:cover; border-radius:5px; border:1px solid var(--bd); background:#fff; }
+  .pend .dc{ max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#fff; border:1px solid var(--bd); border-radius:5px; padding:3px 7px; font-weight:700; color:#37475a; }
+  /* 받은 파일 폴더 (2026-12-03) */
+  .fold{ margin-top:8px; padding:6px 9px; border:1px solid var(--bd); border-radius:8px; background:#f7fafc; font-size:12.5px; }
+  .fold b{ white-space:nowrap; color:#37475a; }
+  .fold .fnm{ font-weight:800; color:var(--teal); max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fst{ color:#5a6b7b; font-weight:600; font-size:12.5px; }
+  .fst.warn{ color:#8a5300; }
+  .flist{ display:none; margin-top:6px; max-height:172px; overflow:auto; border:1px solid var(--bd); border-radius:8px; background:#fff; }
+  .ff{ display:flex; gap:7px; align-items:center; padding:3px 8px; border-bottom:1px solid #edf0f3; font-size:12.5px; cursor:pointer; }
+  .ff:hover{ background:#f3f8f6; }
+  .ff.done{ color:#8794a1; }
+  .ff .nm{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+  .ff .mt{ flex:none; color:#6b7a89; font-size:12px; white-space:nowrap; }
+  .kd{ flex:none; font-size:11px; font-weight:800; padding:1px 7px; border-radius:9px; white-space:nowrap; }
+  .kd.talk{ background:#fff4c2; color:#6b5300; } .kd.img{ background:#e5f0fb; color:#1f4f80; } .kd.doc{ background:#e5f4ee; color:#0e6657; } .kd.etc{ background:#eef1f4; color:#8794a1; }
+  .fbar{ display:none; margin-top:6px; font-size:12.5px; }
+  .fbar b{ color:var(--teal); }
+  /* 건 문서 */
+  .fl{ display:flex; gap:7px; align-items:center; padding:3px 7px; border:1px solid var(--bd); border-radius:6px; margin-bottom:3px; font-size:12.5px; background:#fafcfe; }
+  .fl a.nm{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; color:var(--blue); text-decoration:none; }
+  .fl a.nm:hover{ text-decoration:underline; }
+  .fl .mt{ flex:none; color:#6b7a89; font-size:12px; white-space:nowrap; }
+  .fl .x{ flex:none; color:#9aa6b2; cursor:pointer; font-weight:800; }
+  .fl .x:hover{ color:var(--red); }
   .srch{ background:#f3f7fb; border:1px solid var(--bd); border-radius:8px; padding:5px 8px; }
   .srch.on{ background:#fff8dc; border-color:#e0a800; }
   .srch b{ white-space:nowrap; color:#37475a; font-size:13px; }
@@ -189,7 +218,29 @@
         </div>
       </div>
     </div>
-    <%-- 담아 둔 사진 — 건을 정하기 전에 붙여넣은 사진(서버에 아직 안 올라간 상태). 건을 만들면 그 건에 붙는다 --%>
+    <%-- 받은 파일 폴더 (2026-12-03) — PC 카톡이 파일을 받아 두는 폴더를 한 번 연결해 두면, 새로 받은 사진·문서와 「대화 내보내기」 파일을 여기서 골라 가져온다.
+         크롬·엣지의 폴더 읽기 기능이 없으면(파이어폭스 · 휴대폰) 이 줄은 안 나온다 --%>
+    <div class="row fold" id="tkFold" style="display:none">
+      <b>📂 PC 카톡 받은 파일 폴더</b>
+      <span class="fnm" id="tkFoldNm"></span>
+      <button class="btn sm teal" id="tkFoldPick" title="PC 카톡이 받은 파일을 저장하는 폴더를 고릅니다 — 보통 「문서 ▸ 카카오톡 받은 파일」. 「문서」 폴더 자체는 브라우저가 막으니 그 안의 폴더를 고르세요">폴더 연결</button>
+      <button class="btn sm teal" id="tkFoldGrant" style="display:none">폴더 읽기 허용</button>
+      <select class="t" id="tkFoldDays" style="height:25px; font-size:12px; display:none" title="PC 에서 이 기간 안에 받은(저장한) 파일만 보여 줍니다"><option value="1">하루 안에 받은 것</option><option value="3">최근 3일</option><option value="7" selected>최근 7일</option><option value="31">최근 1개월</option></select>
+      <label class="chk" id="tkFoldAllL" style="display:none; font-size:12px" title="이미 가져왔거나 숨긴 파일도 같이 봅니다"><input type="checkbox" id="tkFoldAll"> 가져온 것도 보기</label>
+      <button class="btn sm" id="tkFoldScan" style="display:none" title="폴더를 다시 읽습니다 — 이 화면으로 돌아올 때도 저절로 다시 읽습니다">↻ 다시 읽기</button>
+      <span class="fst" id="tkFoldSt"></span>
+      <button class="btn sm" id="tkFoldOff" style="display:none; margin-left:auto" title="이 PC 에서 폴더 연결을 끊습니다 — 가져온 자료는 그대로">연결 끊기</button>
+    </div>
+    <div class="flist" id="tkFoldList"></div>
+    <div class="row fbar" id="tkFoldBar">
+      <span>선택 <b id="tkFoldCnt">0</b>개 →</span>
+      <button class="btn sm teal" id="tkFoldGo">가져오기</button>
+      <%-- 이름 (2026-12-03 사용자 「두 개 의미는」) — 「모두 고르기」·「목록에서 숨기기」만으로는 무엇을 하는지 알 수 없었다 --%>
+      <button class="btn sm" id="tkFoldSelAll" title="목록의 파일을 한꺼번에 체크합니다 — 다시 누르면 체크를 모두 풉니다">☑ 전체 체크</button>
+      <button class="btn sm" id="tkFoldHide" title="체크한 파일을 가져오지 않고 이 목록에서만 뺍니다(개인 사진처럼 업무와 상관없는 것) — PC 의 파일은 지우지 않습니다. 「가져온 것도 보기」를 켜면 다시 보입니다">🙈 안 가져올 것 숨기기</button>
+      <span class="fst" id="tkFoldHint"></span>
+    </div>
+    <%-- 담아 둔 사진·문서 — 건을 정하기 전에 붙여넣은 사진, 폴더에서 가져온 사진·문서(서버에 아직 안 올라간 상태). 건을 만들면 그 건에 붙는다 --%>
     <div class="pend" id="tkPend"></div>
     <div class="row" style="margin-top:7px"><span class="impmsg" id="tkImpMsg"></span><button class="btn sm red" id="tkUndo" style="display:none" title="방금 올린(붙여넣은) 메시지만 다시 뺍니다 — 이미 있던 메시지는 그대로"></button><span class="rooms" id="tkRooms"></span></div>
   </div>
@@ -241,6 +292,7 @@
   </div>
   <%-- 건 사진 (2026-12-03) — 파일 고르기(숨김) + 크게 보기. tkDetail 은 통째로 다시 그려지므로 그 밖에 둔다 --%>
   <input type="file" id="tkPhFile" accept="image/*" multiple style="display:none">
+  <input type="file" id="tkDocFile" accept=".pdf,.xls,.xlsx,.xlsm,.csv,.doc,.docx,.ppt,.pptx,.hwp,.hwpx,.txt,.zip" multiple style="display:none">
   <div class="tk-view" id="tkPv">
     <span class="nav l" id="tkPvPrev" title="이전 (←)">‹</span>
     <img id="tkPvImg" alt="" title="누르면 닫힙니다">
@@ -261,6 +313,12 @@ var ST = { R: '접수', P: '처리중', D: '완료' };
 var CHUNK = 250;
 var SENDERS = [], PENDP = [];   /* 대화자 목록(전체) · 건을 정하기 전에 붙여넣은 사진 { file, url } */
 var curPhotos = [], noPhotoT = false, PCNT = {}, phBusy = 0, pvI = -1, MAX_PH = 30;   /* 건 사진 — 열린 건의 사진 · 건마다 사진 수 · 올리는 중 */
+/* 건 문서 — 열린 건의 문서 · 건마다 문서 수 · 올리는 중. 조각 600KB(운영 nginx 본문 1MB 한도) */
+var curFiles = [], noFileT = false, FCNT = {}, fBusy = 0, fProg = '', MAX_FILES = 30, MAX_FBYTES = 20 * 1024 * 1024, FCH = 600 * 1024;
+var DOC_EXT = { pdf: 1, xls: 1, xlsx: 1, xlsm: 1, csv: 1, doc: 1, docx: 1, ppt: 1, pptx: 1, hwp: 1, hwpx: 1, txt: 1, zip: 1 };
+/* 받은 파일 폴더 — can : 브라우저가 폴더 읽기를 할 수 있는가 · h : 폴더 손잡이 · state : none(연결 안 함) · need(허용 필요) · ok */
+var FOLD = { can: typeof window.showDirectoryPicker === 'function' && !!window.indexedDB, h: null, nm: '', state: 'none', files: [], view: [], sel: {}, busy: false, at: 0, more: false, err: '' };
+var FDL = [], FDONE = {};   /* 가져온(숨긴) 파일 열쇠 — 이 브라우저에만 적어 둔다 */
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -364,13 +422,13 @@ function confirmBox(msg, okText, go){
 function delCase(id){
   confirmBox('<b>#' + id + '</b> 건 등록을 취소할까요?<br><small>대화는 그대로 남고 「건 미등록」으로 돌아갑니다.</small>', '등록 취소', function(){
     pj('/talk/caseDel.do', { caseSeq: id }).then(function(){
-      if (cur === id) { cur = 0; curC = null; curMsgs = []; curPhotos = []; }
+      if (cur === id) { cur = 0; curC = null; curMsgs = []; curPhotos = []; curFiles = []; }
       toast('건 #' + id + ' 등록을 취소했습니다 — 대화는 남아 있습니다'); badge(); return load();
     }).catch(fail);
   });
 }
 function impMsg(t, bad){ var e = $('tkImpMsg'); e.textContent = t; e.className = 'impmsg' + (bad ? ' bad' : ''); }
-function importList(room, list, label){
+function importList(room, list, label, onDone){
   if (busy) { toast('올리는 중입니다 — 끝난 뒤 해 주세요', 'warn'); return; }
   if (!list.length) { impMsg('⚠ 읽은 메시지가 없습니다 — 카톡 「대화 내용 내보내기」 파일이 맞는지 확인해 주세요.', true); return; }
   if (!room) { impMsg('⚠ 대화방 이름을 알 수 없습니다.', true); return; }
@@ -379,7 +437,7 @@ function importList(room, list, label){
   $('tkMeBox').style.display = hasMe ? 'flex' : 'none';
   if (hasMe && !me) {
     /* 이름을 받을 때까지 읽은 내용을 들고 있다가 [이 이름으로 올리기]에서 이어 간다 */
-    PEND = { room: room, list: list, label: label };
+    PEND = { room: room, list: list, label: label, onDone: onDone };
     impMsg('📱 휴대폰에서 내보낸 파일입니다 — 아래 칸에 본인 카톡 이름을 넣고 [이 이름으로 올리기]를 눌러 주세요.', true);
     $('tkMe').focus(); return;
   }
@@ -403,6 +461,7 @@ function importList(room, list, label){
       $('fFr').value = dIso(fr); $('fTo').value = dIso(maxDt); $('fKw').value = ''; $('fWho').value = ''; $('fAll').checked = false;
       if (add > 0 && uFrom >= 0) setUndo({ room: room, from: uFrom, to: uTo, cnt: add });
       load();
+      if (onDone) onDone();
       return;
     }
     var part = send.slice(at, at + CHUNK);
@@ -415,16 +474,22 @@ function importList(room, list, label){
       .catch(function(e){ busy = false; impMsg('⚠ 올리다 멈췄습니다(' + at.toLocaleString() + ' / ' + total.toLocaleString() + ') — ' + (e.message || e) + ' · 같은 파일을 다시 올리면 이어서 들어갑니다.', true); if (add > 0 && uFrom >= 0) setUndo({ room: room, from: uFrom, to: uTo, cnt: add }); if (add) load(); });
   })();
 }
+/* 파일을 글로 — 카톡 내보내기는 UTF-8(가끔 UTF-16 · 옛 파일 EUC-KR) */
+function fileText(file){
+  return new Promise(function(ok, no){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var b = new Uint8Array(fr.result), t;
+      if (b.length > 1 && b[0] === 0xFF && b[1] === 0xFE) t = new TextDecoder('utf-16le').decode(b);
+      else { t = new TextDecoder('utf-8').decode(b); if ((t.match(/\uFFFD/g) || []).length > 5) { try { t = new TextDecoder('euc-kr').decode(b); } catch (e) {} } }
+      ok(t);
+    };
+    fr.onerror = function(){ no(new Error('파일을 읽지 못했습니다' + (file.name ? ' — ' + file.name : ''))); };
+    fr.readAsArrayBuffer(file);
+  });
+}
 function readFile(file){
-  var fr = new FileReader();
-  fr.onload = function(){
-    var b = new Uint8Array(fr.result), t;
-    if (b.length > 1 && b[0] === 0xFF && b[1] === 0xFE) t = new TextDecoder('utf-16le').decode(b);
-    else { t = new TextDecoder('utf-8').decode(b); if ((t.match(/�/g) || []).length > 5) { try { t = new TextDecoder('euc-kr').decode(b); } catch (e) {} } }
-    var p = parseTalk(t, file.name, '');
-    importList(p.room, p.list, file.name);
-  };
-  fr.readAsArrayBuffer(file);
+  fileText(file).then(function(t){ var p = parseTalk(t, file.name, ''); importList(p.room, p.list, file.name); }).catch(fail);
 }
 
 /* ───────── 후보 표시 — 낱말로 고를 뿐, 건으로 올리는 것은 사람이 한다 ───────── */
@@ -532,7 +597,7 @@ function renderCases(){
     var id = Number(c.caseSeq);
     rows += '<tr class="pk' + (id === cur ? ' on' : '') + '" data-c="' + id + '"><td class="c">#' + id + '</td><td class="c"><span class="gb ' + c.gb + '">' + GB[c.gb].ic + ' ' + GB[c.gb].nm + '</span></td>'
       + '<td class="e t1" title="' + esc(c.title) + '">' + esc(c.title) + '</td><td class="e t2" title="' + esc(c.custNm) + '">' + esc(c.custNm) + '</td><td class="c">' + esc(c.mgrNm) + '</td><td class="c">' + dShort(c.caseDt) + '</td>'
-      + '<td class="c"><span class="st ' + c.status + '">' + ST[c.status] + '</span></td><td class="c">' + (Number(c.msgCnt) || 0) + (PCNT[id] ? ' <span title="사진 ' + PCNT[id] + '장">📷' + PCNT[id] + '</span>' : '') + '</td>'
+      + '<td class="c"><span class="st ' + c.status + '">' + ST[c.status] + '</span></td><td class="c">' + (Number(c.msgCnt) || 0) + (PCNT[id] ? ' <span title="사진 ' + PCNT[id] + '장">📷' + PCNT[id] + '</span>' : '') + (FCNT[id] ? ' <span title="문서 ' + FCNT[id] + '개">📎' + FCNT[id] + '</span>' : '') + '</td>'
       + '<td class="c"><button class="btn sm red" data-del="' + id + '" title="이 건 등록을 취소합니다 — 대화는 건 미등록으로 돌아갑니다">취소</button></td></tr>';
   });
   $('tkCaseList').innerHTML = rows
@@ -562,10 +627,10 @@ function renderDetail(){
     + '<button class="btn kakao" id="dKakao" title="이 건의 내용(구분·제목·거래처·상태·담당·메모)을 카카오톡으로 보냅니다">💬 카톡 공유</button>'
     + '<span class="meta">등록 ' + esc(c.regDttm || '') + ' ' + esc(c.regUser || '') + (c.doneDttm ? ' · 완료 ' + esc(c.doneDttm) + ' ' + esc(c.doneUser || '') : '') + '</span>'
     + '<button class="btn red" id="dDel" style="margin-left:auto">건 등록 취소 (대화는 남음)</button></div>'
-    + '<div id="dPhBox"></div>'
+    + '<div id="dPhBox"></div><div id="dFileBox"></div>'
     + '<div style="font-weight:800; margin:8px 0 4px">이 건의 대화 ' + curMsgs.length + '개</div>' + (lm || '<div style="color:#5a6b7b;font-size:12.5px">연결된 대화가 없습니다. 왼쪽에서 메시지를 고르고 [열린 건에 추가]를 누르세요.</div>');
   $('dGb').value = c.gb; $('dTitle').value = c.title; $('dCust').value = c.custNm || ''; $('dMgr').value = c.mgrNm || ''; $('dDoc').value = c.docNo || ''; $('dMemo').value = c.memo || '';
-  renderPhotos();
+  renderPhotos(); renderFiles();
 }
 /* 사진 줄만 그린다 — 사진을 올리거나 지울 때 상세 전체를 다시 그리면 고치던 제목·메모가 날아간다 */
 function phUrl(seq, thumb){ return CTX + '/talk/photoImg.do?seq=' + seq + (thumb ? '&thumb=1' : ''); }
@@ -582,7 +647,7 @@ function renderPhotos(){
               : '<div class="add" id="dPhAdd" title="사진 파일을 골라 이 건에 붙입니다 (여러 장 가능)"><span style="font-size:20px">📷</span><span>사진 추가</span></div>';
   e.innerHTML = h + '<div class="ph">' + t + '</div>';
 }
-function renderAll(){ renderMsgs(); renderCases(); renderDetail(); renderPend(); }
+function renderAll(){ renderMsgs(); renderCases(); renderDetail(); renderPend(); renderFold(); }
 
 /* ───────── 불러오기 ───────── */
 function load(){
@@ -594,16 +659,17 @@ function load(){
     MS = (j.msgs || []).slice().reverse(); MSX = {}; MS.forEach(function(m){ MSX[m.msgSeq] = m; });
     CS = j.cases || []; ROOMS = j.rooms || []; SENDERS = j.senders || [];
     PCNT = {}; (j.photoCnts || []).forEach(function(x){ PCNT[Number(x.caseSeq)] = Number(x.cnt) || 0; });
+    FCNT = {}; (j.fileCnts || []).forEach(function(x){ FCNT[Number(x.caseSeq)] = Number(x.cnt) || 0; }); noFileT = !!j.noFileTable;
     var keep = {}; Object.keys(sel).forEach(function(k){ if (MSX[k]) keep[k] = 1; }); sel = keep;
     fillFilters();
-    if (cur && !caseOf(cur)) { cur = 0; curC = null; curMsgs = []; curPhotos = []; }
+    if (cur && !caseOf(cur)) { cur = 0; curC = null; curMsgs = []; curPhotos = []; curFiles = []; }
     renderAll();
     if (cur) return openCase(cur, false);
   }).catch(function(e){ $('tkMsgList').innerHTML = '<div class="msg0">⚠ ' + esc(e.message || e) + '</div>'; fail(e); });
 }
 function openCase(id, scroll){
   return pj('/talk/caseGet.do', { caseSeq: id }).then(function(j){
-    cur = id; curC = j.c; curMsgs = j.msgs || []; curPhotos = j.photos || []; noPhotoT = !!j.noPhotoTable;
+    cur = id; curC = j.c; curMsgs = j.msgs || []; curPhotos = j.photos || []; noPhotoT = !!j.noPhotoTable; curFiles = j.files || []; noFileT = !!j.noFileTable;
     renderAll();
     if (scroll) { var e = document.querySelector('#tkMsgList .m.hl'); if (e) e.scrollIntoView({ block: 'center' }); }
   }).catch(fail);
@@ -647,40 +713,63 @@ function refreshPhotos(id){
     if (cur === id) { curPhotos = j.photos || []; noPhotoT = !!j.noPhotoTable; renderPhotos(); }
   }).catch(fail);
 }
-/* 담아 둔 사진 — 건이 안 열려 있을 때(또는 붙여넣기 칸 안에서) 붙여넣은 사진. 서버에 올리기 전이라 화면을 새로 열면 사라진다 */
-function imgsOf(files){ return Array.prototype.filter.call(files || [], function(f){ return f && /^image\//.test(f.type || ''); }); }
+/* 담아 둔 사진·문서 — 건이 안 열려 있을 때(또는 붙여넣기 칸 안에서) 붙여넣은 사진, 폴더에서 가져온 사진·문서. 서버에 올리기 전이라 화면을 새로 열면 사라진다 */
+function imgsOf(files){ return Array.prototype.filter.call(files || [], function(f){ return f && isImg(f); }); }
 function renderPend(){
   var e = $('tkPend');
   if (!PENDP.length) { e.style.display = 'none'; e.innerHTML = ''; return; }
-  var h = '<span>📎 담아 둔 사진 ' + PENDP.length + '장</span>';
-  PENDP.forEach(function(p){ h += '<img alt="" src="' + p.url + '">'; });
-  h += curC ? '<button class="btn sm teal" id="tkPendGo">열린 건 #' + cur + ' 에 붙이기</button>'
-            : '<span style="color:#5a6b7b; font-weight:600">— 메시지를 골라 건을 만들면 그 건에 붙습니다 (건을 열어도 붙일 수 있습니다)</span>';
-  e.innerHTML = h + '<button class="btn sm" id="tkPendClr">비우기</button>'; e.style.display = 'flex';
+  var ni = 0, nd = 0, t = '';
+  PENDP.forEach(function(p){
+    if (p.doc) { nd++; t += '<span class="dc" title="' + esc(p.file.name) + '">📄 ' + esc(p.file.name) + '</span>'; }
+    else { ni++; t += '<img alt="" src="' + p.url + '">'; }
+  });
+  var h = '<span>📎 담아 둔 ' + (ni ? '사진 ' + ni + '장' : '') + (ni && nd ? ' · ' : '') + (nd ? '문서 ' + nd + '개' : '') + '</span>' + t;
+  /* 담아 둔 것은 건에 붙어야 저장된다 — 여기서 바로 저장할 수 있게 단추를 둔다 (2026-12-03 「어떻게 저장하나요」) */
+  h += '<span style="color:#8a5300">⚠ 아직 저장 전 →</span>';
+  if (curC) h += '<button class="btn sm teal" id="tkPendGo" title="오른쪽에 열려 있는 건에 붙여 저장합니다">열린 건 #' + cur + ' 에 저장</button><span style="color:#5a6b7b; font-weight:600">또는</span>';
+  h += '<span style="color:#37475a">새 건으로 저장</span>'
+    + '<button class="btn sm blue" data-pmk="ORD">🛒 주문 건</button><button class="btn sm purple" data-pmk="ASK">❓ 문의 건</button><button class="btn sm redf" data-pmk="ISS">⚠️ 문제 건</button>'
+    + '<span style="color:#5a6b7b; font-weight:600">(왼쪽에서 메시지를 골라 두면 그 대화와 함께 묶입니다)</span>';
+  e.innerHTML = h + '<button class="btn sm" id="tkPendClr" style="margin-left:auto" title="담아 둔 것을 버립니다 — PC 의 파일은 그대로">비우기</button>'; e.style.display = 'flex';
 }
-function clearPend(){ PENDP.forEach(function(p){ URL.revokeObjectURL(p.url); }); PENDP = []; renderPend(); }
+function clearPend(){ PENDP.forEach(function(p){ if (p.url) URL.revokeObjectURL(p.url); }); PENDP = []; renderPend(); renderFold(); }
 function attachPend(){
   if (!PENDP.length || !curC) return;
-  var list = PENDP.map(function(p){ return p.file; });
-  var ok = !noPhotoT && !phBusy && curPhotos.length + list.length <= MAX_PH;   /* 안 되는 까닭은 addPhotos 가 알린다 — 그때는 담아 둔 것을 그대로 둔다 */
-  addPhotos(list);
-  if (ok) clearPend();
+  var im = [], dc = [];
+  PENDP.forEach(function(p){ (p.doc ? dc : im).push(p.file); });
+  /* 안 되는 까닭은 addPhotos · addDocs 가 알린다 — 그때는 담아 둔 것을 그대로 둔다 */
+  var okI = !noPhotoT && !phBusy && curPhotos.length + im.length <= MAX_PH;
+  var okD = !noFileT && !fBusy && curFiles.length + dc.length <= MAX_FILES;
+  if (im.length) addPhotos(im);
+  if (dc.length) addDocs(dc);
+  PENDP = PENDP.filter(function(p){ var keep = p.doc ? !okD : !okI; if (!keep && p.url) URL.revokeObjectURL(p.url); return keep; });
+  renderPend(); renderFold();
 }
-/* 받은 그림을 어디로 — 건이 열려 있으면 바로 그 건에, 아니면(또는 stash) 담아 둔다 */
+/* 받은 파일을 어디로 — 건이 열려 있으면 바로 그 건에(사진은 사진으로 · 문서는 문서로), 아니면(또는 stash) 담아 둔다 */
+function takeAny(files, stash){
+  var all = Array.prototype.filter.call(files || [], function(f){ return !!f; }), im = all.filter(isImg), bad = [];
+  var dc = all.filter(function(f){ if (isImg(f)) return false; var w = docWhy(f); if (w) bad.push((f.name || '') + ' — ' + w); return !w; });
+  if (dc.length && noFileT) { bad.push('문서 ' + dc.length + '개 — 문서 표가 아직 없습니다(docs/sql/20261203_talk_file.sql 을 실행하면 붙일 수 있습니다)'); dc = []; }
+  if (bad.length) alertBox('가져오지 못한 파일이 있습니다.<br><small>' + bad.slice(0, 8).map(esc).join('<br>') + (bad.length > 8 ? '<br>… 외 ' + (bad.length - 8) + '개' : '') + '</small>', '⚠️');
+  if (!im.length && !dc.length) { if (!bad.length) toast('붙일 파일이 없습니다', 'warn'); return; }
+  if (!stash && curC) { if (im.length) addPhotos(im); if (dc.length) addDocs(dc); return; }
+  if (PENDP.length + im.length + dc.length > MAX_PH + MAX_FILES) { toast('한 번에 담을 수 있는 수를 넘었습니다 — 먼저 건에 붙인 뒤 이어서 해 주세요', 'warn'); return; }
+  im.forEach(function(f){ PENDP.push({ file: f, url: URL.createObjectURL(f) }); });
+  dc.forEach(function(f){ PENDP.push({ file: f, url: '', doc: true }); });
+  renderPend(); renderFold();
+  toast((im.length ? '사진 ' + im.length + '장' : '') + (im.length && dc.length ? ' · ' : '') + (dc.length ? '문서 ' + dc.length + '개' : '') + '를 담아 두었습니다 — '
+    + '아직 저장 전입니다. 그 줄의 ' + (curC ? '[열린 건에 저장]이나 ' : '') + '[주문 건]·[문의 건]·[문제 건]을 눌러 저장하세요');
+}
 function takePhotos(files, stash){
   var list = imgsOf(files);
   if (!list.length) { toast('그림 파일이 아닙니다 (jpg · png 등)', 'warn'); return; }
-  if (!stash && curC) { addPhotos(list); return; }
-  if (PENDP.length + list.length > MAX_PH) { toast('사진은 한 번에 ' + MAX_PH + '장까지 담을 수 있습니다', 'warn'); return; }
-  list.forEach(function(f){ PENDP.push({ file: f, url: URL.createObjectURL(f) }); });
-  renderPend();
-  toast('사진 ' + list.length + '장을 담아 두었습니다 — ' + (curC ? '[열린 건에 붙이기]를 누르세요' : '메시지를 골라 건을 만들면 그 건에 붙습니다'));
+  takeAny(list, stash);
 }
 function addPhotos(files){
   if (!curC) { toast('먼저 오른쪽에서 건을 열어 주세요', 'warn'); return; }
   if (noPhotoT) { toast('사진 표가 아직 없습니다 — docs/sql/20261203_talk_photo.sql 을 먼저 실행해 주세요', 'warn'); return; }
   if (phBusy) { toast('사진을 올리는 중입니다 — 끝난 뒤 다시 해 주세요', 'warn'); return; }
-  var list = Array.prototype.filter.call(files || [], function(f){ return f && /^image\//.test(f.type || ''); });
+  var list = imgsOf(files);
   if (!list.length) { toast('그림 파일이 아닙니다 (jpg · png 등)', 'warn'); return; }
   if (curPhotos.length + list.length > MAX_PH) { toast('한 건에 사진은 ' + MAX_PH + '장까지 붙일 수 있습니다 (지금 ' + curPhotos.length + '장)', 'warn'); return; }
   var id = cur, i = 0, done = 0, bad = '';
@@ -699,7 +788,7 @@ function addPhotos(files){
       var th = shrink(o.im, 360, 0.7);
       URL.revokeObjectURL(o.u);
       return pj('/talk/photoAdd.do', { caseSeq: id, fileNm: f.name || '', w: big.w, h: big.h, img: big.data, thumb: th.data });
-    }).then(function(){ done++; }, function(e){ if (!bad) bad = (e && e.message) || String(e); }).then(next);
+    }).then(function(){ done++; foldMark(f); }, function(e){ if (!bad) bad = (e && e.message) || String(e); }).then(next);
   }
   next();
 }
@@ -722,6 +811,272 @@ function pvShow(i){
 }
 function pvHide(){ $('tkPv').style.display = 'none'; $('tkPvImg').removeAttribute('src'); pvI = -1; }
 
+/* ───────── 건 문서 (2026-12-03 「PC 카톡 받은 파일 폴더 연결」) ─────────
+   pdf · 엑셀 · 한글 같은 문서는 줄일 수 없다 → 600KB 조각으로 나눠 차례로 보낸다(운영 nginx 본문 1MB 한도). 한 파일 20MB · 한 건 30개.
+   문서만 바뀌면 문서 줄만 다시 그린다(renderFiles) — 사진과 같다. */
+function extOf(n){ var m = /\.([A-Za-z0-9]+)$/.exec(String(n || '')); return m ? m[1].toLowerCase() : ''; }
+function isImg(f){ return /^image\//.test(f.type || '') || /^(jpe?g|png|gif|bmp|webp)$/.test(extOf(f.name)); }
+function fmtSz(n){ n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
+function fmtTm(ms){ var d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+function dt19(ms){ var d = new Date(ms); return isNaN(d.getTime()) ? '' : ymd(d) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); }
+function docWhy(f){
+  var x = extOf(f.name);
+  if (!DOC_EXT[x]) return '붙일 수 없는 형식' + (x ? '(.' + x + ')' : '');
+  if (!f.size) return '빈 파일';
+  if (f.size > MAX_FBYTES) return '너무 큽니다(' + fmtSz(f.size) + ' — 20MB 까지)';
+  return '';
+}
+function fileUrl(seq, view){ return CTX + '/talk/fileGet.do?seq=' + seq + (view ? '&view=1' : ''); }
+function renderFiles(){
+  var e = $('dFileBox'); if (!e) return;
+  var h = '<div style="font-weight:800; margin:8px 0 4px">문서 ' + curFiles.length + '개 <small style="font-weight:600; color:#5a6b7b">— pdf · 엑셀 · 한글 등. 파일을 끌어다 놓아도 됩니다</small></div>';
+  if (noFileT) { e.innerHTML = h + '<div class="phnote">문서 표가 아직 없습니다 — docs/sql/20261203_talk_file.sql 을 실행하면 문서를 붙일 수 있습니다. (사진·대화는 그대로 됩니다)</div>'; return; }
+  var t = '';
+  curFiles.forEach(function(f){
+    t += '<div class="fl"><span>📄</span><a class="nm" href="' + esc(fileUrl(f.fileSeq)) + '" title="내려받기 — ' + esc(f.fileNm) + '">' + esc(f.fileNm) + '</a>'
+      + (f.ext === 'pdf' ? '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(fileUrl(f.fileSeq, 1)) + '" title="새 창에서 봅니다">열기</a>' : '')
+      + '<span class="mt">' + fmtSz(f.bytes) + (f.fileDttm ? ' · 받은 때 ' + esc(String(f.fileDttm).substr(5)) : '') + (f.regUser ? ' · ' + esc(f.regUser) : '') + '</span>'
+      + '<span class="x" data-fd="' + f.fileSeq + '" title="이 문서 지우기">✕</span></div>';
+  });
+  t += fBusy ? '<div class="fl" style="color:var(--teal); font-weight:800">⏳ ' + esc(fProg || '올리는 중…') + '</div>'
+             : '<button class="btn sm" id="dFileAdd" title="문서 파일을 골라 이 건에 붙입니다 (여러 개 가능)">📎 문서 추가</button>';
+  e.innerHTML = h + t;
+}
+function b64(blob){
+  return new Promise(function(ok, no){
+    var r = new FileReader();
+    r.onload = function(){ var s = String(r.result), c = s.indexOf(','); ok(c >= 0 ? s.substr(c + 1) : s); };
+    r.onerror = function(){ no(new Error('파일을 읽지 못했습니다')); };
+    r.readAsDataURL(blob);
+  });
+}
+function refreshFiles(id){
+  return pj('/talk/caseGet.do', { caseSeq: id }).then(function(j){
+    FCNT[id] = (j.files || []).length; renderCases();
+    if (cur === id) { curFiles = j.files || []; noFileT = !!j.noFileTable; renderFiles(); }
+  }).catch(fail);
+}
+function addDocs(files){
+  if (!curC) { toast('먼저 오른쪽에서 건을 열어 주세요', 'warn'); return; }
+  if (noFileT) { toast('문서 표가 아직 없습니다 — docs/sql/20261203_talk_file.sql 을 먼저 실행해 주세요', 'warn'); return; }
+  if (fBusy) { toast('문서를 올리는 중입니다 — 끝난 뒤 다시 해 주세요', 'warn'); return; }
+  var bad = [];
+  var list = Array.prototype.filter.call(files || [], function(f){ if (!f) return false; var w = docWhy(f); if (w) bad.push((f.name || '') + ' — ' + w); return !w; });
+  if (!list.length) { toast(bad.length ? bad[0] : '붙일 문서가 없습니다', 'warn'); return; }
+  if (curFiles.length + list.length > MAX_FILES) { toast('한 건에 문서는 ' + MAX_FILES + '개까지 붙일 수 있습니다 (지금 ' + curFiles.length + '개)', 'warn'); return; }
+  var id = cur, i = 0, done = 0;
+  fBusy = 1; fProg = ''; renderFiles();
+  function one(f){
+    var at = 0, seq = 0;
+    function part(){
+      var end = Math.min(f.size, at + FCH);
+      fProg = f.name + ' 올리는 중… ' + Math.round(at * 100 / f.size) + '%' + (list.length > 1 ? ' (' + i + ' / ' + list.length + ')' : '');
+      renderFiles();
+      return b64(f.slice(at, end)).then(function(d){
+        return pj('/talk/fileAdd.do', { caseSeq: id, fileSeq: seq, fileNm: f.name, size: f.size, fileDt: dt19(f.lastModified), data: d, last: end >= f.size });
+      }).then(function(j){ seq = Number(j.fileSeq) || 0; at = end; if (at < f.size) return part(); });
+    }
+    return part();
+  }
+  function next(){
+    if (i >= list.length) {
+      fBusy = 0; fProg = '';
+      if (done) toast('#' + id + ' 건에 문서 ' + done + '개를 붙였습니다' + (bad.length ? ' (못 올린 것 있음)' : ''), bad.length ? 'warn' : 'ok');
+      if (bad.length) alertBox('올리지 못한 문서가 있습니다.<br><small>' + bad.slice(0, 8).map(esc).join('<br>') + '</small>', '⚠️');
+      return refreshFiles(id).then(function(){ renderFiles(); });
+    }
+    var f = list[i++];
+    return one(f).then(function(){ done++; foldMark(f); }, function(e){
+      var m = (e && e.message) || String(e);
+      if (m.indexOf('이미 붙어') >= 0) foldMark(f);   /* 이 건에 이미 있는 파일 — 폴더 목록에서는 가져온 것으로 친다 */
+      bad.push((f.name || '') + ' — ' + m);
+    }).then(next);
+  }
+  next();
+}
+function delFile(seq){
+  var id = cur;
+  confirmBox('이 문서를 지울까요?<br><small>지우면 되돌릴 수 없습니다. (PC 의 원래 파일은 그대로 있습니다)</small>', '문서 지우기', function(){
+    pj('/talk/fileDel.do', { fileSeq: seq }).then(function(){ toast('문서를 지웠습니다'); return refreshFiles(id); }).catch(fail);
+  });
+}
+
+/* ───────── PC 카톡 받은 파일 폴더 (2026-12-03 사용자 「PC 카톡 받은 파일 폴더 연결하는 것만 해도 생큐」 · 「주고받은 대화 내용 포함」) ─────────
+   브라우저의 폴더 읽기(File System Access — 크롬 · 엣지, https 또는 localhost)로 PC 폴더를 «읽기만» 한다. 폴더 손잡이는 이 PC 의 브라우저(IndexedDB)에만 기억한다.
+   · 폴더(와 그 아래 두 단계)에서 최근 며칠 안에 받은 파일을 찾아 보여 준다 — 고른 것만 가져온다(자동으로 올리지 않는다 : 개인 파일이 섞여 있다).
+       💬 대화 = 카톡 「대화 내보내기」 파일(.txt · .csv — 앞머리로 알아본다) → 왼쪽 대화로 올린다(끌어다 놓기와 같은 길).
+       🖼 사진 · 📄 문서 → 열린 건에 붙이고, 열린 건이 없으면 담아 둔다(건을 만들면 붙는다).
+   · 가져온 파일은 이 브라우저(localStorage konetTalkFoldDone)에 적어 두고 목록에서 뺀다 — 「가져온 것도 보기」로 다시 본다. 다른 PC 와는 따로다.
+   · 브라우저를 새로 열면 폴더 읽기 허용을 한 번 다시 눌러야 할 수 있다(브라우저 규칙). 「문서」 폴더 자체는 브라우저가 막는다 → 그 안의 「카카오톡 받은 파일」을 고른다. */
+function kv(op, val){
+  return new Promise(function(ok, no){
+    var rq;
+    try { rq = indexedDB.open('konetTalk', 1); } catch (e) { no(e); return; }
+    rq.onupgradeneeded = function(){ rq.result.createObjectStore('kv'); };
+    rq.onerror = function(){ no(rq.error); };
+    rq.onsuccess = function(){
+      var db = rq.result, r;
+      try {
+        var tx = db.transaction('kv', op === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('kv');
+        r = op === 'get' ? st.get('foldDir') : (op === 'put' ? st.put(val, 'foldDir') : st['delete']('foldDir'));
+        tx.oncomplete = function(){ db.close(); ok(op === 'get' ? r.result : true); };
+        tx.onerror = tx.onabort = function(){ db.close(); no(tx.error); };
+      } catch (e2) { db.close(); no(e2); }
+    };
+  });
+}
+function foldDoneLoad(){
+  try { FDL = JSON.parse(localStorage.getItem('konetTalkFoldDone') || '[]') || []; } catch (e) { FDL = []; }
+  if (!Array.isArray(FDL)) FDL = [];
+  FDONE = {}; FDL.forEach(function(k){ FDONE[k] = 1; });
+}
+function foldDoneAdd(keys){
+  var ch = false;
+  keys.forEach(function(k){ if (k && !FDONE[k]) { FDONE[k] = 1; FDL.push(k); ch = true; } });
+  if (!ch) return;
+  if (FDL.length > 3000) FDL.splice(0, FDL.length - 3000).forEach(function(k){ delete FDONE[k]; });
+  try { localStorage.setItem('konetTalkFoldDone', JSON.stringify(FDL)); } catch (e) {}
+}
+function foldMark(f){ if (f && f._fk) { foldDoneAdd([f._fk]); renderFold(); } }
+function isTalkHead(t, name){
+  return /카카오톡 대화|저장한 날짜\s*:|^Date,User,Message/.test(t) || /^\[.+?\] \[(오전|오후|AM|PM)? ?\d{1,2}:\d{2}\] /m.test(t) || /^(KakaoTalk|Talk)_?\d|KakaoTalkChats/i.test(name || '');
+}
+function foldScan(quiet){
+  if (!FOLD.h || FOLD.busy) return Promise.resolve();
+  var sig0 = FOLD.sig, st0 = FOLD.state, err0 = FOLD.err;
+  FOLD.busy = true; if (!quiet) { FOLD.err = ''; renderFold(); }
+  var days = +$('tkFoldDays').value || 7, cut = Date.now() - days * 86400000, out = [], seen = 0, more = false;
+  function walk(dir, path, depth){
+    var it;
+    try { it = dir.entries(); } catch (e) { return Promise.reject(e); }
+    function step(){
+      return it.next().then(function(r){
+        if (r.done) return;
+        if (seen >= 6000) { more = true; return; }
+        seen++;
+        var name = r.value[0], h = r.value[1];
+        if (h.kind === 'file') {
+          if (/^(\.|~\$)|\.(crdownload|tmp|part|ini|db|lnk)$/i.test(name)) return step();
+          return h.getFile().then(function(f){ if (f.lastModified >= cut) out.push({ f: f, path: path }); }, function(){}).then(step);
+        }
+        if (h.kind === 'directory' && depth < 2) return walk(h, path + name + '/', depth + 1).then(step, step);
+        return step();
+      });
+    }
+    return step();
+  }
+  return walk(FOLD.h, '', 0).then(function(){
+    out.forEach(function(x){
+      x.key = x.path + x.f.name + '|' + x.f.size + '|' + x.f.lastModified;
+      try { x.f._fk = x.key; } catch (e) {}
+      var ext = extOf(x.f.name);
+      x.kind = isImg(x.f) ? 'img' : ((ext === 'txt' || ext === 'csv') ? 'txt' : (DOC_EXT[ext] ? 'doc' : 'etc'));
+      if (x.kind === 'doc' && docWhy(x.f)) { x.kind = 'etc'; x.why = docWhy(x.f); }   /* 20MB 넘는 문서 · 빈 파일 */
+    });
+    out.sort(function(a, b){ return b.f.lastModified - a.f.lastModified; });
+    if (out.length > 300) { out = out.slice(0, 300); more = true; }
+    /* txt · csv — 앞머리를 읽어 카톡 「대화 내보내기」 파일인지 본다. 아니면 그냥 문서 */
+    var tx = out.filter(function(x){ return x.kind === 'txt'; }), i = 0;
+    function head(){
+      if (i >= tx.length) return;
+      var x = tx[i++];
+      return fileText(x.f.slice(0, 1500)).then(function(t){ x.kind = isTalkHead(t, x.f.name) ? 'talk' : 'doc'; }, function(){ x.kind = 'doc'; }).then(head);
+    }
+    return Promise.resolve(head()).then(function(){
+      FOLD.files = out; FOLD.more = more; FOLD.at = Date.now(); FOLD.err = '';
+      FOLD.sig = out.map(function(x){ return x.key + x.kind; }).join('\n');
+      var have = {}; out.forEach(function(x){ have[x.key] = 1; });
+      Object.keys(FOLD.sel).forEach(function(k){ if (!have[k]) delete FOLD.sel[k]; });
+    });
+  }).catch(function(e){
+    FOLD.files = []; FOLD.sig = ''; FOLD.at = Date.now();
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) FOLD.state = 'need';
+    else FOLD.err = '폴더를 읽지 못했습니다 — ' + ((e && e.message) || e) + ' (폴더를 옮겼거나 지웠으면 연결을 끊고 다시 연결해 주세요)';
+  }).then(function(){
+    FOLD.busy = false;
+    if (!quiet || FOLD.sig !== sig0 || FOLD.state !== st0 || FOLD.err !== err0) renderFold();
+  });
+}
+function foldSelCnt(){ return (FOLD.view || []).filter(function(x){ return FOLD.sel[x.key] && x.kind !== 'etc'; }).length; }
+function foldSelLabel(){
+  var can = (FOLD.view || []).filter(function(x){ return x.kind !== 'etc'; });   /* 보이는 것은 모두 — 「가져온 것도 보기」로 보이는 회색 줄도 (2026-12-03 「모두 고르기 안됨」 : 가져온 것만 보일 때 아무것도 체크되지 않았다) */
+  $('tkFoldSelAll').textContent = (can.length && can.every(function(x){ return FOLD.sel[x.key]; })) ? '☐ 체크 모두 풀기' : '☑ 전체 체크';
+}
+function renderFold(){
+  var box = $('tkFold'), lst = $('tkFoldList'), bar = $('tkFoldBar');
+  if (!FOLD.can) { box.style.display = lst.style.display = bar.style.display = 'none'; return; }
+  var on = FOLD.state === 'ok', need = FOLD.state === 'need';
+  box.style.display = 'flex';
+  $('tkFoldNm').textContent = FOLD.h ? '「' + FOLD.nm + '」' : '';
+  $('tkFoldPick').style.display = FOLD.h ? 'none' : '';
+  $('tkFoldGrant').style.display = need ? '' : 'none';
+  $('tkFoldDays').style.display = $('tkFoldScan').style.display = $('tkFoldAllL').style.display = on ? '' : 'none';
+  $('tkFoldOff').style.display = FOLD.h ? '' : 'none';
+  var all = $('tkFoldAll').checked, pend = {}, view = [], nNew = 0, nDone = 0;
+  PENDP.forEach(function(p){ if (p.file && p.file._fk) pend[p.file._fk] = 1; });
+  FOLD.files.forEach(function(x){ var d = !!FDONE[x.key]; if (d) nDone++; else if (x.kind !== 'etc') nNew++; if (all || !d) view.push(x); });
+  FOLD.view = view;
+  var st = $('tkFoldSt'), warn = false, t;
+  if (!FOLD.h) t = '— 한 번 연결해 두면 카톡에서 받은 사진·문서와 「대화 내보내기」 파일을 여기서 바로 가져옵니다';
+  else if (need) { t = '— 브라우저를 다시 열어서 폴더 읽기 허용이 한 번 필요합니다'; warn = true; }
+  else if (FOLD.busy) t = '읽는 중…';
+  else if (FOLD.err) { t = '⚠ ' + FOLD.err; warn = true; }
+  else t = '새 파일 ' + nNew + '개' + (nDone ? ' · 가져온 것 ' + nDone + '개' : '') + (FOLD.more ? ' · 파일이 많아 최근 것만 읽었습니다' : '') + ' · 30초마다 자동 확인';
+  st.textContent = t; st.className = 'fst' + (warn ? ' warn' : '');
+  st.title = on ? 'PC 카톡에서 파일을 받으면(눌러서 내려받으면) 늦어도 30초 안에 이 목록에 나옵니다 — 바로 보려면 [↻ 다시 읽기]' : '';
+  if (!on) { lst.style.display = bar.style.display = 'none'; lst.innerHTML = ''; return; }
+  var KD = { talk: '💬 대화', img: '🖼 사진', doc: '📄 문서', etc: '가져올 수 없음' }, h = '', sc = lst.scrollTop;
+  view.forEach(function(x, i){
+    var d = !!FDONE[x.key], pd = !!pend[x.key], no = x.kind === 'etc';
+    h += '<label class="ff' + (d ? ' done' : '') + '" title="' + esc(x.path + x.f.name) + '"><input type="checkbox" data-fi="' + i + '"' + (FOLD.sel[x.key] && !no ? ' checked' : '') + (no ? ' disabled' : '') + '>'
+      + '<span class="kd ' + x.kind + '">' + KD[x.kind] + (x.why ? ' — ' + esc(x.why) : '') + '</span><span class="nm">' + esc(x.f.name) + '</span>'
+      + (pd ? '<span class="mt" style="color:#1f4f80; font-weight:800">📎 담아 둠</span>' : (d ? '<span class="mt">✓ 가져옴</span>' : ''))
+      + '<span class="mt">' + fmtSz(x.f.size) + ' · ' + fmtTm(x.f.lastModified) + '</span></label>';
+  });
+  lst.innerHTML = h || '<div class="msg0" style="padding:9px 12px; font-size:12.5px">' + (FOLD.busy ? '폴더를 읽는 중…' : '이 기간에 새로 받은 파일이 없습니다.' + (nDone ? ' 가져온 것 ' + nDone + '개는 「가져온 것도 보기」를 켜면 보입니다.' : '') + ' 카톡에서 파일을 눌러 받거나, 대화방 ▸ ≡ ▸ 대화 내용 ▸ 대화 내보내기를 이 폴더에 저장하면 여기에 나옵니다.') + '</div>';
+  lst.style.display = 'block'; lst.scrollTop = sc;
+  bar.style.display = view.length ? 'flex' : 'none';
+  $('tkFoldCnt').textContent = foldSelCnt(); foldSelLabel();
+  $('tkFoldHint').textContent = '대화 파일은 왼쪽 대화로 올라가고, 사진·문서는 ' + (curC ? '열린 건 #' + cur + ' 에 붙습니다' : '아래에 담아 둡니다 — 거기서 건으로 저장합니다');
+}
+/* 대화 내보내기 파일 여러 개 — 하나씩 차례로 올린다(importList 는 한 번에 하나) */
+function foldTalk(q){
+  var i = 0;
+  (function next(){
+    if (i >= q.length) return;
+    var x = q[i++];
+    fileText(x.f).then(function(t){
+      var p = parseTalk(t, x.f.name, '');
+      if (!p.list.length) { toast(x.f.name + ' — 카톡 대화 파일로 읽지 못했습니다', 'warn'); next(); return; }
+      importList(p.room, p.list, x.f.name, function(){ foldMark(x.f); next(); });
+    }).catch(function(e){ fail(e); next(); });
+  })();
+}
+function foldGo(){
+  var pick = (FOLD.view || []).filter(function(x){ return FOLD.sel[x.key] && x.kind !== 'etc'; });
+  if (!pick.length) { toast('가져올 파일을 골라 주세요', 'warn'); return; }
+  var talk = pick.filter(function(x){ return x.kind === 'talk'; }), rest = pick.filter(function(x){ return x.kind !== 'talk'; });
+  if (talk.length && busy) { toast('대화를 올리는 중입니다 — 끝난 뒤 해 주세요', 'warn'); return; }
+  FOLD.sel = {};
+  if (rest.length) takeAny(rest.map(function(x){ return x.f; }), false);
+  if (talk.length) foldTalk(talk);
+  renderFold();
+}
+/* 저절로 다시 읽기 — 이 화면으로 돌아올 때(5초 지났으면) + 화면이 보이는 동안 30초마다. 조용히 읽는다(바뀐 것이 있을 때만 목록을 다시 그린다) */
+function foldAuto(gap){ if (FOLD.state === 'ok' && !FOLD.busy && !document.hidden && window.innerWidth > 0 && Date.now() - FOLD.at > (gap || 5000)) foldScan(true); }
+function foldInit(){
+  foldDoneLoad(); renderFold();
+  if (!FOLD.can) return;
+  kv('get').then(function(h){
+    if (!h || !h.queryPermission) return;
+    FOLD.h = h; FOLD.nm = h.name || '';
+    return h.queryPermission({ mode: 'read' }).then(function(p){
+      FOLD.state = p === 'granted' ? 'ok' : 'need'; renderFold();
+      if (p === 'granted') return foldScan();
+    });
+  }).catch(function(){ renderFold(); });
+}
+
 /* ───────── 카톡 공유 ─────────
    발주서 [카톡 공유]와 같은 글 카드. 건은 사내 자료라 공개 화면이 없다 → [건 보기]는 로그인한 직원만 열리는 /talk/board.do?c=번호.
    화면에 고쳐 둔 값(저장 전이라도)으로 만든다 — 보이는 대로 나간다. */
@@ -733,6 +1088,7 @@ function shareText(){
   if ($('dMgr').value.trim()) x.push('담당 ' + $('dMgr').value.trim());
   if ($('dDoc').value.trim()) x.push('전표 ' + $('dDoc').value.trim());
   if (curPhotos.length) x.push('사진 ' + curPhotos.length + '장');
+  if (curFiles.length) x.push('문서 ' + curFiles.length + '개');
   return GB[gb].ic + ' [' + GB[gb].nm + ' #' + cur + '] ' + $('dTitle').value.trim() + '\n' + x.join(' · ') + (memo ? '\n' + memo : '');
 }
 function copyShare(note){
@@ -770,7 +1126,7 @@ $('tkFile').onchange = function(){ if (this.files[0]) readFile(this.files[0]); t
 $('tkMeGo').onclick = function(){
   if (!$('tkMe').value.trim()) { toast('본인 카톡 이름을 넣어 주세요', 'warn'); $('tkMe').focus(); return; }
   if (!PEND) { toast('올릴 파일을 다시 골라 주세요', 'warn'); return; }
-  var p = PEND; importList(p.room, p.list, p.label);
+  var p = PEND; importList(p.room, p.list, p.label, p.onDone);
 };
 $('tkMe').onkeydown = function(e){ if (e.key === 'Enter') $('tkMeGo').onclick(); };
 $('tkBtnPaste').onclick = function(){ var b = $('tkPasteBox'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; if (!$('tkPDt').value) $('tkPDt').value = ymd(new Date()); };
@@ -794,7 +1150,10 @@ $('tkPBig').onclick = function(){
   b.className = 'paste' + (on ? ' big' : ''); this.textContent = on ? '⤡ 원래대로' : '⤢ 크게';
   if (on) $('tkPTxt').focus();
 };
-$('tkPend').onclick = function(e){ if (e.target.id === 'tkPendGo') attachPend(); else if (e.target.id === 'tkPendClr') clearPend(); };
+$('tkPend').onclick = function(e){
+  var t = e.target, g = t.getAttribute ? t.getAttribute('data-pmk') : null;
+  if (t.id === 'tkPendGo') attachPend(); else if (t.id === 'tkPendClr') clearPend(); else if (g) makeCase(g, t, true);
+};
 $('fRoom').onchange = function(){ load(); };
 ['fUn', 'fCand'].forEach(function(id){ $(id).onchange = renderMsgs; });
 Array.prototype.forEach.call(document.querySelectorAll('[data-days]'), function(b){
@@ -812,24 +1171,36 @@ $('tkMsgList').onclick = function(e){
   $('tkSelCnt').textContent = Object.keys(sel).length;
 };
 function selList(){ return MS.filter(function(m){ return sel[m.msgSeq]; }); }
-Array.prototype.forEach.call(document.querySelectorAll('[data-mk]'), function(b){
-  b.onclick = function(){
-    var ms = selList(), gb = b.getAttribute('data-mk');
-    if (!ms.length) { toast('먼저 왼쪽에서 메시지를 골라 주세요', 'warn'); return; }
-    var first = ms[0].txt.split('\n')[0], title = first.length > 40 ? first.substr(0, 40) + '…' : first;
-    var v = findVendor(ms.map(function(m){ return m.txt; }).join(' '));
-    var moved = ms.filter(function(m){ return Number(m.caseSeq) > 0; }).length;
-    b.disabled = true;
-    pj('/talk/caseMake.do', { gb: gb, seqs: ms.map(function(m){ return m.msgSeq; }), title: title, custCd: v ? v.custCd : '', custNm: v ? v.custNm : '' })
-      .then(function(j){
-        b.disabled = false; sel = {}; tab = 'ALL'; cur = Number(j.caseSeq);
-        toast(GB[gb].nm + ' 건 #' + cur + ' 등록 — 대화 ' + ms.length + '개' + (moved ? ' (다른 건에 있던 ' + moved + '개를 옮김)' : '') + '. 오른쪽에서 고칠 수 있습니다');
-        badge();
-        var made = cur;
-        return load().then(function(){ if (PENDP.length && curC && cur === made) attachPend(); });
-      }).catch(function(e){ b.disabled = false; fail(e); });
-  };
-});
+/* 건 만들기 — 왼쪽에서 고른 메시지로. allowEmpty(담아 둔 사진·문서 줄의 단추)면 메시지 없이도 만든다 :
+   담아 둔 것은 건에 붙어야 저장되는데, 묶을 대화가 없을 때 저장할 길이 없었다 (2026-12-03 사용자 「어떻게 저장하나요」) */
+function makeCase(gb, b, allowEmpty){
+  var ms = selList(), noMsg = !ms.length, title, v, dt = '';
+  if (noMsg && !(allowEmpty && PENDP.length)) { toast('먼저 왼쪽에서 메시지를 골라 주세요', 'warn'); return; }
+  if (noMsg) {
+    var nd = PENDP.filter(function(p){ return p.doc; }).length, ni = PENDP.length - nd, t0 = 0;
+    var nm = String(PENDP[0].file.name || '').replace(/\.[A-Za-z0-9]+$/, '');
+    title = '카톡 받은 ' + (ni ? '사진 ' + ni + '장' : '') + (ni && nd ? ' · ' : '') + (nd ? '문서 ' + nd + '개' : '') + (nm ? ' — ' + (nm.length > 40 ? nm.substr(0, 40) + '…' : nm) : '');
+    v = findVendor(PENDP.map(function(p){ return p.file.name || ''; }).join(' '));
+    PENDP.forEach(function(p){ var m = Number(p.file.lastModified) || 0; if (m && (!t0 || m < t0)) t0 = m; });
+    dt = d8(ymd(t0 ? new Date(t0) : new Date()));
+  } else {
+    var first = ms[0].txt.split('\n')[0];
+    title = first.length > 40 ? first.substr(0, 40) + '…' : first;
+    v = findVendor(ms.map(function(m){ return m.txt; }).join(' '));
+  }
+  var moved = ms.filter(function(m){ return Number(m.caseSeq) > 0; }).length;
+  if (b) b.disabled = true;
+  pj('/talk/caseMake.do', { gb: gb, seqs: ms.map(function(m){ return m.msgSeq; }), title: title, custCd: v ? v.custCd : '', custNm: v ? v.custNm : '', noMsg: noMsg, caseDt: dt })
+    .then(function(j){
+      if (b) b.disabled = false; sel = {}; tab = 'ALL'; cur = Number(j.caseSeq);
+      toast(noMsg ? GB[gb].nm + ' 건 #' + cur + ' 을 만들어 담아 둔 것을 붙입니다 — 오른쪽에서 제목·거래처를 고쳐 주세요'
+                  : GB[gb].nm + ' 건 #' + cur + ' 등록 — 대화 ' + ms.length + '개' + (moved ? ' (다른 건에 있던 ' + moved + '개를 옮김)' : '') + '. 오른쪽에서 고칠 수 있습니다');
+      badge();
+      var made = cur;
+      return load().then(function(){ if (PENDP.length && curC && cur === made) attachPend(); });
+    }).catch(function(e){ if (b) b.disabled = false; fail(e); });
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-mk]'), function(b){ b.onclick = function(){ makeCase(b.getAttribute('data-mk'), b, false); }; });
 $('tkBtnAdd').onclick = function(){
   var ms = selList();
   if (!curC) { toast('먼저 오른쪽에서 건을 하나 열어 주세요', 'warn'); return; }
@@ -876,6 +1247,8 @@ $('tkDetail').onclick = function(e){
     return;
   }
   if (t.getAttribute('data-pd')) { delPhoto(+t.getAttribute('data-pd')); return; }
+  if (t.getAttribute('data-fd')) { delFile(+t.getAttribute('data-fd')); return; }
+  if (t.id === 'dFileAdd') { $('tkDocFile').click(); return; }
   var pv = t.closest ? t.closest('[data-pv]') : null;
   if (pv) { pvShow(+pv.getAttribute('data-pv')); return; }
   if (t.closest && t.closest('#dPhAdd')) { $('tkPhFile').click(); return; }
@@ -901,7 +1274,7 @@ $('tkPhFile').onchange = function(){ var f = Array.prototype.slice.call(this.fil
   function hasFiles(e){ var t = e.dataTransfer && e.dataTransfer.types; if (!t) return false; for (var i = 0; i < t.length; i++) if (t[i] === 'Files') return true; return false; }
   d.ondragover = function(e){ if (!hasFiles(e)) return; e.preventDefault(); d.className = 'detail over'; };
   d.ondragleave = function(){ d.className = 'detail'; };
-  d.ondrop = function(e){ if (!hasFiles(e)) return; e.preventDefault(); d.className = 'detail'; takePhotos(e.dataTransfer.files, false); };
+  d.ondrop = function(e){ if (!hasFiles(e)) return; e.preventDefault(); d.className = 'detail'; takeAny(e.dataTransfer.files, false); };
 })();
 document.addEventListener('paste', function(e){
   var it = e.clipboardData && e.clipboardData.items, fs = [];
@@ -923,6 +1296,56 @@ document.addEventListener('paste', function(e){
   $('tkPTxt').value = tx; $('tkPTxt').focus();
   impMsg('📋 카톡에서 복사한 대화를 붙여넣기 칸에 넣었습니다 — 대화 날짜를 확인하고 [넣기]를 누르세요.');
 });
+/* 문서 — 파일 고르기 */
+$('tkDocFile').onchange = function(){ var f = Array.prototype.slice.call(this.files || []); this.value = ''; if (f.length) takeAny(f, false); };
+/* 받은 파일 폴더 */
+$('tkFoldPick').onclick = function(){
+  var pk;
+  try { pk = window.showDirectoryPicker({ id: 'konetTalk', mode: 'read', startIn: 'documents' }); } catch (e) { fail(e); return; }
+  pk.then(function(h){
+    FOLD.h = h; FOLD.nm = h.name || ''; FOLD.state = 'ok'; FOLD.sel = {}; FOLD.files = [];
+    kv('put', h).catch(function(){ toast('폴더를 기억해 두지 못했습니다 — 화면을 새로 열면 다시 연결해야 합니다', 'warn'); });
+    toast('「' + FOLD.nm + '」 폴더를 연결했습니다');
+    return foldScan();
+  }).catch(function(e){ if (e && e.name === 'AbortError') return; fail(e); });
+};
+$('tkFoldGrant').onclick = function(){
+  if (!FOLD.h) return;
+  FOLD.h.requestPermission({ mode: 'read' }).then(function(p){
+    if (p !== 'granted') { toast('폴더 읽기를 허용하지 않았습니다', 'warn'); return; }
+    FOLD.state = 'ok'; return foldScan();
+  }).catch(fail);
+};
+$('tkFoldOff').onclick = function(){
+  FOLD.h = null; FOLD.nm = ''; FOLD.state = 'none'; FOLD.files = []; FOLD.sel = {}; FOLD.err = '';
+  kv('del').catch(function(){});
+  renderFold(); toast('폴더 연결을 끊었습니다 — 이미 가져온 자료는 그대로 있습니다');
+};
+$('tkFoldScan').onclick = function(){ foldScan(); };
+$('tkFoldDays').onchange = function(){ foldScan(); };
+$('tkFoldAll').onchange = renderFold;
+$('tkFoldList').onchange = function(e){
+  var i = e.target && e.target.getAttribute ? e.target.getAttribute('data-fi') : null; if (i == null) return;
+  var x = (FOLD.view || [])[+i]; if (!x) return;
+  if (e.target.checked) FOLD.sel[x.key] = 1; else delete FOLD.sel[x.key];
+  $('tkFoldCnt').textContent = foldSelCnt(); foldSelLabel();
+};
+$('tkFoldSelAll').onclick = function(){
+  var can = (FOLD.view || []).filter(function(x){ return x.kind !== 'etc'; });   /* 보이는 것은 모두 — 「가져온 것도 보기」로 보이는 회색 줄도 (2026-12-03 「모두 고르기 안됨」 : 가져온 것만 보일 때 아무것도 체크되지 않았다) */
+  var allOn = can.length && can.every(function(x){ return FOLD.sel[x.key]; });
+  FOLD.sel = {}; if (!allOn) can.forEach(function(x){ FOLD.sel[x.key] = 1; });
+  renderFold();
+};
+$('tkFoldHide').onclick = function(){
+  var keys = (FOLD.view || []).filter(function(x){ return FOLD.sel[x.key]; }).map(function(x){ return x.key; });
+  if (!keys.length) { toast('숨길 파일을 골라 주세요', 'warn'); return; }
+  foldDoneAdd(keys); FOLD.sel = {}; renderFold();
+  toast(keys.length + '개를 가져오지 않고 목록에서 뺐습니다 — 「가져온 것도 보기」를 켜면 다시 보입니다 (PC 의 파일은 그대로)');
+};
+$('tkFoldGo').onclick = foldGo;
+window.addEventListener('focus', function(){ foldAuto(); });
+document.addEventListener('visibilitychange', function(){ foldAuto(); });
+setInterval(function(){ foldAuto(10000); }, 30000);   /* 셸이 이 화면을 숨겨 둔 동안(너비 0)에는 읽지 않는다 */
 $('tkPvImg').onclick = pvHide; $('tkPvClose').onclick = pvHide;
 $('tkPv').onclick = function(e){ if (e.target === this) pvHide(); };
 $('tkPvPrev').onclick = function(){ pvShow(pvI - 1); }; $('tkPvNext').onclick = function(){ pvShow(pvI + 1); };
@@ -936,7 +1359,7 @@ document.addEventListener('keydown', function(e){
   var t = new Date(), f = new Date(); f.setDate(f.getDate() - 6);
   $('fFr').value = ymd(f); $('fTo').value = ymd(t);
   try { $('tkMe').value = localStorage.getItem('konetTalkMe') || ''; } catch (e) {}
-  renderCases(); renderDetail();
+  renderCases(); renderDetail(); foldInit();
   pj('/talk/init.do', {}).then(function(j){
     VEND = j.vendors || []; ROOMS = j.rooms || []; ME = j.me || '';
     buildVendKeys();
@@ -953,7 +1376,7 @@ document.addEventListener('keydown', function(e){
   }).catch(function(e){ $('tkMsgList').innerHTML = '<div class="msg0">⚠ ' + esc(e.message || e) + '</div>'; });
 })();
 /* 셸이 이 화면을 다시 보일 때 — 다른 사람이 바꾼 건 상태를 다시 읽는다(올리는 중에는 건드리지 않는다) */
-window.konetShown = function(){ if (!busy) load(); };
+window.konetShown = function(){ if (!busy) load(); foldAuto(); };
 window._talkParse = parseTalk;   /* 점검용 */
 })();
 </script>

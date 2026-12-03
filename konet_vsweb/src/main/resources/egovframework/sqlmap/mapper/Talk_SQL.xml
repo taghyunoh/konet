@@ -211,4 +211,67 @@
 	  DELETE FROM TBL_TALK_PHOTO WHERE COMP_CD = #{compCd} AND PHOTO_SEQ = #{photoSeq}
 	]]></delete>
 
+	<!-- ───────── 건 문서 (2026-12-03 「PC 카톡 받은 파일 폴더 연결」) — 표 = docs/sql/20261203_talk_file.sql ─────────
+	     조각으로 나눠 받는다 : 첫 조각 insertTalkFile(DONE_YN N) → appendTalkFile(뒤에 이어 붙임) → 크기가 맞으면 updateTalkFileDone. 목록·내려받기는 Y 만 -->
+	<insert id="insertTalkFile" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="fileSeq" keyColumn="FILE_SEQ"><![CDATA[
+	  INSERT INTO TBL_TALK_FILE (COMP_CD, CASE_SEQ, FILE_NM, FILE_EXT, FILE_BYTES, FILE_DATA, DONE_YN, FILE_DTTM, REG_USER, REG_DTTM)
+	  VALUES (#{compCd}, #{caseSeq}, #{fileNm,jdbcType=NVARCHAR}, #{fileExt,jdbcType=VARCHAR}, #{fileBytes,jdbcType=INTEGER}, #{data,jdbcType=VARBINARY}, 'N',
+	          CONVERT(DATETIME, #{fileDttm,jdbcType=VARCHAR}, 120), #{userId,jdbcType=VARCHAR}, GETDATE())
+	]]></insert>
+
+	<!-- 다음 조각 — 내가 올리던 줄(DONE_YN N)의 뒤에 이어 붙인다. WRITE 의 자리를 NULL 로 주면 끝에 붙는다 -->
+	<update id="appendTalkFile" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_TALK_FILE SET FILE_DATA.WRITE(#{data,jdbcType=VARBINARY}, NULL, 0)
+	   WHERE COMP_CD = #{compCd} AND FILE_SEQ = #{fileSeq} AND DONE_YN = 'N' AND ISNULL(REG_USER, '') = #{userId,jdbcType=VARCHAR}
+	]]></update>
+
+	<!-- 지금까지 올라온 크기 · 다 올라와야 하는 크기 -->
+	<select id="selectTalkFileLen" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT DATALENGTH(f.FILE_DATA) AS got, f.FILE_BYTES AS want FROM TBL_TALK_FILE f WHERE f.COMP_CD = #{compCd} AND f.FILE_SEQ = #{fileSeq} AND f.DONE_YN = 'N'
+	]]></select>
+
+	<update id="updateTalkFileDone" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_TALK_FILE SET DONE_YN = 'Y'
+	   WHERE COMP_CD = #{compCd} AND FILE_SEQ = #{fileSeq} AND DONE_YN = 'N' AND DATALENGTH(FILE_DATA) = FILE_BYTES
+	]]></update>
+
+	<!-- 올리다 만 줄 치우기(하루 지난 것) -->
+	<delete id="deleteTalkFileStale" parameterType="java.util.HashMap"><![CDATA[
+	  DELETE FROM TBL_TALK_FILE WHERE COMP_CD = #{compCd} AND DONE_YN = 'N' AND REG_DTTM < DATEADD(DAY, -1, GETDATE())
+	]]></delete>
+
+	<!-- 한 건의 문서 목록(내용은 빼고) -->
+	<select id="selectTalkFileList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT f.FILE_SEQ AS fileSeq, f.FILE_NM AS fileNm, f.FILE_EXT AS ext, f.FILE_BYTES AS bytes,
+	         ISNULL(CONVERT(VARCHAR(16), f.FILE_DTTM, 120), '') AS fileDttm, ISNULL(f.REG_USER, '') AS regUser, CONVERT(VARCHAR(16), f.REG_DTTM, 120) AS regDttm
+	    FROM TBL_TALK_FILE f
+	   WHERE f.COMP_CD = #{compCd} AND f.CASE_SEQ = #{caseSeq} AND f.DONE_YN = 'Y'
+	   ORDER BY f.FILE_SEQ
+	]]></select>
+
+	<!-- 한 건의 문서 수(개수 상한 확인 — 올리는 중인 것도 센다) -->
+	<select id="selectTalkFileCnt" parameterType="java.util.HashMap" resultType="int"><![CDATA[
+	  SELECT COUNT(*) FROM TBL_TALK_FILE f WHERE f.COMP_CD = #{compCd} AND f.CASE_SEQ = #{caseSeq}
+	]]></select>
+
+	<!-- 같은 건에 같은 이름·크기의 문서가 이미 있는지 — 폴더에서 같은 파일을 두 번 가져오는 것을 막는다 -->
+	<select id="selectTalkFileDup" parameterType="java.util.HashMap" resultType="int"><![CDATA[
+	  SELECT COUNT(*) FROM TBL_TALK_FILE f
+	   WHERE f.COMP_CD = #{compCd} AND f.CASE_SEQ = #{caseSeq} AND f.DONE_YN = 'Y' AND f.FILE_NM = #{fileNm,jdbcType=NVARCHAR} AND f.FILE_BYTES = #{fileBytes,jdbcType=INTEGER}
+	]]></select>
+
+	<!-- 건마다 문서 수 — 건 목록의 📎 표시 -->
+	<select id="selectTalkFileCnts" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT f.CASE_SEQ AS caseSeq, COUNT(*) AS cnt FROM TBL_TALK_FILE f WHERE f.COMP_CD = #{compCd} AND f.DONE_YN = 'Y' GROUP BY f.CASE_SEQ
+	]]></select>
+
+	<!-- 내려받기 -->
+	<select id="selectTalkFileData" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT f.FILE_NM AS fileNm, f.FILE_EXT AS ext, f.FILE_DATA AS data FROM TBL_TALK_FILE f WHERE f.COMP_CD = #{compCd} AND f.FILE_SEQ = #{fileSeq} AND f.DONE_YN = 'Y'
+	]]></select>
+
+	<delete id="deleteTalkFile" parameterType="java.util.HashMap"><![CDATA[
+	  DELETE FROM TBL_TALK_FILE WHERE COMP_CD = #{compCd} AND FILE_SEQ = #{fileSeq}
+	]]></delete>
+
 </mapper>

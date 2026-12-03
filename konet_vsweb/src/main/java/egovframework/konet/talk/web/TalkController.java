@@ -31,6 +31,8 @@ import egovframework.konet.talk.service.TalkService;
  *  · 권한 : 회사 직원 누구나(직원 메신저와 같다).
  *  · 메뉴 배지(미처리 건수)는 /emp/badge.do 가 talkR · talkP 로 같이 준다(UserController.empBadge).
  *  · 건 사진 (2026-12-03 「사진 첨부 기능도 추가해주고」) : /talk/photoAdd.do(줄인 JPEG 한 장씩) · photoImg.do · photoDel.do — 표 = docs/sql/20261203_talk_photo.sql.
+ *  · 건 문서 (2026-12-03 「PC 카톡 받은 파일 폴더 연결」) : /talk/fileAdd.do(600KB 조각씩) · fileGet.do · fileDel.do — 표 = docs/sql/20261203_talk_file.sql.
+ *    폴더를 읽는 것은 화면(브라우저의 폴더 읽기 허용)이다 — 서버는 고른 파일만 받는다.
  *  · 카톡 공유 : 화면이 Kakao SDK 로 글 카드를 보낸다 — 열쇠·주소는 발주서와 같은 kakao.properties(kakao.js.key · share.base.url).
  *    카드의 [건 보기] = /talk/board.do?c=건번호 (로그인한 직원만 열린다 — 공개 화면이 아니다).
  */
@@ -50,6 +52,7 @@ public class TalkController {
 	private static Map<String, Object> needLogin(HttpServletResponse res) { res.setStatus(401); Map<String, Object> r = fail("로그인이 끊겼습니다 — 다시 로그인한 뒤 해 주세요."); r.put("login", true); return r; }
 	private static Map<String, Object> err(String what, Exception e) {
 		LOG.error("talk " + what + " : " + e.getMessage(), e);
+		if (TalkService.isMissingFileTable(e)) return fail("문서 표가 아직 없습니다 — docs/sql/20261203_talk_file.sql 을 먼저 실행해 주세요.");
 		if (TalkService.isMissingPhotoTable(e)) return fail("사진 표가 아직 없습니다 — docs/sql/20261203_talk_photo.sql 을 먼저 실행해 주세요.");
 		if (TalkService.isMissingTable(e)) return fail("카톡 업무 대장 표가 아직 없습니다 — docs/sql/20261203_talk.sql 을 먼저 실행해 주세요.");
 		return fail("처리 중 오류 : " + e.getMessage());
@@ -89,6 +92,13 @@ public class TalkController {
 			if (b.length < 4 || (b[0] & 0xFF) != 0xFF || (b[1] & 0xFF) != 0xD8 || (b[2] & 0xFF) != 0xFF) return null;
 			return b;
 		} catch (Exception e) { return null; }
+	}
+	/* 화면이 보낸 문서 조각(base64 — 앞에 data:…, 가 붙어 있어도 된다) → 바이트. 못 읽으면 null */
+	private static byte[] bytes(Object v) {
+		if (v == null) return null;
+		String t = String.valueOf(v);
+		int c = t.indexOf(','); if (t.startsWith("data:") && c > 0) t = t.substring(c + 1);
+		try { return Base64.getDecoder().decode(t.replaceAll("\\s", "")); } catch (Exception e) { return null; }
 	}
 	private static int px(Object o) { long v = TalkService.lng(o); return v < 0 || v > 100000 ? 0 : (int) v; }
 
@@ -242,6 +252,51 @@ public class TalkController {
 		res.setContentLength(b.length);
 		res.setHeader("Cache-Control", "private, max-age=604800");   // 같은 번호의 그림은 안 바뀐다
 		if ("1".equals(dl) && !th) res.setHeader("Content-Disposition", "attachment; filename=\"talk_photo_" + seq + ".jpg\"");
+		OutputStream os = res.getOutputStream(); os.write(b); os.flush();
+	}
+	/* ── 건에 문서 붙이기 (2026-12-03 「PC 카톡 받은 파일 폴더 연결」) ── body = { caseSeq, fileSeq(첫 조각 0), fileNm, size, fileDt, data(base64 조각), last }
+	      문서는 줄일 수 없어 화면이 600KB 조각으로 나눠 차례로 보낸다(운영 nginx 본문 1MB 한도). 표 = docs/sql/20261203_talk_file.sql */
+	@RequestMapping(value = "/talk/fileAdd.do", method = RequestMethod.POST)
+	@ResponseBody
+	public Map<String, Object> fileAdd(@RequestBody Map<String, Object> body, HttpSession session, HttpServletResponse res) {
+		if (comp(session).isEmpty()) return needLogin(res);
+		try {
+			return svc.fileAdd(comp(session), user(session), TalkService.lng(body.get("caseSeq")), TalkService.lng(body.get("fileSeq")), TalkService.str(body.get("fileNm")),
+			                   TalkService.lng(body.get("size")), TalkService.str(body.get("fileDt")), bytes(body.get("data")), Boolean.TRUE.equals(body.get("last")));
+		}
+		catch (IllegalArgumentException e) { return fail(e.getMessage()); }
+		catch (Exception e) { return err("fileAdd", e); }
+	}
+
+	/* ── 문서 지우기 ── body = { fileSeq } */
+	@RequestMapping(value = "/talk/fileDel.do", method = RequestMethod.POST)
+	@ResponseBody
+	public Map<String, Object> fileDel(@RequestBody Map<String, Object> body, HttpSession session, HttpServletResponse res) {
+		if (comp(session).isEmpty()) return needLogin(res);
+		try { return svc.fileDel(comp(session), TalkService.lng(body.get("fileSeq"))); }
+		catch (IllegalArgumentException e) { return fail(e.getMessage()); }
+		catch (Exception e) { return err("fileDel", e); }
+	}
+
+	/* ── 문서 내려주기 ── ?seq=문서번호 [&view=1 pdf 를 새 창에서 보기]. 세션 회사의 문서만.
+	      pdf 보기 말고는 늘 «내려받기»(attachment) + nosniff — 올린 파일이 이 사이트의 화면으로 열리지 않게 한다 */
+	@RequestMapping(value = "/talk/fileGet.do")
+	public void fileGet(@RequestParam("seq") long seq, @RequestParam(value = "view", required = false) String view,
+	                    HttpSession session, HttpServletResponse res) throws Exception {
+		if (comp(session).isEmpty()) { res.setStatus(401); return; }
+		Map<String, Object> m;
+		try { m = svc.fileGet(comp(session), seq); }
+		catch (Exception e) { LOG.error("talk fileGet : " + e.getMessage(), e); res.setStatus(404); return; }
+		if (m == null) { res.setStatus(404); return; }
+		byte[] b = (byte[]) m.get("data");
+		String ext = TalkService.str(m.get("ext")).replaceAll("[^a-z0-9]", ""), nm = TalkService.str(m.get("fileNm"));
+		boolean pdf = "pdf".equals(ext) && "1".equals(view);
+		res.setContentType(pdf ? "application/pdf" : "application/octet-stream");
+		res.setContentLength(b.length);
+		res.setHeader("X-Content-Type-Options", "nosniff");
+		res.setHeader("Cache-Control", "private, max-age=604800");   // 같은 번호의 문서는 안 바뀐다
+		res.setHeader("Content-Disposition", (pdf ? "inline" : "attachment") + "; filename=\"talk_file_" + seq + (ext.isEmpty() ? "" : "." + ext) + "\"; filename*=UTF-8''"
+		              + java.net.URLEncoder.encode(nm, "UTF-8").replace("+", "%20"));
 		OutputStream os = res.getOutputStream(); os.write(b); os.flush();
 	}
 }

@@ -34,4 +34,16 @@ public interface TalkMapper {
 	Map<String, Object> selectTalkPhotoImg(Map<String, Object> p);
 	Map<String, Object> selectTalkPhotoThumb(Map<String, Object> p);
 	int deleteTalkPhoto(Map<String, Object> p);
+	/* 건 문서 (2026-12-03 「PC 카톡 받은 파일 폴더 연결」) — 표 = docs/sql/20261203_talk_file.sql. 조각으로 나눠 받는다(insert → append … → done) */
+	int insertTalkFile(Map<String, Object> p);
+	int appendTalkFile(Map<String, Object> p);
+	Map<String, Object> selectTalkFileLen(Map<String, Object> p);
+	int updateTalkFileDone(Map<String, Object> p);
+	int deleteTalkFileStale(Map<String, Object> p);
+	List<Map<String, Object>> selectTalkFileList(Map<String, Object> p);
+	int selectTalkFileCnt(Map<String, Object> p);
+	int selectTalkFileDup(Map<String, Object> p);
+	List<Map<String, Object>> selectTalkFileCnts(Map<String, Object> p);
+	Map<String, Object> selectTalkFileData(Map<String, Object> p);
+	int deleteTalkFile(Map<String, Object> p);
 }

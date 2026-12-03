@@ -35,6 +35,12 @@ public class TalkService {
 	public static final int MAX_IMG_BYTES = 3 * 1024 * 1024;   // 사진 한 장(화면이 줄여 보낸 JPEG) 상한 — 사진함(PhotoService)과 같다
 	public static final int MAX_THUMB_BYTES = 400 * 1024;      // 목록용 작은 그림 상한(넘으면 작은 그림 없이 넣는다)
 	public static final int MAX_PHOTOS = 30;                   // 한 건에 붙이는 사진 수
+	public static final int MAX_FILE_BYTES = 20 * 1024 * 1024; // 문서 한 개 상한
+	public static final int MAX_CHUNK_BYTES = 700 * 1024;      // 문서 조각 하나 상한(화면은 600KB 씩 보낸다 — 운영 nginx 본문 1MB 한도)
+	public static final int MAX_FILES = 30;                    // 한 건에 붙이는 문서 수
+	/** 붙일 수 있는 문서 확장자 — 실행 파일·웹 문서(html · js …)는 받지 않는다 */
+	private static final Set<String> FILE_EXTS = new HashSet<String>(java.util.Arrays.asList(
+		"pdf", "xls", "xlsx", "xlsm", "csv", "doc", "docx", "ppt", "pptx", "hwp", "hwpx", "txt", "zip"));
 
 	@Resource(name = "TalkMapper")
 	private TalkMapper mapper;
@@ -57,6 +63,11 @@ public class TalkService {
 	public static boolean isMissingPhotoTable(Exception e) {
 		String m = String.valueOf(e.getMessage()) + (e.getCause() == null ? "" : String.valueOf(e.getCause().getMessage()));
 		return m.contains("TBL_TALK_PHOTO") && isMissingTable(e);
+	}
+	/** 문서 표(TBL_TALK_FILE)만 아직 없는 경우 — docs/sql/20261203_talk_file.sql 을 안 돌린 상태. 대장의 나머지는 그대로 돈다 */
+	public static boolean isMissingFileTable(Exception e) {
+		String m = String.valueOf(e.getMessage()) + (e.getCause() == null ? "" : String.valueOf(e.getCause().getMessage()));
+		return m.contains("TBL_TALK_FILE") && isMissingTable(e);
 	}
 	private static String sha1(String s) {
 		try {
@@ -193,6 +204,9 @@ public class TalkService {
 		/* 건마다 사진 수(목록의 📷) — 사진 표가 아직 없으면 그냥 뺀다 */
 		try { r.put("photoCnts", mapper.selectTalkPhotoCnts(p)); }
 		catch (RuntimeException e) { if (!isMissingTable(e)) throw e; }
+		/* 건마다 문서 수(목록의 📎) — 문서 표가 아직 없으면 그렇다고 알려 준다(화면이 문서를 담아 두기 전에 안내한다) */
+		try { r.put("fileCnts", mapper.selectTalkFileCnts(p)); }
+		catch (RuntimeException e) { if (!isMissingTable(e)) throw e; r.put("noFileTable", true); }
 		return r;
 	}
 
@@ -208,32 +222,46 @@ public class TalkService {
 			if (!isMissingPhotoTable(e)) throw e;
 			r.put("photos", new ArrayList<Object>()); r.put("noPhotoTable", true);
 		}
+		try { r.put("files", mapper.selectTalkFileList(p)); }
+		catch (RuntimeException e) {
+			if (!isMissingFileTable(e)) throw e;
+			r.put("files", new ArrayList<Object>()); r.put("noFileTable", true);
+		}
 		return r;
 	}
 
-	/** 건 만들기 — body = { gb, seqs:[메시지 번호], title, custCd, custNm }. 건 일자 = 고른 메시지 중 가장 이른 날 */
+	/** 건 만들기 — body = { gb, seqs:[메시지 번호], title, custCd, custNm [, noMsg, caseDt] }. 건 일자 = 고른 메시지 중 가장 이른 날.
+	 *  noMsg(true) = 메시지 없이 만든다 — 담아 둔 사진·문서만으로 건을 만들 때(2026-12-03 「어떻게 저장하나요」). 건 일자 = caseDt(없으면 오늘) */
 	public Map<String, Object> caseMake(String compCd, String userId, Map<String, Object> body) {
 		String gb = str(body.get("gb"));
 		if (!gb.matches("ORD|ASK|ISS")) throw new IllegalArgumentException("구분(주문·문의·문제)이 없습니다.");
 		List<Long> seqs = seqList(body.get("seqs"));
-		if (seqs.isEmpty()) throw new IllegalArgumentException("고른 메시지가 없습니다.");
+		boolean noMsg = seqs.isEmpty() && Boolean.TRUE.equals(body.get("noMsg"));
+		if (seqs.isEmpty() && !noMsg) throw new IllegalArgumentException("고른 메시지가 없습니다.");
 		if (seqs.size() > MAX_LINK) throw new IllegalArgumentException("한 번에 " + MAX_LINK + "개까지 묶을 수 있습니다.");
 		String title = cut(str(body.get("title")), 200);
 		if (title.isEmpty()) throw new IllegalArgumentException("제목이 없습니다.");
 
 		Map<String, Object> p = base(compCd); p.put("seqs", seqs);
-		Map<String, Object> h = mapper.selectTalkMsgsHead(p);
-		if (h == null || lng(h.get("cnt")) != seqs.size() || d8(h.get("minDt")).isEmpty())
-			throw new IllegalArgumentException("고른 메시지 중 찾을 수 없는 것이 있습니다 — 다시 조회한 뒤 해 주세요.");
+		String caseDt;
+		if (noMsg) {
+			caseDt = d8(body.get("caseDt"));
+			if (caseDt.isEmpty()) caseDt = new java.text.SimpleDateFormat("yyyyMMdd").format(new java.util.Date());
+		} else {
+			Map<String, Object> h = mapper.selectTalkMsgsHead(p);
+			if (h == null || lng(h.get("cnt")) != seqs.size() || d8(h.get("minDt")).isEmpty())
+				throw new IllegalArgumentException("고른 메시지 중 찾을 수 없는 것이 있습니다 — 다시 조회한 뒤 해 주세요.");
+			caseDt = d8(h.get("minDt"));
+		}
 
 		p.put("gb", gb); p.put("title", title);
 		p.put("custCd", cut(str(body.get("custCd")), 20)); p.put("custNm", cut(str(body.get("custNm")), 100));
 		p.put("mgrNm", cut(str(body.get("mgrNm")), 50));
-		p.put("caseDt", d8(h.get("minDt"))); p.put("userId", userId);
+		p.put("caseDt", caseDt); p.put("userId", userId);
 		mapper.insertTalkCase(p);
 		long caseSeq = lng(p.get("caseSeq"));
 		if (caseSeq <= 0) throw new IllegalStateException("건 번호를 받지 못했습니다.");
-		mapper.updateTalkMsgLink(p);
+		if (!noMsg) mapper.updateTalkMsgLink(p);   /* 메시지가 없으면 붙일 것도 없다 — 빈 IN () 는 문법 오류 */
 		Map<String, Object> r = ok(); r.put("caseSeq", caseSeq);
 		return r;
 	}
@@ -310,6 +338,64 @@ public class TalkService {
 		Map<String, Object> m = thumb ? mapper.selectTalkPhotoThumb(p) : mapper.selectTalkPhotoImg(p);
 		Object b = m == null ? null : m.get("img");
 		return b instanceof byte[] ? (byte[]) b : null;
+	}
+
+	/* ───────── 건 문서 (2026-12-03 「본인한테 오는 카톡 내용 및 문서(파일) 저장하여 프로그램으로」 → 「PC 카톡 받은 파일 폴더 연결」) ─────────
+	   화면이 PC 카톡 받은 파일 폴더에서 고른 문서(pdf · 엑셀 · 한글 …)를 건에 붙인다. 사진과 달리 줄일 수 없어 «조각» 으로 나눠 받는다
+	   (운영 nginx 본문 1MB 한도 → 화면이 600KB 씩 보낸다). 첫 조각(fileSeq 0) = 줄을 만들고(DONE_YN N), 다음 조각 = 뒤에 이어 붙이고,
+	   마지막 조각(last)에서 크기가 맞으면 DONE_YN Y. 올리다 만 줄은 목록에 안 보이고, 하루 지나면 다음 올리기 때 지운다.
+	   표 = docs/sql/20261203_talk_file.sql (없어도 대장의 나머지는 돈다). 트랜잭션으로 묶지 않는다 — 크기가 안 맞으면 그 줄을 지우고 알린다. */
+	public Map<String, Object> fileAdd(String compCd, String userId, long caseSeq, long fileSeq, String fileNm, long size, String fileDttm, byte[] data, boolean last) {
+		if (data == null || data.length == 0) throw new IllegalArgumentException("파일 내용이 비어 있습니다.");
+		if (data.length > MAX_CHUNK_BYTES) throw new IllegalArgumentException("한 번에 보낸 조각이 너무 큽니다(" + (data.length / 1024) + "KB).");
+		Map<String, Object> p = base(compCd); p.put("userId", userId); p.put("data", data);
+		if (fileSeq <= 0) {
+			if (caseSeq <= 0) throw new IllegalArgumentException("건 번호가 없습니다.");
+			String nm = cut(str(fileNm).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_"), 200);
+			int dot = nm.lastIndexOf('.');
+			String ext = dot < 0 ? "" : nm.substring(dot + 1).toLowerCase();
+			if (nm.isEmpty() || !FILE_EXTS.contains(ext))
+				throw new IllegalArgumentException("붙일 수 없는 파일 형식입니다" + (ext.isEmpty() ? "" : "(." + ext + ")") + " — 문서(pdf · 엑셀 · 한글 · 워드 · 파워포인트 · txt · csv · zip)만 붙일 수 있습니다.");
+			if (size <= 0 || size > MAX_FILE_BYTES) throw new IllegalArgumentException("파일이 너무 큽니다 — " + (MAX_FILE_BYTES / 1024 / 1024) + "MB 까지 붙일 수 있습니다.");
+			p.put("caseSeq", caseSeq);
+			if (mapper.selectTalkCaseOne(p) == null) throw new IllegalArgumentException("건을 찾을 수 없습니다 — 이미 지워졌을 수 있습니다.");
+			mapper.deleteTalkFileStale(p);
+			p.put("fileNm", nm); p.put("fileBytes", (int) size);
+			if (mapper.selectTalkFileDup(p) > 0) throw new IllegalArgumentException("같은 이름·크기의 문서가 이 건에 이미 붙어 있습니다 — " + nm);
+			if (mapper.selectTalkFileCnt(p) >= MAX_FILES) throw new IllegalArgumentException("한 건에 문서는 " + MAX_FILES + "개까지 붙일 수 있습니다.");
+			String dt = str(fileDttm);
+			p.put("fileExt", ext); p.put("fileDttm", dt.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}") ? dt : null);
+			mapper.insertTalkFile(p);
+			fileSeq = lng(p.get("fileSeq"));
+			if (fileSeq <= 0) throw new IllegalStateException("문서 번호를 받지 못했습니다.");
+		} else {
+			p.put("fileSeq", fileSeq);
+			if (mapper.appendTalkFile(p) == 0) throw new IllegalArgumentException("올리던 문서를 찾을 수 없습니다 — 처음부터 다시 올려 주세요.");
+		}
+		p.put("fileSeq", fileSeq);
+		Map<String, Object> m = mapper.selectTalkFileLen(p);
+		long got = m == null ? -1 : lng(m.get("got")), want = m == null ? 0 : lng(m.get("want"));
+		if (got < 0 || got > want || (last && got != want)) {
+			mapper.deleteTalkFile(p);
+			throw new IllegalArgumentException("올라온 크기가 파일 크기와 맞지 않습니다 — 다시 올려 주세요.");
+		}
+		if (last && mapper.updateTalkFileDone(p) == 0) { mapper.deleteTalkFile(p); throw new IllegalArgumentException("문서를 마무리하지 못했습니다 — 다시 올려 주세요."); }
+		Map<String, Object> r = ok(); r.put("fileSeq", fileSeq); r.put("got", got); r.put("done", last);
+		return r;
+	}
+
+	/** 문서 하나 지우기 */
+	public Map<String, Object> fileDel(String compCd, long fileSeq) {
+		Map<String, Object> p = base(compCd); p.put("fileSeq", fileSeq);
+		if (fileSeq <= 0 || mapper.deleteTalkFile(p) == 0) throw new IllegalArgumentException("문서를 찾을 수 없습니다 — 이미 지워졌을 수 있습니다.");
+		return ok();
+	}
+
+	/** 내려받기 — { fileNm, ext, data(byte[]) }. 없으면 null */
+	public Map<String, Object> fileGet(String compCd, long fileSeq) {
+		Map<String, Object> p = base(compCd); p.put("fileSeq", fileSeq);
+		Map<String, Object> m = mapper.selectTalkFileData(p);
+		return m != null && m.get("data") instanceof byte[] ? m : null;
 	}
 
 	/** 메뉴 배지 — { r 접수, p 처리중 }. 표가 없으면 예외(부르는 쪽이 조용히 넘긴다) */
