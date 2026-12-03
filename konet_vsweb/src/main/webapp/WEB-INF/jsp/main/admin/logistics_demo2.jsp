@@ -3748,6 +3748,10 @@
     </div>
 
     <%-- 물품동선관리(부가·예정관리)는 업무 설명서 밑으로 옮겼다(2026-09-22 사용자 요청) — 아래 「도움말」 묶음 뒤 --%>
+    <%-- 카톡 업무 (2026-12-03) — 카톡 내보내기 파일을 올려 주문·문의·문제 건으로 관리. iframe 화면(mangr/talkBoard.jsp, panel-talkBoard). 표 = docs/sql/20261203_talk.sql · 배지 = 접수+처리중 건수(emp-badge.js).
+         처음엔 「직원관리」 서브메뉴였다 → 같은 날 사용자 「카톡업무는 별도메뉴로 견적서관리 위에」 → 따로 묶음으로 견적서 바로 위. data-key·패널은 그대로 --%>
+    <div class="grp">카톡 업무</div>
+    <a class="mi" data-key="talkBoard" onclick="logiFrame('talkBoard','${pageContext.request.contextPath}/talk/board.do', this)" title="카톡 대화 내보내기 파일을 올려 주문·문의·문제 건으로 관리합니다"><span class="ic">🗂</span>카톡 업무 대장<span class="emp-badge" id="talkBadge" style="display:none"></span></a>
     <div class="grp">견적서</div>
     <%-- 견적서관리 (2026-09-17 — 사용자 「메뉴 원래 견적서관리로 이동」) : 「견적서 목록」이 실제 화면(mangr/quoteMng.jsp, panel-quoteMng). 작성·출력은 아직 예정. --%>
     <a class="mi has-sub" data-sub="quote" onclick="logiToggleSub('quote', this)"><span class="ic">📝</span>견적서관리<span class="caret">▶</span></a>
@@ -5545,6 +5549,7 @@
     <section id="panel-empMsg" class="panel" style="padding:0;">
       <iframe id="if-empMsg" src="" title="직원 메신저" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
+    <section id="panel-talkBoard" class="panel" style="padding:0;"><iframe id="if-talkBoard" src="" title="카톡 업무 대장" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe></section>
     <section id="panel-empWorkLog" class="panel" style="padding:0;">
       <iframe id="if-empWorkLog" src="" title="직원 업무일지" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>

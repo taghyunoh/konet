@@ -49,6 +49,9 @@ public class UserController {
 	@Resource(name = "AdminService") // 환자(T_USER_TRAN) 처리용
 	private AdminService adminSvc;
 
+	@Resource(name = "TalkService") // 카톡 업무 대장 — /emp/badge.do 의 미처리 건수(talkR·talkP)만 쓴다 (2026-12-03)
+	private egovframework.konet.talk.service.TalkService talkSvc;
+
 	    @GetMapping("/")
 	    public String redirectToLogin() {
 	    	return "redirect:https://allcare24.kr/login.do";
@@ -6914,6 +6917,9 @@ public class UserController {
 				}
 				/* 재고 변동 확인 — 미확인 전표 건수 (2026-11-26). 누구에게나(확인은 누구나 할 수 있다). 표가 아직 없으면 조회가 실패한다 → 이 칸만 빠진다 */
 				try { Map<String,Object> qc = new HashMap<String,Object>(); qc.put("compCd", sessComp(session)); r.put("stkChk", svc.selectStockChkPendCnt(qc)); }
+				catch (Exception ex) { /* 표 없음 — 조용히 */ }
+				/* 카톡 업무 대장 — 아직 안 끝난 건(접수 talkR · 처리중 talkP) (2026-12-03). 표가 아직 없으면 조회가 실패한다 → 이 칸만 빠진다 */
+				try { Map<String,Object> tk = talkSvc.openCnt(sessComp(session)); r.put("talkR", tk.get("r")); r.put("talkP", tk.get("p")); }
 				catch (Exception ex) { /* 표 없음 — 조용히 */ }
 				/* 내가 올린 재고 조정 요청의 결과(승인·반려) 중 아직 [확인했습니다] 안 한 것 (2026-11-18 「요청한 직원에게도 승인/반려 결과 알림 표시」).
 				   adjMine = 건수 · adjMineList = 최근 5건(번호·상태·처리자·반려 사유) — 화면이 배지와 알림 글을 만든다.

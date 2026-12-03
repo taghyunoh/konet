@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>카톡 업무 대장 (시연)</title>
+<!--
+  카톡 업무 대장 — 시연용 (2026-12-03 사용자 「내보내기 파일 올리기 하기 전 시연해줘」)
+  · 서버·DB 를 쓰지 않는다. 올린 대화와 만든 건은 이 브라우저(localStorage konetTalkDemo.v1)에만 남는다.
+  · 파일 읽기(파서)·중복 제외·후보 표시·건 등록·처리 추적이 실제로 동작한다 — 본 화면을 만들 때 이 코드를 옮긴다.
+  · 시연이 끝나면 이 폴더(asset/_mock)는 지운다. 커밋하지 않는다.
+-->
+<style>
+  :root{ --bd:#dbe2ea; --teal:#137a6c; --red:#c0392b; --blue:#1f6fb2; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; background:#f4f6f9; }
+  body{ font-family:'맑은 고딕','Malgun Gothic',sans-serif; font-size:14px; color:#1f2a37; }
+  .wrap{ padding:12px 12px 10px; }
+  .head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .head h2{ margin:0; font-size:21px; }
+  .demo{ background:#fff4e5; border:1px solid #f0c27a; color:#8a5300; font-size:12.5px; font-weight:700; padding:3px 10px; border-radius:12px; }
+  .right{ margin-left:auto; display:flex; gap:6px; align-items:center; }
+  .card{ background:#fff; border:1px solid var(--bd); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .row{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .btn{ height:30px; border:1px solid #c7d0d9; background:#fff; border-radius:6px; padding:0 11px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; font-family:inherit; }
+  .btn:hover{ border-color:var(--teal); }
+  .btn.teal{ background:var(--teal); color:#fff; border-color:var(--teal); }
+  .btn.blue{ background:#2a6db0; color:#fff; border-color:#2a6db0; }
+  .btn.red{ color:var(--red); border-color:#e5a29a; }
+  .btn.sm{ height:24px; padding:0 8px; font-size:12px; }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
+  input.t, select.t, textarea.t{ height:30px; border:1px solid #c7d0d9; border-radius:5px; padding:0 7px; font-size:13px; background:#fff; font-family:inherit; }
+  textarea.t{ height:auto; padding:6px 7px; resize:vertical; }
+  input[type=date].t{ width:136px; }
+  .chk{ display:inline-flex; align-items:center; gap:4px; font-weight:700; color:#37475a; cursor:pointer; white-space:nowrap; font-size:13px; }
+  .drop{ flex:1 1 320px; border:2px dashed #b6c6d3; border-radius:9px; padding:11px 14px; color:#37475a; font-weight:700; background:#fafcfe; }
+  .drop.over{ border-color:var(--teal); background:#e9f6f2; }
+  .drop .lnk{ color:var(--blue); text-decoration:underline; cursor:pointer; }
+  .impmsg{ font-weight:700; color:var(--teal); }
+  .paste{ display:none; margin-top:8px; }
+  .cols{ display:flex; gap:10px; align-items:stretch; }
+  .col{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; height:calc(100vh - 176px); min-height:430px; margin-bottom:0; }
+  .col.c1{ flex:1.15 1 0; }
+  .tit{ font-weight:800; margin-bottom:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .tit small{ font-weight:700; color:#5a6b7b; font-size:12.5px; }
+  .list{ flex:1 1 auto; overflow:auto; border:1px solid var(--bd); border-radius:8px; background:#fbfcfd; }
+  .day{ position:sticky; top:0; z-index:1; background:#e9eef3; color:#37475a; font-weight:800; font-size:12.5px; padding:4px 10px; border-bottom:1px solid var(--bd); }
+  .m{ display:flex; gap:7px; align-items:flex-start; padding:5px 9px; border-bottom:1px solid #edf0f3; cursor:pointer; }
+  .m:hover{ background:#f3f8f6; }
+  .m.sel{ background:#dff0eb; }
+  .m.hl{ background:#fff8dc; box-shadow:inset 3px 0 0 #e0a800; }
+  .m input{ margin-top:3px; }
+  .m .tm{ color:#6b7a89; font-size:12px; width:38px; flex:none; margin-top:2px; }
+  .m .who{ font-weight:800; width:58px; flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .m .tx{ flex:1 1 auto; white-space:pre-wrap; word-break:break-word; }
+  .m .tx mark{ background:#ffe58a; padding:0 1px; }
+  .chip{ flex:none; font-size:11px; font-weight:800; padding:1px 7px; border-radius:9px; border:1px dashed; white-space:nowrap; margin-top:1px; }
+  .chip.ORD{ color:#1f6fb2; border-color:#9cc3e6; background:#f1f7fd; }
+  .chip.ASK{ color:#6b3fa0; border-color:#c9b3e6; background:#f7f2fd; }
+  .chip.ISS{ color:#c0392b; border-color:#e5a29a; background:#fdf1ef; }
+  .ctag{ flex:none; font-size:11px; font-weight:800; padding:2px 8px; border-radius:9px; white-space:nowrap; margin-top:1px; color:#fff; cursor:pointer; }
+  .ctag.ORD{ background:#2a6db0; } .ctag.ASK{ background:#7d55b3; } .ctag.ISS{ background:#c0392b; }
+  .bar{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  .bar b{ color:var(--teal); }
+  .tabs{ display:flex; gap:4px; flex-wrap:wrap; }
+  .tab{ border:1px solid #c7d0d9; background:#fff; border-radius:14px; padding:3px 11px; font-size:12.5px; font-weight:800; cursor:pointer; color:#37475a; }
+  .tab.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
+  .tab i{ font-style:normal; opacity:.85; margin-left:3px; }
+  table.g{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.g th{ background:#d9edf7; border:1px solid #9fb6c3; padding:5px 6px; position:sticky; top:0; white-space:nowrap; }
+  table.g td{ border:1px solid #c9d3dc; padding:4px 6px; }
+  table.g td.c{ text-align:center; white-space:nowrap; }
+  table.g td.e{ max-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  table.g td.e.t1{ width:44%; } table.g td.e.t2{ width:20%; }
+  table.g tr.pk{ cursor:pointer; }
+  table.g tr.pk:hover td{ background:#f3f8f6; }
+  table.g tr.pk.on td{ background:#dff0eb; font-weight:700; }
+  .st{ display:inline-block; font-size:11px; padding:1px 8px; border-radius:9px; font-weight:800; }
+  .st.R{ background:#fdecea; color:var(--red); } .st.P{ background:#fff4e5; color:#8a5300; } .st.D{ background:#e5f4ee; color:#0e6657; }
+  .gb{ font-weight:800; white-space:nowrap; }
+  .gb.ORD{ color:#1f6fb2; } .gb.ASK{ color:#6b3fa0; } .gb.ISS{ color:#c0392b; }
+  .caselist{ flex:0 0 38%; }
+  .detail{ flex:1 1 auto; overflow:auto; margin-top:8px; border:1px solid var(--bd); border-radius:8px; padding:9px 10px; background:#fff; }
+  .detail .f{ display:flex; gap:6px; align-items:center; margin-bottom:6px; flex-wrap:wrap; }
+  .detail .f label{ width:62px; font-weight:800; color:#37475a; flex:none; font-size:13px; }
+  .detail .f .t{ flex:1 1 120px; min-width:0; }
+  .lm{ border-left:3px solid #e0a800; background:#fffbea; padding:3px 8px; margin-bottom:3px; font-size:12.5px; display:flex; gap:6px; align-items:flex-start; }
+  .lm .x{ margin-left:auto; flex:none; color:#9aa6b2; cursor:pointer; font-weight:800; }
+  .lm .x:hover{ color:var(--red); }
+  .msg0{ padding:26px 12px; text-align:center; color:#5a6b7b; font-weight:600; font-size:13.5px; line-height:1.7; }
+  #toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:#1f2a37; color:#fff; padding:9px 18px; border-radius:20px; font-weight:700; font-size:13.5px; display:none; z-index:99; box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:90vw; }
+  @media (max-width:900px){ .cols{ flex-direction:column; } .col{ height:auto; min-height:0; } .list{ max-height:50vh; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h2>💬 카톡 업무 대장</h2>
+    <span class="demo">시연 — 이 브라우저에만 저장됩니다 (DB 안 씀)</span>
+    <span class="right"><button class="btn red" id="btnReset">시연 자료 지우기</button></span>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div class="drop" id="drop">📂 카톡 「대화 내용 내보내기」 파일(.txt)을 여기에 끌어다 놓거나 <label class="lnk">파일 고르기<input type="file" id="file" accept=".txt,.csv" hidden></label></div>
+      <button class="btn teal" id="btnS1">① 샘플 대화 올리기 (12/1~12/2)</button>
+      <button class="btn teal" id="btnS2">② 다음 날 전체 다시 올리기 (12/1~12/3)</button>
+      <button class="btn" id="btnPaste">붙여넣기로 넣기</button>
+    </div>
+    <div class="paste" id="pasteBox">
+      <div class="row" style="align-items:flex-start">
+        <input type="date" class="t" id="pDt" title="붙여넣은 대화의 날짜">
+        <textarea class="t" id="pTxt" rows="3" style="flex:1 1 300px" placeholder="PC 카톡에서 메시지를 골라 복사(Ctrl+C)한 뒤 여기에 붙여넣기 — [이름] [오전 9:12] 내용 꼴"></textarea>
+        <button class="btn teal" id="btnPasteGo">넣기</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:7px"><span class="impmsg" id="impMsg">먼저 ① 을 눌러 보세요. 실제 내보내기 파일을 끌어다 놓아도 됩니다.</span></div>
+  </div>
+
+  <div class="cols">
+    <div class="card col c1">
+      <div class="tit">대화 <small id="mSum"></small></div>
+      <div class="row" style="margin-bottom:7px">
+        <input type="date" class="t" id="fFr"> ~ <input type="date" class="t" id="fTo">
+        <select class="t" id="fWho"><option value="">보낸이 전체</option></select>
+        <input class="t" id="fKw" placeholder="낱말 찾기" style="width:120px">
+        <label class="chk"><input type="checkbox" id="fUn"> 건 미등록만</label>
+        <label class="chk"><input type="checkbox" id="fCand"> 후보만</label>
+      </div>
+      <div class="list" id="msgList"></div>
+      <div class="bar">
+        <span>선택 <b id="selCnt">0</b>개 →</span>
+        <button class="btn blue sm" data-mk="ORD">🛒 주문 건</button>
+        <button class="btn sm" data-mk="ASK" style="background:#7d55b3;color:#fff;border-color:#7d55b3">❓ 문의 건</button>
+        <button class="btn sm" data-mk="ISS" style="background:#c0392b;color:#fff;border-color:#c0392b">⚠️ 문제 건</button>
+        <button class="btn sm" id="btnAdd">열린 건에 추가</button>
+        <button class="btn sm" id="btnClr">선택 해제</button>
+      </div>
+    </div>
+
+    <div class="card col">
+      <div class="tit">업무 건
+        <span class="tabs" id="tabs"></span>
+        <select class="t" id="cGb" style="height:26px"><option value="">구분 전체</option><option value="ORD">주문</option><option value="ASK">문의</option><option value="ISS">문제</option></select>
+        <select class="t" id="cCust" style="height:26px; max-width:150px"><option value="">거래처 전체</option></select>
+      </div>
+      <div class="list caselist" id="caseList"></div>
+      <div class="detail" id="detail"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var KEY = 'konetTalkDemo.v1';
+var S = { msgs: [], cases: [], seq: 0 };
+var sel = {}, cur = 0, tab = 'ALL';
+var GB = { ORD: { nm: '주문', ic: '🛒' }, ASK: { nm: '문의', ic: '❓' }, ISS: { nm: '문제', ic: '⚠️' } };
+var ST = { R: '접수', P: '처리중', D: '완료' };
+/* 시연용 거래처 — 본 화면에서는 거래처 마스터에서 읽는다 */
+var VENDORS = [
+  { nm: '웰스토리 용인센터', k: ['용인'] }, { nm: '웰스토리 평택센터', k: ['평택'] }, { nm: '웰스토리 왜관센터', k: ['왜관'] },
+  { nm: '웰스토리 김해센터', k: ['김해'] }, { nm: '파스타입니다', k: ['파스타입니다'] }, { nm: '행복한식당', k: ['행복한식당'] }
+];
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function p2(n){ n = parseInt(n, 10); return (n < 10 ? '0' : '') + n; }
+function toast(t){ var e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function(){ e.style.display = 'none'; }, 3200); }
+function load(){ try { var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && j.msgs && j.cases) S = j; } catch (e) {} }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function dtLabel(d){ var w = ['일','월','화','수','목','금','토'][new Date(+d.substr(0,4), +d.substr(4,2) - 1, +d.substr(6,2)).getDay()]; return d.substr(0,4) + '-' + d.substr(4,2) + '-' + d.substr(6,2) + ' (' + w + ')'; }
+function dShort(d){ return d ? (+d.substr(4,2)) + '/' + (+d.substr(6,2)) : ''; }
+function caseOf(id){ for (var i = 0; i < S.cases.length; i++) if (S.cases[i].id === id) return S.cases[i]; return null; }
+function msgsOf(id){ return S.msgs.filter(function(m){ return m.caseId === id; }); }
+
+/* ───────── 내보내기 파일 읽기 ─────────
+   ① PC      : 「--------------- 2026년 12월 1일 화요일 ---------------」 날짜 줄 + 「[이름] [오전 8:12] 내용」
+   ② 안드로이드 : 「2026년 12월 1일 오전 8:12, 이름 : 내용」
+   ③ 아이폰   : 「2026. 12. 1. 오전 8:12, 이름 : 내용」
+   ④ 맥(CSV)  : Date,User,Message
+   대괄호·날짜로 시작하지 않는 줄은 앞 메시지의 이어지는 줄이다. */
+function hm(ap, h, m){ h = parseInt(h, 10); if (ap === '오후' || ap === 'PM') { if (h < 12) h += 12; } else if (ap === '오전' || ap === 'AM') { if (h === 12) h = 0; } return p2(h) + ':' + m; }
+function parseCsv(text){
+  var rows = [], row = [], f = '', q = false, i, c;
+  for (i = 0; i < text.length; i++) {
+    c = text.charAt(i);
+    if (q) { if (c === '"') { if (text.charAt(i + 1) === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+function parseTalk(text, fileNm, defDt){
+  text = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  var out = [], room = '', i;
+  var lines = text.split('\n');
+  var first = (lines[0] || '').trim();
+  var mr = /^(.+?) 님과 카카오톡 대화$/.exec(first) || /^(.+?) (\d+ )?카카오톡 대화$/.exec(first);
+  if (mr) room = mr[1].trim();
+  if (!room) room = String(fileNm || '카톡').replace(/\.(txt|csv)$/i, '');
+
+  if (/^Date,User,Message/i.test(first)) {
+    var rows = parseCsv(text);
+    for (i = 1; i < rows.length; i++) {
+      var r = rows[i]; if (r.length < 3) continue;
+      var md = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(r[0]); if (!md) continue;
+      out.push({ room: room, dt: md[1] + md[2] + md[3], tm: md[4] + ':' + md[5], who: r[1], txt: r.slice(2).join(',') });
+    }
+  } else {
+    var reBar = /^-{5,}\s*(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일.*-{5,}$/;
+    var rePc = /^\[(.+?)\] \[(오전|오후|AM|PM)? ?(\d{1,2}):(\d{2})\] ([\s\S]*)$/;
+    var reMob = /^(\d{4})년 (\d{1,2})월 (\d{1,2})일 (오전|오후) (\d{1,2}):(\d{2}),\s*(.+?) : ([\s\S]*)$/;
+    var reMobDt = /^(\d{4})년 (\d{1,2})월 (\d{1,2})일 (오전|오후) (\d{1,2}):(\d{2})$/;
+    var reIos = /^(\d{4})\. (\d{1,2})\. (\d{1,2})\. (오전|오후)? ?(\d{1,2}):(\d{2}),\s*(.+?) : ([\s\S]*)$/;
+    var reSys = /(님이 들어왔습니다|님이 나갔습니다|님을 초대했습니다|님을 내보냈습니다)\.?$/;
+    var reHead = /^저장한 날짜\s*:/;
+    var dt = defDt || '', cur = null, x;
+    for (i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      if (i === 0 && mr) continue;
+      if (reHead.test(ln)) continue;
+      if ((x = reBar.exec(ln))) { dt = x[1] + p2(x[2]) + p2(x[3]); cur = null; continue; }
+      if ((x = rePc.exec(ln))) { cur = dt ? { room: room, dt: dt, tm: hm(x[2], x[3], x[4]), who: x[1], txt: x[5] } : null; if (cur) out.push(cur); continue; }
+      if ((x = reMob.exec(ln)) || (x = reIos.exec(ln))) { cur = { room: room, dt: x[1] + p2(x[2]) + p2(x[3]), tm: hm(x[4], x[5], x[6]), who: x[7], txt: x[8] }; out.push(cur); continue; }
+      if (reMobDt.test(ln)) { cur = null; continue; }
+      if (reSys.test(ln)) { cur = null; continue; }
+      if (cur) cur.txt += '\n' + ln;
+    }
+  }
+  /* 중복 열쇠 — 방 + 분 단위 시각 + 보낸이 + 내용 + (같은 분에 같은 말을 또 보낸 순번) */
+  var cnt = {};
+  for (i = 0; i < out.length; i++) {
+    var m = out[i]; m.txt = m.txt.replace(/\s+$/, '');
+    var b = m.room + '|' + m.dt + m.tm + '|' + m.who + '|' + m.txt;
+    cnt[b] = (cnt[b] || 0) + 1; m.k = b + '#' + cnt[b];
+  }
+  return out.filter(function(m){ return m.txt !== ''; });
+}
+function importMsgs(list){
+  var have = {}, add = 0, dup = 0;
+  S.msgs.forEach(function(m){ have[m.k] = 1; });
+  list.forEach(function(m){ if (have[m.k]) { dup++; return; } have[m.k] = 1; m.caseId = 0; S.msgs.push(m); add++; });
+  S.msgs.sort(function(a, b){ return a.dt === b.dt ? (a.tm === b.tm ? 0 : (a.tm < b.tm ? -1 : 1)) : (a.dt < b.dt ? -1 : 1); });
+  save();
+  return { add: add, dup: dup };
+}
+function importText(text, nm, defDt){
+  var list = parseTalk(text, nm, defDt);
+  if (!list.length) { $('impMsg').textContent = '⚠ 읽은 메시지가 없습니다 — 카톡 「대화 내용 내보내기」 파일이 맞는지 확인해 주세요.'; toast('읽은 메시지가 없습니다'); return null; }
+  var r = importMsgs(list);
+  $('impMsg').textContent = '✅ ' + (nm || '붙여넣기') + ' — 읽은 메시지 ' + list.length + '건 · 새로 넣음 ' + r.add + '건 · 이미 있던 ' + r.dup + '건 제외';
+  toast('새 메시지 ' + r.add + '건 · 중복 ' + r.dup + '건 제외');
+  fillFilters(); renderAll();
+  return r;
+}
+function readFile(file){
+  var fr = new FileReader();
+  fr.onload = function(){
+    var b = new Uint8Array(fr.result), t;
+    if (b.length > 1 && b[0] === 0xFF && b[1] === 0xFE) t = new TextDecoder('utf-16le').decode(b);
+    else { t = new TextDecoder('utf-8').decode(b); if ((t.match(/�/g) || []).length > 5) { try { t = new TextDecoder('euc-kr').decode(b); } catch (e) {} } }
+    importText(t, file.name, '');
+  };
+  fr.readAsArrayBuffer(file);
+}
+
+/* ───────── 후보 표시 — 낱말로 고를 뿐, 건으로 올리는 것은 사람이 한다 ───────── */
+var RX_ISS = /누락|파손|오배송|반품|불량|클레임|컴플레인|부족|잘못|안 ?왔|안 ?옴|미도착|변질|이물|터졌|깨졌|회수|교환|임박|오출고|미출고/;
+var RX_ORD = /주문|발주|추가|취소|수량 ?변경|\d+\s*(개|박스|kg|㎏|봉|팩|판|통|단|모|EA|ea)/;
+var RX_ASK = /문의|확인 ?부탁|가능한지|가능할까|가능한가|언제|되나요|할까요|\?\s*$/;
+function guess(t){ return RX_ISS.test(t) ? 'ISS' : (RX_ORD.test(t) ? 'ORD' : (RX_ASK.test(t) ? 'ASK' : '')); }
+function findVendor(t){ for (var i = 0; i < VENDORS.length; i++) for (var j = 0; j < VENDORS[i].k.length; j++) if (t.indexOf(VENDORS[i].k[j]) >= 0) return VENDORS[i].nm; return ''; }
+
+/* ───────── 그리기 ───────── */
+var PAL = ['#1f6fb2', '#137a6c', '#b0611a', '#7d55b3', '#b23a5c', '#4d6b1f', '#37475a'];
+function whoColor(w){ var h = 0; for (var i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) % 997; return PAL[h % PAL.length]; }
+function fillFilters(){
+  var who = {}, cu = {}, v, h;
+  S.msgs.forEach(function(m){ who[m.who] = 1; });
+  v = $('fWho').value; h = '<option value="">보낸이 전체</option>';
+  Object.keys(who).sort().forEach(function(w){ h += '<option>' + esc(w) + '</option>'; });
+  $('fWho').innerHTML = h; $('fWho').value = v;
+  S.cases.forEach(function(c){ if (c.cust) cu[c.cust] = 1; });
+  v = $('cCust').value; h = '<option value="">거래처 전체</option>';
+  Object.keys(cu).sort().forEach(function(w){ h += '<option>' + esc(w) + '</option>'; });
+  $('cCust').innerHTML = h; $('cCust').value = cu[v] ? v : '';
+}
+function markKw(t, kw){ t = esc(t); if (!kw) return t; var k = esc(kw); return t.split(k).join('<mark>' + k + '</mark>'); }
+function renderMsgs(){
+  var fr = $('fFr').value.replace(/-/g, ''), to = $('fTo').value.replace(/-/g, ''), who = $('fWho').value, kw = $('fKw').value.trim();
+  var un = $('fUn').checked, cand = $('fCand').checked, h = [], last = '', shown = 0, candCnt = 0;
+  for (var i = 0; i < S.msgs.length; i++) {
+    var m = S.msgs[i], g = m.caseId ? '' : guess(m.txt);
+    if (g) candCnt++;
+    if (fr && m.dt < fr) continue; if (to && m.dt > to) continue;
+    if (who && m.who !== who) continue;
+    if (kw && m.txt.indexOf(kw) < 0 && m.who.indexOf(kw) < 0) continue;
+    if (un && m.caseId) continue; if (cand && !g) continue;
+    if (m.dt !== last) { h.push('<div class="day">' + dtLabel(m.dt) + '</div>'); last = m.dt; }
+    var c = m.caseId ? caseOf(m.caseId) : null, tag = '';
+    if (c) tag = '<span class="ctag ' + c.gb + '" data-c="' + c.id + '" title="눌러서 이 건 열기">' + GB[c.gb].ic + ' ' + GB[c.gb].nm + ' #' + c.id + ' · ' + ST[c.st] + '</span>';
+    else if (g) tag = '<span class="chip ' + g + '">' + GB[g].nm + ' 후보</span>';
+    h.push('<div class="m' + (sel[m.k] ? ' sel' : '') + (cur && m.caseId === cur ? ' hl' : '') + '" data-i="' + i + '">'
+      + '<input type="checkbox"' + (sel[m.k] ? ' checked' : '') + '>'
+      + '<span class="tm">' + m.tm + '</span><span class="who" style="color:' + whoColor(m.who) + '" title="' + esc(m.who) + '">' + esc(m.who) + '</span>'
+      + '<span class="tx">' + markKw(m.txt, kw) + '</span>' + tag + '</div>');
+    shown++;
+  }
+  $('msgList').innerHTML = shown ? h.join('') : '<div class="msg0">' + (S.msgs.length ? '조건에 맞는 메시지가 없습니다.' : '아직 올린 대화가 없습니다.<br>위에서 ① 샘플 대화 올리기를 누르거나, 내보내기 파일을 끌어다 놓으세요.') + '</div>';
+  $('mSum').textContent = '전체 ' + S.msgs.length + '건 · 보이는 것 ' + shown + '건 · 아직 건으로 안 올린 후보 ' + candCnt + '건';
+  $('selCnt').textContent = Object.keys(sel).length;
+}
+function renderCases(){
+  var n = { ALL: S.cases.length, R: 0, P: 0, D: 0 };
+  S.cases.forEach(function(c){ n[c.st]++; });
+  var t = '';
+  [['ALL', '전체'], ['R', '접수'], ['P', '처리중'], ['D', '완료']].forEach(function(x){ t += '<span class="tab' + (tab === x[0] ? ' on' : '') + '" data-t="' + x[0] + '">' + x[1] + '<i>' + n[x[0]] + '</i></span>'; });
+  $('tabs').innerHTML = t;
+  var gb = $('cGb').value, cu = $('cCust').value, rows = '';
+  S.cases.slice().sort(function(a, b){ return b.id - a.id; }).forEach(function(c){
+    if (tab !== 'ALL' && c.st !== tab) return; if (gb && c.gb !== gb) return; if (cu && c.cust !== cu) return;
+    rows += '<tr class="pk' + (c.id === cur ? ' on' : '') + '" data-c="' + c.id + '"><td class="c">#' + c.id + '</td><td class="c"><span class="gb ' + c.gb + '">' + GB[c.gb].ic + ' ' + GB[c.gb].nm + '</span></td>'
+      + '<td class="e t1" title="' + esc(c.title) + '">' + esc(c.title) + '</td><td class="e t2" title="' + esc(c.cust) + '">' + esc(c.cust) + '</td><td class="c">' + esc(c.mgr) + '</td><td class="c">' + dShort(c.dt) + '</td>'
+      + '<td class="c"><span class="st ' + c.st + '">' + ST[c.st] + '</span></td><td class="c">' + msgsOf(c.id).length + '</td></tr>';
+  });
+  $('caseList').innerHTML = rows
+    ? '<table class="g"><thead><tr><th>번호</th><th>구분</th><th>제목</th><th>거래처</th><th>담당</th><th>일자</th><th>상태</th><th>대화</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    : '<div class="msg0">' + (S.cases.length ? '조건에 맞는 건이 없습니다.' : '아직 등록한 건이 없습니다.<br>왼쪽에서 메시지를 고르고 [주문 건]·[문의 건]·[문제 건]을 누르세요.') + '</div>';
+}
+function renderDetail(){
+  var c = cur ? caseOf(cur) : null, e = $('detail');
+  if (!c) { e.innerHTML = '<div class="msg0">건을 누르면 여기에서 내용을 고치고 처리 상태를 바꿉니다.</div>'; return; }
+  var who = {}, dl = '', vl = '';
+  S.msgs.forEach(function(m){ who[m.who] = 1; });
+  Object.keys(who).sort().forEach(function(w){ dl += '<option value="' + esc(w) + '">'; });
+  VENDORS.forEach(function(v){ vl += '<option value="' + esc(v.nm) + '">'; });
+  var ms = msgsOf(c.id), lm = '';
+  ms.forEach(function(m){ lm += '<div class="lm"><span style="color:#6b7a89;white-space:nowrap">' + dShort(m.dt) + ' ' + m.tm + '</span><b style="white-space:nowrap;color:' + whoColor(m.who) + '">' + esc(m.who) + '</b><span style="white-space:pre-wrap">' + esc(m.txt) + '</span><span class="x" data-x="' + esc(m.k) + '" title="이 건에서 빼기">✕</span></div>'; });
+  e.innerHTML =
+    '<div class="f"><b style="font-size:15px">#' + c.id + '</b>'
+    + '<select class="t" id="dGb" style="flex:0 0 90px"><option value="ORD">🛒 주문</option><option value="ASK">❓ 문의</option><option value="ISS">⚠️ 문제</option></select>'
+    + '<span style="margin-left:auto" class="row"><b style="color:#37475a">상태</b>'
+    + ['R', 'P', 'D'].map(function(s){ return '<button class="btn sm' + (c.st === s ? ' teal' : '') + '" data-st="' + s + '">' + ST[s] + '</button>'; }).join('') + '</span></div>'
+    + '<div class="f"><label>제목</label><input class="t" id="dTitle" maxlength="200"></div>'
+    + '<div class="f"><label>거래처</label><input class="t" id="dCust" list="dlCust"><datalist id="dlCust">' + vl + '</datalist>'
+    + '<label style="width:36px">담당</label><input class="t" id="dMgr" list="dlMgr" style="flex:0 1 110px"><datalist id="dlMgr">' + dl + '</datalist></div>'
+    + '<div class="f"><label>관련 전표</label><input class="t" id="dDoc" placeholder="판매전표·출고 번호 (본 화면에서는 전표와 연결)" maxlength="50"></div>'
+    + '<div class="f" style="align-items:flex-start"><label>처리 메모</label><textarea class="t" id="dMemo" rows="2" placeholder="어떻게 처리했는지"></textarea></div>'
+    + '<div class="f"><button class="btn teal" id="dSave">저장</button><button class="btn" id="dShow">대화에서 보기</button><button class="btn red" id="dDel" style="margin-left:auto">건 지우기 (대화는 남음)</button></div>'
+    + '<div style="font-weight:800; margin:8px 0 4px">이 건의 대화 ' + ms.length + '개</div>' + (lm || '<div style="color:#5a6b7b;font-size:12.5px">연결된 대화가 없습니다.</div>');
+  $('dGb').value = c.gb; $('dTitle').value = c.title; $('dCust').value = c.cust; $('dMgr').value = c.mgr; $('dDoc').value = c.doc || ''; $('dMemo').value = c.memo || '';
+}
+function renderAll(){ renderMsgs(); renderCases(); renderDetail(); }
+
+/* ───────── 건 ───────── */
+function selMsgs(){ return S.msgs.filter(function(m){ return sel[m.k]; }); }
+function makeCase(gb, ms, opt){
+  opt = opt || {};
+  var all = ms.map(function(m){ return m.txt; }).join(' ');
+  var first = ms[0].txt.split('\n')[0];
+  var c = { id: ++S.seq, gb: gb, title: opt.title || (first.length > 40 ? first.substr(0, 40) + '…' : first), cust: opt.cust != null ? opt.cust : findVendor(all),
+            mgr: opt.mgr || '', dt: ms[0].dt, st: opt.st || 'R', memo: opt.memo || '', doc: '' };
+  S.cases.push(c);
+  ms.forEach(function(m){ m.caseId = c.id; });
+  return c;
+}
+function readDetail(c){ c.gb = $('dGb').value; c.title = $('dTitle').value.trim() || c.title; c.cust = $('dCust').value.trim(); c.mgr = $('dMgr').value.trim(); c.doc = $('dDoc').value.trim(); c.memo = $('dMemo').value; }
+function openCase(id, scroll){
+  cur = id; renderAll();
+  if (scroll) { var e = document.querySelector('#msgList .m.hl'); if (e) e.scrollIntoView({ block: 'center' }); }
+}
+
+/* ───────── 샘플 대화 (PC 내보내기 꼴 그대로 — 실제 파서를 지난다) ───────── */
+var D1 = [
+  '--------------- 2026년 12월 1일 화요일 ---------------',
+  '[김영업] [오전 8:12] 웰스토리 용인센터 내일 납품분 양파 20박스 추가 주문 들어왔습니다',
+  '[이물류] [오전 8:15] 넵 확인했습니다. 재고 있어서 내일 출고에 같이 싣겠습니다',
+  '[김영업] [오전 9:40] 파스타입니다 사장님이 토마토소스 10kg 5통 금요일까지 가능한지 문의하셨어요',
+  '[박구매] [오전 9:52] 매입처에 확인해보고 오후에 알려드릴게요',
+  '[최기사] [오전 11:03] 평택센터 납품 완료했는데 계란 2판 파손됐습니다. 사진 보냅니다',
+  '[최기사] [오전 11:03] 사진',
+  '[이물류] [오전 11:10] 파손분 내일 재납품으로 처리하겠습니다.',
+  '김영업님 거래처에 안내 부탁드려요',
+  '[김영업] [오전 11:14] 네 안내했습니다',
+  '[박구매] [오후 2:20] 토마토소스 금요일 입고 가능하답니다',
+  '[김영업] [오후 2:31] 감사합니다. 파스타입니다에 회신했고 주문 확정입니다. 5통',
+  '[정관리] [오후 4:05] 오늘 정산서 마감 5시입니다',
+  '[이물류] [오후 5:48] 수고하셨습니다',
+  '',
+  '--------------- 2026년 12월 2일 수요일 ---------------',
+  '[김영업] [오전 7:55] 왜관센터에서 어제 납품한 대파 3단 누락됐다고 연락 왔습니다',
+  '[이물류] [오전 8:02] 출고 기록 확인해보겠습니다',
+  '[이물류] [오전 8:20] 확인해보니 상차 때 빠졌네요. 오늘 오전 중으로 보내겠습니다',
+  '[최기사] [오전 8:25] 제가 왜관 가는 길에 싣고 가겠습니다',
+  '[김영업] [오전 10:11] 행복한식당 주문 변경입니다. 돈까스 30개에서 50개로 수량 변경',
+  '[이물류] [오전 10:15] 변경했습니다',
+  '[박구매] [오전 11:30] 계란 단가가 다음 주부터 오른다고 합니다. 판매가 조정 언제 할까요?',
+  '[정관리] [오후 1:12] 목요일 회의 때 정하시죠',
+  '[김영업] [오후 3:40] 김해센터 금요일 납품 취소 요청입니다. 행사 연기됐대요',
+  '[이물류] [오후 3:44] 네 취소 처리했습니다',
+  '[최기사] [오후 4:50] 왜관 대파 전달 완료했습니다'
+];
+var D3 = [
+  '',
+  '--------------- 2026년 12월 3일 목요일 ---------------',
+  '[김영업] [오전 8:05] 용인센터에서 어제 받은 두부 유통기한이 임박했다고 반품 요청 왔습니다 20모',
+  '[이물류] [오전 8:12] 회수하겠습니다. 최기사님 오늘 용인 들르실 때 부탁드려요',
+  '[최기사] [오전 8:14] 넵',
+  '[김영업] [오전 9:30] 파스타입니다 추가 주문. 스파게티면 500g 40봉',
+  '[박구매] [오전 9:41] 면은 재고 30봉뿐이라 10봉은 내일 입고됩니다',
+  '[김영업] [오전 9:45] 30봉 먼저 보내고 나머지 내일로 안내할게요',
+  '[정관리] [오전 10:20] 평택센터 세금계산서 이메일 주소 바뀌었는지 확인 부탁드립니다',
+  '[김영업] [오전 10:32] 확인해보고 알려드릴게요',
+  '[최기사] [오후 2:15] 용인 두부 20모 회수했습니다'
+];
+function sampleText(withD3){ return ['코네트 업무방 님과 카카오톡 대화', '저장한 날짜 : 2026-12-0' + (withD3 ? '3 17:30:12' : '2 18:02:41'), ''].concat(D1, withD3 ? D3 : []).join('\r\n'); }
+function pick(dt, tms){ return S.msgs.filter(function(m){ return m.dt === dt && !m.caseId && tms.indexOf(m.tm) >= 0; }); }
+function seedCases(){
+  if (S.cases.length) return 0;
+  var a = pick('20261201', ['11:03', '11:10', '11:14']);
+  if (a.length) makeCase('ISS', a, { title: '평택센터 계란 2판 파손', mgr: '이물류', st: 'P', memo: '12/2 재납품 예정. 거래처 안내 완료(김영업).' });
+  var b = pick('20261201', ['09:40', '09:52', '14:20', '14:31']);
+  if (b.length) makeCase('ASK', b, { title: '토마토소스 10kg 5통 금요일 가능 여부', mgr: '박구매', st: 'D', memo: '금요일 입고 가능 확인 → 주문 확정 5통.' });
+  save();
+  return S.cases.length;
+}
+
+/* ───────── 이벤트 ───────── */
+$('btnS1').onclick = function(){
+  var r = importText(sampleText(false), '코네트 업무방(12/2 저장).txt', '');
+  if (r && seedCases()) { fillFilters(); renderAll(); $('impMsg').textContent += ' · 예시 건 2개(파손·문의)를 함께 넣었습니다. 나머지 후보는 직접 건으로 올려 보세요.'; }
+};
+$('btnS2').onclick = function(){ importText(sampleText(true), '코네트 업무방(12/3 저장).txt', ''); };
+$('btnReset').onclick = function(){ if (!confirm('시연 자료(올린 대화·만든 건)를 모두 지울까요?')) return; S = { msgs: [], cases: [], seq: 0 }; sel = {}; cur = 0; save(); fillFilters(); renderAll(); $('impMsg').textContent = '지웠습니다. ① 을 눌러 다시 시작하세요.'; };
+$('btnPaste').onclick = function(){ var b = $('pasteBox'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; if (!$('pDt').value) { var d = new Date(); $('pDt').value = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); } };
+$('btnPasteGo').onclick = function(){ var t = $('pTxt').value; if (!t.trim()) { toast('붙여넣은 내용이 없습니다'); return; } if (importText(t, '', $('pDt').value.replace(/-/g, ''))) $('pTxt').value = ''; };
+$('file').onchange = function(){ if (this.files[0]) readFile(this.files[0]); this.value = ''; };
+(function(){
+  var d = $('drop');
+  d.ondragover = function(e){ e.preventDefault(); d.className = 'drop over'; };
+  d.ondragleave = function(){ d.className = 'drop'; };
+  d.ondrop = function(e){ e.preventDefault(); d.className = 'drop'; if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
+})();
+['fFr', 'fTo', 'fWho', 'fUn', 'fCand'].forEach(function(id){ $(id).onchange = renderMsgs; });
+$('fKw').oninput = renderMsgs;
+$('cGb').onchange = renderCases; $('cCust').onchange = renderCases;
+$('msgList').onclick = function(e){
+  var t = e.target, ct = t.closest ? t.closest('.ctag') : null;
+  if (ct) { openCase(+ct.getAttribute('data-c'), false); return; }
+  var row = t.closest ? t.closest('.m') : null; if (!row) return;
+  var m = S.msgs[+row.getAttribute('data-i')];
+  if (sel[m.k]) delete sel[m.k]; else sel[m.k] = 1;
+  row.className = row.className.replace(/ sel/, '') + (sel[m.k] ? ' sel' : '');
+  row.querySelector('input').checked = !!sel[m.k];
+  $('selCnt').textContent = Object.keys(sel).length;
+};
+Array.prototype.forEach.call(document.querySelectorAll('[data-mk]'), function(b){
+  b.onclick = function(){
+    var ms = selMsgs(); if (!ms.length) { toast('먼저 왼쪽에서 메시지를 골라 주세요'); return; }
+    var moved = ms.filter(function(m){ return m.caseId; }).length;
+    var c = makeCase(b.getAttribute('data-mk'), ms);
+    sel = {}; save(); fillFilters(); tab = 'ALL'; openCase(c.id, false);
+    toast(GB[c.gb].nm + ' 건 #' + c.id + ' 등록 — 대화 ' + ms.length + '개' + (moved ? ' (다른 건에 있던 ' + moved + '개를 옮김)' : '') + '. 오른쪽에서 고칠 수 있습니다');
+  };
+});
+$('btnAdd').onclick = function(){
+  var c = cur ? caseOf(cur) : null, ms = selMsgs();
+  if (!c) { toast('먼저 오른쪽에서 건을 하나 열어 주세요'); return; }
+  if (!ms.length) { toast('추가할 메시지를 골라 주세요'); return; }
+  ms.forEach(function(m){ m.caseId = c.id; }); sel = {}; save(); renderAll();
+  toast('#' + c.id + ' 에 대화 ' + ms.length + '개를 추가했습니다');
+};
+$('btnClr').onclick = function(){ sel = {}; renderMsgs(); };
+$('tabs').onclick = function(e){ var t = e.target.closest ? e.target.closest('.tab') : null; if (!t) return; tab = t.getAttribute('data-t'); renderCases(); };
+$('caseList').onclick = function(e){ var r = e.target.closest ? e.target.closest('tr.pk') : null; if (r) openCase(+r.getAttribute('data-c'), true); };
+$('detail').onclick = function(e){
+  var t = e.target, c = cur ? caseOf(cur) : null; if (!c) return;
+  if (t.getAttribute('data-st')) { readDetail(c); c.st = t.getAttribute('data-st'); save(); fillFilters(); renderAll(); toast('#' + c.id + ' → ' + ST[c.st]); return; }
+  if (t.getAttribute('data-x')) { var k = t.getAttribute('data-x'); S.msgs.forEach(function(m){ if (m.k === k) m.caseId = 0; }); save(); renderAll(); return; }
+  if (t.id === 'dSave') { readDetail(c); save(); fillFilters(); renderAll(); toast('#' + c.id + ' 저장했습니다'); return; }
+  if (t.id === 'dShow') { $('fUn').checked = false; $('fCand').checked = false; $('fKw').value = ''; $('fWho').value = ''; $('fFr').value = ''; $('fTo').value = ''; openCase(c.id, true); return; }
+  if (t.id === 'dDel') {
+    if (!confirm('#' + c.id + ' 건을 지울까요? 대화는 그대로 남고 「건 미등록」으로 돌아갑니다.')) return;
+    S.msgs.forEach(function(m){ if (m.caseId === c.id) m.caseId = 0; });
+    S.cases = S.cases.filter(function(x){ return x.id !== c.id; }); cur = 0; save(); fillFilters(); renderAll(); toast('건을 지웠습니다');
+  }
+};
+
+window._talkDemo = { parse: parseTalk, state: function(){ return S; } };
+load(); fillFilters(); renderAll();
+})();
+</script>
+</body>
+</html>

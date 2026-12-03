@@ -81,6 +81,8 @@
         paint('empMsgBadge', j.msgUnread);
         paint('empGrpBadge', (Number(j.noticeUnread) || 0) + (Number(j.msgUnread) || 0));   /* 「직원관리」 주메뉴 — 접혀 있어도 보이게 (2026-10-21) */
         paint('empLeaveBadge', j.leaveToday, '오늘 휴가 ' + (Number(j.leaveToday) || 0) + '명 : ' + (j.leaveNames || ''));   /* 「직원 휴가 관리」 — 오늘 휴가자 수 (2026-11-03). 주메뉴 합계에는 안 넣는다(안 읽은 수가 아니라서) */
+        /* 카톡 업무 대장 — 아직 안 끝난 건(접수 + 처리중) (2026-12-03). 응답에 talkR 이 올 때만(표가 있을 때). 주메뉴 합계에는 안 넣는다(안 읽은 수가 아니라서) */
+        if (j.talkR != null) paint('talkBadge', (Number(j.talkR) || 0) + (Number(j.talkP) || 0), '카톡 업무 대장 — 접수 ' + (Number(j.talkR) || 0) + '건 · 처리중 ' + (Number(j.talkP) || 0) + '건');
         paint('empDockNoticeN', j.noticeUnread); paint('empDockMsgN', j.msgUnread);
         paint('empDockTabN1', j.noticeUnread); paint('empDockTabN2', j.msgUnread);
         /* 재고 조정 승인 대기 (2026-11-18 「대기 중인 승인 요청 수를 관리자 메뉴에 빨간 배지」) — 응답에 adjReq 가 있을 때만(= 총괄관리자·부관리자).

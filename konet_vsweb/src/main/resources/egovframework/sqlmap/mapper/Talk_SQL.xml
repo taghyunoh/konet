@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 카톡 업무 대장 (2026-12-03 사용자 「카톡으로 오가는 문의·주문·문제 내용을 효과적으로 관리」 → 시연 뒤 「본 화면으로 만들어줘요」)
+     표 = docs/sql/20261203_talk.sql (TBL_TALK_MSG 올린 메시지 · TBL_TALK_CASE 업무 건).
+     화면 = mangr/talkBoard.jsp. 카톡 「대화 내용 내보내기」 파일을 화면이 읽어 250줄씩 보낸다.
+     ★모든 조회·변경에 COMP_CD 를 건다.
+     ⚠주석 안에 마이바티스 파라미터 표기(샵-중괄호)를 쓰지 말 것 — 주석이라도 물음표로 바뀌어 실행 때 터진다. -->
+<mapper namespace="egovframework.konet.talk.mapper.TalkMapper">
+
+	<!-- 거래처 이름 — 건의 거래처 고르기·대화 내용에서 거래처 짐작(화면) -->
+	<select id="selectTalkVendors" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT v.VENDOR_CD AS custCd, MAX(ISNULL(v.VENDOR_NM,'')) AS custNm
+	    FROM TBL_VENDOR_MST v
+	   WHERE v.ACTION_YN = 'Y' AND v.COMP_CD = #{compCd}
+	   GROUP BY v.VENDOR_CD
+	   ORDER BY MAX(ISNULL(v.VENDOR_NM,''))
+	]]></select>
+
+	<!-- 올려 둔 대화방 — 방마다 몇 건·어느 날부터 어느 날까지 올라와 있는지(다음에 어디부터 올리면 되는지 보인다) -->
+	<select id="selectTalkRooms" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT m.ROOM_NM AS roomNm, COUNT(*) AS cnt, MIN(m.MSG_DT) AS minDt, MAX(m.MSG_DT) AS maxDt,
+	         CONVERT(VARCHAR(16), MAX(m.REG_DTTM), 120) AS lastReg
+	    FROM TBL_TALK_MSG m
+	   WHERE m.COMP_CD = #{compCd}
+	   GROUP BY m.ROOM_NM
+	   ORDER BY MAX(m.MSG_DT) DESC, m.ROOM_NM
+	]]></select>
+
+	<!-- 메시지 넣기 — 한 묶음(최대 250줄)을 한 문장으로. 이미 있는 것(MSG_HASH 같음)은 건너뛴다 → 돌려주는 수 = 새로 들어간 줄 수.
+	     ORDER BY 순번 : 파일에 적힌 순서대로 MSG_SEQ 가 매겨지게(같은 분 안의 앞뒤는 MSG_SEQ 로 가린다).
+	     CAST(… AS CHAR(40)) : 드라이버가 글자를 유니코드로 보내므로 그대로 견주면 MSG_HASH 색인을 못 탄다. -->
+	<insert id="insertTalkMsgs" parameterType="java.util.HashMap">
+	  INSERT INTO TBL_TALK_MSG (COMP_CD, ROOM_NM, MSG_DT, MSG_TM, SENDER, CONTENT, MSG_HASH, REG_USER, REG_DTTM)
+	  SELECT #{compCd}, #{roomNm,jdbcType=NVARCHAR}, v.dt, v.tm, v.who, v.txt, CAST(v.h AS CHAR(40)), #{userId,jdbcType=VARCHAR}, GETDATE()
+	    FROM ( VALUES
+	      <foreach collection="msgs" item="m" separator=",">
+	        (#{m.rn}, #{m.dt}, #{m.tm}, #{m.who,jdbcType=NVARCHAR}, #{m.txt,jdbcType=NVARCHAR}, #{m.hash})
+	      </foreach>
+	    ) v(rn, dt, tm, who, txt, h)
+	   WHERE NOT EXISTS ( SELECT 1 FROM TBL_TALK_MSG x WHERE x.COMP_CD = #{compCd} AND x.MSG_HASH = CAST(v.h AS CHAR(40)) )
+	   ORDER BY v.rn
+	</insert>
+
+	<!-- 지금까지 매겨진 가장 큰 메시지 번호 — 넣기 앞뒤로 재서 «이번에 들어간 번호 구간» 을 화면에 돌려준다(방금 넣은 것 취소용) -->
+	<select id="selectTalkMaxSeq" parameterType="java.util.HashMap" resultType="java.lang.Long"><![CDATA[
+	  SELECT ISNULL(MAX(m.MSG_SEQ), 0) FROM TBL_TALK_MSG m WHERE m.COMP_CD = #{compCd}
+	]]></select>
+
+	<!-- 방금 넣은 것 취소 (2026-12-03 사용자 「붙여넣기 하는 것 취소 기능도」) — 번호 구간 안에서 «내가 그 방에 넣은 것» 만 지운다.
+	     그 사이 다른 사람이 넣은 메시지는 올린 사람이 달라 남는다. 건에 붙어 있던 것도 같이 지워진다(건은 남는다) -->
+	<delete id="deleteTalkMsgsRange" parameterType="java.util.HashMap"><![CDATA[
+	  DELETE FROM TBL_TALK_MSG
+	   WHERE COMP_CD = #{compCd} AND MSG_SEQ > #{fromSeq} AND MSG_SEQ <= #{toSeq}
+	     AND ROOM_NM = #{roomNm,jdbcType=NVARCHAR} AND ISNULL(REG_USER,'') = #{userId,jdbcType=VARCHAR}
+	]]></delete>
+
+	<!-- 고른 메시지 지우기 — 잘못 넣은 대화를 뺀다. 내보내기 파일을 다시 올리면 다시 들어온다 -->
+	<delete id="deleteTalkMsgs" parameterType="java.util.HashMap">
+	  DELETE FROM TBL_TALK_MSG
+	   WHERE COMP_CD = #{compCd}
+	     AND MSG_SEQ IN <foreach collection="seqs" item="s" open="(" separator="," close=")">#{s}</foreach>
+	</delete>
+
+	<!-- 메시지 목록 (기간) — 최근 것부터 lim 줄. 화면이 뒤집어 옛것부터 그린다.
+	     검색 (2026-12-03 「대화자 및 내용 검색 기능」) : who = 보낸이 그대로 · kws = 띄어 쓴 낱말이 «모두» 내용에 들어간 것(LIKE 특수 글자는 서비스가 감싼다).
+	     메시지 기간은 mFr ~ mTo — 「전체 기간」 검색이면 서비스가 끝에서 끝으로 넣는다(건 목록의 frDt · toDt 와 따로) -->
+	<select id="selectTalkMsgs" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+	  SELECT TOP (#{lim}) m.MSG_SEQ AS msgSeq, m.ROOM_NM AS room, m.MSG_DT AS dt, m.MSG_TM AS tm, m.SENDER AS who, m.CONTENT AS txt,
+	         ISNULL(m.CASE_SEQ, 0) AS caseSeq
+	    FROM TBL_TALK_MSG m
+	   WHERE m.COMP_CD = #{compCd}
+	     AND m.MSG_DT &gt;= #{mFr} AND m.MSG_DT &lt;= #{mTo}
+	     <if test="room != null and room != ''"> AND m.ROOM_NM = #{room,jdbcType=NVARCHAR} </if>
+	     <if test="who != null and who != ''"> AND m.SENDER = #{who,jdbcType=NVARCHAR} </if>
+	     <if test="kws != null and kws.size() > 0">
+	       <foreach collection="kws" item="k"> AND m.CONTENT LIKE '%' + #{k,jdbcType=NVARCHAR} + '%' </foreach>
+	     </if>
+	   ORDER BY m.MSG_DT DESC, m.MSG_TM DESC, m.MSG_SEQ DESC
+	</select>
+
+	<!-- 대화자 목록 — 올려 둔 대화 전체(방을 골랐으면 그 방)에서 보낸이마다 몇 건. 검색의 「대화자」 고르기 -->
+	<select id="selectTalkSenders" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+	  SELECT m.SENDER AS who, COUNT(*) AS cnt
+	    FROM TBL_TALK_MSG m
+	   WHERE m.COMP_CD = #{compCd}
+	     <if test="room != null and room != ''"> AND m.ROOM_NM = #{room,jdbcType=NVARCHAR} </if>
+	   GROUP BY m.SENDER
+	   ORDER BY COUNT(*) DESC, m.SENDER
+	</select>
+
+	<!-- 건 목록 — 접수·처리중은 날짜와 상관없이 전부(놓치면 안 되는 것), 완료는 기간 안의 것만 -->
+	<select id="selectTalkCaseList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT c.CASE_SEQ AS caseSeq, c.CASE_GB AS gb, c.TITLE AS title, ISNULL(c.CUST_CD,'') AS custCd, ISNULL(c.CUST_NM,'') AS custNm,
+	         ISNULL(c.MGR_NM,'') AS mgrNm, c.CASE_DT AS caseDt, c.STATUS AS status, ISNULL(c.MEMO,'') AS memo, ISNULL(c.DOC_NO,'') AS docNo,
+	         CONVERT(VARCHAR(16), c.DONE_DTTM, 120) AS doneDttm, ISNULL(c.REG_USER,'') AS regUser, CONVERT(VARCHAR(16), c.REG_DTTM, 120) AS regDttm,
+	         ISNULL(mc.cnt, 0) AS msgCnt
+	    FROM TBL_TALK_CASE c
+	    OUTER APPLY ( SELECT COUNT(*) AS cnt FROM TBL_TALK_MSG m WHERE m.COMP_CD = c.COMP_CD AND m.CASE_SEQ = c.CASE_SEQ ) mc
+	   WHERE c.COMP_CD = #{compCd} AND c.ACTION_YN = 'Y'
+	     AND ( c.STATUS IN ('R','P') OR ( c.CASE_DT >= #{frDt} AND c.CASE_DT <= #{toDt} ) )
+	   ORDER BY c.CASE_SEQ DESC
+	]]></select>
+
+	<select id="selectTalkCaseOne" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT c.CASE_SEQ AS caseSeq, c.CASE_GB AS gb, c.TITLE AS title, ISNULL(c.CUST_CD,'') AS custCd, ISNULL(c.CUST_NM,'') AS custNm,
+	         ISNULL(c.MGR_NM,'') AS mgrNm, c.CASE_DT AS caseDt, c.STATUS AS status, ISNULL(c.MEMO,'') AS memo, ISNULL(c.DOC_NO,'') AS docNo,
+	         CONVERT(VARCHAR(16), c.DONE_DTTM, 120) AS doneDttm, ISNULL(c.DONE_USER,'') AS doneUser,
+	         ISNULL(c.REG_USER,'') AS regUser, CONVERT(VARCHAR(16), c.REG_DTTM, 120) AS regDttm
+	    FROM TBL_TALK_CASE c
+	   WHERE c.COMP_CD = #{compCd} AND c.CASE_SEQ = #{caseSeq} AND c.ACTION_YN = 'Y'
+	]]></select>
+
+	<!-- 한 건에 붙은 메시지 — 화면에 불러 둔 기간 밖의 것도 여기서는 전부 보인다 -->
+	<select id="selectTalkCaseMsgs" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT m.MSG_SEQ AS msgSeq, m.ROOM_NM AS room, m.MSG_DT AS dt, m.MSG_TM AS tm, m.SENDER AS who, m.CONTENT AS txt
+	    FROM TBL_TALK_MSG m
+	   WHERE m.COMP_CD = #{compCd} AND m.CASE_SEQ = #{caseSeq}
+	   ORDER BY m.MSG_DT, m.MSG_TM, m.MSG_SEQ
+	]]></select>
+
+	<!-- 고른 메시지의 가장 이른 날 = 건 일자. 우리 회사 메시지가 몇 개인지도 같이(남의 회사 번호가 섞였는지 본다) -->
+	<select id="selectTalkMsgsHead" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+	  SELECT MIN(m.MSG_DT) AS minDt, COUNT(*) AS cnt
+	    FROM TBL_TALK_MSG m
+	   WHERE m.COMP_CD = #{compCd}
+	     AND m.MSG_SEQ IN <foreach collection="seqs" item="s" open="(" separator="," close=")">#{s}</foreach>
+	</select>
+
+	<insert id="insertTalkCase" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="caseSeq" keyColumn="CASE_SEQ"><![CDATA[
+	  INSERT INTO TBL_TALK_CASE (COMP_CD, CASE_GB, TITLE, CUST_CD, CUST_NM, MGR_NM, CASE_DT, STATUS, ACTION_YN, REG_USER, REG_DTTM)
+	  VALUES (#{compCd}, #{gb}, #{title,jdbcType=NVARCHAR}, #{custCd,jdbcType=NVARCHAR}, #{custNm,jdbcType=NVARCHAR}, #{mgrNm,jdbcType=NVARCHAR},
+	          #{caseDt}, 'R', 'Y', #{userId,jdbcType=VARCHAR}, GETDATE())
+	]]></insert>
+
+	<!-- 건 고치기 — 완료로 바꿀 때만 완료 시각·사람을 적고, 완료에서 되돌리면 지운다(이미 완료인 것을 다시 저장하면 처음 완료 시각 그대로) -->
+	<update id="updateTalkCase" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_TALK_CASE
+	     SET CASE_GB = #{gb}, TITLE = #{title,jdbcType=NVARCHAR}, CUST_CD = #{custCd,jdbcType=NVARCHAR}, CUST_NM = #{custNm,jdbcType=NVARCHAR},
+	         MGR_NM = #{mgrNm,jdbcType=NVARCHAR}, MEMO = #{memo,jdbcType=NVARCHAR}, DOC_NO = #{docNo,jdbcType=NVARCHAR},
+	         DONE_DTTM = CASE WHEN #{status} = 'D' THEN ISNULL(CASE WHEN STATUS = 'D' THEN DONE_DTTM END, GETDATE()) ELSE NULL END,
+	         DONE_USER = CASE WHEN #{status} = 'D' THEN ISNULL(CASE WHEN STATUS = 'D' THEN DONE_USER END, #{userId,jdbcType=VARCHAR}) ELSE NULL END,
+	         STATUS = #{status},
+	         UPD_USER = #{userId,jdbcType=VARCHAR}, UPD_DTTM = GETDATE()
+	   WHERE COMP_CD = #{compCd} AND CASE_SEQ = #{caseSeq} AND ACTION_YN = 'Y'
+	]]></update>
+
+	<!-- 건 지우기 — 표에서 없애지 않고 ACTION_YN 'N'. 붙어 있던 메시지는 updateTalkMsgUnlinkCase 로 푼다 -->
+	<update id="deleteTalkCase" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_TALK_CASE
+	     SET ACTION_YN = 'N', UPD_USER = #{userId,jdbcType=VARCHAR}, UPD_DTTM = GETDATE()
+	   WHERE COMP_CD = #{compCd} AND CASE_SEQ = #{caseSeq} AND ACTION_YN = 'Y'
+	]]></update>
+
+	<!-- 메시지를 건에 붙이기 / 떼기 — caseSeq 가 없으면(null) 뗀다. 다른 건에 있던 메시지는 옮겨진다 -->
+	<update id="updateTalkMsgLink" parameterType="java.util.HashMap">
+	  UPDATE TBL_TALK_MSG
+	     SET CASE_SEQ = #{caseSeq,jdbcType=INTEGER}
+	   WHERE COMP_CD = #{compCd}
+	     AND MSG_SEQ IN <foreach collection="seqs" item="s" open="(" separator="," close=")">#{s}</foreach>
+	</update>
+
+	<update id="updateTalkMsgUnlinkCase" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_TALK_MSG SET CASE_SEQ = NULL WHERE COMP_CD = #{compCd} AND CASE_SEQ = #{caseSeq}
+	]]></update>
+
+	<!-- 메뉴 배지 — 아직 끝나지 않은 건(접수 · 처리중) -->
+	<select id="selectTalkOpenCnt" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT ISNULL(SUM(CASE WHEN c.STATUS = 'R' THEN 1 ELSE 0 END), 0) AS r,
+	         ISNULL(SUM(CASE WHEN c.STATUS = 'P' THEN 1 ELSE 0 END), 0) AS p
+	    FROM TBL_TALK_CASE c
+	   WHERE c.COMP_CD = #{compCd} AND c.ACTION_YN = 'Y' AND c.STATUS IN ('R','P')
+	]]></select>
+
+	<!-- ───────── 건 사진 (2026-12-03 「사진 첨부 기능도 추가해주고」) — 표 = docs/sql/20261203_talk_photo.sql. 그림은 화면이 줄인 JPEG(byte[]) ───────── -->
+	<insert id="insertTalkPhoto" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="photoSeq" keyColumn="PHOTO_SEQ"><![CDATA[
+	  INSERT INTO TBL_TALK_PHOTO (COMP_CD, CASE_SEQ, FILE_NM, IMG_W, IMG_H, IMG_BYTES, IMG, THUMB, REG_USER, REG_DTTM)
+	  VALUES (#{compCd}, #{caseSeq}, #{fileNm,jdbcType=NVARCHAR}, #{imgW,jdbcType=INTEGER}, #{imgH,jdbcType=INTEGER}, #{imgBytes,jdbcType=INTEGER},
+	          #{img,jdbcType=VARBINARY}, #{thumb,jdbcType=VARBINARY}, #{userId,jdbcType=VARCHAR}, GETDATE())
+	]]></insert>
+
+	<!-- 한 건의 사진 목록(그림 자체는 빼고) -->
+	<select id="selectTalkPhotoList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT p.PHOTO_SEQ AS photoSeq, ISNULL(p.FILE_NM, '') AS fileNm, ISNULL(p.IMG_W, 0) AS w, ISNULL(p.IMG_H, 0) AS h, ISNULL(p.IMG_BYTES, 0) AS bytes,
+	         ISNULL(p.REG_USER, '') AS regUser, CONVERT(VARCHAR(16), p.REG_DTTM, 120) AS regDttm
+	    FROM TBL_TALK_PHOTO p
+	   WHERE p.COMP_CD = #{compCd} AND p.CASE_SEQ = #{caseSeq}
+	   ORDER BY p.PHOTO_SEQ
+	]]></select>
+
+	<!-- 한 건의 사진 수(장수 상한 확인) -->
+	<select id="selectTalkPhotoCnt" parameterType="java.util.HashMap" resultType="int"><![CDATA[
+	  SELECT COUNT(*) FROM TBL_TALK_PHOTO p WHERE p.COMP_CD = #{compCd} AND p.CASE_SEQ = #{caseSeq}
+	]]></select>
+
+	<!-- 건마다 사진 수 — 건 목록의 📷 표시 -->
+	<select id="selectTalkPhotoCnts" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT p.CASE_SEQ AS caseSeq, COUNT(*) AS cnt FROM TBL_TALK_PHOTO p WHERE p.COMP_CD = #{compCd} GROUP BY p.CASE_SEQ
+	]]></select>
+
+	<!-- 큰 그림 -->
+	<select id="selectTalkPhotoImg" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT p.IMG AS img FROM TBL_TALK_PHOTO p WHERE p.COMP_CD = #{compCd} AND p.PHOTO_SEQ = #{photoSeq}
+	]]></select>
+
+	<!-- 작은 그림(목록용) — 없으면 큰 그림 -->
+	<select id="selectTalkPhotoThumb" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT ISNULL(p.THUMB, p.IMG) AS img FROM TBL_TALK_PHOTO p WHERE p.COMP_CD = #{compCd} AND p.PHOTO_SEQ = #{photoSeq}
+	]]></select>
+
+	<delete id="deleteTalkPhoto" parameterType="java.util.HashMap"><![CDATA[
+	  DELETE FROM TBL_TALK_PHOTO WHERE COMP_CD = #{compCd} AND PHOTO_SEQ = #{photoSeq}
+	]]></delete>
+
+</mapper>
