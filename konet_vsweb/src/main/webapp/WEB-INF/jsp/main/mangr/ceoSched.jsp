@@ -234,6 +234,26 @@
   .ed a{ color:#2f4f9a; }
   .pop .pb{ display:flex; gap:8px; align-items:center; padding:10px 14px; border-top:1px solid #dbe2ea; margin-top:9px; flex:none; }
   .pop .pb .sp{ flex:1; } .pop .pb .len{ font-size:12px; color:#8794a1; }
+  /* 미완료 가져오기 (2026-12-03) */
+  #coBtn i{ font-style:normal; } @media (max-width:1400px){ #coBtn{ padding:0 9px; } #coBtn i{ display:none; } }   /* 조회줄은 늘 한 줄 — 좁으면 「📥 가져오기」 */
+  .pop .box.co{ width:min(800px,96vw); } .pop .box.co .pf input[type=date]{ width:136px; padding:0 5px; }
+  .pop .pf select{ height:32px; border:1px solid #cbd5e1; border-radius:6px; padding:0 6px; font-size:13.5px; font-family:inherit; background:#fff; }
+  .pop .pf input[type=date]:disabled{ background:#f1f4f7; color:#5a6b7a; }
+  .pop .pf .qk{ display:inline-flex; border:1px solid #cbd5e1; border-radius:16px; overflow:hidden; }
+  .pop .pf .qk button{ height:30px; padding:0 11px; border:0; border-right:1px solid #e3e8ee; background:#fff; font-size:12.5px; font-weight:700; font-family:inherit; color:#5a6b7a; cursor:pointer; }
+  .pop .pf .qk button:last-child{ border-right:0; } .pop .pf .qk button:hover{ background:#f6fbfa; } .pop .pf .qk button.on{ background:#137a6c; color:#fff; }
+  .pop .pf .cosum{ flex:1; min-width:0; text-align:right; font-size:12.5px; color:#48606f; } .pop .pf .cosum b{ color:#0f6b5e; }
+  .colist{ flex:1 1 auto; min-height:130px; height:clamp(160px,46vh,480px); overflow:auto; margin:9px 14px 0; border:1px solid #cbd5e1; border-radius:7px; background:#fff; }
+  .colist .cr{ display:flex; gap:8px; align-items:flex-start; padding:5px 10px; border-bottom:1px solid #eef1f5; font-size:13.5px; line-height:1.5; cursor:pointer; }
+  .colist .cr:hover{ background:#f6fbfa; }
+  .colist .cr.off{ background:#fafbfc; } .colist .cr.off .ct{ opacity:.45; }
+  .colist .cr input{ flex:none; width:16px; height:16px; margin:3px 0 0; cursor:pointer; }
+  .colist .cr .ct{ flex:1; min-width:0; word-break:break-word; }
+  .colist .cr .cg{ color:#6b4fa0; font-weight:700; margin-right:5px; }
+  .colist .cr .wk{ flex:none; font-size:11px; font-weight:700; color:#b45309; background:#fff3e0; border:1px solid #f0d2a4; border-radius:9px; padding:0 6px; line-height:17px; margin-top:2px; }
+  .colist .cr .fn{ flex:none; font-size:11px; font-weight:700; color:#2f4f9a; background:#eaf0fb; border:1px solid #c5d3ee; border-radius:9px; padding:0 6px; line-height:17px; margin-top:2px; white-space:nowrap; cursor:help; }
+  .colist .cr .cd{ flex:none; font-size:11.5px; color:#8794a1; white-space:nowrap; margin-top:2px; cursor:help; }
+  .colist .emp{ padding:34px 12px; text-align:center; color:#8794a1; font-size:13px; line-height:1.8; }
   .busy{ position:fixed; right:16px; bottom:14px; padding:7px 14px; background:#1f2a37; color:#fff; border-radius:16px; font-size:12.5px; display:none; z-index:950; }
   .busy.on{ display:block; }
   /* ── 인쇄 (2026-11-19 사용자 「엑셀출력 및 인쇄 넣어줘요」) — 화면(달력·단추·창)은 통째로 빼고 #printArea 의 제목 + 표만. A4 세로 ── */
@@ -263,6 +283,7 @@
     <span class="ym" id="ymTxt"></span>
     <button type="button" class="nav" onclick="monGo(1)" title="다음 달">▶</button>
     <button type="button" class="btn ghost" onclick="monToday()">오늘</button>
+    <button type="button" class="btn ghost" onclick="coOpen()" title="지난 날들의 체크 안 된 줄을 모아, 달력에서 고른 날에 넣습니다 — 기간을 주면 겹치는 글은 하나로 합쳐 보여 주고, 뺄 것만 체크를 풀어 저장" id="coBtn">📥 <i>미완료 </i>가져오기</button>   <%-- 2026-12-03 --%>
     <button type="button" class="btn ghost" id="colWReset" onclick="colWResetAll()" style="display:none" title="손으로 맞춘 요일 칸 폭을 모두 처음(자동)으로 되돌립니다">↺ 원래 크기</button>
     <span class="sum" id="sumTxt"></span>
     <span class="sp"></span>
@@ -309,9 +330,36 @@
     <div class="ed" id="ed" contenteditable="true" data-ph="일정을 줄마다 적으세요 — 예) 삼성미팅 ⏎ 1. 차상회 셀장 미팅 ⏎ (Enter 를 치면 2. 이 저절로) ⏎ 번호만 남은 줄에서 Enter = 번호 끝. 끝난 줄은 끝에 「완료」라고 적거나 달력·목록에서 줄 앞 칩을 누릅니다 (그림은 넣을 수 없습니다)"></div>
     <div class="pb">
       <button type="button" class="btn danger" id="btnDel" onclick="edDel()">🗑 삭제</button>
+      <button type="button" class="btn ghost" onclick="coOpen(true)" title="지난 날들의 체크 안 된 줄을 모아 이 일정 끝에 넣고 저장합니다">📥 미완료 가져오기</button>
       <span class="sp"></span><span class="len" id="edLen"></span>
       <button type="button" class="btn" onclick="edSave()" title="Ctrl+S">💾 저장</button>
       <button type="button" class="btn ghost" onclick="edClose()">닫기</button>   <%-- [저장][닫기] 차례 (2026-11-19 사용자 「닫기, 저장 위치 변경」 — 종전 [닫기][저장]) --%>
+    </div>
+  </div>
+</div>
+<%-- 미완료 가져오기 (2026-12-03) — 넣을 날 · 기간 · 토·일 설정 → 체크 안 된 줄 목록(겹친 글은 합침 · 처음엔 전부 체크) → 그 날에 저장 --%>
+<div class="pop" id="coPop">
+  <div class="box co">
+    <div class="ph"><b>📥 미완료 가져오기</b><span class="info" id="coInfo"></span><button type="button" class="btn ghost" onclick="coClose()">닫기 ✕</button></div>
+    <div class="pf">
+      <label>넣을 날</label><input type="date" id="coTo" class="req">
+      <label style="margin-left:8px">가져올 기간</label><input type="date" id="coFr"> <span style="color:#8794a1">~</span> <input type="date" id="coEnd">
+      <span class="qk" id="coQk" title="넣을 날 바로 앞 며칠"><button type="button" data-n="1">전날</button><button type="button" data-n="7">7일</button><button type="button" data-n="30">30일</button></span>
+    </div>
+    <div class="pf">
+      <label title="토요일·일요일 일정에서만 나온 줄을 어떻게 할지 — 이 브라우저에 남습니다">토·일 일정</label>
+      <select id="coWk" onchange="coWkSet(this.value)" title="자동으로 빼기 = 토·일 일정의 줄은 체크를 풀어 둡니다(줄은 보이고, 필요하면 체크) · 직접 고르기 = 다른 줄처럼 체크해 두고 뺄 것만 직접 풉니다">
+        <option value="A">자동으로 빼기</option><option value="M">직접 고르기 (빼지 않음)</option>
+      </select>
+      <span class="cosum" id="coSum"></span>
+    </div>
+    <div class="colist" id="coList"></div>
+    <div class="pb">
+      <button type="button" class="btn ghost" id="coAll" onclick="coAll()" title="목록의 줄을 한꺼번에 체크합니다 — 다시 누르면 모두 풉니다. 뺄 줄은 체크를 푸세요">☑ 전체 체크</button>
+      <button type="button" class="btn ghost" id="coFin" onclick="coFinTog()" style="display:none" title="같은 글을 더 나중 날에 완료·취소한 줄(「나중에 끝냄」 표시)만 한꺼번에 체크를 풉니다 — 다시 누르면 도로 체크"></button>
+      <span class="sp"></span><span class="len" id="coCnt"></span>
+      <button type="button" class="btn" id="coGo" onclick="coSave()" title="체크한 줄을 넣을 날의 일정 끝에 번호를 이어 붙여 저장합니다 — 원래 날의 줄은 그대로 둡니다">💾 저장</button>
+      <button type="button" class="btn ghost" onclick="coClose()">닫기</button>
     </div>
   </div>
 </div>
@@ -1229,10 +1277,209 @@ function histInit(){ var sd=gel('sideBox'), hd=gel('sideHd'), q=gel('q'), tc=gel
   histCntSync();
 }
 
+/* ══ 미완료 가져오기 (2026-12-03 사용자 「날짜 선택하고 기간 주고 체크 안 된 것 가져오기 · 중복 배제 보여 주고 · 전체 일단 선택 · 배제 기능 · 해당일 저장」 + 「토·일은 배제를 자동으로 할지 수동으로 할지 설정하게」) ══
+     넣을 날 + 가져올 기간을 주면, 그 기간 일정의 «체크 안 된 줄»(번호 줄 — 묶음 머리는 뺀다)을 모아 보여 준다.
+       · 같은 글은 한 줄로 합친다(가장 최근 것의 글 모양을 쓴다 · 묶음 제목이 다르면 다른 줄) · 넣을 날에 이미 있는 글은 뺀다
+       · ★같은 글을 «더 나중 날»에 완료·취소한 줄도 빼지 않는다 (같은 날 사용자 「기간에 체크 안 된 것 다 보여 주고 저장하게」 — 처음엔 뺐더니 달력에 체크 안 된 줄 12개가 목록에 안 나왔다).
+         「나중에 끝냄」 꼬리표만 붙여 다른 줄처럼 체크해 두고, 아래 [나중에 끝낸 n줄 빼기]로 한꺼번에 풀 수 있게 했다
+       · 처음엔 전부 체크 — 뺄 것만 체크를 푼다
+       · 토·일 일정에서만 나온 줄 : [자동으로 빼기](체크를 풀어 둔다 — 줄은 보인다) / [직접 고르기](다른 줄처럼 체크) — 이 브라우저에 남는다(konetCeoCarryWk · 기본 = 자동)
+     저장 = 넣을 날의 일정 끝에 번호를 이어 붙인다(그 날 일정이 없으면 새 일정). 원래 날의 줄은 건드리지 않는다(복사).
+     여는 곳 둘 : 조회줄 [📥 미완료 가져오기](넣을 날 = 달력에서 고른 날 · 바로 저장) / 일정 창 [📥 미완료 가져오기](넣을 날 = 그 일정 · 편집 칸에 넣고 저장)
+     ⚠DDL 없음 — 종전 ceoSchedGet · ceoSchedSave 만 쓴다 */
+var CO={ items:[], sel:{}, ed:false, msg:'', stat:{ src:0, dup:0, has:0, fin:0 }, perN:7, tok:0, tgTxt:'' };
+function coWkGet(){ var v=null; try{ v=localStorage.getItem('konetCeoCarryWk'); }catch(e){} return v==='M' ? 'M' : 'A'; }
+function coWkSet(v){ v=(v==='M' ? 'M' : 'A'); try{ localStorage.setItem('konetCeoCarryWk', v); }catch(e){} if(CO.perN===1) coPer(1, true); coScan(); }
+function coKey(t){ return String(t==null?'':t).replace(/ /g,' ').replace(/\s+/g,' ').trim().toLowerCase(); }
+function coAdd(k, n){ var d=toDate(k); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate()+n)); }
+function coIsWk(k){ var w=toDate(k).getDay(); return w===0 || w===6; }
+/* 토·일에만 걸친 일정인가 — 금~토처럼 평일이 하루라도 끼면 아니다 */
+function coWkOnly(s){ var a=s.fromDt, n=dayGap(s.fromDt, s.toDt||s.fromDt); if(n>1) return false;
+  for(var i=0;i<=n;i++) if(!coIsWk(coAdd(a, i))) return false; return true; }
+/* 넣을 날의 일정 — 그 날 시작한 것 중(취소한 것 빼고) 하루짜리 먼저, 그다음 달력 칸을 눌렀을 때와 같은 차례. 없으면 새 일정 */
+function coTarget(k){
+  var c=_rows.filter(function(s){ return s.fromDt===k && stKey(s)!=='C'; });
+  c.sort(function(a,b){ var sa=(a.toDt===k?0:1), sb=(b.toDt===k?0:1); if(sa!==sb) return sa-sb;
+    var ta=a.schedTm||'99', tb=b.schedTm||'99'; return ta<tb?-1:(ta>tb?1:a.schedSeq-b.schedSeq); });
+  return c[0]||null;
+}
+function coPerMark(){ [].forEach.call(document.querySelectorAll('#coQk button'), function(b){ b.classList.toggle('on', +b.getAttribute('data-n')===CO.perN); }); }
+/* 기간 칩 — 넣을 날 바로 앞 n일. 「전날」은 토·일을 자동으로 뺄 때 앞의 평일까지 거슬러 간다(월요일의 전날 = 금요일부터) */
+function coPer(n, quiet){
+  var k=d8(gel('coTo').value); if(k.length!==8) return;
+  var b=coAdd(k,-1), a=coAdd(k,-n);
+  if(n===1 && coWkGet()==='A'){ var g=0; while(coIsWk(a) && g++<7) a=coAdd(a,-1); }
+  CO.perN=n; gel('coFr').value=d10(a); gel('coEnd').value=d10(b); coPerMark(); if(!quiet) coScan();
+}
+function coOpen(fromEd){
+  if(!ADMIN) return;
+  CO.ed=!!fromEd;
+  var k=CO.ed ? d8(gel('fFrom').value) : _pick;
+  if(CO.ed && k.length!==8){ alertBox('일자를 먼저 넣으세요.'); return; }
+  if(!k || k.length!==8) k=today();
+  gel('coTo').value=d10(k); gel('coTo').disabled=CO.ed;
+  gel('coTo').title=CO.ed ? '지금 열어 둔 일정에 넣습니다 — 다른 날에 넣으려면 이 창을 닫고 달력 위 [📥 미완료 가져오기]를 쓰세요' : '미완료 줄을 넣을 날 — 달력에서 고른 날이 들어옵니다. 바꿀 수 있습니다';
+  gel('coWk').value=coWkGet();
+  coPer(CO.perN||7, true);
+  gel('coPop').classList.add('on'); coScan();
+}
+function coClose(){ gel('coPop').classList.remove('on'); CO.tok++; }
+function coScan(){
+  var k=d8(gel('coTo').value), fr=d8(gel('coFr').value), to=d8(gel('coEnd').value), tok=++CO.tok;
+  CO.items=[]; CO.sel={}; CO.msg=''; CO.tgTxt=''; CO.stat={ src:0, dup:0, has:0, fin:0 };
+  if(k.length!==8){ CO.msg='넣을 날을 고르세요'; coPaint(); return; }
+  if(fr.length!==8 || to.length!==8){ CO.msg='가져올 기간을 넣으세요'; coPaint(); return; }
+  if(fr>to){ CO.msg='기간의 시작일이 끝나는 날보다 뒤입니다'; coPaint(); return; }
+  var tg=CO.ed ? null : coTarget(k), tgSeq=CO.ed ? _seq : (tg ? tg.schedSeq : 0);
+  var src=_rows.filter(function(s){ return s.toDt>=fr && s.fromDt<=to && s.schedSeq!==tgSeq; });
+  var need=src.concat(tg ? [tg] : []).filter(function(s){ return s.hasContent==='Y' && s.content==null; });
+  if(need.length){   /* 옛 서버(목록에 내용이 안 실려 오는 판) — 필요한 일정만 읽고 다시 */
+    CO.msg='일정 내용을 읽는 중…'; coPaint();
+    gather(need).then(function(map){ need.forEach(function(s){ s.content=(map[s.schedSeq]!=null ? map[s.schedSeq] : ''); s._ln=null; }); if(tok===CO.tok) coScan(); })
+      .catch(function(e){ if(tok!==CO.tok) return; CO.msg='일정 내용을 읽지 못했습니다 — '+esc(e.message); coPaint(); });
+    return;
+  }
+  CO.tgTxt=CO.ed ? '지금 열어 둔 일정 끝에 넣고 저장합니다' : (tg ? dTxt(k)+' 일정('+cntOf(tg).n+'건) 끝에 이어 붙입니다' : dTxt(k)+' 에 새 일정으로 만듭니다');
+  /* 넣을 날에 이미 있는 글 */
+  var has={}, hasSeen={}, thtml=CO.ed ? ED.innerHTML : (tg ? (tg.content || (tg.title ? '<div>'+esc(tg.title)+'</div>' : '')) : '');
+  schedLines(thtml).lines.forEach(function(l){ var t=coKey(l.body.replace(LN_NUM,'')); if(t) has[t]=1; });
+  /* 글마다 «끝낸 가장 나중 날» — 기간 밖 일정까지 본다(목록에 내용이 다 실려 있다) */
+  var fin={};
+  _rows.forEach(function(s){ if(s.schedSeq===tgSeq || (s.hasContent==='Y' && s.content==null)) return;
+    var hasC=!!(s.content && schedLines(s.content).lines.length);
+    linesOf(s).forEach(function(l){ if(l.hd || l.i<0) return; var st=(hasC ? l.st : (l.st!=='N' ? l.st : stKey(s))); if(st==='N') return;
+      var kt=coKey(l.no ? l.rest : l.body); if(kt && (!fin[kt] || fin[kt]<s.fromDt)) fin[kt]=s.fromDt; }); });
+  var map={}, mode=coWkGet();
+  src.sort(function(a,b){ return a.fromDt<b.fromDt ? -1 : (a.fromDt>b.fromDt ? 1 : a.schedSeq-b.schedSeq); });
+  src.forEach(function(s){
+    var hasC=!!(s.content && schedLines(s.content).lines.length);
+    if(!hasC && stKey(s)!=='N') return;   /* 내용 없이 제목만 있는 옛 일정 — 일정 상태가 곧 그 줄의 상태 */
+    var hd='', wk=coWkOnly(s), used=false;
+    linesOf(s).forEach(function(l){
+      if(l.hd){ hd=l.body; return; }
+      if(l.i<0 || l.st!=='N') return;
+      var txt=(l.no ? l.rest : l.body), kt=coKey(txt); if(!kt) return;
+      used=true;
+      if(has[kt]){ if(!hasSeen[kt]){ hasSeen[kt]=1; CO.stat.has++; } return; }
+      var key=coKey(hd)+'|'+kt, x=map[key];
+      if(!x){ x=map[key]={ key:key, txt:txt, html:'', hd:hd, dts:[], wk:true }; CO.items.push(x); } else CO.stat.dup++;
+      x.txt=txt; x.html=l.html||''; x.hd=hd; x.kt=kt;   /* 날짜순이라 마지막(가장 최근) 것이 남는다 */
+      if(x.dts.indexOf(s.fromDt)<0) x.dts.push(s.fromDt);
+      if(!wk) x.wk=false;
+    });
+    if(used) CO.stat.src++;
+  });
+  CO.items.forEach(function(x){ x.fin=(fin[x.kt] && fin[x.kt]>x.dts[x.dts.length-1]) ? fin[x.kt] : ''; if(x.fin) CO.stat.fin++; });   /* 빼지 않는다 — 꼬리표만 */
+  CO.items.forEach(function(x){ CO.sel[x.key]=!(x.wk && mode==='A'); });
+  coPaint();
+}
+function coPaint(){
+  var el=gel('coList'), h='';
+  if(CO.msg) h='<div class="emp">'+CO.msg+'</div>';
+  else if(!CO.items.length) h='<div class="emp">이 기간에 가져올 미완료 줄이 없습니다'+(CO.stat.has ? '<br><small>(체크 안 된 '+CO.stat.has+'줄은 그 날에 이미 있어 뺐습니다)</small>' : '')+'</div>';
+  else h=CO.items.map(function(x, i){
+    var on=!!CO.sel[x.key], last=x.dts[x.dts.length-1];
+    return '<label class="cr'+(on?'':' off')+'"><input type="checkbox" data-i="'+i+'"'+(on?' checked':'')+'>'
+      +'<span class="ct">'+(x.hd ? '<span class="cg">'+esc(x.hd)+' ▸</span>' : '')+(x.html || esc(x.txt))+'</span>'
+      +(x.wk ? '<span class="wk" title="토·일 일정에서만 나온 줄">토·일</span>' : '')
+      +(x.fin ? '<span class="fn" title="같은 글을 '+dTxt(x.fin)+' 일정에서 완료·취소했습니다 — 필요 없으면 체크를 푸세요">나중에 끝냄 '+dTxt(x.fin)+'</span>' : '')
+      +'<span class="cd" title="'+esc(x.dts.map(dTxt).join(', '))+' 에 있던 줄'+(x.dts.length>1 ? ' — 같은 글이라 하나로 합쳤습니다' : '')+'">'+dTxt(last)+(x.dts.length>1 ? ' 외 '+(x.dts.length-1)+'일' : '')+'</span></label>';
+  }).join('');
+  el.innerHTML=h; el.scrollTop=0;
+  var nWk=CO.items.filter(function(x){ return x.wk; }).length, p=[];
+  if(!CO.msg){
+    p.push('일정 '+CO.stat.src+'건에서 미완료 <b>'+CO.items.length+'</b>줄');
+    if(CO.stat.dup) p.push('겹친 '+CO.stat.dup+'줄 합침');
+    if(CO.stat.has) p.push('그 날에 이미 있는 '+CO.stat.has+'줄 제외');
+    if(CO.stat.fin) p.push('나중에 끝낸 '+CO.stat.fin+'줄 포함');
+    if(nWk) p.push('토·일 '+nWk+'줄 '+(coWkGet()==='A' ? '자동으로 뺌' : '포함'));
+  }
+  gel('coSum').innerHTML=p.join(' · ');
+  gel('coInfo').textContent=CO.tgTxt || '체크 안 된 줄을 모아 고른 날에 넣습니다';
+  coCount();
+}
+function coSelN(){ return CO.items.filter(function(x){ return CO.sel[x.key]; }).length; }
+function coCount(){
+  var n=coSelN(), all=CO.items.length, k=d8(gel('coTo').value);
+  gel('coCnt').textContent=all ? (n+'줄 선택 / '+all+'줄') : '';
+  gel('coAll').textContent=(all && n===all) ? '☐ 체크 모두 풀기' : '☑ 전체 체크';
+  gel('coAll').disabled=!all;
+  var f=CO.items.filter(function(x){ return x.fin; }), fb=gel('coFin');
+  fb.style.display=f.length ? '' : 'none';
+  fb.textContent='나중에 끝낸 '+f.length+'줄 '+(f.some(function(x){ return CO.sel[x.key]; }) ? '빼기' : '다시 넣기');
+  var go=gel('coGo'); go.disabled=!n; go.style.opacity=n ? '' : '.45';
+  go.textContent='💾 '+(k.length===8 ? dTxt(k)+' 에 ' : '')+(n ? n+'줄 ' : '')+'저장';
+}
+/* 목록의 체크를 CO.sel 에 맞춘다(다시 그리지 않는다 — 굴린 자리가 그대로) */
+function coSync(){ [].forEach.call(document.querySelectorAll('#coList .cr'), function(r){ var c=r.querySelector('input'), x=CO.items[+c.getAttribute('data-i')]; if(!x) return;
+  var on=!!CO.sel[x.key]; c.checked=on; r.classList.toggle('off', !on); }); coCount(); }
+function coFinTog(){ var f=CO.items.filter(function(x){ return x.fin; }), on=!f.some(function(x){ return CO.sel[x.key]; }); f.forEach(function(x){ CO.sel[x.key]=on; }); coSync(); }
+function coAll(){ var all=CO.items.length, on=!(all && coSelN()===all); CO.items.forEach(function(x){ CO.sel[x.key]=on; });
+  [].forEach.call(document.querySelectorAll('#coList .cr'), function(r){ r.classList.toggle('off', !on); r.querySelector('input').checked=on; }); coCount(); }
+/* 넣을 날의 내용 끝에 붙인 HTML —
+     번호 없는 줄뿐인 일정(줄마다 할 일)이면 번호 없이 줄로만(번호를 붙이면 있던 줄이 묶음 머리가 되어 칩을 잃는다).
+     묶음이 없는 일정이면 마지막 번호에 이어서. 묶음(머리 줄)이 있는 일정이면 묶음 없는 줄은 「이월」 묶음으로.
+     묶음 제목이 있던 줄은 그 제목 밑에 1부터 — 넣을 날의 마지막 묶음과 제목이 같으면 그 번호에 이어서 */
+function coAppend(html, items){
+  html=String(html==null?'':html).replace(/(?:\s|&nbsp;|<br\s*\/?>|<(div|p)>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>)+$/i, '');   /* 끝의 빈 줄 */
+  var P=html ? schedLines(html).lines : [], anyNo=false, hasHd=false, curHd='', lastNo=0;
+  P.forEach(function(l){ if(LN_NUM.test(l.body)) anyNo=true; });
+  P.forEach(function(l){ var m=LN_NUM.exec(l.body); if(m){ lastNo=+m[1]; } else if(anyNo){ hasHd=true; curHd=l.body; lastNo=0; } });
+  var out=[];
+  function div(h){ return '<div>'+h+'</div>'; }
+  function body(x){ return x.html || esc(x.txt); }
+  if(P.length && !anyNo){ items.forEach(function(x){ out.push(div((x.hd ? esc(x.hd)+' — ' : '')+body(x))); }); }
+  else {
+    var grp={}, order=[], n=lastNo;
+    items.forEach(function(x){ var g=x.hd || (hasHd ? '이월' : ''); if(!grp.hasOwnProperty('g:'+g)){ grp['g:'+g]=[]; order.push(g); } grp['g:'+g].push(x); });
+    order.sort(function(a,b){ return (a===''?0:1)-(b===''?0:1); });   /* 묶음 없는 줄 먼저(있던 번호에 잇는다) */
+    order.forEach(function(g, gi){
+      if(g!==''){ var cont=(gi===0 && lastNo>0 && coKey(curHd)===coKey(g)); if(!cont){ out.push(div(esc(g))); n=0; } }
+      grp['g:'+g].forEach(function(x){ n++; out.push(div(n+'. '+body(x))); });
+    });
+  }
+  return clean(html+out.join(''));
+}
+function coSave(){
+  var items=CO.items.filter(function(x){ return CO.sel[x.key]; }), k=d8(gel('coTo').value);
+  if(!items.length || k.length!==8) return;
+  if(CO.ed){   /* 일정 창 — 편집 칸에 넣고 그 창의 [저장]과 같은 길로(저장 전 고친 것도 같이 저장된다) */
+    ED.innerHTML=coAppend(ED.innerHTML, items); _rng=null; edTouched();
+    if(stGet()!=='N') stSet('N');   /* 남은 일이 생겼으니 일정 상태는 빈 칸으로 — 줄에 적힌 완료·취소는 그대로 */
+    coClose(); edSave(); return;
+  }
+  var t=coTarget(k);
+  busy(true);
+  var pr=t ? postForm('/mangr/ceoSchedGet.do',{ schedSeq:t.schedSeq }).then(function(j){
+        var d=j.data||{}, html=d.content||'';
+        if(!schedLines(html).lines.length && d.title) html='<div>'+esc(d.title)+'</div>';
+        var nh=coAppend(html, items);
+        return { schedSeq:t.schedSeq, fromDt:d.fromDt, toDt:d.toDt||d.fromDt, schedTm:d.schedTm||'', title:(titleOf(nh)||d.title||''), place:d.place||'', content:nh, doneYn:'N' }; })
+    : Promise.resolve().then(function(){ var nh=coAppend('', items);
+        return { schedSeq:0, fromDt:k, toDt:k, schedTm:'', title:titleOf(nh), place:'', content:nh, doneYn:'N' }; });
+  pr.then(function(body){
+      if(body.content.length>200000) throw new Error('내용이 너무 깁니다(20만 자까지) — 줄을 덜 골라 주세요.');
+      return postJson('/mangr/ceoSchedSave.do', body); })
+    .then(function(){ busy(false); coClose();
+      _pick=k; _pickScroll=true;
+      var mA=''+_y+p2(_m+1)+'01', mB=ymd(new Date(_y,_m+1,0)); if(k<mA || k>mB){ _y=+k.slice(0,4); _m=+k.slice(4,6)-1; }
+      toast(dTxt(k)+' 에 미완료 '+items.length+'줄을 넣었습니다','ok'); load(); })
+    .catch(function(e){ busy(false); alertBox(esc(e.message)); });
+}
+function coInit(){
+  gel('coList').addEventListener('change', function(e){ var c=e.target; if(!c || c.type!=='checkbox') return;
+    var x=CO.items[+c.getAttribute('data-i')]; if(!x) return; CO.sel[x.key]=c.checked; var r=c.closest('.cr'); if(r) r.classList.toggle('off', !c.checked); coCount(); });
+  gel('coTo').addEventListener('change', function(){ if(CO.perN) coPer(CO.perN, true); coScan(); });
+  ['coFr','coEnd'].forEach(function(id){ gel(id).addEventListener('change', function(){ CO.perN=0; coPerMark(); coScan(); }); });
+  gel('coQk').addEventListener('click', function(e){ var b=e.target.closest('button'); if(b) coPer(+b.getAttribute('data-n')); });
+  /* Esc — 이 창만 닫는다(밑에 깔린 일정 창까지 닫히지 않게 먼저 잡는다) */
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape' && !e.isComposing && gel('coPop').classList.contains('on')){ e.stopPropagation(); e.preventDefault(); coClose(); } }, true);
+}
+
 (function(){
   var t=new Date(); _y=t.getFullYear(); _m=t.getMonth();
   if(!ADMIN){ gel('wrap').innerHTML='<div class="deny">🔒 대표자 일정은 <b>총괄관리자</b>만 볼 수 있습니다.</div>'; return; }
-  edInit(); histInit(); colWInit(); try{ gel('lateDays').value=lateDaysGet(); lateDaysTip(lateDaysGet()); }catch(e){} gel('cal').addEventListener('scroll', function(){ gel('calHd').scrollLeft=gel('cal').scrollLeft; }); load();
+  edInit(); histInit(); colWInit(); coInit(); try{ gel('lateDays').value=lateDaysGet(); lateDaysTip(lateDaysGet()); }catch(e){} gel('cal').addEventListener('scroll', function(){ gel('calHd').scrollLeft=gel('cal').scrollLeft; }); load();
 })();
 </script>
 </body>
