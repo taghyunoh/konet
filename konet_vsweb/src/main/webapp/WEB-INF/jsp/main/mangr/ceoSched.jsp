@@ -1293,7 +1293,7 @@ function histInit(){ var sd=gel('sideBox'), hd=gel('sideHd'), q=gel('q'), tc=gel
      저장 = 넣을 날의 일정 끝에 번호를 이어 붙인다(그 날 일정이 없으면 새 일정). 원래 날의 줄은 건드리지 않는다(복사).
      여는 곳 둘 : 조회줄 [📥 미완료 가져오기](넣을 날 = 달력에서 고른 날 · 바로 저장) / 일정 창 [📥 미완료 가져오기](넣을 날 = 그 일정 · 편집 칸에 넣고 저장)
      ⚠DDL 없음 — 종전 ceoSchedGet · ceoSchedSave 만 쓴다 */
-var CO={ items:[], sel:{}, ed:false, msg:'', stat:{ src:0, dup:0, has:0, fin:0 }, perN:7, tok:0, tgTxt:'' };
+var CO={ items:[], sel:{}, ed:false, msg:'', stat:{ src:0, dup:0, has:0, fin:0 }, perN:1, tok:0, tgTxt:'' };
 function coWkGet(){ var v=null; try{ v=localStorage.getItem('konetCeoCarryWk'); }catch(e){} return v==='M' ? 'M' : 'A'; }
 function coWkSet(v){ v=(v==='M' ? 'M' : 'A'); try{ localStorage.setItem('konetCeoCarryWk', v); }catch(e){} if(CO.perN===1) coPer(1, true); coScan(); }
 function coKey(t){ return String(t==null?'':t).replace(/ /g,' ').replace(/\s+/g,' ').trim().toLowerCase(); }
@@ -1326,7 +1326,7 @@ function coOpen(fromEd){
   gel('coTo').value=d10(k); gel('coTo').disabled=CO.ed;
   gel('coTo').title=CO.ed ? '지금 열어 둔 일정에 넣습니다 — 다른 날에 넣으려면 이 창을 닫고 달력 위 [📥 미완료 가져오기]를 쓰세요' : '미완료 줄을 넣을 날 — 달력에서 고른 날이 들어옵니다. 바꿀 수 있습니다';
   gel('coWk').value=coWkGet();
-  coPer(CO.perN||7, true);
+  coPer(1, true);   /* 열 때마다 「전날」부터 (2026-12-03 사용자 「기본은 전날로」 — 처음엔 7일) */
   gel('coPop').classList.add('on'); coScan();
 }
 function coClose(){ gel('coPop').classList.remove('on'); CO.tok++; }
