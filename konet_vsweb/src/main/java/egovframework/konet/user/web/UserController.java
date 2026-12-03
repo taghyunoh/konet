@@ -3070,6 +3070,19 @@ public class UserController {
 			res.put("ms", (System.nanoTime() - t0) / 1000000L);
 			return res;
 		}
+		/* 월별 출고현황 「매입처별 보기」 (2026-12-03 사용자 「여기에서 매입처 별로 볼수있나요」) — 품목 × 매입처 × 년월 매입 수량(수불원장 매입 줄) + 품목 등록 매입처.
+		   출고 수량은 화면이 이미 받은 것(stockOutMonthList)을 쓴다. 읽기 전용 · 화면 = /asset/js/som-vendor.js */
+		@RequestMapping(value="/prod/stockInByVendor.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> stockInByVendor(@RequestParam(value="frDt", required=false) String frDt,
+		                                          @RequestParam(value="toDt", required=false) String toDt,
+		                                          HttpSession session) throws Exception {
+			Map<String,Object> p = new HashMap<String,Object>();
+			p.put("frDt", _d8(frDt)); p.put("toDt", _d8(toDt));
+			Map<String,Object> res = new HashMap<String,Object>();
+			res.put("rows", svc.selectStockInByVendor(p));
+			return res;
+		}
 		private static String _d8(String s) { return (s == null) ? "" : s.trim().replace("-", ""); }   // yyyy-mm-dd → yyyymmdd
 		/* 월별 출고현황 하단 — 고른 (년월·사업장·품목)의 출고내역(통합 원천, 납기일자별) + 입고내역(수불원장 I·R·A 행) (2026-09-03) */
 		@RequestMapping(value="/prod/stockOutDetail.do", method = RequestMethod.POST)

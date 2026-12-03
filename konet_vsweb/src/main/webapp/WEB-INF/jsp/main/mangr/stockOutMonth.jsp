@@ -10,6 +10,7 @@
 <script src="${pageContext.request.contextPath}/asset/js/stock-chk-act.js?v=20261126b"></script>   <%-- [재고 미적용]/[재고 적용] 단추 — 품목별재고현황과 같이 쓰는 공용 (2026-11-26) --%>
 <%-- 기간 = 납기현황표와 같은 우리 달력(ui-datenav.js) — 시작·종료가 달력 두 개로 한 번에 뜬다. 2026-09-03 「이런 형태로」 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/som-vendor.js?v=20261203b"></script>   <%-- 🏭 매입처별 보기 — 겹 화면 (2026-12-03) --%>
 <script src="${pageContext.request.contextPath}/asset/js/ui-gridgrip.js?v=20260910b"></script>   <%-- 표 높이 막대 — 판매·매입등록과 같은 공용 (2026-10-26) --%>
 <!--
   월별 출고현황 (2026-09-03 신설, 처음 이름 「출고재고현황」→ 같은 날 「월별 출고현황」으로 바꿈) — 재고 관리 > 품목별재고현황 밑 메뉴. 사이드바 iframe(logiFrame) 화면.
@@ -180,13 +181,14 @@
 <body>
 <div class="wrap">
   <h2>📦 월별 출고현황</h2>
-  <div class="sub"><b>사업장</b> ▸ <b>품목</b>별 <b>월 출고량</b>과 <b>현재고</b>를 한 표로 봅니다 — 행은 년월(최근월부터), 맨 위 줄이 품목 현재고(사업장과 무관한 품목 잔량)입니다. 출고량은 <b>납기일자</b> 기준으로 그 날 <b>그 물류센터 정산서가 있으면 정산서</b>, 없으면 발주현황표(라벨수량)를 읽고, <b>토더·대상 발주</b>는 정산서가 있는 날에도 세고, <b>판매전표</b>(판매등록)는 판매일자 기준으로 거래처를 사업장 자리에 「(판매전표)」로 보입니다 — 품목별재고현황(재고 원장)과 같은 규칙. 사업장은 거래처관리 매칭명으로 묶습니다.</div>
+  <div class="sub"><b>사업장</b> ▸ <b>품목</b>별 <b>월 출고량</b>과 <b>현재고</b>를 한 표로 봅니다 — 행은 년월(최근월부터), 맨 위 줄이 품목 현재고(사업장과 무관한 품목 잔량)입니다. 출고량은 <b>납기일자</b> 기준으로 그 날 <b>그 물류센터 정산서가 있으면 정산서</b>, 없으면 발주현황표(라벨수량)를 읽고(<b>DC 발주</b>도 같다 — 사업장 자리에 「DC 입고(물류센터)」, 사업장으로 걸러도 그 품목의 DC 입고는 함께 보입니다), <b>토더·대상·동원홈푸드 발주</b>는 정산서가 있는 날에도 세고, <b>판매전표</b>(판매등록)는 판매일자 기준으로 거래처를 사업장 자리에 「(판매전표)」로 보입니다 — 품목별재고현황(재고 원장)과 같은 규칙. 사업장은 거래처관리 매칭명으로 묶습니다.</div>
   <div class="bar">
     <label style="font-weight:700">기간</label>
     <input type="date" id="frDt" data-range-to="toDt" onchange="somDirty()" onkeydown="if(event.key==='Enter'){ somLoad(); }" title="클릭하여 달력 선택 — 시작·종료를 한 번에 고릅니다. 고른 뒤 [조회]를 누르세요(Enter 도 됨)"> <span style="color:#8a98a8">~</span> <input type="date" id="toDt" onchange="somDirty()" onkeydown="if(event.key==='Enter'){ somLoad(); }" title="클릭하여 달력 선택 — 시작·종료를 한 번에 고릅니다. 고른 뒤 [조회]를 누르세요(Enter 도 됨)">
     <button class="btn btn-teal" id="somBtn" onclick="somLoad()">🔍 조회</button>
     <input type="text" id="q" placeholder="사업장/품목코드/품목명 거르기" oninput="somFindLater()" onkeydown="if(event.key==='Enter'){ somFindNow(); }" title="치는 동안 기다렸다가 멈추면 거릅니다 — Enter 를 누르면 바로" style="width:220px">
     <button class="btn" onclick="somExcel()">📥 엑셀 출력</button>
+    <button class="btn" onclick="somVendorOpen()" title="조회한 기간의 출고를 매입처 ▸ 품목으로 봅니다(화면 가득 뜨는 별도 표) — 달마다 출고와 그 매입처에서 들어온 수량. 한 품목을 여러 매입처에서 샀으면 매입처마다 줄이 생깁니다.">🏭 매입처별</button>   <%-- 2026-12-03 「매입처 별로 볼수있나요」 — /asset/js/som-vendor.js --%>
     <button class="btn" id="hxBtn" onclick="somHx()" title="사업장 이름이 길어 「…」로 잘릴 때 — 누르면 머리글을 여러 줄로 펼쳐 전체 이름을 봅니다. 다시 누르면 한 줄로 줄입니다(다음에 들어와도 기억).">↕ 머리글 펼치기</button>
     <span class="cnt" id="cnt">-</span>
     <button class="btn rb-btn" onclick="somRebuild()" title="전체 출고를 재고 원장에 다시 반영하고 현재고를 다시 계산합니다 (품목별재고현황의 재집계와 같은 것).&#10;정산서가 있는 납기일자는 정산서, 없는 날은 발주현황표 기준. 마감 확정월은 제외.">🔄 출고반영 재집계</button>
@@ -370,18 +372,36 @@ function somBuild(){
   var q=somQuery();
   var stock={}; (RAW.stock||[]).forEach(function(s){ stock[''+s.prodCd]=Number(s.curQty)||0; });
   var grp={}, gord=[], yms={}, yord=[], cell={}, pset={};
-  (RAW.months||[]).forEach(function(r){
+  /* ★사업장으로 걸러도 «DC 입고»는 그 품목의 것을 함께 (2026-12-03 사용자 「dc 가 안 들어왔다고 해서」 — 「호호솥밥」으로 거른 화면에서 9904013324·9904013323 이 8월부터 빈 칸이었다) —
+       DC 발주(DC 발주 등록 → 그 날 정산서)는 매장이 아니라 물류센터로 가는 출고라 사업장 코드가 없고 이름이 「DC 입고(평택물류센터)」다.
+       사업장 이름으로 거르면 이름이 안 맞아 통째로 빠졌다 — 8월부터 그 품목이 매장 발주 대신 DC 로만 나가 «현재고는 있는데 출고가 없는» 칸이 됐다.
+       ⇒ 거르기에 안 걸린 DC 입고 줄은 따로 두었다가(held), 걸러진 품목(pset)의 것만 「DC 입고(…)」 묶음으로 넣는다(via — 머리에 「걸러진 품목의 DC」). ■ 품목 합계·합계 칸·엑셀에도 든다.
+       품목 코드·이름으로 거를 때는 종전에도 같이 걸렸다(같은 품목이라) — 그때는 held 가 비어 달라지는 것이 없다. 토더·대상·동원홈푸드는 사업장(매장) 이름이 있어 종전대로 이름으로 걸린다 */
+  var held=[], allNm={};
+  function put(r, via){
     var cd=''+(r.prodCd||''), ym=''+(r.ym||''), q0=Number(r.outQty)||0;
     var gn=(''+(r.bizNm||'')).trim()||'(사업장없음)', gk=''+(r.bizKey||''); if(!gk) gk='~'+gn;
     if(!cd||!ym) return;
-    if(q && (gn+' '+cd+' '+(r.prodNm||'')).toLowerCase().indexOf(q)<0) return;
-    var g=grp[gk]; if(!g){ g=grp[gk]={key:gk, nm:gn, tot:0, newTot:0, items:{}, iord:[]}; gord.push(gk); }
+    if(!via){ var gm=allNm[gk]||(allNm[gk]={n:0, m:{}}); if(!gm.m[gn]){ gm.m[gn]=1; gm.n++; } }   /* 거르기 전 전체 줄로 센 이름 가짓수 — 아래 «여러 사업장 묶음» 판정 */
+    if(!via && q && (gn+' '+cd+' '+(r.prodNm||'')).toLowerCase().indexOf(q)<0){ if(!r.bizKey && /^DC\s*입고/.test(gn)) held.push(r); return; }
+    var g=grp[gk]; if(!g){ g=grp[gk]={key:gk, nm:gn, tot:0, newTot:0, items:{}, iord:[], via:!!via, nms:{}, nmn:0}; gord.push(gk); }
+    if(!g.nms[gn]){ g.nms[gn]=1; g.nmn++; }
+    if(q && !via && gn.toLowerCase().indexOf(q)>=0) g.hit=true;   /* 친 글자가 «사업장 이름»에 걸린 묶음 — 아래에서 맨 앞으로 */
     var it=g.items[cd]; if(!it){ it=g.items[cd]={cd:cd, nm:(r.prodNm||''), seq:(r.prodSeq||''), tot:0}; g.iord.push(cd); }
     it.tot+=q0; g.tot+=q0; g.newTot+=(Number(r.newQty)||0); pset[cd]=1;
     if(!(ym in yms)){ yms[ym]=0; yord.push(ym); }   /* «있나»는 in 으로 (2026-11-24) — 합계가 0 인 달 첫 줄에서 같은 달이 다시 들어가지 않게 */
     yms[ym]+=q0;
     var k=ym+'|'+gk+'|'+cd; cell[k]=(cell[k]||0)+q0;
-  });
+  }
+  (RAW.months||[]).forEach(function(r){ put(r, false); });
+  held.forEach(function(r){ if(pset[''+(r.prodCd||'')]) put(r, true); });
+  /* ★매칭 이름이 없는 매칭코드 묶음은 «코드»를 칸 이름으로 (2026-12-03 사용자 「다른것도 확인부탁」 — 대상 발주가 어디 있는지 찾다가) —
+       매칭코드 「공용」은 매칭 이름이 비어 있고 사업장 1,400여 곳이 쓴다. 서버가 주는 이름은 품목마다 «그 안의 아무 사업장 이름»(MAX)이라
+       칸 머리가 「(데블다이스) 서면1호점」처럼 첫 줄 사업장 이름으로 떴다 — 그 한 칸에 대상주식회사(급식) 월 3만~10만 개가 들어 있는데 이름만 보고는 알 수 없었다.
+       ⇒ 한 묶음에 사업장 이름이 셋 넘게 섞여 있으면(거르기 전 전체 줄로 센다 — allNm) «여러 사업장 묶음»(g.mix) : 이름 대신 매칭코드를 적고 「여러 사업장」을 붙인다.
+         사업장 이름이 바뀌어 둘인 것은 건드리지 않는다. 글자로 걸러 이름이 하나만 남으면(「대상」) 그 이름을 그대로 두고 「매칭코드 공용」만 붙인다.
+         거르기는 줄의 원래 이름(gn)으로 하므로 걸리는 줄은 달라지지 않는다 — 바뀌는 것은 칸 머리 글자뿐 */
+  gord.forEach(function(gk){ var g=grp[gk], gm=allNm[gk]; if(gm && gm.n>=3 && gk.charAt(0)!=='~' && gk.indexOf('STRX:')!==0){ g.mix=true; if(g.nmn>=2) g.nm=gk; } });
   /* ★열 차례 (2026-10-26 「기존 것 유지하고 발생내역을 맨 뒤로」) — 종전 원천(정산서·발주현황표) 사업장은 종전처럼 «종전 원천 출고량» 큰 순으로 왼쪽,
      토더·대상·판매전표만으로 생긴 사업장(거래처)은 그 뒤에 따로(그 안에서는 출고량 큰 순). newQty 가 없는 옛 서버 응답이면 종전 정렬 그대로. */
   function _old(g){ return g.tot-(g.newTot||0); } function _isNew(g){ return (g.newTot||0)>0 && _old(g)<=0; }
@@ -399,7 +419,14 @@ function somBuild(){
       a.tot+=s.tot; ALL.tot+=s.tot; }); });
     yord.forEach(function(ym){ gord.forEach(function(gk){ grp[gk].iord.forEach(function(cd){ var v=cell[ym+'|'+gk+'|'+cd]; if(v){ var kk=ym+'|#ALL|'+cd; cell[kk]=(cell[kk]||0)+v; } }); }); });
     ALL.iord.sort(function(a,b){ return ALL.items[b].tot-ALL.items[a].tot || a.localeCompare(b); });
-    grp['#ALL']=ALL; gord.unshift('#ALL');
+    grp['#ALL']=ALL;
+    /* ★사업장 이름으로 걸렀으면 «그 사업장»이 맨 앞, ■ 품목 합계는 맨 뒤 (2026-12-03 사용자 「사업장치고 검색하면 해당사업장이 제일 앞에 나오고 품목합계는 맨뒤」) —
+         종전엔 ■ 품목 합계 · DC 입고 … 뒤에 찾던 사업장이 나와 옆으로 밀어야 보였다.
+         이름에 걸린 묶음(hit)을 앞으로(그 안의 차례는 그대로 — 출고량 큰 순) → 품목으로만 걸린 다른 사업장 · 걸러진 품목의 DC 입고 → ■ 품목 합계.
+         친 글자가 사업장 이름에는 안 걸리고 품목 코드 · 이름에만 걸렸거나 거르기가 없으면 종전대로 ■ 품목 합계가 맨 앞 */
+    var hits=gord.filter(function(gk){ return grp[gk].hit; });
+    if(q && hits.length){ var rest=gord.filter(function(gk){ return !grp[gk].hit; }); gord.length=0; hits.concat(rest).forEach(function(gk){ gord.push(gk); }); gord.push('#ALL'); }
+    else gord.unshift('#ALL');
   }
   var cols=[]; gord.forEach(function(gk){ grp[gk].iord.forEach(function(cd,i){ cols.push({g:gk, cd:cd, first:i===0}); }); });
   return { stock:stock, grp:grp, gord:gord, cols:cols, yms:yms, yord:yord, cell:cell, nprod:Object.keys(pset).length };
@@ -502,7 +529,7 @@ function somPaint(force){
   /* 머리 1단 = 사업장(창 안에 든 열 수만큼 colspan) */
   h+='<thead><tr class="r1"><th class="cn">년월 / 사업장</th><th class="rt">합계</th>'+(spL?'<th class="sp"></th>':'');
   var i=0; while(i<cols.length){ var gk=cols[i].g, j=i; while(j<cols.length && cols[j].g===gk) j++; var g=m.grp[gk];
-    h+='<th class="gh'+(cols[i].first?' gs':'')+(gk==='#ALL'?' al':'')+'" colspan="'+(j-i)+'" title="'+esc(g.nm)+'"><span class="gl">'+esc(g.nm)+'<small>'+num(g.iord.length)+'품목 · '+num(g.tot)+'</small></span></th>'; i=j; }
+    h+='<th class="gh'+(cols[i].first?' gs':'')+(gk==='#ALL'?' al':'')+'" colspan="'+(j-i)+'" title="'+esc(g.nm)+(g.via?' — 사업장이 없는 출고(DC 입고)라, 사업장 이름으로 걸러도 걸러진 품목의 것은 함께 보여 줍니다':'')+(g.mix?' — 매칭 이름이 없는 매칭코드라 여러 사업장이 이 한 칸에 모여 있습니다. 칸을 누르면 아래에 사업장별 내역이 나옵니다':'')+'"><span class="gl">'+esc(g.nm)+'<small>'+num(g.iord.length)+'품목 · '+num(g.tot)+(g.via?' · 걸러진 품목의 DC':'')+(g.mix?(g.nm===g.key?' · 여러 사업장':' · 매칭코드 '+esc(g.key)):'')+'</small></span></th>'; i=j; }
   h+=(spR?'<th class="sp"></th>':'')+'</tr><tr class="r2"><th class="cn">품목</th><th class="rt"></th>'+(spL?'<th class="sp"></th>':'');
   cols.forEach(function(c){ var it=m.grp[c.g].items[c.cd];
     h+='<th class="it'+(c.first?' gs':'')+(c.g==='#ALL'?' al':'')+'" data-pcd="'+esc(c.cd)+'" title="'+esc(c.cd+' '+it.nm)+' — 누르면 상품 정보"><span class="cd">'+esc(c.cd)+'</span><span class="nm">'+esc(shortNm(it.nm, m.grp[c.g].nm))+'</span></th>'; });   /* data-pcd = 상품 정보 창 (2026-11-05) */
@@ -624,8 +651,8 @@ function somDetail(sel){
 function somDetailClose(){ DTL_LAST=null; _somPick=''; document.getElementById('dtl').style.display='none'; var p=document.querySelector('table.mx td.pick'); if(p) p.classList.remove('pick'); somFit(); }
 function dt8(d){ d=''+(d||''); return /^\d{8}$/.test(d) ? (d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8)) : d; }
 /* 원천 칸 색·표 (2026-10-26) — 정산서 📄 파랑 · 판매전표 🧾 갈색 · 토더·대상 발주 🏷 보라 · 발주현황표/DC 발주 회색 */
-function srcCls(s){ return s==='정산서'?'src-s':((''+s).indexOf('판매전표')===0?'src-t':((s==='토더 발주'||s==='대상 발주')?'src-d':'src-o')); }   // 「판매전표(대상)」도 판매전표 색
-function srcIco(s){ return s==='정산서'?'📄 ':((''+s).indexOf('판매전표')===0?'🧾 ':((s==='토더 발주'||s==='대상 발주')?'🏷 ':'')); }
+function srcCls(s){ return s==='정산서'?'src-s':((''+s).indexOf('판매전표')===0?'src-t':((s==='토더 발주'||s==='대상 발주'||s==='동원홈푸드 발주')?'src-d':'src-o')); }   // 「판매전표(대상)」도 판매전표 색
+function srcIco(s){ return s==='정산서'?'📄 ':((''+s).indexOf('판매전표')===0?'🧾 ':((s==='토더 발주'||s==='대상 발주'||s==='동원홈푸드 발주')?'🏷 ':'')); }
 /* ★입고내역 맨 위 «승인 대기» 줄 (2026-11-22 사용자 「월별 출고현황 입고내역에도 승인 대기 줄 보이게 해줘」 — 품목별재고현황 ② 수불 내역(logi-oh.js stkLedPend)과 같은 규칙).
      직원이 재고 일괄조정에서 저장한 것은 관리자가 승인해야 원장에 조정 줄이 생긴다 — 그 사이 대기 중인 요청(/prod/stockAdjReqList.do pendOnly=Y)에서
      이 품목의 줄을 꺼내 입고내역 표 맨 위에 보인다. 요청의 조정 줄(payload JSON)은 화면이 푼다 · 품목 = prodSeq 또는 품목코드 · 증감 0 은 뺀다.

@@ -4686,6 +4686,33 @@
   DROP TABLE #SOM_M; DROP TABLE #SOM_SL0; DROP TABLE #SOM_OL0;
 	]]></select>
 
+	<!-- 월별 출고현황 「매입처별 보기」 (2026-12-03 사용자 「여기에서 매입처 별로 볼수있나요 — 같은 코드가 매입처가 다를 수도 있는 경우 감안」)
+	     · 원천 = 수불원장의 매입 줄(REF_GB PURCH · I = 매입, R = 매입 반품(음수)) — 출고 · 현재고와 같은 단위(재고 수량)이고 화면 하단 「입고내역」과 같은 줄이다.
+	       매입 전표(TBL_PURCHASE_DTL)의 QTY 는 상자 수라 출고와 단위가 달라 쓰지 않는다.
+	     · kind L = 품목 × 매입처 × 년월. 끝 날짜까지의 줄을 전부 준다 — inQty · rtnQty 는 조회 기간 안의 것만 더하고, lastDt(그 달 마지막 매입일)는 기간 앞의 달에도 준다
+	       (기간 안에 매입이 없는 품목은 화면이 «마지막 매입처»로 붙인다). 전 기간 1,500여 줄이라 가볍다(운영 실측 2026-12-03 : L 1,208줄 · M 246줄).
+	     · kind M = 품목 등록의 매입처(매입 기록이 아예 없는 품목용).
+	     · 매입처 이름은 매입처 마스터(TBL_VENDOR_MST) — 원장에는 코드만 있다(VENDOR_NM 은 전부 빈 칸). -->
+	<select id="selectStockInByVendor" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  WITH V AS ( SELECT COMP_CD, VENDOR_CD, MAX(VENDOR_NM) AS VENDOR_NM FROM TBL_VENDOR_MST WHERE ACTION_YN = 'Y' GROUP BY COMP_CD, VENDOR_CD )
+	  SELECT 'L' AS kind, l.PROD_CD AS prodCd, ISNULL(l.VENDOR_CD,'') AS vendorCd, ISNULL(MAX(v.VENDOR_NM),'') AS vendorNm,
+	         LEFT(REPLACE(l.TRX_DT,'-',''),6) AS ym,
+	         SUM(CASE WHEN l.IO_GB = 'I' AND ( ISNULL(#{frDt,jdbcType=VARCHAR},'') = '' OR REPLACE(l.TRX_DT,'-','') >= #{frDt,jdbcType=VARCHAR} ) THEN l.QTY ELSE 0 END) AS inQty,
+	         SUM(CASE WHEN l.IO_GB = 'R' AND ( ISNULL(#{frDt,jdbcType=VARCHAR},'') = '' OR REPLACE(l.TRX_DT,'-','') >= #{frDt,jdbcType=VARCHAR} ) THEN l.QTY ELSE 0 END) AS rtnQty,
+	         MAX(REPLACE(l.TRX_DT,'-','')) AS lastDt
+	    FROM TBL_STOCK_LEDGER l
+	    LEFT JOIN V v ON v.VENDOR_CD = l.VENDOR_CD AND v.COMP_CD = l.COMP_CD
+	   WHERE l.ACTION_YN = 'Y' AND l.REF_GB = 'PURCH' AND l.IO_GB IN ('I','R') AND ISNULL(l.PROD_CD,'') <> ''
+	     AND ( ISNULL(#{toDt,jdbcType=VARCHAR},'') = '' OR REPLACE(l.TRX_DT,'-','') <= #{toDt,jdbcType=VARCHAR} )
+	   GROUP BY l.PROD_CD, ISNULL(l.VENDOR_CD,''), LEFT(REPLACE(l.TRX_DT,'-',''),6)
+	  UNION ALL
+	  SELECT 'M', p.PROD_CD, MAX(p.VENDOR_CD), ISNULL(MAX(ISNULL(v.VENDOR_NM, p.VENDOR_NM)),''), '', 0, 0, ''
+	    FROM TBL_PROD_MST p
+	    LEFT JOIN V v ON v.VENDOR_CD = p.VENDOR_CD AND v.COMP_CD = p.COMP_CD
+	   WHERE p.ACTION_YN = 'Y' AND ISNULL(p.VENDOR_CD,'') <> '' AND ISNULL(p.PROD_CD,'') <> ''
+	   GROUP BY p.PROD_CD
+	]]></select>
+
 	<!-- 월별 출고현황 — 「정산서는 왔는데 발주현황표에서 짝을 못 찾은」 납기일자 × 물류센터 (2026-11-24 사용자 「정산서만 오고 발주현황표 누락이네요」 → 「메시지 처리」)
 	     · 그 정산서 수량은 사업장을 못 찾아 월별 출고현황에서 「(정산서·발주없음)」으로 보인다 — 화면이 표 위 노란 줄로 알려 준다.
 	     · 짝 찾기 = selectStockOutByMonth SM 과 같은 규칙 : 같은 납기일자 · 같은 품목(주코드)의 발주현황표 줄이 ①같은 발주번호 또는 ②같은 출고장이면 짝이 있다.
