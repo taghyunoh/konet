@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261120"></script>   <%-- «줄이 다 끝났나» 판정 한 벌 — 메뉴 숫자·로그인 창(emp-badge.js)과 같은 함수 (2026-11-20) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>   <%-- «줄이 다 끝났나» 판정 한 벌 — 메뉴 숫자·로그인 창(emp-badge.js)과 같은 함수 (2026-11-20) --%>
 <script src="${pageContext.request.contextPath}/assets/vendor/xlsx-js-style/xlsx.bundle.js"></script>   <%-- 엑셀 쓰기 (전역 XLSX, 서식 포함) — 재고내용분석과 같은 도구 (2026-11-19) --%>
 <title>대표자 일정</title>
 <%-- 대표자 일정 (처음 이름 「대표이사 일정」 — 같은 날 사용자 「대표자 일정 으로 하고 별도 메뉴표시」. 주소·data-key·파일·표 이름은 ceoSched 그대로) (2026-11-19 신설 — 사용자 「직원일정 말고 대표이사 일정 등록하고 완료여부 체크, 편집기능도」 「총괄관리자만 보여지면 됨」)
@@ -119,6 +119,7 @@
   .ln .no{ flex:none; min-width:15px; text-align:right; color:#5a6b7a; font-variant-numeric:tabular-nums; }
   .ln .lt{ flex:1; min-width:0; }
   .ln.hd .lt{ font-weight:800; color:#12453d; } .ln.hd + .ln:not(.hd){ margin-top:0; } .ln.hd:not(:first-child){ margin-top:3px; }
+  .mvt{ display:inline-block; padding:0 6px; border-radius:9px; background:#eaf0fb; color:#2f4f9a; font-size:10.5px; font-weight:800; white-space:nowrap; cursor:help; }   /* 다음 날로 넘긴 일정 (2026-12-03) */
   .cnt{ display:inline-block; padding:0 7px; margin-right:5px; border-radius:9px; background:#dff0eb; color:#0f6b5e; font-size:11px; font-weight:800; vertical-align:1px; }
   .cnt i{ font-style:normal; color:#5a6b7a; font-weight:700; }
   /* 달력 칸은 좁다 — 줄마다 한 줄로 자르고(…) 전체 글은 마우스를 올리면 보인다. 끝난 일정의 취소선은 글에만(칩에 줄이 그어지지 않게) */
@@ -412,7 +413,7 @@ function load(){
        달력은 날짜로, 「이 달」은 monOf 로, 「미완료」는 완료 여부로 여기서 고른다 */
   busy(true);
   postForm('/mangr/ceoSchedList.do',{ frDt:'00000101', toDt:'99991231' })
-    .then(function(r){ _rows=r.data||[]; _todo=_rows.filter(inTodo); noTable(false); busy(false); paint(); loadContents(); loadDels();
+    .then(function(r){ _rows=r.data||[]; _mvIdx=null; _todo=_rows.filter(inTodo); noTable(false); busy(false); paint(); loadContents(); loadDels();
       try{ if(window.parent && window.parent!==window && typeof window.parent.konetCeoBadge==='function') window.parent.konetCeoBadge(); }catch(e){}   /* 메뉴 옆 «지난 미완료» 건수도 같이 (2026-11-19) */
     })
     .catch(function(e){ busy(false); _rows=[]; _todo=[]; paint(); if(!_noTable) alertBox(esc(e.message)); });
@@ -424,13 +425,18 @@ function load(){
 var ST={ N:{ nm:'', ic:'☐' }, Y:{ nm:'완료', ic:'☑' }, C:{ nm:'취소', ic:'✕' } }, ST_KEYS=['Y','C','N'];   /* N = 아무것도 없음(표시 글 없음) · 상태 칸 차례 = 완료 / 취소 / - (2026-11-19 사용자 「공백 제일 밑으로」 — 그 전 「- / 완료 / 취소」, 잠깐 「완료 / - / 취소」) */
 function stKey(s){ return (s && ST[s.doneYn]) ? s.doneYn : 'N'; }
 function isOpen(s){ return stKey(s)==='N'; }
-function late(s){ return isOpen(s) && s.toDt<today(); }
+/* ★다음 날(다음 달)로 넘긴 일정 (2026-12-03 사용자 「다음달로 넘어갔으면 문제 카운트 제거」) — 남은 줄이 전부 더 나중 날 일정에도 있는 일정.
+     «지난 미완료»(빨간 칸 · 「지난 미완료 n건」 · 미완료 탭 · 메뉴 옆 숫자 · 로그인 창)에서 뺀다 — 넘긴 줄은 그 나중 일정에서 챙긴다. 달력 칸에는 「넘김」 꼬리표.
+     판정은 asset/js/ceo-lines.js 한 벌(메뉴 숫자와 같은 함수). 색인(_mvIdx)은 그릴 때마다 다시 만든다 */
+var _mvIdx=null;
+function moved(s){ if(!window.konetCeoMoved || !window.konetCeoIndex) return false; if(!_mvIdx) _mvIdx=window.konetCeoIndex(_rows); return window.konetCeoMoved(s, _mvIdx); }
+function late(s){ return isOpen(s) && s.toDt<today() && !moved(s); }
 /* ★미완료 목록(탭·건수·지난 미완료)에 드는 일정 = 상태가 빈칸이고 <아직 남은 줄이 있는> 것 (2026-11-20 사용자 「그런 일정은 미완료 목록에서 아예 빼줘」) —
      줄은 다 끝났는데 상태만 빈칸인 일정(마지막 줄 자동 완료 규칙 전에 끝낸 것)은 남은 일이 없으므로 뺀다. 상태는 안 바꾼다(달력·전체 탭에선 그대로 「-」).
      내용을 아직 못 읽은 일정(옛 서버 — content 없음)은 판단을 못 하니 종전대로 넣는다. 함수 autoSt 는 아래(줄 상태 절) */
 /* ★오늘 이후(내일부터 시작하는 일정)도 뺀다 (2026-11-20 사용자 「미완료건 오늘이후는 빼줘요」) — 미완료 = 날짜가 온(오늘·지난) 일 중 남은 것. 앞으로 할 일은 달력·전체 탭에서 본다 */
-function inTodo(s){ return isOpen(s) && s.fromDt<=today() && !(s.content!=null && autoSt(s.content)); }
-function paint(){ paintCal(); paintList(); }
+function inTodo(s){ return isOpen(s) && s.fromDt<=today() && !(s.content!=null && autoSt(s.content)) && !moved(s); }
+function paint(){ _mvIdx=null; paintCal(); paintList(); }
 
 /* ══ 내용 줄 (2026-11-19 사용자 「제목 필요 없고 업무일지 내용처럼 · 이 내용 완료·일정취소 — 한 텍스트로 저장하지만 · 검색은 내용으로」) ══
      schedLines(html) = 편집기 글(HTML)을 «보이는 줄»로 나눈다 — 블록(div·p·li …) 경계와 br 에서 끊고 빈 줄은 뺀다.
@@ -595,7 +601,7 @@ function paintCal(){
           var sel='<select class="st st'+k+'" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" onchange="doneSet('+s.schedSeq+', this.value, event)">'
             +stOpts(k)+'</select>';
           return '<div class="ev lns'+cls+'" onclick="edOpen('+s.schedSeq+',null,event)">'
-          +'<div class="eh">'+sel+cntHtml(s)+'<span class="et">'+esc(eh)+'</span></div>'+linesHtml(s, '')+'</div>'; }).join('')
+          +'<div class="eh">'+sel+cntHtml(s)+((k==='N' && s.toDt<t && moved(s)) ? '<span class="mvt" title="남은 줄이 전부 더 나중 날 일정에도 있습니다(넘김) — 지난 미완료로 세지 않습니다">넘김</span>' : '')+'<span class="et">'+esc(eh)+'</span></div>'+linesHtml(s, '')+'</div>'; }).join('')
       +'</div>';
     d.setDate(d.getDate()+1);
   }
@@ -780,7 +786,7 @@ function restoreSched(seq, ev){
     .catch(function(e){ busy(false); alertBox(esc(e.message)); load(); });
 }
 function stOf(s, t){ var k=stKey(s); if(k==='Y' || k==='C') return { k:k, txt:ST[k].nm, late:false };
-  if(s.toDt<t) return { k:k, txt:dayGap(s.toDt,t)+'일 지남', late:true }; return { k:k, txt:ST[k].nm, late:false }; }
+  if(s.toDt<t && !moved(s)) return { k:k, txt:dayGap(s.toDt,t)+'일 지남', late:true }; return { k:k, txt:ST[k].nm, late:false }; }
 /* 내용 있는 일정의 내용을 읽어 { 번호: 걸러 낸 HTML } 로 */
 function gather(list){
   var need=[], map={}, i=0;
@@ -838,7 +844,7 @@ function sheetOf(title, cond, head, body, o){
   ws['!rows']=H;
   return ws;
 }
-function sumTxt(list, t){ var c={ N:0, Y:0, C:0 }, nLate=0, q=gel('q').value.trim(); list.forEach(function(s){ c[stKey(s)]++; if(isOpen(s) && s.toDt<t) nLate++; });
+function sumTxt(list, t){ var c={ N:0, Y:0, C:0 }, nLate=0, q=gel('q').value.trim(); list.forEach(function(s){ c[stKey(s)]++; if(isOpen(s) && s.toDt<t && !moved(s)) nLate++; });
   return list.length+'건 · 완료 '+c.Y+(c.C?' · 취소 '+c.C:'')+' · 미완료 '+c.N+(nLate?' (지남 '+nLate+')':'')+(q?' · 검색 「'+q+'」':''); }
 function xls(){
   if(!ADMIN) return;

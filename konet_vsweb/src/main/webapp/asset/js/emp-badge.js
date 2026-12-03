@@ -245,6 +245,21 @@
   /* ★줄이 전부 끝난 일정(상태만 빈칸)은 «미완료»가 아니다 (2026-11-20 사용자 「서버 숫자도 맞춰줘」 — 대표자 일정 화면의 미완료 목록은 이미 뺀다).
        판정은 asset/js/ceo-lines.js(konetCeoAllDone) 한 벌 — 화면과 같은 함수. 그 파일이 없거나 내용이 안 실려 오면(옛 서버) 종전대로 센다 */
   function ceoAllDone(x) { return !!(x && x.content != null && window.konetCeoAllDone && window.konetCeoAllDone(x.content)); }
+  /* ★다음 날(다음 달) 일정으로 넘긴 것은 «지난 미완료»가 아니다 (2026-12-03 사용자 「다음달로 넘어갔으면 문제 카운트 제거」) —
+       남은 줄이 전부 더 나중 날 일정에도 있는 일정을 뺀다. 판정은 ceo-lines.js(konetCeoIndex · konetCeoMoved) — 화면과 같은 함수.
+       지난 미완료가 있을 때만 그 뒤 일정(완료·취소 포함)을 한 번 더 읽는다. 못 읽으면 종전대로 센다 */
+  function ceoDropMoved(late) {
+    if (!late || !late.length || !window.konetCeoMoved || !window.konetCeoIndex) return Promise.resolve(late || []);
+    var min = ''; late.forEach(function (x) { var d = String(x.fromDt || ''); if (d && (!min || d < min)) min = d; });
+    return fetch(CTX + '/mangr/ceoSchedList.do', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'frDt=' + (min || '00000101') + '&toDt=99991231' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || j.error || !j.data) return late;
+        var idx = window.konetCeoIndex(j.data);
+        return late.filter(function (x) { return !window.konetCeoMoved(x, idx); });
+      })
+      .catch(function () { return late; });
+  }
   function ymd8(d) { return '' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); }
   function fetchCeo() {
     if (ceoBusy || document.hidden || !document.getElementById('ceoLateBadge')) return;
@@ -255,11 +270,13 @@
       .then(function (j) {
         ceoBusy = false;
         if (!j || j.error || !j.data) return;      /* 세션 없음·표 없음·권한 없음 = 조용히(마지막 값 유지) */
-        var late = j.data.filter(function (x) { return x && x.doneYn !== 'Y' && x.doneYn !== 'C' && String(x.toDt || '') < today && !ceoAllDone(x); });   /* 완료·일정취소는 뺀다 (2026-11-19 상태 셋) · 줄이 다 끝난 일정도 (2026-11-20) */
+        var cand = j.data.filter(function (x) { return x && x.doneYn !== 'Y' && x.doneYn !== 'C' && String(x.toDt || '') < today && !ceoAllDone(x); });   /* 완료·일정취소는 뺀다 (2026-11-19 상태 셋) · 줄이 다 끝난 일정도 (2026-11-20) */
+        return ceoDropMoved(cand).then(function (late) {   /* 다음 날로 넘긴 일정은 뺀다 (2026-12-03) */
         var nm = late.slice(0, 5).map(function (x) { return x.title; }).join(', ');
         var ceoTip = '날짜가 지난 미완료 일정 ' + late.length + '건' + (nm ? ' : ' + nm + (late.length > 5 ? ' 외 ' + (late.length - 5) + '건' : '') : '');
         paint('ceoLateBadge', late.length, ceoTip);
         paint('ceoGrpBadge', late.length, ceoTip);   /* 「경영자관리」 주메뉴 — 접혀 있어도 보이게 (2026-11-20) */
+        });
       })
       .catch(function () { ceoBusy = false; });
   }
@@ -338,7 +355,10 @@
   function ceoWeekShow() {
     if (!document.getElementById('ceoLateBadge')) return;            /* 총괄관리자만 */
     var t = new Date(), a = ymd8(t), b = ymd8(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 6)), y = ymd8(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1)), tm = ymd8(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1));
-    Promise.all([ceoList('frDt=' + a + '&toDt=' + b), ceoList('frDt=00000101&toDt=' + y + '&doneYn=N')])
+    Promise.all([ceoList('frDt=' + a + '&toDt=' + b), ceoList('frDt=00000101&toDt=' + y + '&doneYn=N').then(function (j) {   /* 다음 날로 넘긴 일정은 뺀다 (2026-12-03) */
+        if (!j || !j.data) return j;
+        return ceoDropMoved(j.data.filter(function (x) { return x && x.doneYn !== 'Y' && x.doneYn !== 'C' && String(x.toDt || '') < a && !ceoAllDone(x); })).then(function (k) { return { data: k }; });
+      })])
       .then(function (r) {
         if (!r[0] || r[0].error || !r[0].data) return;               /* 세션 없음·표 없음·권한 없음 = 조용히 */
         var ld = ceoLateDays(), lim = (ld > 0) ? ymd8(new Date(t.getFullYear(), t.getMonth(), t.getDate() - ld)) : '';
