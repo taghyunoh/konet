@@ -171,6 +171,17 @@
   .ph .add.busy{ cursor:progress; color:var(--teal); border-style:solid; }
   .detail.over{ outline:2px dashed var(--teal); outline-offset:-3px; background:#f3faf7; }
   .phnote{ color:#8a5300; background:#fff4e5; border:1px solid #f0c27a; border-radius:6px; padding:6px 9px; font-size:12.5px; font-weight:700; }
+  /* 거래처 고르는 작은 창 (2026-12-04) — 거래처 칸 오른쪽 끝 아래에 뜬다. 맨 위는 검색 칸, 목록은 8줄 높이 */
+  #tkCustPop{ position:fixed; z-index:8000; display:none; width:280px; background:#fff; border:1px solid #9fb0c0; border-radius:6px; box-shadow:0 6px 18px rgba(15,23,32,.22); font-size:12.5px; color:#1f2a37; }
+  #tkCustPop .q{ display:flex; gap:5px; align-items:center; padding:5px 6px; border-bottom:1px solid #e1e7ed; background:#f4f7fa; border-radius:6px 6px 0 0; }
+  #tkCustPop .q input{ flex:1 1 auto; min-width:0; height:26px; border:1px solid #c7d0d9; border-radius:4px; padding:0 6px; font-size:12.5px; font-family:inherit; background:#fff; }
+  #tkCustPop .q .cl{ cursor:pointer; color:#6b7a89; font-weight:800; padding:0 3px; }
+  #tkCustPop .ls{ max-height:208px; overflow-y:auto; }
+  #tkCustPop .it{ height:26px; line-height:26px; padding:0 9px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tkCustPop .it:hover, #tkCustPop .it.on{ background:#e3f1ee; }
+  #tkCustPop .it.cur{ font-weight:800; color:#0f766e; }
+  #tkCustPop .no{ padding:9px; color:#5a6b7b; text-align:center; }
+  #tkCustPop .ft{ padding:4px 9px; border-top:1px solid #e1e7ed; color:#5a6b7b; font-size:11.5px; }
   .tk-view{ position:fixed; left:0; top:0; right:0; bottom:0; z-index:9000; background:rgba(15,23,32,.88); display:none; align-items:center; justify-content:center; }
   .tk-view img{ max-width:92vw; max-height:86vh; background:#fff; box-shadow:0 6px 30px rgba(0,0,0,.5); cursor:zoom-out; }
   .tk-view .nav{ position:fixed; top:50%; margin-top:-28px; width:44px; height:56px; line-height:52px; text-align:center; font-size:34px; font-weight:800; color:#fff; background:rgba(255,255,255,.14); border-radius:8px; cursor:pointer; user-select:none; }
@@ -612,11 +623,11 @@ function renderCases(){
 function renderDetail(){
   var c = curC, e = $('tkDetail');
   if (!c) { e.innerHTML = '<div class="msg0">건을 누르면 여기에서 내용을 고치고 처리 상태를 바꿉니다.<br>접수·처리중 건은 기간과 상관없이 늘 목록에 보입니다.</div>'; return; }
-  var who = {}, dl = '', vl = '', lm = '';
+  var who = {}, dl = '', lm = '';
+  custPopHide();   /* 상세를 다시 그리면 거래처 칸이 새로 생긴다 → 떠 있던 창은 닫는다 */
   if (ME) who[ME] = 1;
   MS.forEach(function(m){ who[m.who] = 1; }); curMsgs.forEach(function(m){ who[m.who] = 1; });
   Object.keys(who).sort().forEach(function(w){ dl += '<option value="' + esc(w) + '">'; });
-  VEND.forEach(function(v){ vl += '<option value="' + esc(v.custNm) + '">'; });
   curMsgs.forEach(function(m){ lm += '<div class="lm"><span style="color:#6b7a89;white-space:nowrap">' + dShort(m.dt) + ' ' + esc(m.tm) + '</span><b style="white-space:nowrap;color:' + whoColor(m.who) + '">' + esc(m.who) + '</b><span style="white-space:pre-wrap;word-break:break-word">' + esc(m.txt) + '</span><span class="x" data-x="' + m.msgSeq + '" title="이 건에서 빼기">✕</span></div>'; });
   e.innerHTML =
     '<div class="f"><b style="font-size:15px">#' + c.caseSeq + '</b>'
@@ -624,7 +635,7 @@ function renderDetail(){
     + '<span style="margin-left:auto" class="row"><b style="color:#37475a">상태</b>'
     + ['R', 'P', 'D'].map(function(s){ return '<button class="btn sm' + (c.status === s ? ' teal' : '') + '" data-st="' + s + '">' + ST[s] + '</button>'; }).join('') + '</span></div>'
     + '<div class="f"><label>제목</label><input class="t" id="dTitle" maxlength="200"></div>'
-    + '<div class="f"><label>거래처</label><input class="t" id="dCust" list="dlCust" maxlength="100" placeholder="이름을 치면 거래처가 나옵니다"><datalist id="dlCust">' + vl + '</datalist>'
+    + '<div class="f"><label>거래처</label><input class="t" id="dCust" maxlength="100" autocomplete="off" placeholder="누르면 거래처 목록 — 이름을 쳐도 나옵니다">'
     + '<label style="width:36px">담당</label><input class="t" id="dMgr" list="dlMgr" style="flex:0 1 120px" maxlength="50"><datalist id="dlMgr">' + dl + '</datalist></div>'
     + '<div class="f"><label>관련 전표</label><input class="t" id="dDoc" placeholder="판매전표·출고·발주 번호" maxlength="50"></div>'
     + '<div class="f" style="align-items:flex-start"><label>처리 메모</label><textarea class="t" id="dMemo" rows="2" maxlength="2000" placeholder="어떻게 처리했는지"></textarea></div>'
@@ -1360,6 +1371,103 @@ document.addEventListener('keydown', function(e){
   if (pvI < 0) return;
   if (e.key === 'Escape') pvHide(); else if (e.key === 'ArrowLeft') pvShow(pvI - 1); else if (e.key === 'ArrowRight') pvShow(pvI + 1);
 });
+
+/* ───────── 거래처 고르는 작은 창 (2026-12-04 사용자 「거래처 팝업 조금 작게 하고 팝업 상단에 검색 기능」 · 「표시 위치에서 팝업되게」) ─────────
+   브라우저 기본 목록(datalist)은 크기를 못 줄이고 검색 칸도 못 넣는다 → 직접 그린다. 거래처 칸 «오른쪽 끝 바로 아래»에 뜬다(사용자가 표시한 자리).
+   거래처 칸에 직접 쳐도 걸러지고(전과 같다), 창 맨 위 검색 칸에 쳐도 걸러진다 — 검색 칸은 거래처 칸의 글을 건드리지 않는다.
+   마스터에 없는 이름을 그대로 적어 두는 것도 전과 같다(고르지 않고 닫으면 친 글이 남는다) */
+var CP = { el: null, kw: '', hi: -1, list: [] };
+function custPopOn(){ return !!(CP && CP.el && CP.el.style.display === 'block'); }
+function custPopHide(){ if (CP && CP.el) CP.el.style.display = 'none'; }
+function custPopEl(){
+  if (CP.el) return CP.el;
+  var e = document.createElement('div'); e.id = 'tkCustPop';
+  e.innerHTML = '<div class="q"><span>🔍</span><input id="tkCustQ" maxlength="50" autocomplete="off" placeholder="거래처 검색 — 띄어 쓰면 모두 들어간 것"><span class="cl" id="tkCustX" title="닫기 (Esc)">✕</span></div>'
+    + '<div class="ls" id="tkCustLs"></div><div class="ft" id="tkCustFt"></div>';
+  document.body.appendChild(e);
+  e.addEventListener('mousedown', function(ev){
+    var t = ev.target.closest ? ev.target.closest('.it') : null;
+    if (t) { ev.preventDefault(); custPopPick(CP.list[+t.getAttribute('data-i')]); return; }
+    if (ev.target.id === 'tkCustX') { ev.preventDefault(); custPopHide(); }
+  });
+  $('tkCustQ').oninput = function(){ CP.kw = this.value; CP.hi = -1; custPopDraw(); };
+  $('tkCustQ').onkeydown = custPopKey;
+  CP.el = e; return e;
+}
+function custPopPlace(){
+  var inp = $('dCust'), e = CP.el; if (!inp || !e) return;
+  var r = inp.getBoundingClientRect(), w = Math.min(280, Math.max(200, r.width)), h = e.offsetHeight;
+  e.style.width = w + 'px';
+  e.style.left = Math.max(4, r.right - w) + 'px';
+  e.style.top = ((r.bottom + 2 + h > window.innerHeight && r.top - 2 - h > 0) ? (r.top - 2 - h) : (r.bottom + 2)) + 'px';
+}
+function custPopDraw(){
+  var ws = String(CP.kw || '').toLowerCase().split(' ').filter(function(x){ return x; });
+  var curNm = $('dCust') ? $('dCust').value.trim() : '', h = '', n = 0, MAX = 500;
+  CP.list = [];
+  VEND.forEach(function(v){
+    var nm = String(v.custNm || ''); if (!nm) return;
+    var a = nm.toLowerCase(), b = a.split(' ').join('');   /* 이름으로만 찾는다(띄어쓰기는 있어도 없어도) */
+    for (var i = 0; i < ws.length; i++) if (a.indexOf(ws[i]) < 0 && b.indexOf(ws[i]) < 0) return;
+    n++; if (CP.list.length < MAX) CP.list.push(v);
+  });
+  if (CP.hi >= CP.list.length) CP.hi = CP.list.length - 1;
+  CP.list.forEach(function(v, i){
+    h += '<div class="it' + (v.custNm === curNm ? ' cur' : '') + (i === CP.hi ? ' on' : '') + '" data-i="' + i + '" title="' + esc(v.custNm + ' (' + (v.custCd || '') + ')') + '">' + esc(v.custNm) + '</div>';
+  });
+  $('tkCustLs').innerHTML = h || '<div class="no">' + (VEND.length ? '찾는 거래처가 없습니다' : '거래처 목록이 없습니다') + '</div>';
+  $('tkCustFt').textContent = (ws.length ? '찾은 거래처 ' : '거래처 ') + n.toLocaleString() + '곳' + (n > MAX ? ' · 앞의 ' + MAX + '곳만 보입니다(더 치면 좁혀집니다)' : '');
+  custPopPlace();
+}
+function custPopOpen(kw){
+  if (!$('dCust')) return;
+  var e = custPopEl(), ls;
+  CP.kw = kw || ''; CP.hi = -1; $('tkCustQ').value = CP.kw;
+  e.style.display = 'block';
+  custPopDraw();
+  ls = $('tkCustLs'); ls.scrollTop = 0;
+  var c = ls.querySelector('.it.cur'); if (c) ls.scrollTop = Math.max(0, c.offsetTop - ls.offsetTop - 52);   /* 지금 들어 있는 거래처가 보이게 */
+}
+function custPopHi(){
+  var ls = $('tkCustLs'), its = ls.querySelectorAll('.it'), i, c, top;
+  for (i = 0; i < its.length; i++) { if (i === CP.hi) its[i].classList.add('on'); else its[i].classList.remove('on'); }
+  c = its[CP.hi]; if (!c) return;
+  top = c.offsetTop - ls.offsetTop;
+  if (top < ls.scrollTop) ls.scrollTop = top; else if (top + c.offsetHeight > ls.scrollTop + ls.clientHeight) ls.scrollTop = top + c.offsetHeight - ls.clientHeight;
+}
+function custPopPick(v){
+  var inp = $('dCust'); if (!v) return;
+  if (inp) inp.value = v.custNm;
+  custPopHide();
+  if (inp) inp.focus();
+}
+/* 거래처 칸 · 검색 칸이 같이 쓰는 글쇠 — ↑↓ 고르기 · Enter 넣기 · Esc 닫기. 한글을 조합하는 중의 Enter 는 건드리지 않는다 */
+function custPopKey(ev){
+  var k = ev.key, open = custPopOn(), inQ = (ev.target.id === 'tkCustQ'), v;
+  if (ev.isComposing) return;
+  if (k === 'Escape') { if (open) { ev.preventDefault(); ev.stopPropagation(); custPopHide(); if (inQ && $('dCust')) $('dCust').focus(); } return; }
+  if (k === 'ArrowDown' || k === 'ArrowUp') {
+    ev.preventDefault();
+    if (!open) { custPopOpen(''); return; }
+    if (!CP.list.length) return;
+    CP.hi = (k === 'ArrowDown') ? Math.min(CP.list.length - 1, CP.hi + 1) : Math.max(0, CP.hi - 1);
+    custPopHi(); return;
+  }
+  if (k === 'Enter' && open) {
+    ev.preventDefault();
+    v = CP.hi >= 0 ? CP.list[CP.hi] : (CP.list.length === 1 ? CP.list[0] : null);
+    if (v) custPopPick(v); else if (!inQ) custPopHide();
+    return;
+  }
+  if (k === 'Tab' && open) custPopHide();
+}
+$('tkDetail').addEventListener('mousedown', function(ev){ if (ev.target.id === 'dCust' && !custPopOn()) custPopOpen(''); });
+$('tkDetail').addEventListener('input', function(ev){ if (ev.target.id === 'dCust') custPopOpen(ev.target.value.trim()); });
+$('tkDetail').addEventListener('keydown', function(ev){ if (ev.target.id === 'dCust') custPopKey(ev); });
+document.addEventListener('mousedown', function(ev){ if (custPopOn() && !CP.el.contains(ev.target) && ev.target.id !== 'dCust') custPopHide(); });
+document.addEventListener('scroll', function(ev){ if (custPopOn() && !CP.el.contains(ev.target)) custPopHide(); }, true);   /* 화면이 밀리면 창이 칸에서 떨어진다 → 닫는다(목록 안 스크롤은 그대로) */
+window.addEventListener('resize', custPopHide);
+window.addEventListener('blur', function(){ if (document.activeElement && document.activeElement.id === 'tkCustQ') return; custPopHide(); });
 
 /* ───────── 시작 ───────── */
 (function(){
