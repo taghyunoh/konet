@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-popdrag.js?v=20260910b"></script>   <%-- 일정 창 · 미완료 가져오기 창을 제목줄 잡고 끌어 옮긴다 (2026-12-04 사용자 「두 개 내용 마우스로 이동 가능하게」) — 발주서·견적과 같은 공용 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>   <%-- «줄이 다 끝났나» 판정 한 벌 — 메뉴 숫자·로그인 창(emp-badge.js)과 같은 함수 (2026-11-20) --%>
 <script src="${pageContext.request.contextPath}/assets/vendor/xlsx-js-style/xlsx.bundle.js"></script>   <%-- 엑셀 쓰기 (전역 XLSX, 서식 포함) — 재고내용분석과 같은 도구 (2026-11-19) --%>
 <title>대표자 일정</title>
@@ -1485,6 +1486,7 @@ function coInit(){
 (function(){
   var t=new Date(); _y=t.getFullYear(); _m=t.getMonth();
   if(!ADMIN){ gel('wrap').innerHTML='<div class="deny">🔒 대표자 일정은 <b>총괄관리자</b>만 볼 수 있습니다.</div>'; return; }
+  if(window.konetPopDrag) konetPopDrag('.pop', '.ph');   /* 일정 창(#pop) · 미완료 가져오기 창(#coPop) — 제목줄을 잡고 끈다 · 두 번 누르면 처음 자리 · 자리 기억 localStorage konetPopPos.pop / konetPopPos.coPop (2026-12-04) */
   edInit(); histInit(); colWInit(); coInit(); try{ gel('lateDays').value=lateDaysGet(); lateDaysTip(lateDaysGet()); }catch(e){} gel('cal').addEventListener('scroll', function(){ gel('calHd').scrollLeft=gel('cal').scrollLeft; }); load();
 })();
 </script>
