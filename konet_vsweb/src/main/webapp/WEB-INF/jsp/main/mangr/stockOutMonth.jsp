@@ -128,9 +128,10 @@
   /* 조회 중 진행 상자 — 표 위에 겹쳐 가운데(somOv) */
   .som-ov{ position:fixed; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(244,247,249,.35); }
   .som-ov[hidden]{ display:none; }
-  .som-ov .bx{ width:420px; max-width:92%; background:#fff; border:1px solid #c9d8d4; border-radius:12px; box-shadow:0 10px 30px rgba(15,60,55,.18); padding:16px 18px 10px; }
+  .som-ov .bx{ width:490px; max-width:92%; background:#fff; border:1px solid #c9d8d4; border-radius:12px; box-shadow:0 10px 30px rgba(15,60,55,.18); padding:16px 18px 10px; }
   .som-ov .tt{ font-weight:800; color:#0f6b5f; font-size:14px; margin-bottom:8px; }
   .som-ov .qwrap{ padding:0; }
+  .som-ov .qmsg{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }   /* 안내 글은 한 줄로 (2026-12-04 사용자 「두 줄 한 줄로」) — 상자를 420 → 490 으로 넓혔다(540 은 오른쪽이 남아 「우측 조금만 축소」) */
   .qmsg{ padding:10px 2px 4px; color:#5a6b7a; font-size:12.5px; }
   .qwrap{ padding:14px 16px 10px; }
   /* 셀을 누르면 하단에 그 (년월·사업장·품목)의 출고내역·입고내역 (2026-09-03 요청) */
