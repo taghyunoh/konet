@@ -7005,6 +7005,7 @@ function ssOutQty(o){
     for(var i=0;i<n;i++) body+=rowFn(list[i]);
     wrap.innerHTML=o.head+body+'</tbody></table>';
     wrap._lz={ list:list, from:n, rowFn:rowFn, rows:rows, pager:o.pager||'', capTop:o.capTop||214, fill:!!o.fill,
+               head:o.head,         // 머리줄 HTML — [📥 엑셀출력](lzExcel)이 표를 다시 만들 때 쓴다 (2026-12-04)
                pad:o.pad||46,       // fill 표가 표 아래(행수 안내·설명줄)에 남겨 두는 CSS px (2026-08-28)
                noFit:!!o.noFit };   // noFit = 높이는 화면 쪽 코드가 잡는다(재고현황 ① — _stkLedFit). lzFit 은 손대지 않는다.
     lzFit(wrap); lzBind(wrap);
@@ -7103,6 +7104,112 @@ function ssOutQty(o){
       +' <span style="color:#9aa7b3">— 아래로 스크롤하면 이어서 나옵니다</span></span>'
       +' <button type="button" onclick="lzShowAll(\''+wrap.id+'\')" style="margin-left:8px" title="남은 행을 한 번에 펼칩니다(검색·복사용)">모두 표시</button>';
   }
+  /* ══ 표 공통 — «지금 화면의 표 그대로» 엑셀 (2026-12-04 사용자 「입고내역 해당별 엑셀출력 추가(기존 스타일로)」 · 「매출내역도 추가해줘」) ══
+       lzMount 로 그린 표는 무엇이든 낸다 : 머리줄(o.head) + 표시행 전부(list × rowFn — 스크롤로 아직 안 붙은 줄까지)를 떼어 낸 표로 만들고 칸을 읽는다.
+       ⇒ 화면이 고른 묶음(일자 ▸ 매입처 / 매입처 ▸ 일자) · 탭 · 접힘이 «그대로» 나온다. 접어 둔 묶음은 합계 줄만 나온다(모두 접으면 묶음 합계표가 된다).
+       · 줄 종류는 tr 의 클래스로 : close-total = 총합계(크림) · close-grp = 1단 묶음(보라) · close-sub = 2단 묶음(연두) · 그 밖 = 자료 줄. thead = 머리(하늘).
+       · 서식은 마감장(거래처 매출장 · 마감 xlsClose) · 품목별재고현황(stkExcel)과 같은 꼴 — 맑은 고딕 10 · 제목 15 굵게(두 줄 병합) · 조회조건 줄(밑줄) · 테두리.
+       · 숫자 = «오른쪽 맞춤 칸»이고 숫자 꼴(1,234 · -5 · 12.5)일 때만 숫자로 넣는다. 품목코드 · 매입처코드는 오른쪽 맞춤이 아니라 글자로 남는다(쉼표가 찍히지 않게).
+       · colspan · rowspan 은 엑셀 병합으로. 칸 글자색(#rrggbb)은 자료 줄에만 옮긴다(차이 빨강 · 미정산 호박색).
+       인자 { wrap, title, cond:[…], file, sheet } — 화면마다 얇은 함수(inbExcel · ohExcel)가 제목 · 조건 글만 만들어 넘긴다 */
+  function lzExcel(o){
+    var wrap=(typeof o.wrap==='string') ? document.getElementById(o.wrap) : o.wrap, z=wrap && wrap._lz;
+    var warn=function(m){ if(typeof window._alertBox==='function') window._alertBox(m); else alert(m); };
+    if(!z || !z.head || !z.list || !z.list.length || !wrap.querySelector('table')){ warn('엑셀로 낼 자료가 없습니다. 먼저 조회해 주세요.'); return; }
+    ssLoadStyleXlsx(function(XLSXS){
+      var LIB=XLSXS || window.XLSX, styled=!!XLSXS;            // 서식본을 못 불러오면 원본(무색)으로라도 저장
+      if(!LIB || !LIB.utils){ warn('엑셀 도구를 불러오지 못했습니다 — 화면을 새로 고친 뒤 다시 해 보세요.'); return; }
+      var html=z.head, i; for(i=0;i<z.list.length;i++) html+=z.rowFn(z.list[i]);
+      var box=document.createElement('div'); box.innerHTML=(html+'</tbody></table>').replace(/<br\s*\/?>/gi, ' ');
+      var tb=box.querySelector('table'); if(!tb){ warn('엑셀로 낼 표를 만들지 못했습니다.'); return; }
+      var wch=function(s){ var w=0; String(s==null?'':s).split('').forEach(function(ch){ w+=(ch.charCodeAt(0)>255 ? 1.8 : 1); }); return w; };
+      var TOP=3, aoa=[], kinds=[], meta=[], merges=[], occ={}, NC=0, W=[], nHead=0, nRow=0;
+      var trs=tb.querySelectorAll('tr'), r, c, k, a, b;
+      for(r=0;r<trs.length;r++){
+        var tr=trs[r], inHead=!!(tr.parentNode && tr.parentNode.tagName==='THEAD'), cls=' '+(tr.className||'')+' ';
+        var kind=inHead ? 'h' : (cls.indexOf(' close-total ')>=0 ? 'tot' : (cls.indexOf(' close-grp ')>=0 ? 'grp' : (cls.indexOf(' close-sub ')>=0 ? 'sub' : 'row')));
+        var row=[], mrow=[], cells=tr.children; c=0;
+        for(k=0;k<cells.length;k++){
+          var td=cells[k]; if(td.tagName!=='TD' && td.tagName!=='TH') continue;
+          while(occ[r+'|'+c]){ row[c]=''; mrow[c]=occ[r+'|'+c]; c++; }          // 윗줄 rowspan 이 차지한 칸
+          var cs=Math.max(1, parseInt(td.getAttribute('colspan'), 10)||1), rs=Math.max(1, parseInt(td.getAttribute('rowspan'), 10)||1);
+          var st=String(td.getAttribute('style')||'').toLowerCase().replace(/\s+/g, ''), tc=' '+(td.className||'')+' ';
+          var txt=String(td.textContent||'').replace(/\s+/g, ' ').replace(/^[▶▼]\s*/, '').trim();   // 접기 화살표는 뺀다
+          var right=st.indexOf('text-align:right')>=0, left=(tc.indexOf(' txt-l ')>=0 || st.indexOf('text-align:left')>=0);
+          var cm=/(?:^|;)color:#([0-9a-f]{6})/.exec(st), v=txt, dec=false;
+          if(!inHead && right && /^-?\d[\d,]*(\.\d+)?$/.test(txt)){ var nv=Number(txt.replace(/,/g, '')); if(isFinite(nv)){ v=nv; dec=txt.indexOf('.')>=0; } }
+          var m={ al:(right ? 'right' : (left ? 'left' : 'center')), color:(cm ? cm[1].toUpperCase() : ''), dec:dec };
+          row[c]=v; mrow[c]=m;
+          for(b=1;b<cs;b++){ row[c+b]=''; mrow[c+b]=m; }
+          for(a=1;a<rs;a++) for(b=0;b<cs;b++) occ[(r+a)+'|'+(c+b)]=m;
+          if(cs>1 || rs>1) merges.push({ s:{ r:TOP+r, c:c }, e:{ r:TOP+r+rs-1, c:c+cs-1 } });
+          if(cs===1) W[c]=Math.max(W[c]||0, (typeof v==='number') ? (txt.length+1) : wch(txt));
+          c+=cs;
+        }
+        while(occ[r+'|'+c]){ row[c]=''; mrow[c]=occ[r+'|'+c]; c++; }
+        NC=Math.max(NC, c); aoa.push(row); kinds.push(kind); meta.push(mrow);
+        if(inHead) nHead++; else if(kind==='row') nRow++;
+      }
+      if(!NC){ warn('엑셀로 낼 자료가 없습니다.'); return; }
+      var E=function(n){ var x=[]; for(var j=0;j<n;j++) x.push(''); return x; };
+      aoa.forEach(function(x){ for(var j=0;j<NC;j++) if(x[j]===undefined) x[j]=''; });
+      var now=new Date(), p2=function(n){ return ('0'+n).slice(-2); }, stamp=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
+      var compE=document.querySelector('.side-comp'), comp=compE ? String(compE.textContent||'').replace(/^[^0-9A-Za-z가-힣(]+/, '').trim() : '';
+      var title=String(o.title||'표'), cond=(o.cond||[]).filter(function(x){ return !!x; });
+      aoa=[ [title].concat(E(NC-1)), E(NC), ['조회조건 : '+cond.join(' · ')+'   |   출력일자 : '+stamp+(comp ? '   |   '+comp : '')].concat(E(NC-1)) ].concat(aoa);
+      kinds=['t','t','p'].concat(kinds); meta=[[],[],[]].concat(meta);
+      merges=[ { s:{ r:0, c:0 }, e:{ r:1, c:NC-1 } }, { s:{ r:2, c:0 }, e:{ r:2, c:NC-1 } } ].concat(merges);
+      var ws=LIB.utils.aoa_to_sheet(aoa), rr, cc, ref;
+      if(styled){
+        var bd={ style:'thin', color:{ rgb:'000000' } }, bx={ top:bd, bottom:bd, left:bd, right:bd }, FILL={ grp:'ECC7FF', sub:'EEFFB9', tot:'FCF8E3' };
+        for(rr=0;rr<aoa.length;rr++){ var kd=kinds[rr];
+          for(cc=0;cc<NC;cc++){ ref=LIB.utils.encode_cell({ r:rr, c:cc }); if(!ws[ref]) ws[ref]={ t:'s', v:'' };
+            var mm=(meta[rr] && meta[rr][cc]) || {}, s={ font:{ name:'맑은 고딕', sz:10 }, alignment:{ vertical:'center', wrapText:true } };
+            if(kd==='t'){ s.font={ name:'맑은 고딕', sz:15, bold:true }; s.alignment.horizontal='center'; }
+            else if(kd==='p'){ s.alignment.horizontal='left'; s.border={ bottom:bd }; }
+            else if(kd==='h'){ s.font.bold=true; s.alignment.horizontal='center'; s.fill={ fgColor:{ rgb:'D9EDF7' } }; s.border=bx; }
+            else {
+              s.border=bx; s.fill={ fgColor:{ rgb:(kd==='row' ? 'FFFFFF' : FILL[kd]) } };
+              s.alignment.horizontal=mm.al||'center';
+              if(kd!=='row') s.font.bold=true;
+              else if(mm.color) s.font.color={ rgb:mm.color };
+              if(ws[ref].t==='n') ws[ref].z=(mm.dec ? '#,##0.##' : '#,##0');
+            }
+            ws[ref].s=s; } }
+      } else {
+        for(rr=TOP;rr<aoa.length;rr++) for(cc=0;cc<NC;cc++){ ref=LIB.utils.encode_cell({ r:rr, c:cc }); if(ws[ref] && ws[ref].t==='n') ws[ref].z='#,##0'; }
+      }
+      ws['!merges']=merges;
+      var cols=[]; for(cc=0;cc<NC;cc++) cols.push({ wch:Math.max(6, Math.min(50, (W[cc]||8)+2)) });
+      ws['!cols']=cols;
+      ws['!rows']=aoa.map(function(x, j){ return { hpt:(j<2 ? 18.75 : 16.5) }; });
+      ws['!freeze']={ xSplit:0, ySplit:TOP+nHead, topLeftCell:'A'+(TOP+nHead+1), activePane:'bottomLeft', state:'frozen' };   // 제목 · 조건 · 머리줄 고정
+      var safe=function(t){ return String(t||'').replace(/[\\\/:*?"<>|\[\]]/g, ' ').replace(/\s+/g, ' ').trim(); };
+      var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb, ws, (safe(o.sheet||title)||'Sheet1').slice(0, 31));
+      LIB.writeFile(wb, (safe(o.file||title)||'엑셀')+'.xlsx');
+      if(window._toast) _toast('📥 '+title+' — '+(nRow ? ('자료 '+nRow.toLocaleString()+'줄') : '묶음 합계 줄만(모두 접힌 상태)')+' 엑셀로 저장했습니다'+(styled ? '' : ' (서식 없이)'), 'success');
+    });
+  }
+  window.lzExcel=lzExcel;
+  /* 입고내역 [📥 엑셀출력] — 지금 묶음(일자 ▸ 매입처 / 매입처 ▸ 일자) · 접힘 그대로. 묶음 기준(_inbGrpBy)은 JSP 쪽 변수라 있을 때만 읽는다 */
+  function inbExcel(){
+    var v=function(id){ var e=document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
+    var ven=(typeof _inbGrpBy!=='undefined' && _inbGrpBy==='ven'), f=v('inbFrom'), t=v('inbTo'), q=v('inbSrch');
+    var cond=['입고일 '+((f && t) ? (f+' ~ '+t) : '전체'), '묶음 '+(ven ? '매입처 ▸ 일자' : '일자 ▸ 매입처')]; if(q) cond.push('검색 「'+q+'」');
+    lzExcel({ wrap:'inbWrap', title:'입고내역', cond:cond, sheet:'입고내역',
+              file:'입고내역_'+((f && t) ? (f.replace(/-/g, '')+'-'+t.replace(/-/g, '')) : '전체')+'_'+(ven ? '매입처별' : '일자별') });
+  }
+  window.inbExcel=inbExcel;
+  /* 매출내역(일자별/품목별 납품실적 조회) [📥 엑셀출력] — 지금 켜져 있는 탭 · 접힘 그대로 */
+  function ohExcel(){
+    var v=function(id){ var e=document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
+    var on=document.querySelector('#ohTabs .ctab.on'), tab=on ? String(on.textContent||'').replace(/[^0-9A-Za-z가-힣▸()·\s]/g, '').replace(/\s+/g, ' ').trim() : '';
+    var f=v('slsFrom'), t=v('slsTo'), q=v('slsItemCd'), dcE=document.getElementById('ohDcLbl'), dc=dcE ? String(dcE.textContent||'').trim() : '';
+    var cond=['납품일자 '+((f && t) ? (f+' ~ '+t) : (f||t||'전체')), '출고장 '+(dc||'전체')]; if(tab) cond.push('보기 '+tab); if(q) cond.push('품목 「'+q+'」');
+    lzExcel({ wrap:'ohWrap', title:'일자별/품목별 납품실적 조회'+(tab ? ' — '+tab : ''), cond:cond, sheet:'매출내역',
+              file:'매출내역_'+(tab ? tab.replace(/[▸·\s]+/g, '_')+'_' : '')+((f && t) ? (f.replace(/-/g, '')+'-'+t.replace(/-/g, '')) : '전체') });
+  }
+  window.ohExcel=ohExcel;
   // 매출내역 4탭 — 위 공통 표에 얹기 (호출부는 list/rowFn 만 넘긴다)
   function _ohIdent(s){ return s; }
   function _ohMount(wrap, head, list, rowFn){

@@ -10,7 +10,7 @@
 <script src="${pageContext.request.contextPath}/asset/js/stock-chk-act.js?v=20261126b"></script>   <%-- [재고 미적용]/[재고 적용] 단추 — 품목별재고현황과 같이 쓰는 공용 (2026-11-26) --%>
 <%-- 기간 = 납기현황표와 같은 우리 달력(ui-datenav.js) — 시작·종료가 달력 두 개로 한 번에 뜬다. 2026-09-03 「이런 형태로」 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
-<script src="${pageContext.request.contextPath}/asset/js/som-vendor.js?v=20261203b"></script>   <%-- 🏭 매입처별 보기 — 겹 화면 (2026-12-03) --%>
+<script src="${pageContext.request.contextPath}/asset/js/som-vendor.js?v=20261204"></script>   <%-- 🏭 매입처별 보기 — 겹 화면 (2026-12-03) --%>
 <script src="${pageContext.request.contextPath}/asset/js/ui-gridgrip.js?v=20260910b"></script>   <%-- 표 높이 막대 — 판매·매입등록과 같은 공용 (2026-10-26) --%>
 <!--
   월별 출고현황 (2026-09-03 신설, 처음 이름 「출고재고현황」→ 같은 날 「월별 출고현황」으로 바꿈) — 재고 관리 > 품목별재고현황 밑 메뉴. 사이드바 iframe(logiFrame) 화면.
@@ -30,6 +30,25 @@
   .wrap{ padding:14px 11px 16px; }
   h2{ margin:0 0 4px; font-size:20px; }
   .sub{ color:#6b7a89; margin-bottom:12px; font-size:12.5px; }
+  /* 탭 · 도움말 (2026-12-04) — .wrap.vtab = 매입처별조회 탭 : 조건 줄에서 mo 를 숨기고 vo 를 보이며, 표 · 알림 · 아래 내역(.wrap 의 나머지 자식)을 통째로 감춘다 */
+  .tabs{ display:flex; align-items:flex-end; gap:4px; margin:6px 0 12px; border-bottom:2px solid var(--teal); }
+  .tabs .tab{ height:36px; padding:0 18px; border:1px solid var(--bd); border-bottom:0; border-radius:9px 9px 0 0; background:#eef1f4; color:#566575; font-size:14px; font-weight:700; cursor:pointer; }
+  .tabs .tab:hover{ background:#e3f1ee; color:#0e6657; }
+  .tabs .tab.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
+  .tabs .sp{ flex:1 1 auto; }
+  .tabs .hp{ height:30px; margin-bottom:5px; padding:0 12px; }
+  .wrap.vtab .bar > .mo{ display:none !important; }
+  .wrap:not(.vtab) .bar > .vo{ display:none !important; }
+  .wrap.vtab > :not(h2):not(.tabs):not(.bar):not(#sovLay):not(.rb):not(.hlp){ display:none !important; }
+  #sovLay{ display:none; }
+  .hlp{ display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:950; background:rgba(20,30,40,.38); align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
+  .hlp.on{ display:flex; }
+  .hlp .hb{ width:min(760px, 96vw); background:#fff; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.25); overflow:hidden; }
+  .hlp .ht{ display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:#eef6f4; border-bottom:1px solid #cfe0da; font-size:16px; font-weight:700; }
+  .hlp .ht button{ height:30px; border:1px solid var(--bd); background:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-weight:700; color:#37475a; }
+  .hlp .hc{ padding:6px 20px 18px; font-size:13.5px; line-height:1.7; color:#2a3745; max-height:calc(100vh - 170px); overflow:auto; }
+  .hlp .hc h4{ margin:14px 0 4px; font-size:14px; color:#0e6657; }
+  .hlp .hc ul{ margin:0; padding-left:20px; } .hlp .hc li{ margin:3px 0; } .hlp .hc b{ color:#10161d; }
   .sub b{ color:var(--teal); }
   .bar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
   .bar input[type=date], .bar input[type=text]{ height:34px; border:1px solid var(--bd); border-radius:7px; padding:0 8px; font-size:13.5px; }
@@ -182,18 +201,33 @@
 <body>
 <div class="wrap">
   <h2>📦 월별 출고현황</h2>
-  <div class="sub"><b>사업장</b> ▸ <b>품목</b>별 <b>월 출고량</b>과 <b>현재고</b>를 한 표로 봅니다 — 행은 년월(최근월부터), 맨 위 줄이 품목 현재고(사업장과 무관한 품목 잔량)입니다. 출고량은 <b>납기일자</b> 기준으로 그 날 <b>그 물류센터 정산서가 있으면 정산서</b>, 없으면 발주현황표(라벨수량)를 읽고(<b>DC 발주</b>도 같다 — 사업장 자리에 「DC 입고(물류센터)」, 사업장으로 걸러도 그 품목의 DC 입고는 함께 보입니다), <b>토더·대상·동원홈푸드 발주</b>는 정산서가 있는 날에도 세고, <b>판매전표</b>(판매등록)는 판매일자 기준으로 거래처를 사업장 자리에 「(판매전표)」로 보입니다 — 품목별재고현황(재고 원장)과 같은 규칙. 사업장은 거래처관리 매칭명으로 묶습니다.</div>
+  <%-- ★탭 + 도움말 (2026-12-04 사용자 「(월별출고현황, 매입처별조회) 두개 탭으로 구분 · 설명은 도움말 버튼으로」) — 종전엔 제목 밑에 설명 글이 두 줄로 늘 떠 있었고 매입처별은 표 위 단추로 여는 겹 화면이었다.
+       탭 = somTab('M'|'V') — .wrap 에 vtab 을 붙였다 뗀다(아래 CSS 가 탭마다 보일 것을 가른다). 기간 · [조회]는 두 탭이 같이 쓴다.
+       설명 글은 맨 아래 #somHelpM · #somHelpV 에 있고 [❔ 도움말]이 지금 탭의 것을 창으로 띄운다 --%>
+  <div class="tabs" id="somTabs">
+    <button type="button" class="tab on" data-tab="M" onclick="somTab('M')" title="사업장 ▸ 품목별 월 출고량과 현재고">📦 월별출고현황</button>
+    <button type="button" class="tab" data-tab="V" onclick="somTab('V')" title="같은 기간의 출고를 매입처 ▸ 품목으로 — 달마다 출고와 그 매입처에서 들어온 수량">🏭 매입처별조회</button>
+    <span class="sp"></span>
+    <button type="button" class="btn hp" onclick="somHelp()" title="지금 보고 있는 탭의 숫자가 어떻게 세어지는지 설명합니다">❔ 도움말</button>
+  </div>
   <div class="bar">
     <label style="font-weight:700">기간</label>
     <input type="date" id="frDt" data-range-to="toDt" onchange="somDirty()" onkeydown="if(event.key==='Enter'){ somLoad(); }" title="클릭하여 달력 선택 — 시작·종료를 한 번에 고릅니다. 고른 뒤 [조회]를 누르세요(Enter 도 됨)"> <span style="color:#8a98a8">~</span> <input type="date" id="toDt" onchange="somDirty()" onkeydown="if(event.key==='Enter'){ somLoad(); }" title="클릭하여 달력 선택 — 시작·종료를 한 번에 고릅니다. 고른 뒤 [조회]를 누르세요(Enter 도 됨)">
     <button class="btn btn-teal" id="somBtn" onclick="somLoad()">🔍 조회</button>
-    <input type="text" id="q" placeholder="사업장/품목코드/품목명 거르기" oninput="somFindLater()" onkeydown="if(event.key==='Enter'){ somFindNow(); }" title="치는 동안 기다렸다가 멈추면 거릅니다 — Enter 를 누르면 바로" style="width:220px">
-    <button class="btn" onclick="somExcel()">📥 엑셀 출력</button>
-    <button class="btn" onclick="somVendorOpen()" title="조회한 기간의 출고를 매입처 ▸ 품목으로 봅니다(화면 가득 뜨는 별도 표) — 달마다 출고와 그 매입처에서 들어온 수량. 한 품목을 여러 매입처에서 샀으면 매입처마다 줄이 생깁니다.">🏭 매입처별</button>   <%-- 2026-12-03 「매입처 별로 볼수있나요」 — /asset/js/som-vendor.js --%>
-    <button class="btn" id="hxBtn" onclick="somHx()" title="사업장 이름이 길어 「…」로 잘릴 때 — 누르면 머리글을 여러 줄로 펼쳐 전체 이름을 봅니다. 다시 누르면 한 줄로 줄입니다(다음에 들어와도 기억).">↕ 머리글 펼치기</button>
-    <span class="cnt" id="cnt">-</span>
-    <button class="btn rb-btn" onclick="somRebuild()" title="전체 출고를 재고 원장에 다시 반영하고 현재고를 다시 계산합니다 (품목별재고현황의 재집계와 같은 것).&#10;정산서가 있는 납기일자는 정산서, 없는 날은 발주현황표 기준. 마감 확정월은 제외.">🔄 출고반영 재집계</button>
+    <input type="text" id="q" class="mo" placeholder="사업장/품목코드/품목명 거르기" oninput="somFindLater()" onkeydown="if(event.key==='Enter'){ somFindNow(); }" title="치는 동안 기다렸다가 멈추면 거릅니다 — Enter 를 누르면 바로" style="width:220px">
+    <button class="btn mo" onclick="somExcel()">📥 엑셀 출력</button>
+    <%-- 사업장 엑셀 (2026-12-04 사용자 「사업장 검색해서 사업장 재고 제출하는데 사업장 엑셀 출력 추가」) — 사업장 이름으로 거른 뒤에 누른다. 그 사업장만 · 시트 둘 --%>
+    <button class="btn mo" onclick="somExcel(true)" title="사업장 이름으로 거른 뒤 누르면 «그 사업장 것만» 엑셀로 냅니다 — 시트 둘 : 「사업장 재고」(품목코드 · 품목명 · 현재고) · 「월별 출고현황」(그 사업장 칸만, 화면 표 그대로)">🏢 사업장 엑셀</button>
+    <%-- 매입처별조회 탭의 단추들 (2026-12-04 — 종전 [🏭 매입처별] 단추 자리. 이벤트는 /asset/js/som-vendor.js init 이 건다) --%>
+    <input type="text" id="sovQ" class="vo" placeholder="매입처/품목코드/품목명 거르기" title="치는 동안 기다렸다가 멈추면 거릅니다(Enter 는 바로) — 매입처 이름에 걸리면 그 매입처 품목 전부, 품목에 걸리면 그 품목이 있는 매입처만 펼쳐서 보입니다" style="width:230px">
+    <button type="button" class="btn vo" id="sovFoldBtn" title="매입처 줄을 모두 펴거나 접습니다 — 매입처 줄을 누르면 그 매입처만 펴집니다">모두 펴기</button>
+    <label class="vo" style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#37475a;cursor:pointer;white-space:nowrap" title="달 칸의 파란 「입」 = 그 달에 그 매입처에서 들어온 수량(매입 − 매입 반품). 끄면 출고만 보입니다(엑셀도 같이)"><input type="checkbox" id="sovIn" checked> 매입 수량도</label>
+    <button type="button" class="btn vo" id="sovXls">📥 엑셀 출력</button>
+    <button class="btn mo" id="hxBtn" onclick="somHx()" title="사업장 이름이 길어 「…」로 잘릴 때 — 누르면 머리글을 여러 줄로 펼쳐 전체 이름을 봅니다. 다시 누르면 한 줄로 줄입니다(다음에 들어와도 기억).">↕ 머리글 펼치기</button>
+    <span class="cnt mo" id="cnt">-</span>
+    <button class="btn rb-btn mo" onclick="somRebuild()" title="전체 출고를 재고 원장에 다시 반영하고 현재고를 다시 계산합니다 (품목별재고현황의 재집계와 같은 것).&#10;정산서가 있는 납기일자는 정산서, 없는 날은 발주현황표 기준. 마감 확정월은 제외.">🔄 출고반영 재집계</button>
   </div>
+  <div id="sovLay"><div class="sm" id="sovSm"></div><div class="bx" id="sovBx"><div class="emp" style="padding:40px;text-align:center;color:#8a98a8">불러오는 중…</div></div></div>   <%-- 매입처별조회 탭 (2026-12-04) — 채우는 것은 som-vendor.js --%>
   <div class="npo" id="npo" hidden></div>   <%-- 정산서만 오고 발주현황표가 없는 날 (2026-11-24) --%>
   <div class="card" id="card"><div class="empty">기간을 고르고 [조회]를 누르세요.</div></div>
   <div class="dtl" id="dtl">
@@ -203,6 +237,53 @@
       <div class="vsp" id="dtlSplit" title="끌어서 출고내역 · 입고내역 폭 조절 — 두 번 누르면 반반"></div>
       <div class="col"><div class="ct">📥 입고내역 <span id="dtlInSum"></span></div><div class="tb" id="dtlIn"></div></div>
     </div>
+  </div>
+  <%-- 도움말 창 (2026-12-04) — 글은 아래 두 묶음. 숫자 세는 규칙이 바뀌면 여기 글도 같이 고칠 것 --%>
+  <div class="hlp" id="somHelpPop" onclick="if(event.target===this) somHelpClose()"><div class="hb"><div class="ht"><span id="somHelpTt"></span><button type="button" onclick="somHelpClose()" title="Esc">✕ 닫기</button></div><div class="hc" id="somHelpBody"></div></div></div>
+  <div id="somHelpM" hidden>
+    <p><b>사업장 ▸ 품목</b>별 <b>월 출고량</b>과 <b>현재고</b>를 한 표로 봅니다. 행은 년월(최근월부터), 맨 위 줄이 품목 현재고(사업장과 무관한 품목 잔량)입니다. 품목별재고현황(재고 원장)과 같은 규칙으로 셉니다.</p>
+    <h4>출고량은 무엇으로 세나 — 날짜는 납기일자</h4>
+    <ul>
+      <li><b>삼성 출고(발주현황표 · 정산서)</b> — 그 날 <b>그 물류센터의 정산서가 있으면 정산서</b>, 없으면 발주현황표(라벨수량)를 읽습니다. 정산서에는 사업장이 없어 발주 비율로 사업장에 나눕니다.</li>
+      <li><b>DC 발주</b> — 삼성 출고와 같습니다(정산서가 오면 정산서). 매장이 아니라 물류센터로 가는 출고라 사업장 자리에 「DC 입고(물류센터)」로 보입니다.</li>
+      <li><b>토더 · 대상 · 동원홈푸드 발주</b> — <b>삼성 정산서와 상관없습니다.</b> 삼성 정산서에는 이 출고가 들어 있지 않으므로, 정산서가 있는 날이든 없는 날이든 각 발주 등록에 올린 수량을 그대로 셉니다(대상 택배비 줄 · 반품 줄은 뺍니다).</li>
+      <li><b>판매전표(판매등록)</b> — 판매일자 기준. 거래처가 사업장 자리에 「(판매전표)」로 보입니다.</li>
+    </ul>
+    <h4>사업장 칸</h4>
+    <ul>
+      <li>사업장은 거래처관리의 <b>매칭코드(매칭명)</b>로 묶습니다. 매칭 이름이 없는 매칭코드(공용)는 「공용 · 여러 사업장」으로 보입니다.</li>
+      <li>정산서는 왔는데 발주현황표에서 짝을 못 찾은 수량은 「(정산서·발주없음)」으로 보입니다.</li>
+    </ul>
+    <h4>거르기</h4>
+    <ul>
+      <li><b>사업장 이름</b>으로 거르면 그 사업장이 맨 앞, ■ 품목 합계는 맨 뒤에 옵니다. 그 사업장 품목의 <b>DC 입고는 그 사업장 칸에 합쳐</b> 보이고(칸 머리에 「DC 입고 n 포함」), 칸을 누르면 아래 출고내역에서 <b>「DC」 표</b>로 구분됩니다.</li>
+      <li><b>품목코드 · 품목명</b>으로 거르면 ■ 품목 합계가 맨 앞입니다. 거래처 매칭코드(서브코드)로 쳐도 주코드로 찾습니다.</li>
+      <li><b>[🏢 사업장 엑셀]</b> — 사업장 이름으로 거른 뒤 누르면 <b>그 사업장 것만</b> 엑셀로 냅니다. 시트 둘 : 「사업장 재고」(품목코드 · 품목명 · 현재고) · 「월별 출고현황」(그 사업장 칸만, 화면 표 그대로). 기간 안에 그 사업장으로 나간 품목만 나오니, 빠진 품목이 있으면 기간을 넓혀 조회하세요.</li>
+    </ul>
+    <h4>아래 내역</h4>
+    <ul><li>표의 칸을 누르면 그 달 · 그 사업장 · 그 품목의 <b>출고내역</b>과 <b>입고내역</b>이 아래에 나옵니다. 품목코드를 누르면 상품 정보.</li></ul>
+  </div>
+  <div id="somHelpV" hidden>
+    <p>월별출고현황과 <b>같은 기간 · 같은 출고</b>를 <b>매입처 ▸ 품목</b>으로 봅니다. 매입처 줄을 누르면 품목이 펼쳐지고, 품목코드를 누르면 월별출고현황 탭에서 그 품목을 봅니다.</p>
+    <h4>칸 읽는 법</h4>
+    <ul>
+      <li>달 칸의 <b>굵은 숫자 = 그 품목의 출고</b>(사업장 전체), 파란 <b style="color:#1d5fbf">입</b> = 그 달 <b>그 매입처에서 들어온 수량</b>(재고 원장의 매입 − 매입 반품 · 아래 입고내역과 같은 숫자).</li>
+      <li>출고가 있는 품목만 나옵니다(용차비용 · 동판비용처럼 매입만 있는 줄은 나오지 않습니다).</li>
+    </ul>
+    <h4>품목의 매입처는 이렇게 정합니다</h4>
+    <ul>
+      <li>① <b>조회 기간 안에 매입한 곳</b></li>
+      <li>② 기간 안에 매입이 없으면 그 앞의 <b>마지막 매입처</b> — 「기간 내 매입 없음 · 마지막 날짜」</li>
+      <li>③ 매입 기록이 아예 없으면 <b>품목 등록의 매입처</b> — 「품목 등록 매입처」</li>
+      <li>④ 그것도 없으면 맨 아래 「(매입 기록 없음)」 묶음</li>
+      <li>기간 앞에 다른 곳에서 산 적이 있으면 「전 매입처 ○○」 꼬리표가 붙습니다.</li>
+    </ul>
+    <h4><span style="color:#9a4d00">※</span> 표시 — 한 품목을 여러 매입처에서 샀을 때</h4>
+    <ul>
+      <li>매입처마다 줄이 생깁니다(「매입처 n곳」 — 마우스를 올리면 매입처별 매입 수량).</li>
+      <li>출고 기록에는 매입처가 적히지 않아 <b>어느 매입처 물건이 나갔는지 나눌 수 없습니다.</b> 그래서 출고는 <b>품목 전체 수량을 그대로</b> 보이고 <span style="color:#9a4d00;font-weight:700">※ 주황</span>으로 표시합니다 — 그 매입처들 줄에 같은 수량이 보입니다.</li>
+      <li>매입처 줄의 「※ n 포함」 = 그 매입처 출고 합계 중 이렇게 겹치는 품목의 출고. <b>맨 위 합계는 품목을 한 번만</b> 셉니다.</li>
+    </ul>
   </div>
   <div class="rb" id="rb"><div class="bx"><div class="tt">🔄 출고반영 재집계</div><div class="bar ind" id="rbBar"><i></i></div><div class="lb" id="rbLb">시작하는 중…</div></div></div>
 </div>
@@ -321,10 +402,11 @@ function somLoad(){
       _somPh='draw'; somProg(95, '표를 그리는 중… (자료 '+((RAW.months||[]).length).toLocaleString()+'줄)');
       setTimeout(function(){ if(my!==_somSeq) return;
         var t1=performance.now(); somRender(); void document.body.offsetHeight; somBusy(false);
+        if(typeof window.somVendorRefresh==='function') window.somVendorRefresh();   /* 매입처별조회 탭 — 새 기간으로 다시 (2026-12-04) */
         var tm=RAW.tm||null, part=tm ? ' (출고 집계 '+((+tm.out||0)/1000).toFixed(1)+' · 현재고 '+((+tm.stk||0)/1000).toFixed(1)+')' : '';
         _somTiming='  ⏱ 서버 '+(tFetch/1000).toFixed(1)+'초'+part+' · 그리기 '+((performance.now()-t1)/1000).toFixed(1)+'초';
         var c=document.getElementById('cnt'); if(c && c.innerHTML.indexOf('⏱')<0) c.innerHTML+='<span style="color:#8a98a8;font-weight:600">'+_somTiming+'</span>'; }, 30); })
-    .catch(function(e){ if(my!==_somSeq) return; somBusy(false); document.getElementById('card').innerHTML='<div class="empty">조회 실패: '+esc(e.message)+'</div>'; });
+    .catch(function(e){ if(my!==_somSeq) return; somBusy(false); document.getElementById('card').innerHTML='<div class="empty">조회 실패: '+esc(e.message)+'</div>'; if(typeof window.somVendorFail==='function') window.somVendorFail(e.message); });
 }
 /* 품목명 앞의 (브랜드) 가 사업장 이름과 겹치면 뺀다 — 납기현황표 엑셀과 같은 규칙(공백 무시 · 2자 이상 · 서로 포함) */
 function shortNm(nm, biz){
@@ -1135,34 +1217,48 @@ window.addEventListener('resize', somFit);
 konetGridGrip('card', 'card', 'stockOutMonth');   // 표 상자 바로 밑에 막대(합계줄이 표 안이라 발주서와 같은 꼴) · 보관 konetGridH.stockOutMonth
 document.addEventListener('dblclick', function(e){ if(e.target && e.target.closest && e.target.closest('.kgg')) setTimeout(somFit, 0); });   // 처음 높이로 = 자동 맞춤 복귀
 /* 엑셀 — 화면 표 그대로(머리 2줄: 사업장 병합 + 품목, 현재고 줄 포함). 부모의 xlsx 라이브러리를 빌려 쓴다(택배납기관리와 같은 방식) */
-function somExcel(){
+function somExcel(biz){
   if(!RAW){ toast('먼저 조회하세요.'); return; }
   var m=_somM||somBuild(); if(!m.cols.length){ toast('출력할 자료가 없습니다.'); return; }
+  /* ★사업장 엑셀 (biz — 2026-12-04 사용자 「사업장 검색해서 사업장 재고 제출하는데 사업장 엑셀 출력 추가 · 코드에 명칭 현재고 및 해당 사업장 월별 출고현황 시트 분리」 · 「엑셀 출력 형식은 기존 스타일로」) —
+       거르기에 친 글자가 «사업장 이름»에 걸린 묶음(g.hit — 화면에서 맨 앞에 오는 칸)만 낸다. 품목으로만 걸린 다른 사업장 · ■ 품목 합계는 뺀다.
+       시트 둘 : ① 「사업장 재고」(somBizStockSheet — 품목코드 · 품목명 · 현재고) ② 「월별 출고현황」 = 아래 종전 서식 그대로, 칸만 그 사업장 것(G · C · YT).
+       DC 입고는 화면처럼 그 사업장 칸에 합쳐진 수 그대로. 사업장 이름에 안 걸렸으면(거르기 없음 · 품목으로 거름) 안 내고 알린다 */
+  var G=m.gord, C=m.cols, YT=m.yms, hs=null, bizHead='', bizTot=0, bizN=0;
+  if(biz){
+    hs=m.gord.filter(function(gk){ return gk!=='#ALL' && m.grp[gk].hit; });
+    if(!hs.length){ toast('🏢 사업장 엑셀은 <b>사업장 이름으로 거른 뒤</b>에 냅니다.<br>거르기 칸에 사업장 이름을 치고 Enter 하세요.'); var qe=document.getElementById('q'); if(qe) qe.focus(); return; }
+    G=hs; C=m.cols.filter(function(c){ return hs.indexOf(c.g)>=0; });
+    YT={}; m.yord.forEach(function(ym){ var t=0; C.forEach(function(c){ t+=(m.cell[ym+'|'+c.g+'|'+c.cd]||0); }); YT[ym]=t; });
+    var seenP={}; hs.forEach(function(gk){ var g=m.grp[gk]; bizTot+=g.tot; g.iord.forEach(function(cd){ if(!seenP[cd]){ seenP[cd]=1; bizN++; } }); });
+    bizHead=m.grp[hs[0]].nm+(hs.length>1 ? (' 외 '+(hs.length-1)+'곳') : '');
+  }
   /* ★서식 = 납기현황표 「출고장x품목」 엑셀(logistics_demo1 d2 가로표)과 같은 꼴 (2026-11-26 사용자 「엑셀출력도 기존출력 스타일로」) :
        맨 위 조건 줄 · 머리 2줄(사업장 하늘 BDD7EE · 품목 DEEAF6, 줄바꿈) · 현재고 줄(살구 FFF4E6 · 마이너스 빨강) · 합계 칸 노랑 · 값 칸 굵은 숫자 / 빈 칸 옅은 회색 ·
        기간 합계 회색 · 사업장 경계 굵은 세로선(파랑). 스타일본(xlsx-js-style)이 없으면 서식 없이 값만 나간다(종전과 같다). */
   var fr=document.getElementById('frDt').value, to=document.getElementById('toDt').value;
   var aoa=[], meta=[], h1=['년월 / 사업장','합계'], h2=['품목',''], gsCol={};
   var gm=[], ci=2;
-  m.gord.forEach(function(gk){ var g=m.grp[gk], n=g.iord.length;
+  G.forEach(function(gk){ var g=m.grp[gk], n=g.iord.length;
     gsCol[ci]=1;
     h1.push(g.nm+'  ('+num(g.iord.length)+'품목 · '+num(g.tot)+')'); for(var i=1;i<n;i++) h1.push('');
     if(n>1) gm.push({s:{r:1,c:ci},e:{r:1,c:ci+n-1}});
     g.iord.forEach(function(cd){ h2.push(cd+'\n'+shortNm(g.items[cd].nm, g.nm)); }); ci+=n; });
   var W=h1.length;
   var merges=[{s:{r:0,c:0},e:{r:0,c:Math.min(W-1,9)}}, {s:{r:1,c:1},e:{r:2,c:1}}].concat(gm);   /* 조건 줄 · 합계 칸(머리 2줄) · 사업장 묶음 */
-  aoa.push(['월별 출고현황   기간 '+fr+' ~ '+to+'   ·   사업장 '+num(m.gord.filter(function(k){ return k!=='#ALL'; }).length)+'곳 · 품목 '+num(m.nprod)+'종 · 기간 출고 '+num(m.grand||0)]); meta.push('date');
+  aoa.push([biz ? ('월별 출고현황   「'+bizHead+'」   기간 '+fr+' ~ '+to+'   ·   품목 '+num(bizN)+'종 · 기간 출고 '+num(bizTot))
+                : ('월별 출고현황   기간 '+fr+' ~ '+to+'   ·   사업장 '+num(m.gord.filter(function(k){ return k!=='#ALL'; }).length)+'곳 · 품목 '+num(m.nprod)+'종 · 기간 출고 '+num(m.grand||0))]); meta.push('date');
   aoa.push(h1); meta.push('bizhdr');
   aoa.push(h2); meta.push('colhdr');
   var stLab=(RAW && RAW.stockAsOf) ? ('현재고 ('+RAW.stockAsOf.slice(4,6)+'-'+RAW.stockAsOf.slice(6,8)+' 기준)') : '현재고 (지금)';
   var sr=[stLab,''], st=0, any=false, seen={};
-  m.cols.forEach(function(c){ var v=m.stock[c.cd]; if(v==null){ sr.push(''); return; } any=true; if(!seen[c.cd]){ seen[c.cd]=1; if(v>0) st+=v; } sr.push(v); });   /* 합계는 마이너스 품목 빼고 (2026-11-26 — 화면과 같게) */
+  C.forEach(function(c){ var v=m.stock[c.cd]; if(v==null){ sr.push(''); return; } any=true; if(!seen[c.cd]){ seen[c.cd]=1; if(v>0) st+=v; } sr.push(v); });   /* 합계는 마이너스 품목 빼고 (2026-11-26 — 화면과 같게) */
   sr[1]=any?st:''; aoa.push(sr); meta.push('stk');
-  m.yord.forEach(function(ym){ var r=[ymLabel(ym), m.yms[ym]]; m.cols.forEach(function(c){ var v=m.cell[ym+'|'+c.g+'|'+c.cd]; r.push(v>0?v:''); }); aoa.push(r); meta.push('body'); });
-  var tr=['기간 합계',0], g0=0; m.cols.forEach(function(c){ var t=m.grp[c.g].items[c.cd].tot; tr.push(t); if(c.g!=='#ALL') g0+=t; });   /* 품목 합계 열은 두 번 더하지 않는다 */ tr[1]=g0; aoa.push(tr); meta.push('sum');
-  var P=window.parent, fn='월별출고현황_'+fr.replace(/-/g,'')+'-'+to.replace(/-/g,'')+'.xlsx';
+  m.yord.forEach(function(ym){ var r=[ymLabel(ym), (biz && !YT[ym]) ? '' : YT[ym]]; C.forEach(function(c){ var v=m.cell[ym+'|'+c.g+'|'+c.cd]; r.push(v>0?v:''); }); aoa.push(r); meta.push('body'); });
+  var tr=['기간 합계',0], g0=0; C.forEach(function(c){ var t=m.grp[c.g].items[c.cd].tot; tr.push(t); if(c.g!=='#ALL') g0+=t; });   /* 품목 합계 열은 두 번 더하지 않는다 */ tr[1]=g0; aoa.push(tr); meta.push('sum');
+  var P=window.parent, fn=(biz ? ('사업장재고_'+somFileNm(bizHead)+'_') : '월별출고현황_')+fr.replace(/-/g,'')+'-'+to.replace(/-/g,'')+'.xlsx';
   function byLib(LIB, styled){ var ws=LIB.utils.aoa_to_sheet(aoa);
-    ws['!cols']=[{wch:16},{wch:12}].concat(m.cols.map(function(){ return {wch:14}; }));
+    ws['!cols']=[{wch:16},{wch:12}].concat(C.map(function(){ return {wch:14}; }));
     ws['!merges']=merges;
     ws['!freeze']={xSplit:2, ySplit:4, topLeftCell:'C5', activePane:'bottomRight', state:'frozen'};
     ws['!pageSetup']={ orientation:'landscape', paperSize:9 };
@@ -1199,11 +1295,70 @@ function somExcel(){
         Object.keys(gsCol).forEach(function(k){ var cell=ws[enc({r:r,c:+k})]; if(!cell) return; var s=JSON.parse(JSON.stringify(cell.s||{})); s.border=s.border||{}; s.border.left=GSB; cell.s=s; }); });
       ws['!rows']=rowsH;
     }
-    var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb,ws,'월별 출고현황'); LIB.writeFile(wb,fn); toast('<b>'+esc(fn)+'</b><br>엑셀 파일을 내려받았습니다.', '📥'); }
+    var wb=LIB.utils.book_new(); if(biz) LIB.utils.book_append_sheet(wb, somBizStockSheet(LIB, styled, m, hs, bizHead), '사업장 재고');
+    LIB.utils.book_append_sheet(wb,ws,'월별 출고현황'); LIB.writeFile(wb,fn); toast('<b>'+esc(fn)+'</b><br>엑셀 파일을 내려받았습니다.', '📥'); }
   try{ if(P && P.ssLoadStyleXlsx){ P.ssLoadStyleXlsx(function(XS){ var LIB=XS||P.XLSX; if(LIB) byLib(LIB, !!XS); else toast('엑셀 모듈을 못 불러왔습니다.'); }); return; } }catch(e){}
   if(P && P.XLSX){ byLib(P.XLSX, false); return; }
   toast('엑셀 모듈은 물류관리 메인 안에서만 씁니다.');
 }
+/* 파일 이름에 못 쓰는 글자를 뺀다(사업장 이름에 / 나 : 가 있을 수 있다) */
+function somFileNm(t){ var bad='/:*?"<>|'+String.fromCharCode(92), o='', i, ch; t=''+(t||''); for(i=0;i<t.length;i++){ ch=t.charAt(i); o+=(bad.indexOf(ch)>=0 || ch.charCodeAt(0)<32) ? ' ' : ch; } o=o.split(' ').filter(function(x){ return x; }).join(' '); return (o.length>40 ? o.slice(0,40) : o) || '사업장'; }
+/* ★사업장 엑셀의 첫 시트 「사업장 재고」 (2026-12-04 사용자 「사업장 검색해서 사업장 재고 제출하는데 사업장 엑셀 출력 추가 · 코드에 명칭 현재고 및 해당 사업장 월별 출고현황 시트 분리」 · 「엑셀 출력 형식은 기존 스타일로」) —
+     줄 = 그 사업장 칸의 품목(화면 · 둘째 시트와 같은 차례), 칸 = 품목코드 · 품목명 · 현재고. 사업장이 둘 넘게 걸렸으면 맨 앞에 「사업장」 칸.
+     현재고는 화면 「현재고」 줄과 같은 수(사업장과 무관한 품목 잔량 · 마이너스도 그대로 빨강). 색은 월별 출고현황 엑셀과 같다(머리 하늘 BDD7EE · 현재고 살구 FFF4E6).
+     ⚠기간 안에 그 사업장으로 나간 적이 있는 품목만 나온다(화면이 그렇다) — 재고는 있는데 기간에 출고가 없던 품목은 기간을 넓혀야 든다 */
+function somBizStockSheet(LIB, styled, m, hs, head){
+  var multi=hs.length>1, o=multi?2:1, W=3+o, as=(RAW && RAW.stockAsOf) ? String(RAW.stockAsOf) : '', d=new Date();
+  var asL=(as.length===8) ? (as.slice(0,4)+'-'+as.slice(4,6)+'-'+as.slice(6,8)) : (d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2));
+  /* 맨 앞 「번호」 칸 (2026-12-04 사용자 「사업장 현재재고 출력 앞에 번호 표시」) — 1 부터 이어 센다(사업장이 여럿이어도 끊지 않는다). o = 품목코드 칸 자리 */
+  var aoa=[[''], ['번호'].concat(multi?['사업장']:[]).concat(['품목코드','품목명','현재고'])], n=0;
+  hs.forEach(function(gk){ var g=m.grp[gk]; g.iord.forEach(function(cd){ var v=m.stock[cd]; n++; aoa.push([n].concat(multi?[g.nm]:[]).concat([cd, g.items[cd].nm, v==null?'':v])); }); });
+  aoa[0][0]='사업장 재고   「'+head+'」   ·   품목 '+num(n)+'종   ·   현재고 '+asL+' 기준';
+  var ws=LIB.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:6}].concat(multi?[{wch:28}]:[]).concat([{wch:16},{wch:52},{wch:13}]);
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:W-1}}];
+  ws['!freeze']={xSplit:0, ySplit:2, topLeftCell:'A3', activePane:'bottomLeft', state:'frozen'};
+  ws['!pageSetup']={ orientation:'portrait', paperSize:9 };
+  if(styled){
+    var enc=LIB.utils.encode_cell, LINE={style:'thin', color:{rgb:'9BA7B4'}}, box={top:LINE,bottom:LINE,left:LINE,right:LINE}, NF='#,##0';
+    var S={
+      dateL:{ font:{bold:true,sz:12,color:{rgb:'1F2A37'}}, alignment:{horizontal:'left',vertical:'center'} },
+      hdr:{ fill:{fgColor:{rgb:'BDD7EE'}}, font:{bold:true,color:{rgb:'1F2A37'},sz:10}, alignment:{horizontal:'center',vertical:'center',wrapText:true}, border:box },
+      biz:{ fill:{fgColor:{rgb:'DEEAF6'}}, font:{bold:true,color:{rgb:'1F2A37'}}, alignment:{horizontal:'left',vertical:'center'}, border:box },
+      cd:{ font:{bold:true,color:{rgb:'10161D'}}, alignment:{horizontal:'left',vertical:'center'}, border:box },
+      nm:{ font:{color:{rgb:'1F2A37'}}, alignment:{horizontal:'left',vertical:'center'}, border:box },
+      no:{ font:{color:{rgb:'4A5866'}}, alignment:{horizontal:'center',vertical:'center'}, border:box },
+      stkN:{ fill:{fgColor:{rgb:'FFF4E6'}}, font:{bold:true,color:{rgb:'137A6C'},sz:12}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF },
+      stkNeg:{ fill:{fgColor:{rgb:'FFF4E6'}}, font:{bold:true,color:{rgb:'C0392B'},sz:12}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF },
+      none:{ fill:{fgColor:{rgb:'F1F3F5'}}, alignment:{horizontal:'center',vertical:'center'}, border:box }
+    };
+    var put=function(r,c,s){ var ref=enc({r:r,c:c}); if(!ws[ref]) ws[ref]={t:'s',v:''}; ws[ref].s=s; }, rowsH=[{hpx:24},{hpx:26}], r, c;
+    put(0,0,S.dateL); for(c=0;c<W;c++) put(1,c,S.hdr);
+    for(r=2;r<aoa.length;r++){ var sv=aoa[r][o+2];
+      put(r,0,S.no); if(multi) put(r,1,S.biz);
+      put(r,o,S.cd); put(r,o+1,S.nm); put(r,o+2, (sv===''||sv==null) ? S.none : (+sv<0 ? S.stkNeg : S.stkN)); rowsH.push({hpx:22}); }
+    ws['!rows']=rowsH;
+  }
+  return ws;
+}
+/* ★탭 (2026-12-04) — 'M' 월별출고현황 · 'V' 매입처별조회. 기간 · [조회]는 같이 쓰고, 표와 조건 줄 단추는 CSS(.wrap.vtab)가 가른다.
+     V 로 가면 som-vendor.js 가 그 자리를 채운다(받아 둔 것이 같은 기간이면 다시 묻지 않는다). M 으로 돌아오면 표 높이를 다시 맞춘다 */
+function somTab(t){
+  var w=document.querySelector('.wrap'); if(!w) return;
+  var v=(t==='V'); w.classList.toggle('vtab', v);
+  var bs=document.querySelectorAll('#somTabs .tab'), i; for(i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-tab')===(v?'V':'M'));
+  if(v){ if(typeof window.somVendorShow==='function') window.somVendorShow(); else toast('매입처별조회 모듈을 못 불러왔습니다 — Ctrl+F5 로 새로고침해 보세요.'); }
+  else { somOvPos(); somFit(); }
+}
+/* 도움말 — 지금 탭의 글(#somHelpM · #somHelpV)을 창에 옮겨 보인다 (2026-12-04 「설명은 도움말 버튼으로」) */
+function somHelp(){
+  var w=document.querySelector('.wrap'), v=!!(w && w.classList.contains('vtab')), src=document.getElementById(v?'somHelpV':'somHelpM'), p=document.getElementById('somHelpPop');
+  if(!src || !p) return;
+  document.getElementById('somHelpTt').textContent=v ? '🏭 매입처별조회 도움말' : '📦 월별출고현황 도움말';
+  document.getElementById('somHelpBody').innerHTML=src.innerHTML; p.classList.add('on');
+}
+function somHelpClose(){ var p=document.getElementById('somHelpPop'); if(p) p.classList.remove('on'); }
+document.addEventListener('keydown', function(ev){ var p=document.getElementById('somHelpPop'); if(ev.key==='Escape' && p && p.classList.contains('on')){ ev.stopPropagation(); ev.preventDefault(); somHelpClose(); } }, true);
 somLoad();
 /* 셸 메뉴로 다시 들어올 때 — 품목코드(매핑)에서 바꾼 매칭코드를 다음 검색에 쓰게 표만 비운다(목록은 [조회]로) */
 window.konetShown=function(){ _somAlias=null; };

@@ -1,5 +1,5 @@
 /* 월별 출고현황 「🏭 매입처별 보기」 (2026-12-03 사용자 「여기에서 매입처 별로 볼수있나요 — 매입이 같은 코드가 매입처가 다를 수도 있는 경우 감안해서, 공간이 부족하면 별도 화면도 가능」)
-   · 월별 출고현황(stockOutMonth.jsp) 위에 화면 가득 뜨는 겹 화면 — 기간은 그 화면에서 조회한 그대로, 출고 수량도 그 화면이 이미 받은 것(RAW.months)을 쓴다.
+   · 월별 출고현황(stockOutMonth.jsp)의 두 번째 탭 「🏭 매입처별조회」(2026-12-04 — 처음엔 화면 가득 뜨는 겹 화면이었다) — 기간은 그 화면에서 조회한 그대로, 출고 수량도 그 화면이 이미 받은 것(RAW.months)을 쓴다.
    · 행 = 매입처 ▸ 품목 · 열 = 현재고 · 기간 매입 · 기간 출고 · 년월(최근월부터). 달 칸 = 그 품목 출고(굵게) + 그 매입처에서 들어온 수량(파랑 「입」).
    · 매입 = 수불원장의 매입 줄(/prod/stockInByVendor.do — 출고 · 현재고와 같은 단위, 하단 「입고내역」과 같은 줄).
    · ★품목의 매입처를 정하는 차례 (값을 지어내지 않는다 — 출고에는 매입처가 없어 «이 출고가 어느 매입처 것»인지는 알 수 없다) :
@@ -10,7 +10,7 @@
        ④ 그것도 없으면 → 「(매입 기록 없음)」 묶음
      기간 앞에 다른 매입처에서 산 적이 있으면 「전 매입처」 꼬리표로 알린다.
    · 출고가 있는 품목만 보인다(용차비용 · 동판비용처럼 매입만 있고 출고가 없는 줄은 여기 안 나온다).
-   · 이 파일은 화면의 전역(RAW · CTX · toast · somFindNow)을 빌려 쓴다. 다른 화면에서는 쓰지 않는다. */
+   · 이 파일은 화면의 전역(RAW · CTX · toast · somFindNow · somTab)을 빌려 쓰고, 화면은 somVendorShow · somVendorRefresh · somVendorFail 을 부른다. 다른 화면에서는 쓰지 않는다. */
 (function(){
   'use strict';
   var ST = { rows:null, key:'', fold:{}, q:'', showIn:true, model:null, tm:null };
@@ -25,26 +25,22 @@
   function say(s){ if(typeof window.toast==='function') window.toast(s); else alert(s); }
   var NL = String.fromCharCode(10);
 
+  /* ★탭 화면 (2026-12-04 사용자 「매입처별 버튼으로 (월별출고현황, 매입처별조회) 두개 탭으로 구분해서 구성 · 설명은 도움말 버튼으로」) —
+       처음(12-03)엔 화면 가득 뜨는 겹 화면이었다. 이제 월별 출고현황 화면의 두 번째 탭 「🏭 매입처별조회」다 :
+       · 틀(탭 · 기간 · 조회 · 이 탭의 거르기/접기/엑셀 단추 · #sovLay 자리)은 stockOutMonth.jsp 에 있고, 이 파일은 그 자리를 채운다(init — 한 번만 이벤트를 건다).
+       · 기간 · [조회]는 두 탭이 같이 쓴다. 조회가 끝나면 화면이 somVendorRefresh() 를 부른다 — 그때의 기간을 ST.per 로 적어 두고(받은 RAW 의 기간),
+         이 탭이 열려 있으면 매입 내역을 다시 받아 그린다. 기간 칸만 바꾸고 조회를 안 눌렀을 때는 «마지막으로 조회한 기간» 그대로 보인다(요약 줄에 기간을 적는다).
+       · 설명 글은 [❔ 도움말] 창으로 옮겼다(JSP #somHelpV). */
   function css(){
     if(document.getElementById('sovCss')) return;
     var s=document.createElement('style'); s.id='sovCss';
     s.textContent=[
-      '#sovLay{ position:fixed; left:0; top:0; right:0; bottom:0; z-index:900; background:#f5f7f9; display:none; flex-direction:column; font-size:13px; color:#1f2a37; }',
-      '#sovLay.on{ display:flex; }',
-      '#sovLay .hd{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px 8px; background:#fff; border-bottom:1px solid #dbe2ea; }',
-      '#sovLay .hd h3{ margin:0 6px 0 0; font-size:17px; }',
-      '#sovLay .hd .pr{ color:#4a5866; font-weight:700; }',
-      '#sovLay .hd input[type=text]{ height:32px; border:1px solid #dbe2ea; border-radius:7px; padding:0 10px; width:230px; font-size:13px; }',
-      '#sovLay .hd .b{ height:32px; border:1px solid #dbe2ea; background:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; white-space:nowrap; }',
-      '#sovLay .hd .b:hover{ border-color:#137a6c; }',
-      '#sovLay .hd .b.x{ background:#137a6c; color:#fff; border-color:#137a6c; }',
-      '#sovLay .hd label{ display:inline-flex; align-items:center; gap:4px; font-weight:700; color:#37475a; cursor:pointer; white-space:nowrap; }',
-      '#sovLay .nt{ padding:6px 12px; background:#fff; border-bottom:1px solid #e6ebf0; color:#4a5866; font-size:12px; line-height:1.55; }',
-      '#sovLay .nt b{ color:#137a6c; }',
-      '#sovLay .sm{ padding:6px 12px; font-weight:700; color:#37475a; }',
+      '#sovLay{ display:none; font-size:13px; color:#1f2a37; }',
+      '.wrap.vtab #sovLay{ display:block; }',
+      '#sovLay .sm{ padding:0 2px 8px; font-weight:700; color:#37475a; }',
       '#sovLay .sm b{ color:#137a6c; }',
       '#sovLay .sm .w{ color:#b45309; }',
-      '#sovLay .bx{ flex:1 1 auto; min-height:0; overflow:auto; margin:0 12px 12px; background:#fff; border:1px solid #dbe2ea; border-radius:8px; }',
+      '#sovLay .bx{ overflow:auto; background:#fff; border:1px solid #dbe2ea; border-radius:8px; }',
       '#sovLay table{ border-collapse:separate; border-spacing:0; min-width:100%; }',
       '#sovLay th, #sovLay td{ border-right:1px solid #e6ebf0; border-bottom:1px solid #e6ebf0; padding:4px 8px; white-space:nowrap; text-align:right; }',
       '#sovLay thead th{ position:sticky; top:0; z-index:3; background:#dbeef5; font-weight:700; text-align:center; height:30px; }',
@@ -81,43 +77,31 @@
     document.head.appendChild(s);
   }
 
-  function shell(){
-    var L=document.getElementById('sovLay'); if(L) return L;
-    css();
-    L=document.createElement('div'); L.id='sovLay';
-    L.innerHTML=''
-      +'<div class="hd">'
-      +  '<h3>🏭 월별 출고현황 — 매입처별</h3><span class="pr" id="sovPr"></span>'
-      +  '<input type="text" id="sovQ" placeholder="매입처 / 품목코드 / 품목명 거르기" title="치고 Enter — 매입처 이름으로 걸면 그 매입처 품목 전부, 품목으로 걸면 그 품목이 있는 매입처만 펼쳐서 보입니다">'
-      +  '<button class="b" id="sovFoldBtn" type="button">모두 펴기</button>'
-      +  '<label title="달 칸의 파란 「입」 = 그 달에 그 매입처에서 들어온 수량(매입 − 매입 반품). 끄면 출고만 보입니다"><input type="checkbox" id="sovIn" checked> 매입 수량도</label>'
-      +  '<button class="b" id="sovXls" type="button">📥 엑셀</button>'
-      +  '<span style="flex:1 1 auto"></span>'
-      +  '<button class="b x" id="sovClose" type="button" title="Esc">← 사업장별 표로</button>'
-      +'</div>'
-      +'<div class="nt">행 = <b>매입처 ▸ 품목</b>. 달 칸의 굵은 숫자 = 그 품목의 <b>출고</b>(사업장 전체), 파란 <b>입</b> = 그 달 <b>그 매입처에서 들어온 수량</b>(수불원장 매입 줄 · 반품은 뺌). '
-      +  '품목의 매입처는 <b>조회 기간 안에 매입한 곳</b>으로 잡고, 없으면 그 앞의 <b>마지막 매입처</b>, 그것도 없으면 <b>품목 등록의 매입처</b>입니다. '
-      +  '한 품목을 <b>여러 매입처</b>에서 샀으면 매입처마다 줄이 생깁니다 — 출고에는 매입처가 적히지 않아 나눌 수 없으므로 출고는 <b>품목 전체 수량을 그대로</b> 보이고 <span style="color:#9a4d00;font-weight:700">※ 주황</span>으로 표시합니다(맨 위 합계는 한 번만 셉니다). '
-      +  '매입처 줄을 누르면 품목이 펼쳐지고, 품목코드를 누르면 사업장별 표에서 그 품목을 봅니다.</div>'
-      +'<div class="sm" id="sovSm"></div>'
-      +'<div class="bx" id="sovBx"><div class="emp">불러오는 중…</div></div>';
-    document.body.appendChild(L);
-    document.getElementById('sovClose').onclick=close;
-    document.getElementById('sovFoldBtn').onclick=function(){ foldAll(anyOpen()); };   /* 펼쳐진 것이 있으면 모두 접고, 없으면 모두 편다 */
-    document.getElementById('sovIn').onchange=function(){ ST.showIn=this.checked; var t=document.querySelector('#sovBx table'); if(t) t.className=ST.showIn?'':'noin'; };
-    document.getElementById('sovXls').onclick=excel;
-    var q=document.getElementById('sovQ'), tmr=null;
-    q.onkeydown=function(ev){ if(ev.key==='Enter'){ if(tmr){ clearTimeout(tmr); tmr=null; } ST.q=q.value.trim(); paint(); } };
-    q.oninput=function(){ if(tmr) clearTimeout(tmr); tmr=setTimeout(function(){ tmr=null; ST.q=q.value.trim(); paint(); }, 350); };
-    document.getElementById('sovBx').onclick=function(ev){
+  var _inited=false;
+  function init(){
+    if(_inited) return true;
+    var bx=document.getElementById('sovBx'); if(!bx) return false;      /* 틀이 없는 화면(옛 JSP) — 아무것도 안 한다 */
+    _inited=true; css();
+    var fb=document.getElementById('sovFoldBtn'), ci=document.getElementById('sovIn'), xb=document.getElementById('sovXls'), q=document.getElementById('sovQ'), tmr=null;
+    if(fb) fb.onclick=function(){ foldAll(anyOpen()); };   /* 펼쳐진 것이 있으면 모두 접고, 없으면 모두 편다 */
+    if(ci) ci.onchange=function(){ ST.showIn=this.checked; var t=document.querySelector('#sovBx table'); if(t) t.className=ST.showIn?'':'noin'; };
+    if(xb) xb.onclick=excel;
+    if(q){
+      q.onkeydown=function(ev){ if(ev.key==='Enter'){ if(tmr){ clearTimeout(tmr); tmr=null; } ST.q=q.value.trim(); paint(); } };
+      q.oninput=function(){ if(tmr) clearTimeout(tmr); tmr=setTimeout(function(){ tmr=null; ST.q=q.value.trim(); paint(); }, 350); };
+    }
+    bx.onclick=function(ev){
       var t=ev.target, cd=t.closest ? t.closest('.cd') : null;
       if(cd){ pick(cd.getAttribute('data-cd')); return; }
       var vh=t.closest ? t.closest('tr.vh') : null;
       if(vh){ var tb=vh.parentNode, k=tb.getAttribute('data-v'); var f=!tb.classList.contains('fold'); tb.classList.toggle('fold', f); ST.fold[k]=f; arrow(tb); foldBtn(); }
     };
-    document.addEventListener('keydown', function(ev){ if(ev.key==='Escape' && L.classList.contains('on')){ ev.stopPropagation(); ev.preventDefault(); close(); } }, true);
-    return L;
+    window.addEventListener('resize', function(){ if(shown()) fit(); });
+    return true;
   }
+  function shown(){ var w=document.querySelector('.wrap'); return !!(w && w.classList.contains('vtab')); }
+  /* 표 높이 = 창 아래 끝까지 (머리줄 고정이 되려면 높이가 정해져 있어야 한다) */
+  function fit(){ var bx=document.getElementById('sovBx'); if(!bx) return; var top=bx.getBoundingClientRect().top; bx.style.height=Math.max(220, window.innerHeight-top-14)+'px'; }
   function arrow(tb){ var a=tb.querySelector('.ar'); if(a) a.textContent=tb.classList.contains('fold') ? '▸' : '▾'; }
   function anyOpen(){ return !!document.querySelector('#sovBx tbody[data-v]:not(.fold)'); }
   function foldBtn(){ var b=document.getElementById('sovFoldBtn'); if(b) b.textContent=anyOpen() ? '모두 접기' : '모두 펴기'; }
@@ -126,34 +110,41 @@
     for(i=0;i<l.length;i++){ l[i].classList.toggle('fold', f); ST.fold[l[i].getAttribute('data-v')]=f; arrow(l[i]); }
     ST.foldDef=f; foldBtn();
   }
-  function close(){ var L=document.getElementById('sovLay'); if(L) L.classList.remove('on'); }
-  /* 품목코드 → 사업장별 표에서 그 품목 */
+  /* 품목코드 → 「월별출고현황」 탭에서 그 품목 */
   function pick(cd){
     if(!cd) return;
-    close();
+    if(typeof window.somTab==='function') window.somTab('M');
     var q=document.getElementById('q'); if(q){ q.value=cd; if(typeof window.somFindNow==='function') window.somFindNow(); }
   }
+  function per(){ return ST.per || { fr:gv('frDt'), to:gv('toDt') }; }
+  function msg(h){ var bx=document.getElementById('sovBx'), sm=document.getElementById('sovSm'); if(bx) bx.innerHTML='<div class="emp">'+h+'</div>'; if(sm) sm.innerHTML=''; }
 
-  window.somVendorOpen=function(){
-    if(!window.RAW){ say('먼저 [🔍 조회]를 누르세요.'); return; }
-    var sb=document.getElementById('somBtn');
-    if(sb && sb.classList.contains('due')){ say('기간이 바뀌었습니다 — 먼저 [🔍 조회]를 누르세요.'); return; }
-    var L=shell(); L.classList.add('on');
-    var fr=gv('frDt'), to=gv('toDt');
-    document.getElementById('sovPr').textContent=fr+' ~ '+to;
-    var key=d8(fr)+'|'+d8(to);
+  /* 탭이 열릴 때(somTab('V')) — 받은 것이 그 기간 것이면 그대로, 아니면 매입 내역을 받는다 */
+  window.somVendorShow=function(){
+    if(!init()) return;
+    fit();
+    if(!window.RAW){ msg('월별 출고량을 조회하는 중입니다… 끝나면 여기에 매입처별 표가 나옵니다.'); return; }
+    var p=per(), key=d8(p.fr)+'|'+d8(p.to);
     if(ST.rows && ST.key===key && ST.raw===window.RAW){ paint(); return; }
-    document.getElementById('sovBx').innerHTML='<div class="emp">매입 내역을 불러오는 중…</div>'; document.getElementById('sovSm').innerHTML='';
+    msg('매입 내역을 불러오는 중…');
+    var my=ST.seq=(ST.seq||0)+1, raw=window.RAW;
     fetch((window.CTX||'')+'/prod/stockInByVendor.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-            body:'frDt='+encodeURIComponent(d8(fr))+'&toDt='+encodeURIComponent(d8(to)) })
+            body:'frDt='+encodeURIComponent(d8(p.fr))+'&toDt='+encodeURIComponent(d8(p.to)) })
       .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-      .then(function(j){ if(!j || !Array.isArray(j.rows)) throw new Error('응답 형식이 다릅니다(서버가 아직 옛 판일 수 있습니다)'); ST.rows=j.rows; ST.key=key; ST.raw=window.RAW; ST.fold={}; ST.foldDef=true; paint(); })
-      .catch(function(e){ document.getElementById('sovBx').innerHTML='<div class="emp">매입 내역을 못 불러왔습니다 : '+E(e.message)+'</div>'; });
+      .then(function(j){ if(my!==ST.seq) return; if(!j || !Array.isArray(j.rows)) throw new Error('응답 형식이 다릅니다(서버가 아직 옛 판일 수 있습니다)');
+        ST.rows=j.rows; ST.key=key; ST.raw=raw; ST.fold={}; ST.foldDef=true; if(shown()) paint(); })
+      .catch(function(e){ if(my!==ST.seq) return; msg('매입 내역을 못 불러왔습니다 : '+E(e.message)); });
   };
+  /* 화면이 [조회]를 끝낼 때마다 부른다 — 지금 기간 칸의 값이 «받은 RAW 의 기간»이다 */
+  window.somVendorRefresh=function(){
+    ST.per={ fr:gv('frDt'), to:gv('toDt') };
+    if(shown()) window.somVendorShow();
+  };
+  window.somVendorFail=function(m){ if(shown() && init()) msg('조회 실패 : '+E(m||'')); };
 
   /* 매입처 ▸ 품목 × 년월 */
   function build(){
-    var RAW=window.RAW, fr=d8(gv('frDt'));
+    var RAW=window.RAW, fr=d8(per().fr);
     var P={}, pord=[];
     (RAW.months||[]).forEach(function(r){
       var cd=''+(r.prodCd||''), ym=''+(r.ym||''), q=Number(r.outQty)||0; if(!cd||!ym) return;
@@ -264,9 +255,9 @@
       h+='</tbody>';
     });
     h+='</table>';
-    bx.innerHTML=h; foldBtn();
+    bx.innerHTML=h; foldBtn(); fit();
     var nV=vs.filter(function(v){ return v.k!==NONE; }).length, none=null; vs.forEach(function(v){ if(v.k===NONE) none=v; });
-    sm.innerHTML='매입처 <b>'+N(nV)+'</b>곳 · 품목 <b>'+N(nP)+'</b>종 · 기간 출고 <b>'+N(gOut)+'</b> · 기간 매입 <b>'+N(gIn)+'</b>'
+    sm.innerHTML='<span style="color:#4a5866">'+E(per().fr+' ~ '+per().to)+'</span> · 매입처 <b>'+N(nV)+'</b>곳 · 품목 <b>'+N(nP)+'</b>종 · 기간 출고 <b>'+N(gOut)+'</b> · 기간 매입 <b>'+N(gIn)+'</b>'
       +(nSh?' · <span class="w" title="조회 기간에 매입처 둘 이상에서 산 품목 — 매입처마다 줄이 있고 출고는 품목 전체 수량(※)입니다. 위 「기간 출고」는 품목을 한 번만 셉니다">매입처 여러 곳 품목 '+N(nSh)+'종</span>':'')
       +(none?' · <span class="w" title="매입 기록도 품목 등록의 매입처도 없는 품목 — 맨 아래 「(매입 기록 없음)」 묶음">매입 기록 없는 품목 '+N(none.items.length)+'종(출고 '+N(none.outSole+none.outSh)+')</span>':'')
       +(q?' · <span style="color:#6b7a89">「'+E(q)+'」로 거름</span>':'')
@@ -281,7 +272,7 @@
   function excel(){
     var m=ST.model; if(!m){ say('출력할 자료가 없습니다.'); return; }
     var vs=view(m); if(!vs.length){ say('출력할 자료가 없습니다.'); return; }
-    var Y=m.yord, fr=gv('frDt'), to=gv('toDt'), withIn=!!ST.showIn, per=withIn?2:1, FIX=6, W=FIX+Y.length*per, c;
+    var Y=m.yord, fr=per().fr, to=per().to, withIn=!!ST.showIn, npc=withIn?2:1, FIX=6, W=FIX+Y.length*npc, c;   /* npc = 달마다 칸 수 — 이름을 per 로 두면 위의 per() 함수를 가린다 */
     var aoa=[], meta=[], merges=[], shRow={};
     var seen={}, gOut=0, gIn=0, nP=0, nSh=0, yOut={}, yIn={};
     vs.forEach(function(v){ gIn+=v.inTot; Y.forEach(function(ym){ yIn[ym]=(yIn[ym]||0)+(v.inq[ym]||0); });
@@ -295,7 +286,7 @@
     aoa.push(h1); meta.push('hdr'); aoa.push(h2); meta.push('hdr');
     merges.push({s:{r:0,c:0},e:{r:0,c:W-1}}); merges.push({s:{r:1,c:0},e:{r:1,c:W-1}});
     for(c=0;c<FIX;c++) merges.push({s:{r:2,c:c},e:{r:3,c:c}});
-    Y.forEach(function(ym, i){ var c0=FIX+i*per; merges.push(withIn ? {s:{r:2,c:c0},e:{r:2,c:c0+1}} : {s:{r:2,c:c0},e:{r:3,c:c0}}); });
+    Y.forEach(function(ym, i){ var c0=FIX+i*npc; merges.push(withIn ? {s:{r:2,c:c0},e:{r:2,c:c0+1}} : {s:{r:2,c:c0},e:{r:3,c:c0}}); });
     vs.forEach(function(v){ var g=v.g;
       var row=[g.nm, N(v.items.length)+'품목'+(v.part?' (전체 '+N(g.items.length)+' 중)':'')+(v.nSh?' · 여러 곳 품목 '+N(v.nSh):''), (v.k===NONE?'':'매입처 코드 '+v.k), '', v.inTot||'', v.outSole+v.outSh];
       Y.forEach(function(ym){ row.push(v.out[ym]||''); if(withIn) row.push(v.inq[ym]||''); });
@@ -316,7 +307,7 @@
     var P=window.parent, fn='월별출고현황_매입처별_'+d8(fr)+'-'+d8(to)+'.xlsx';
     function byLib(LIB, styled){
       var ws=LIB.utils.aoa_to_sheet(aoa), i;
-      var cols=[{wch:16},{wch:46},{wch:28},{wch:9},{wch:11},{wch:11}]; for(i=0;i<Y.length*per;i++) cols.push({wch:withIn?8:10});
+      var cols=[{wch:16},{wch:46},{wch:28},{wch:9},{wch:11},{wch:11}]; for(i=0;i<Y.length*npc;i++) cols.push({wch:withIn?8:10});
       ws['!cols']=cols; ws['!merges']=merges;
       ws['!freeze']={xSplit:2, ySplit:4, topLeftCell:'C5', activePane:'bottomRight', state:'frozen'};
       ws['!pageSetup']={ orientation:'landscape', paperSize:9 };

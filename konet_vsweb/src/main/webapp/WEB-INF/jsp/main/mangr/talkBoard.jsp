@@ -64,9 +64,6 @@
   .chk{ display:inline-flex; align-items:center; gap:4px; font-weight:700; color:#37475a; cursor:pointer; white-space:nowrap; font-size:13px; }
   .banner{ display:none; margin:0 0 10px; padding:9px 12px; border-radius:8px; font-size:13px; font-weight:700; }
   .banner.warn{ background:#fff4e5; border:1px solid #f0c27a; color:#8a5300; }
-  .drop{ flex:1 1 300px; border:2px dashed #b6c6d3; border-radius:9px; padding:9px 13px; color:#37475a; font-weight:700; background:#fafcfe; }
-  .drop.over{ border-color:var(--teal); background:#e9f6f2; }
-  .drop .lnk{ color:var(--blue); text-decoration:underline; cursor:pointer; }
   .impmsg{ font-weight:700; color:var(--teal); font-size:13px; }
   .impmsg.bad{ color:var(--red); }
   .rooms{ color:#5a6b7b; font-size:12.5px; font-weight:600; }
@@ -77,8 +74,11 @@
   .pend img{ width:44px; height:44px; object-fit:cover; border-radius:5px; border:1px solid var(--bd); background:#fff; }
   .pend .dc{ max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#fff; border:1px solid var(--bd); border-radius:5px; padding:3px 7px; font-weight:700; color:#37475a; }
   /* 받은 파일 폴더 (2026-12-03) */
-  .fold{ margin-top:8px; padding:6px 9px; border:1px solid var(--bd); border-radius:8px; background:#f7fafc; font-size:12.5px; }
+  .fold{ padding:6px 48px 6px 9px; /* 오른쪽 48px — 오른쪽 묶음(가져올 기간 · 붙여넣기 · 연결 끊기)을 조금 왼쪽으로 (2026-12-04 사용자) */ border:1px solid var(--bd); border-radius:8px; background:#f7fafc; font-size:12.5px; }
   .fold b{ white-space:nowrap; color:#37475a; }
+  .fold.over{ border-color:var(--teal); background:#e9f6f2; }
+  .fold .rt{ margin-left:auto; display:inline-flex; gap:6px; align-items:center; order:2; }
+  .fold #tkFoldOff{ order:3; }
   .fold .fnm{ font-weight:800; color:var(--teal); max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .fst{ color:#5a6b7b; font-weight:600; font-size:12.5px; }
   .fst.warn{ color:#8a5300; }
@@ -191,14 +191,32 @@
   <div class="banner warn" id="tkMore">⚠ 메시지가 많아 최근 3,000건까지만 보입니다 — 기간을 줄이거나 검색으로 좁혀 주세요.</div>
 
   <div class="card">
-    <div class="row">
-      <div class="drop" id="tkDrop">📂 카톡 「대화 내용 내보내기」 파일(.txt)을 여기에 끌어다 놓거나 <label class="lnk">파일 고르기<input type="file" id="tkFile" accept=".txt,.csv" hidden></label></div>
-      <%-- 이름표 (2026-12-03 사용자 「표시 선택은 무슨 뜻인가요」) — 고르는 칸만 있으면 무엇을 고르는지 알 수 없었다 --%>
-      <b style="font-size:12.5px; color:#37475a; white-space:nowrap" title="내보내기 파일이 몇 년치여도, 여기서 고른 기간만 가져옵니다">파일에서 가져올 기간</b>
-      <select class="t" id="tkRange" title="파일에서 가져올 범위 — 파일의 마지막 날부터 거슬러 센다. 이미 올린 메시지는 어차피 건너뛴다">
-        <option value="31">최근 1개월분</option><option value="92" selected>최근 3개월분</option><option value="366">최근 1년분</option><option value="0">파일 전체</option>
-      </select>
-      <button class="btn" id="tkBtnPaste">붙여넣기로 넣기</button>
+    <%-- 한 줄 (2026-12-04 사용자 「두 줄을 하나로 구성 · 파일 고르기 내용은 제거」) — 예전에는 «내보내기 파일을 끌어다 놓거나 파일 고르기» 줄과 «PC 카톡 받은 파일 폴더» 줄이 따로였다.
+         · 왼쪽 = 받은 파일 폴더(2026-12-03) : PC 카톡이 파일을 받아 두는 폴더를 한 번 연결해 두면, 새로 받은 사진·문서와 「대화 내보내기」 파일을 여기서 골라 가져온다.
+         · 오른쪽 = 가져올 기간 · 붙여넣기로 넣기.
+         · «끌어다 놓거나 파일 고르기» 글과 링크는 없앴다. 내보내기 파일을 이 줄에 끌어다 놓는 것은 그대로 된다(글만 없음).
+           크롬·엣지의 폴더 읽기 기능이 없는 브라우저(파이어폭스 · 휴대폰)에서는 폴더 묶음(tkFold)이 안 나오고, 그때만 [파일 고르기] 단추(tkFileL)가 대신 나온다 — 올릴 길이 아예 없어지지 않게. --%>
+    <div class="row fold" id="tkTop">
+      <span id="tkFold" style="display:none">
+        <b>📂 PC 카톡 받은 파일 폴더</b>
+        <span class="fnm" id="tkFoldNm"></span>
+        <button class="btn sm teal" id="tkFoldPick" title="PC 카톡이 받은 파일을 저장하는 폴더를 고릅니다 — 보통 「문서 ▸ 카카오톡 받은 파일」. 「문서」 폴더 자체는 브라우저가 막으니 그 안의 폴더를 고르세요">폴더 연결</button>
+        <button class="btn sm teal" id="tkFoldGrant" style="display:none">폴더 읽기 허용</button>
+        <select class="t" id="tkFoldDays" style="height:25px; font-size:12px; display:none" title="PC 에서 이 기간 안에 받은(저장한) 파일만 보여 줍니다"><option value="1">하루 안에 받은 것</option><option value="3">최근 3일</option><option value="7" selected>최근 7일</option><option value="31">최근 1개월</option></select>
+        <label class="chk" id="tkFoldAllL" style="display:none; font-size:12px" title="이미 가져왔거나 숨긴 파일도 같이 봅니다"><input type="checkbox" id="tkFoldAll"> 가져온 것도 보기</label>
+        <button class="btn sm" id="tkFoldScan" style="display:none" title="폴더를 다시 읽습니다 — 이 화면으로 돌아올 때도 저절로 다시 읽습니다">↻ 다시 읽기</button>
+        <span class="fst" id="tkFoldSt"></span>
+        <button class="btn sm red" id="tkFoldOff" style="display:none" title="이 PC 에서 폴더 연결을 끊습니다 — 가져온 자료는 그대로">연결 끊기</button>
+      </span>
+      <label class="btn sm" id="tkFileL" style="display:none" title="카톡 「대화 내용 내보내기」 파일(.txt)을 골라 올립니다">📂 내보내기 파일 고르기<input type="file" id="tkFile" accept=".txt,.csv" hidden></label>
+      <span class="rt">
+        <%-- 이름표 (2026-12-03 사용자 「표시 선택은 무슨 뜻인가요」) — 고르는 칸만 있으면 무엇을 고르는지 알 수 없었다 --%>
+        <b title="내보내기 파일이 몇 년치여도, 여기서 고른 기간만 가져옵니다">파일에서 가져올 기간</b>
+        <select class="t" id="tkRange" style="height:25px; font-size:12px" title="파일에서 가져올 범위 — 파일의 마지막 날부터 거슬러 센다. 이미 올린 메시지는 어차피 건너뛴다">
+          <option value="31">최근 1개월분</option><option value="92" selected>최근 3개월분</option><option value="366">최근 1년분</option><option value="0">파일 전체</option>
+        </select>
+        <button class="btn sm blue" id="tkBtnPaste">붙여넣기로 넣기</button>
+      </span>
     </div>
     <%-- 「내 카톡 이름」 — 휴대폰에서 내보낸 파일(본인이 「회원님」으로 적힌다)을 올렸을 때만 보인다 (2026-12-03 사용자 「표시는 무엇인가요」 → 평소에는 숨김) --%>
     <div class="row" id="tkMeBox" style="display:none; margin-top:8px; padding:8px 10px; border:1px solid #f0c27a; border-radius:8px; background:#fff9ef">
@@ -218,19 +236,6 @@
         </div>
       </div>
     </div>
-    <%-- 받은 파일 폴더 (2026-12-03) — PC 카톡이 파일을 받아 두는 폴더를 한 번 연결해 두면, 새로 받은 사진·문서와 「대화 내보내기」 파일을 여기서 골라 가져온다.
-         크롬·엣지의 폴더 읽기 기능이 없으면(파이어폭스 · 휴대폰) 이 줄은 안 나온다 --%>
-    <div class="row fold" id="tkFold" style="display:none">
-      <b>📂 PC 카톡 받은 파일 폴더</b>
-      <span class="fnm" id="tkFoldNm"></span>
-      <button class="btn sm teal" id="tkFoldPick" title="PC 카톡이 받은 파일을 저장하는 폴더를 고릅니다 — 보통 「문서 ▸ 카카오톡 받은 파일」. 「문서」 폴더 자체는 브라우저가 막으니 그 안의 폴더를 고르세요">폴더 연결</button>
-      <button class="btn sm teal" id="tkFoldGrant" style="display:none">폴더 읽기 허용</button>
-      <select class="t" id="tkFoldDays" style="height:25px; font-size:12px; display:none" title="PC 에서 이 기간 안에 받은(저장한) 파일만 보여 줍니다"><option value="1">하루 안에 받은 것</option><option value="3">최근 3일</option><option value="7" selected>최근 7일</option><option value="31">최근 1개월</option></select>
-      <label class="chk" id="tkFoldAllL" style="display:none; font-size:12px" title="이미 가져왔거나 숨긴 파일도 같이 봅니다"><input type="checkbox" id="tkFoldAll"> 가져온 것도 보기</label>
-      <button class="btn sm" id="tkFoldScan" style="display:none" title="폴더를 다시 읽습니다 — 이 화면으로 돌아올 때도 저절로 다시 읽습니다">↻ 다시 읽기</button>
-      <span class="fst" id="tkFoldSt"></span>
-      <button class="btn sm" id="tkFoldOff" style="display:none; margin-left:auto" title="이 PC 에서 폴더 연결을 끊습니다 — 가져온 자료는 그대로">연결 끊기</button>
-    </div>
     <div class="flist" id="tkFoldList"></div>
     <div class="row fbar" id="tkFoldBar">
       <span>선택 <b id="tkFoldCnt">0</b>개 →</span>
@@ -242,7 +247,7 @@
     </div>
     <%-- 담아 둔 사진·문서 — 건을 정하기 전에 붙여넣은 사진, 폴더에서 가져온 사진·문서(서버에 아직 안 올라간 상태). 건을 만들면 그 건에 붙는다 --%>
     <div class="pend" id="tkPend"></div>
-    <div class="row" style="margin-top:7px"><span class="impmsg" id="tkImpMsg"></span><button class="btn sm red" id="tkUndo" style="display:none" title="방금 올린(붙여넣은) 메시지만 다시 뺍니다 — 이미 있던 메시지는 그대로"></button><span class="rooms" id="tkRooms"></span></div>
+    <div class="row" style="margin-top:7px"><span class="impmsg" id="tkImpMsg"></span><button class="btn sm red" id="tkUndo" style="display:none" title="방금 올린(붙여넣은) 메시지만 다시 뺍니다 — 이미 있던 메시지는 그대로"></button><span class="rooms" id="tkRooms" title="지금까지 올려 둔 대화 전부입니다(대화방별 건수 · 가장 이른 날~가장 늦은 날). 아래 목록은 이 중 «조회 기간»에 든 것만 보여 주므로 건수가 다를 수 있습니다 — 기간을 넓혀 조회하면 다 보입니다"></span></div>
   </div>
 
   <div class="cols">
@@ -551,7 +556,7 @@ function fillFilters(){
   rn.forEach(function(w){ h += '<option value="' + esc(w) + '">' + esc(w) + '</option>'; });
   pr.innerHTML = h + '<option value="붙여넣기">(새 방) 붙여넣기</option>'; if (pv) pr.value = pv; if (!pr.value) pr.selectedIndex = 0;
   $('tkRooms').innerHTML = ROOMS.length
-    ? ' 올려 둔 대화 : ' + ROOMS.map(function(r){ return '<b>' + esc(r.roomNm) + '</b> ' + Number(r.cnt).toLocaleString() + '건 (' + dShort(r.minDt) + '~' + dShort(r.maxDt) + ')'; }).join(' · ')
+    ? ' 올려 둔 대화(전체 기간) : ' + ROOMS.map(function(r){ return '<b>' + esc(r.roomNm) + '</b> ' + Number(r.cnt).toLocaleString() + '건 (' + dShort(r.minDt) + '~' + dShort(r.maxDt) + ')'; }).join(' · ')
     : ' 아직 올린 대화가 없습니다.';
 }
 function renderMsgs(){
@@ -1004,9 +1009,10 @@ function foldSelLabel(){
 }
 function renderFold(){
   var box = $('tkFold'), lst = $('tkFoldList'), bar = $('tkFoldBar');
+  $('tkFileL').style.display = FOLD.can ? 'none' : '';
   if (!FOLD.can) { box.style.display = lst.style.display = bar.style.display = 'none'; return; }
   var on = FOLD.state === 'ok', need = FOLD.state === 'need';
-  box.style.display = 'flex';
+  box.style.display = 'contents';
   $('tkFoldNm').textContent = FOLD.h ? '「' + FOLD.nm + '」' : '';
   $('tkFoldPick').style.display = FOLD.h ? 'none' : '';
   $('tkFoldGrant').style.display = need ? '' : 'none';
@@ -1118,10 +1124,11 @@ function kakaoShare(){
 /* ───────── 이벤트 ───────── */
 $('tkFile').onchange = function(){ if (this.files[0]) readFile(this.files[0]); this.value = ''; };
 (function(){
-  var d = $('tkDrop');
-  d.ondragover = function(e){ e.preventDefault(); d.className = 'drop over'; };
-  d.ondragleave = function(){ d.className = 'drop'; };
-  d.ondrop = function(e){ e.preventDefault(); d.className = 'drop'; if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
+  var d = $('tkTop');
+  function isFile(e){ var t = e.dataTransfer && e.dataTransfer.types; if (!t) return false; for (var i = 0; i < t.length; i++) if (t[i] === 'Files') return true; return false; }
+  d.ondragover = function(e){ if (!isFile(e)) return; e.preventDefault(); d.className = 'row fold over'; };
+  d.ondragleave = function(){ d.className = 'row fold'; };
+  d.ondrop = function(e){ if (!isFile(e)) return; e.preventDefault(); d.className = 'row fold'; if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
 })();
 $('tkMeGo').onclick = function(){
   if (!$('tkMe').value.trim()) { toast('본인 카톡 이름을 넣어 주세요', 'warn'); $('tkMe').focus(); return; }
