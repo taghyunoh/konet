@@ -10297,11 +10297,13 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	         CONVERT(VARCHAR(19), g.REG_DTTM, 120) AS regDttm
 	    FROM TBL_EMP_MSG g
 	    JOIN TBL_EMP_ROOM r ON r.COMP_CD = g.COMP_CD AND r.ROOM_SEQ = g.ROOM_SEQ
-	    JOIN TBL_EMP_ROOM_MBR m ON m.COMP_CD = g.COMP_CD AND m.ROOM_SEQ = g.ROOM_SEQ AND m.USER_ID = #{userId} AND m.LEAVE_YN = 'N'
+	    LEFT JOIN TBL_EMP_ROOM_MBR m ON m.COMP_CD = g.COMP_CD AND m.ROOM_SEQ = g.ROOM_SEQ AND m.USER_ID = #{userId} AND m.LEAVE_YN = 'N'
 	    OUTER APPLY ( SELECT TOP 1 y.USER_NM FROM TBL_USER_MST y
 	                   WHERE y.COMP_CD = g.COMP_CD AND LTRIM(RTRIM(y.USER_ID)) = g.USER_ID AND y.ACTION_YN = 'Y'
 	                   ORDER BY y.START_DT DESC, y.JOB_SEQ DESC ) u
-	   WHERE g.COMP_CD = #{compCd} AND g.MSG_GB = 'T' AND g.MSG_SEQ > m.CLEAR_SEQ
+	   WHERE g.COMP_CD = #{compCd} AND g.MSG_GB = 'T'
+	     /* 2026-12-07 : 그룹방(G) 글은 방에 안 든 직원도 본다(업무일지 「전체」) · 1:1(D) 은 내가 든 방만 */
+	     AND ( r.ROOM_GB = 'G' OR (m.USER_ID IS NOT NULL AND g.MSG_SEQ > m.CLEAR_SEQ) )
 	     AND g.REG_DTTM >= CONVERT(DATETIME, #{frDt} + ' 00:00:00', 120)
 	     AND g.REG_DTTM <  DATEADD(DAY, 1, CONVERT(DATETIME, #{toDt} + ' 00:00:00', 120))
 	]]>

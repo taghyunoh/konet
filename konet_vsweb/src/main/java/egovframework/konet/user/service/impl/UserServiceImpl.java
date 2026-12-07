@@ -3894,8 +3894,23 @@ public class UserServiceImpl implements UserService {
 		java.util.Map<String,Object> p = empP(compCd, userId);
 		p.put("frDt", a); p.put("toDt", b); p.put("roomSeq", roomSeq);
 		java.util.Map<String,Object> res = new java.util.HashMap<String,Object>();
-		res.put("list", mapper.selectEmpWorkLogMsgs(p));
-		res.put("rooms", empRoomList(compCd, userId));
+		java.util.List<java.util.Map<String,Object>> msgs = mapper.selectEmpWorkLogMsgs(p);
+		res.put("list", msgs);
+		/* 내가 안 든 그룹방도 글이 있으면 방 고르기에 넣는다 (2026-12-07) */
+		java.util.List<java.util.Map<String,Object>> rooms = new java.util.ArrayList<java.util.Map<String,Object>>(empRoomList(compCd, userId));
+		java.util.Set<String> seen = new java.util.HashSet<String>();
+		for (java.util.Map<String,Object> r : rooms) seen.add(String.valueOf(r.get("roomSeq")));
+		for (java.util.Map<String,Object> m : msgs) {
+			String k = String.valueOf(m.get("roomSeq"));
+			if (seen.add(k)) {
+				java.util.Map<String,Object> r = new java.util.HashMap<String,Object>();
+				r.put("roomSeq", m.get("roomSeq")); r.put("roomGb", m.get("roomGb"));
+				String nm = m.get("roomNm") == null ? "" : String.valueOf(m.get("roomNm")).trim();
+				r.put("roomNm", nm.isEmpty() ? "그룹방 " + k : nm); r.put("dispNm", r.get("roomNm"));
+				rooms.add(r);
+			}
+		}
+		res.put("rooms", rooms);
 		return res;
 	}
 

@@ -251,7 +251,7 @@
     <div class="kpi"><div class="k">항목</div><div class="v" id="kItem">—</div></div>
     <div class="kpi" title="작성 일지의 줄 중 완료로 체크한 것 (취소한 줄은 셈에서 뺀다)"><div class="k">완료 체크</div><div class="v" id="kDone">—</div></div>
     <div class="kpi"><div class="k">글(메신저)</div><div class="v" id="kMsg">—</div></div>
-    <div class="kpi" id="kNote" style="min-width:0;flex:1;display:none"><div class="k">거르기</div><div class="v" id="kNoteV" style="font-size:13px;color:#37475a"></div></div>
+    <div class="kpi" id="kNote" style="min-width:0;flex:1;display:none"><div class="k">거르기</div><div class="v" id="kNoteV" style="font-size:13px;color:#37475a;display:inline-block"></div><span id="kLock" style="display:none;margin-left:40px;font-size:12.5px;font-weight:700;color:#c0392b">🔒 로그인한 본인 일지만 작업할수 있습니다</span></div>
   </div>
   <div class="cols">
     <div class="card" id="gridWrap">
@@ -617,7 +617,7 @@ function empChg(){
   var es=document.getElementById('emp');
   if(TAB==='emp' && !es.value && !MASTER){ render(); _alertBox(EMP_PICK_MSG,{icon:'⚠️'}); return; }   /* 마스터는 「전체」면 모든 직원 */
   if(TAB==='write' && MASTER){ render(); calLoad(); if(!es.value) _alertBox(CAL_PICK_MSG,{icon:'⚠️'}); return; }   /* 마스터 = 고른 직원의 달력만 본다(보기만) · 「전체」면 알림 */
-  if(TAB==='write' && ME && es.value && es.value!==ME){ es.value=ME; _alertBox('내 일지 작성은 <b>로그인한 본인 것만</b> 쓸 수 있습니다.<br>다른 직원 일지는 [📊 격자]·[👤 직원별]에서 보세요.',{icon:'ℹ️'}); return; }
+  if(TAB==='write'){ render(); calLoad(); return; }   /* 일반 직원도 다른 직원 달력을 본다(보기만) · 「전체」= 내 달력 */
   render();
 }
 function qOf(){ return (document.getElementById('q').value||'').trim().toLowerCase(); }
@@ -649,6 +649,7 @@ function render(){
   document.getElementById('kDone').innerHTML = dTot ? (dc.Y+'<small>/ '+dTot+'줄 · '+Math.round(dc.Y*100/dTot)+'%</small>') : '—';
   var note=[]; if(emp){ var u=EMPS.filter(function(x){ return x.userId===emp; })[0]; note.push('직원 '+(u?u.userNm:emp)); } if(q) note.push('「'+q+'」 든 항목만');
   document.getElementById('kNote').style.display=note.length?'':'none'; document.getElementById('kNoteV').textContent=note.join(' · ');
+  var _se=document.getElementById('emp').value||''; document.getElementById('kLock').style.display = (_se && (MASTER || _se!==ME)) ? '' : 'none';   /* 2026-12-07 사용자 「로그인 본인 아니면 작업할 수 없다고 메세지 표시만」 */
   if(TAB==='emp'){ renderEmp(V); return; }
   if(TAB==='write'){ calRender(); return; }
   var head='<tr><th class="dt">날짜</th>';
@@ -687,7 +688,7 @@ function pick(userId, date){
   if(!g) return;
   if(canEdit(g.userId)){ wFor(g.userId, date); return; }
   if(couldEdit(g.userId)){ empNeed(g.userId); return; }
-  _toast(NO_TABLE ? '업무일지 표가 없어 쓰고 고칠 수 없습니다' : MASTER ? (g.userNm+' 님 일지입니다 — 각 직원이 본인 계정으로 씁니다') : (g.userNm+' 님 일지입니다 — 본인만 쓰고 고칠 수 있습니다'), 'info');
+  /* 남의 일지 = 아무 알림 없이 보기만 (2026-12-07 사용자 「격자, 내 일지 작성 클릭 시마다 메세지 제거」) */
 }
 /* 옛 아래 상세 칸 (쓰지 않음 — 되살리려면 위 pick 대신 이것을 부른다) */
 function pickDtl(userId, date){
@@ -784,7 +785,7 @@ function tab(t){
     if(!ME && !MASTER){ _alertBox('로그인한 계정을 확인하지 못해 내 일지를 쓸 수 없습니다.<br>[조회]를 다시 누르거나, 다시 로그인해 주세요.',{icon:'⚠️'}); return; }
     var esw=document.getElementById('emp');
     if(MASTER && !esw.value) _alertBox(CAL_PICK_MSG,{icon:'⚠️'});   /* 마스터 = 직원을 골라야 달력이 찬다 */
-    if(!MASTER && esw.value && esw.value!==ME){   /* 다른 직원을 골라 둔 채면 나로 바꾸고 알린다 · 「전체」는 그대로(달력은 늘 내 것) — 마스터도 같다 */
+    if(false && !MASTER && esw.value && esw.value!==ME){   /* 2026-12-07 사용자 「직원도 볼 수는 있게」 — 다른 직원을 골라 둔 채면 그 달력(보기만) */   /* 다른 직원을 골라 둔 채면 나로 바꾸고 알린다 · 「전체」는 그대로(달력은 늘 내 것) — 마스터도 같다 */
       var was=esw.value ? ((EMPS.filter(function(u){ return u.userId===esw.value; })[0]||{}).userNm||esw.value) : '';
       esw.value=ME; _empAuto='';
       _alertBox((was ? '직원이 「'+esc(was)+'」 님으로 골라져 있었습니다.' : '직원이 선택되어 있지 않았습니다(전체).')
@@ -917,7 +918,8 @@ function calLoad(){
   }).catch(function(){ if(my!==CAL.req) return; CAL.list=[]; calRender(); });
 }
 /* 달력에 보이는 사람 — 일반 직원 = 나 · 마스터 = 직원 칸(「전체」면 빈 값 = 모든 직원) */
-function CU(){ return MASTER ? (document.getElementById('emp').value||'') : ME; }
+function CU(){ var v=document.getElementById('emp').value||''; return MASTER ? v : (v||ME); }   /* 2026-12-07 사용자 「직원도 마스터처럼 볼 수는 있게」 — 일반 직원도 다른 직원을 고르면 그 달력(보기만) · 「전체」= 나 */
+function calView(){ return MASTER || CU()!==ME; }   /* 보기만 달력 */
 function calPeople(){ var u=CU(); return u ? [u] : []; }   /* 한 사람 — 마스터가 「전체」면 빈 달력(직원을 고르라고 알린다) */
 function calNm(u){ var w=CAL.list.filter(function(x){ return x.userId===u; })[0]; if(w) return w.userNm; var m=calMsgs().filter(function(x){ return x.userId===u; })[0]; if(m) return m.userNm; var e=EMPS.filter(function(x){ return x.userId===u; })[0]; return e ? e.userNm : u; }
 function calRender(){
@@ -928,20 +930,20 @@ function calRender(){
   var h=''; ['일','월','화','수','목','금','토'].forEach(function(n,i){ h+='<div class="wh'+(i===0?' sun':i===6?' sat':'')+'">'+n+'</div>'; });
   for(var k=0;k<42;k++){
     var d=addDays(r.from, k), dw=k%7, out=d.slice(0,7)!==CAL.ym, cls='dc'+(dw===0?' sun':dw===6?' sat':'')+(out?' out':'')+(d===t?' tdy':'')+(d===CAL.pick?' pick':'');
-    h+='<div class="'+cls+'" onclick="calOpen(\''+d+'\')" title="'+d+(MASTER ? '' : ' — 눌러서 이 날 일지 쓰기·고치기')+'"><span class="dn">'+(+d.slice(8,10))+'</span>';
+    h+='<div class="'+cls+'" onclick="calOpen(\''+d+'\')" title="'+d+(calView() ? '' : ' — 눌러서 이 날 일지 쓰기·고치기')+'"><span class="dn">'+(+d.slice(8,10))+'</span>';
     var dayM=false;
     PP.forEach(function(p){ var w=by[p+'|'+d], who='';
     if(w){
       var L=wlItems(w.content), c=stCnt(L), late=d<t && c.N>0;
       if(!out){ sum.d++; sum.Y+=c.Y; sum.N+=c.N; if(late) sum.late+=c.N; }
       h+='<div class="ev'+(late?' late':'')+'"><div class="eh">'+who+(c.N+c.Y+c.C)+'건 · 끝 '+(c.Y+c.C)+(late?' · <span class="lt">미완료 '+c.N+'</span>':'')+'</div>';
-      L.forEach(function(x){ h+=lnHtml(x, d<t, (NO_TABLE || MASTER || (x.hd && x.st==='N')) ? '' : 'ckTog(null,'+w.wlSeq+','+x.i+')'); });
+      L.forEach(function(x){ h+=lnHtml(x, d<t, (NO_TABLE || calView() || (x.hd && x.st==='N')) ? '' : 'ckTog(null,'+w.wlSeq+','+x.i+')'); });
       h+='</div>';
     } else {
       var mg=wMsgGroupFor(p, d);
       if(mg && mg.items.length && !out) dayM=true;
-      if(mg && mg.items.length){ h+='<div class="ev ms" title="메신저로 올린 일지'+(MASTER ? '' : ' — 줄 앞 네모를 누르면 업무일지로 옮겨 체크합니다 · 칸을 누르면 쓰기 창')+'"><div class="eh">'+who+'💬 메신저 '+mg.items.length+'건</div>';
-        var mok=!NO_TABLE && !MASTER && p===ME;
+      if(mg && mg.items.length){ h+='<div class="ev ms" title="메신저로 올린 일지'+(calView() ? '' : ' — 줄 앞 네모를 누르면 업무일지로 옮겨 체크합니다 · 칸을 누르면 쓰기 창')+'"><div class="eh">'+who+'💬 메신저 '+mg.items.length+'건</div>';
+        var mok=!NO_TABLE && !calView() && p===ME;
         mg.items.forEach(function(x, n){ h+=lnHtml({ t:x.t, st:x.st, no:(n+1)+'.' }, false, mok ? "msgTog('"+esc(p)+"','"+d+"',"+n+",'cal')" : ''); }); h+='</div>'; }
     }
     });
@@ -956,11 +958,15 @@ function calRender(){
   var any=colHas.some(Boolean);
   el.style.gridTemplateColumns=colHas.map(function(v, j){ return (any && v && j<6) ? 'minmax(64px, max-content)' : 'minmax(64px, auto)'; }).join(' ');
   if(MASTER && !CU()){ document.getElementById('calSum').innerHTML='<b class="late">위 「직원」 칸에서 직원을 고르세요</b> — 고른 직원의 일지를 달력으로 봅니다'; return; }
-  document.getElementById('calSum').innerHTML = (MASTER ? '<b>'+esc(calNm(CU()))+'</b> · 보기만 · ' : '') + (sum.d ? ('이 달 <b>'+sum.d+'</b>일 · 완료 <b>'+sum.Y+'</b> · 미완료 <b'+(sum.late?' class="late"':'')+'>'+sum.N+'</b>'+(sum.late?' (지난 날 '+sum.late+')':'')) : '이 달 작성한 일지가 없습니다') + (sum.m ? ' · <span style="color:#6b7a89">💬 메신저로 올린 날 '+sum.m+'일(읽기 전용)</span>' : '');
+  document.getElementById('calSum').innerHTML = (calView() ? '<b>'+esc(calNm(CU()))+'</b> · 보기만 · ' : '') + (sum.d ? ('이 달 <b>'+sum.d+'</b>일 · 완료 <b>'+sum.Y+'</b> · 미완료 <b'+(sum.late?' class="late"':'')+'>'+sum.N+'</b>'+(sum.late?' (지난 날 '+sum.late+')':'')) : '이 달 작성한 일지가 없습니다') + (sum.m ? ' · <span style="color:#6b7a89">💬 메신저로 올린 날 '+sum.m+'일(읽기 전용)</span>' : '');
 }
-function calOpen(d){ if(MASTER){ if(!CU()){ _alertBox(CAL_PICK_MSG,{icon:'⚠️'}); return; } CAL.pick=d; calRender(); return; } if(wNeedEmp()) return; CAL.pick=d; calRender(); wGo(d); }   /* 마스터는 보기만 — 칸을 눌러도 고르기만 */
+function calOpen(d){ if(!MASTER && CU()!==ME){ CAL.pick=d; calRender(); calViewMsg(); return; }   /* 다른 직원 달력 = 보기만 */
+  if(MASTER){ if(!CU()){ _alertBox(CAL_PICK_MSG,{icon:'⚠️'}); return; } CAL.pick=d; calRender(); calViewMsg(); return; } if(wNeedEmp()) return; CAL.pick=d; calRender(); wGo(d); }   /* 마스터는 보기만 — 칸을 눌러도 고르기만 */
+/* 보기만 달력의 칸·줄을 누르면 격자와 같은 알림 (2026-12-07 사용자 「여기도 격자처럼 메세지 처리」) */
+function calViewMsg(){ return;   /* 2026-12-07 사용자 「클릭 시마다 메세지 제거」 — 알림 없이 보기만 */
+  if(NO_TABLE){ _toast('업무일지 표가 없어 쓰고 고칠 수 없습니다','info'); return; } _toast(calNm(CU())+' 님 일지입니다 — '+(MASTER ? '각 직원이 본인 계정으로 씁니다' : '본인만 쓰고 고칠 수 있습니다'), 'info'); }
 /* [⤵ 미완료 가져오기] — 오늘 일지를 열고 지난 미완료 줄을 이어 붙인다(저장은 창에서) */
-function calCarry(){ if(wNeedEmp()) return; CAL.pick=todayIso(); wGo(todayIso(), false, function(){ wCarry(); }); }
+function calCarry(){ if(!MASTER && CU()!==ME){ _alertBox('지금은 <b>'+esc(calNm(CU()))+'</b> 님 달력을 보고 있습니다(보기만).<br>내 일지는 위 「직원」 칸을 나(또는 전체)로 바꾸면 씁니다.',{icon:'ℹ️'}); return; } if(wNeedEmp()) return; CAL.pick=todayIso(); wGo(todayIso(), false, function(){ wCarry(); }); }
 
 /* ══ 편집기 (대표자 일정 ceoSched.jsp 편집기와 같은 것 — 그쪽을 고치면 여기도 본다) ══ */
 var ED=null, _rng=null;
