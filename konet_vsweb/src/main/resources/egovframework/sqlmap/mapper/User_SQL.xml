@@ -10310,6 +10310,43 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	   ORDER BY g.REG_DTTM, g.MSG_SEQ
 	]]></select>
 
+	<!-- 직원 업무일지(작성) (2026-12-07 사용자 「직원업무일지를 여기서 작성」 「대표자 일정처럼 진행체크」) — 표 TBL_EMP_WORKLOG (docs/sql/20261207_emp_worklog.sql)
+	     직원 × 날짜 한 줄. CONTENT = 한 줄에 하나, 줄 끝 「 완료」/「 취소」가 상태. 읽기는 회사 전원 · 쓰기는 본인(서비스가 USER_ID 로) -->
+	<select id="selectEmpWlList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 5000 w.WL_SEQ AS wlSeq, w.USER_ID AS userId, ISNULL(u.USER_NM, w.USER_ID) AS userNm, w.WORK_DT AS workDt,
+	         ISNULL(w.CONTENT, N'') AS content, ISNULL(w.REG_DTTM,'') AS regDttm, ISNULL(w.UPD_DTTM,'') AS updDttm
+	    FROM TBL_EMP_WORKLOG w
+	    OUTER APPLY ( SELECT TOP 1 y.USER_NM FROM TBL_USER_MST y
+	                   WHERE y.COMP_CD = w.COMP_CD AND LTRIM(RTRIM(y.USER_ID)) = w.USER_ID AND y.ACTION_YN = 'Y'
+	                   ORDER BY y.START_DT DESC, y.JOB_SEQ DESC ) u
+	   WHERE w.COMP_CD = #{compCd,jdbcType=VARCHAR} AND w.ACTION_YN = 'Y'
+	     AND w.WORK_DT >= #{frDt,jdbcType=CHAR} AND w.WORK_DT <= #{toDt,jdbcType=CHAR}
+	   ORDER BY w.WORK_DT DESC, w.USER_ID
+	]]></select>
+	<select id="selectEmpWlOne" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 1 w.WL_SEQ AS wlSeq, ISNULL(w.CONTENT, N'') AS content, ISNULL(w.UPD_DTTM,'') AS updDttm
+	    FROM TBL_EMP_WORKLOG w
+	   WHERE w.COMP_CD = #{compCd,jdbcType=VARCHAR} AND w.USER_ID = #{userId,jdbcType=VARCHAR} AND w.WORK_DT = #{workDt,jdbcType=CHAR} AND w.ACTION_YN = 'Y'
+	   ORDER BY w.WL_SEQ DESC
+	]]></select>
+	<insert id="insertEmpWl" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="wlSeq" keyColumn="WL_SEQ"><![CDATA[
+	  INSERT INTO TBL_EMP_WORKLOG (COMP_CD, USER_ID, WORK_DT, CONTENT, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
+	  VALUES (#{compCd,jdbcType=VARCHAR}, #{userId,jdbcType=VARCHAR}, #{workDt,jdbcType=CHAR}, #{content,jdbcType=LONGNVARCHAR},
+	          'Y', CONVERT(VARCHAR(19), GETDATE(), 120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=VARCHAR})
+	]]></insert>
+	<update id="updateEmpWl" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_EMP_WORKLOG
+	     SET CONTENT = #{content,jdbcType=LONGNVARCHAR},
+	         UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{regUser,jdbcType=NVARCHAR}, UPD_IP = #{regIp,jdbcType=VARCHAR}
+	   WHERE COMP_CD = #{compCd,jdbcType=VARCHAR} AND USER_ID = #{userId,jdbcType=VARCHAR} AND WL_SEQ = #{wlSeq,jdbcType=BIGINT} AND ACTION_YN = 'Y'
+	]]></update>
+	<!-- 지우기 = ACTION_YN 'N' (내용을 다 지우고 저장하면) — 본인 것만 -->
+	<update id="deleteEmpWl" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_EMP_WORKLOG
+	     SET ACTION_YN = 'N', UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{regUser,jdbcType=NVARCHAR}, UPD_IP = #{regIp,jdbcType=VARCHAR}
+	   WHERE COMP_CD = #{compCd,jdbcType=VARCHAR} AND USER_ID = #{userId,jdbcType=VARCHAR} AND WL_SEQ = #{wlSeq,jdbcType=BIGINT} AND ACTION_YN = 'Y'
+	]]></update>
+
 	<!-- ============================================================
 	     상품코드 계약(납품기간) 이력 — TBL_PROD_CONTRACT (2026-10-01 「삼성 계약 엑셀 · 신규코드는 납품기간 · 기존코드는 이력관리 ·
 	     기존 시스템은 날짜 도래 시 입력」) — DDL docs/sql/20261001_prod_contract.sql

@@ -473,6 +473,8 @@ public interface UserService {
 	int empRoomRename(String compCd, String userId, int roomSeq, String roomNm) throws Exception;
 	int empMsgDel(String compCd, String userId, int roomSeq, int msgSeq) throws Exception;                            // 내 글 지우기 — 자리에 「삭제된 글입니다」
 	java.util.Map<String,Object> empWorkLog(String compCd, String userId, String frDt, String toDt, int roomSeq) throws Exception;   // 직원 업무일지(2026-11-08) — list(글 원문) + rooms(내 방 목록 · 표시 이름)
+	java.util.List<java.util.Map<String,Object>> empWlList(String compCd, String frDt, String toDt) throws Exception;   // 직원 업무일지 작성분(2026-12-07) — 회사 전원, 일지 날짜 기준
+	java.util.Map<String,Object> empWlSave(String compCd, String userId, String userNm, String workDt, String content, String ip) throws Exception;   // 내 일지 저장(빈 내용 = 지우기) — 본인 것만
 
 	/* 이익현황 (2026-09-28) */
 	java.util.List<java.util.Map<String,Object>> selectProfitStat(java.util.Map<String,Object> p) throws Exception;

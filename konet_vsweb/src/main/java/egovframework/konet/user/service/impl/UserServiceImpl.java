@@ -3899,6 +3899,50 @@ public class UserServiceImpl implements UserService {
 		return res;
 	}
 
+	/** 직원 업무일지 작성분 (2026-12-07 사용자 「직원업무일지를 여기서 작성」 「대표자 일정처럼 진행체크」) — TBL_EMP_WORKLOG.
+	    frDt·toDt = 'YYYY-MM-DD'(일지 날짜 기준) · 회사 전원의 일지 · 날짜는 'YYYY-MM-DD' 로 돌려준다 */
+	@Override public java.util.List<java.util.Map<String,Object>> empWlList(String compCd, String frDt, String toDt) throws Exception {
+		String a = frDt == null ? "" : frDt.trim(), b = toDt == null ? "" : toDt.trim();
+		if (!a.matches("\\d{4}-\\d{2}-\\d{2}") || !b.matches("\\d{4}-\\d{2}-\\d{2}")) throw new IllegalArgumentException("기간(YYYY-MM-DD)이 비었거나 모양이 다릅니다.");
+		if (a.compareTo(b) > 0) { String t = a; a = b; b = t; }
+		java.util.Map<String,Object> p = empP(compCd, "");
+		p.put("frDt", a.replace("-", "")); p.put("toDt", b.replace("-", ""));
+		java.util.List<java.util.Map<String,Object>> list = mapper.selectEmpWlList(p);
+		for (java.util.Map<String,Object> m : list) {
+			String d = m.get("workDt") == null ? "" : String.valueOf(m.get("workDt")).trim();
+			if (d.length() == 8) m.put("workDt", d.substring(0, 4) + "-" + d.substring(4, 6) + "-" + d.substring(6, 8));
+		}
+		return list;
+	}
+	/** 내 일지 저장 — 직원 × 날짜 한 줄(있으면 고치고 없으면 새로). 내용이 비면 지운다. 본인 것만(USER_ID = 로그인 계정).
+	    줄 끝 「 완료」/「 취소」 = 상태(글에 그대로). 내용은 편집기 HTML(아래) */
+	@Override public java.util.Map<String,Object> empWlSave(String compCd, String userId, String userNm, String workDt, String content, String ip) throws Exception {
+		if (userId == null || userId.trim().isEmpty()) throw new IllegalArgumentException("로그인 계정을 찾지 못했습니다 — 다시 로그인해 주세요.");
+		String d = workDt == null ? "" : workDt.trim().replace("-", "");
+		if (!d.matches("\\d{8}")) throw new IllegalArgumentException("일지 날짜가 올바르지 않습니다.");
+		/* 내용 = 대표자 일정과 같은 편집기 글(HTML · 2026-12-07 사용자 「대표자처럼 작성편집스타일도 동일하게」) — 화면이 거르고 컨트롤러가 한 번 더 거른다(ceoClean).
+		   태그를 뗀 글자가 하나도 없으면 지운다. 20만 자 상한 */
+		String html = content == null ? "" : content.trim();
+		String txt = html.replaceAll("<[^>]*>", " ").replaceAll("(?i)&nbsp;|&#160;", " ").replace(' ', ' ').trim();
+		int n = txt.isEmpty() ? 0 : 1;
+		if (n == 0) html = "";
+		if (html.length() > 200000) throw new IllegalArgumentException("내용이 너무 깁니다(20만 자까지) — 줄여서 저장해 주세요.");
+		java.util.Map<String,Object> p = empP(compCd, userId.trim());
+		p.put("workDt", d); p.put("content", html);
+		p.put("regUser", (userNm == null || userNm.trim().isEmpty()) ? userId.trim() : userNm.trim()); p.put("regIp", ip);
+		java.util.Map<String,Object> cur = mapper.selectEmpWlOne(p);
+		java.util.Map<String,Object> res = new java.util.HashMap<String,Object>();
+		if (cur != null) {
+			p.put("wlSeq", cur.get("wlSeq"));
+			if (n == 0) { mapper.deleteEmpWl(p); res.put("deleted", "Y"); }
+			else mapper.updateEmpWl(p);
+		} else if (n > 0) {
+			mapper.insertEmpWl(p);
+		} else res.put("deleted", "Y");
+		res.put("wlSeq", p.get("wlSeq")); res.put("lines", n);
+		return res;
+	}
+
 	@Override public int empMsgDel(String compCd, String userId, int roomSeq, int msgSeq) throws Exception {
 		empRoomMine(compCd, userId, roomSeq);
 		java.util.Map<String,Object> p = empP(compCd, userId);

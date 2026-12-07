@@ -570,6 +570,12 @@ public interface UserMapper {
 	int updateEmpMsgDel(java.util.Map<String,Object> p) throws Exception;                                                    // 내 글 지우기(MSG_GB X) — 본인 것만
 	int updateEmpRoomLastTxt(java.util.Map<String,Object> p) throws Exception;                                                // 지운 글이 마지막이면 LAST_TXT 갈아 끼움
 	java.util.List<java.util.Map<String,Object>> selectEmpWorkLogMsgs(java.util.Map<String,Object> p) throws Exception;     // 직원 업무일지(2026-11-08) — 내가 든 방의 글(T) 원문, 기간(보낸 때)·방 선택
+	/* 직원 업무일지 작성 (2026-12-07) — TBL_EMP_WORKLOG 직원 × 날짜 한 줄 · 줄 끝 「 완료」/「 취소」 = 상태 */
+	java.util.List<java.util.Map<String,Object>> selectEmpWlList(java.util.Map<String,Object> p) throws Exception;
+	java.util.Map<String,Object> selectEmpWlOne(java.util.Map<String,Object> p) throws Exception;
+	int insertEmpWl(java.util.Map<String,Object> p) throws Exception;
+	int updateEmpWl(java.util.Map<String,Object> p) throws Exception;
+	int deleteEmpWl(java.util.Map<String,Object> p) throws Exception;
 
 	/* 이익현황 (2026-09-28) — 거래처 × 상품 알갱이 하나로 세 화면(거래처별·상품별·거래처별 상품별)을 다 그린다 */
 	java.util.List<java.util.Map<String,Object>> selectProfitStat(java.util.Map<String,Object> p) throws Exception;

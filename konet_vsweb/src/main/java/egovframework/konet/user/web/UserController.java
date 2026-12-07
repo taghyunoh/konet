@@ -7074,10 +7074,50 @@ public class UserController {
 				if (!adjLoggedIn(session)) return EMP_LOGIN;
 				Map<String,Object> r = svc.empWorkLog(sessComp(session), empUser(session),
 					body.get("frDt") == null ? "" : String.valueOf(body.get("frDt")), body.get("toDt") == null ? "" : String.valueOf(body.get("toDt")), empInt(body.get("roomSeq")));
-				r.put("result", "OK"); r.put("me", empUser(session)); r.put("meNm", empUserNm(session));
+				r.put("result", "OK"); r.put("me", empUser(session)); r.put("meNm", empUserNm(session)); r.put("master", "1".equals(String.valueOf(session.getAttribute("s_main_gu")).trim()) ? "Y" : "N");   /* 총괄관리자(마스터) — 업무일지 직원 칸에 「나」로 띄우지 않는다 (2026-12-07) */
 				return r;
 			} catch (IllegalArgumentException e) { return empFail(e.getMessage());
 			} catch (Exception e) { log.error(" empWorkLogList ERROR : " + e.getMessage()); return empFail(e.getMessage()); }
+		}
+		/** 직원 업무일지 작성분 (2026-12-07 사용자 「직원업무일지를 여기서 작성」 「대표자 일정처럼 진행체크」) — 표 TBL_EMP_WORKLOG (docs/sql/20261207_emp_worklog.sql).
+		    {frDt, toDt(YYYY-MM-DD · 일지 날짜)} → list. 읽기는 회사 전원. 표가 아직 없으면 noTable=Y(화면은 메신저 일지만 보이고 안내 띠) */
+		@RequestMapping(value="/emp/wlList.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> empWlList(@RequestBody Map<String,Object> body, HttpSession session) {
+			try {
+				if (!adjLoggedIn(session)) return EMP_LOGIN;
+				Map<String,Object> r = new HashMap<String,Object>();
+				r.put("list", svc.empWlList(sessComp(session), body.get("frDt") == null ? "" : String.valueOf(body.get("frDt")), body.get("toDt") == null ? "" : String.valueOf(body.get("toDt"))));
+				r.put("result", "OK"); r.put("me", empUser(session)); r.put("meNm", empUserNm(session)); r.put("master", "1".equals(String.valueOf(session.getAttribute("s_main_gu")).trim()) ? "Y" : "N");   /* 총괄관리자(마스터) — 업무일지 직원 칸에 「나」로 띄우지 않는다 (2026-12-07) */
+				return r;
+			} catch (IllegalArgumentException e) { return empFail(e.getMessage());
+			} catch (Exception e) {
+				String m = e.getMessage() == null ? "" : e.getMessage();
+				if (m.indexOf("TBL_EMP_WORKLOG") >= 0) { Map<String,Object> r = empFail("업무일지 표(TBL_EMP_WORKLOG)가 아직 없습니다 — docs/sql/20261207_emp_worklog.sql 을 운영 DB 에서 한 번 실행해 주세요."); r.put("noTable", "Y"); return r; }
+				log.error(" empWlList ERROR : " + m); return empFail(m);
+			}
+		}
+		/** 내 일지 저장 — {workDt(YYYY-MM-DD), content(편집기 HTML · 줄 끝 「 완료」/「 취소」 = 상태 · ceoClean 으로 거른다)}. 본인 것만 · 내용이 비면 지운다. 줄 체크도 이것으로(내용 통째) */
+		@RequestMapping(value="/emp/wlSave.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> empWlSave(@RequestBody Map<String,Object> body, HttpServletRequest request, HttpSession session) {
+			try {
+				if (!adjLoggedIn(session)) return EMP_LOGIN;
+				/* 주인 = 로그인한 나. ★본인 것은 본인만 — 총괄관리자(마스터)도 남의 일지는 못 쓴다(2026-12-07 사용자 「마스터도 본인 것만 수정되게 · 본인 것은 본인이」, 같은 날 넣었던 마스터 대신 쓰기를 없앰) */
+				String owner = empUser(session);
+				String tgt = body.get("userId") == null ? "" : String.valueOf(body.get("userId")).trim();
+				if (!tgt.isEmpty() && !tgt.equals(owner)) return empFail("내 일지만 쓰고 고칠 수 있습니다.");
+				if ("1".equals(String.valueOf(session.getAttribute("s_main_gu")).trim())) return empFail("업무일지는 각 직원이 본인 계정으로 로그인해서 씁니다.");   /* 같은 날 사용자 「마스터는 보기만 합니다」 */
+				Map<String,Object> r = svc.empWlSave(sessComp(session), owner, empUserNm(session),
+					body.get("workDt") == null ? "" : String.valueOf(body.get("workDt")), ceoClean(body.get("content") == null ? "" : String.valueOf(body.get("content"))), request.getRemoteAddr());
+				r.put("result", "OK");
+				return r;
+			} catch (IllegalArgumentException e) { return empFail(e.getMessage());
+			} catch (Exception e) {
+				String m = e.getMessage() == null ? "" : e.getMessage();
+				if (m.indexOf("TBL_EMP_WORKLOG") >= 0) { Map<String,Object> r = empFail("업무일지 표(TBL_EMP_WORKLOG)가 아직 없습니다 — docs/sql/20261207_emp_worklog.sql 을 운영 DB 에서 한 번 실행해 주세요."); r.put("noTable", "Y"); return r; }
+				log.error(" empWlSave ERROR : " + m); return empFail("저장하지 못했습니다 : " + m);
+			}
 		}
 		@RequestMapping(value="/emp/msgSend.do", method = RequestMethod.POST)
 		@ResponseBody
