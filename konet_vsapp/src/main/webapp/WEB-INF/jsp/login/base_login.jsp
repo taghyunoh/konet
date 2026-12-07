@@ -20,8 +20,7 @@
   /* ───────────────────────────────────────────────────────
      로그인 박스 — 모든 컨텐츠가 좌측 흰박스 안에 들어오게 강하게 압축
   ─────────────────────────────────────────────────────── */
-  
-  #login .login-box {
+    #login .login-box {
     display: flex !important;
     align-items: stretch !important;
     height: 520px !important;       /* login.css 의 400 → 520 (전체 박스 살짝 더 크게) */
