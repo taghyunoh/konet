@@ -283,6 +283,10 @@
   .btn-teal:hover { background:var(--logi-teal-dark); }
   .btn-line { background:#fff; color:#37475a; border:1px solid var(--logi-border); border-radius:6px; padding:8px 14px; font-size:13px; cursor:pointer; }
   .btn-line:hover { background:#eef3f2; }
+  /* [📥 엑셀출력] 초록 (2026-12-07 「다른 화면 엑셀 버튼도 초록으로」) — 정산실적·매출내역·입고내역·품목별재고현황 공용.
+     색은 다른 화면 엑셀 단추(.btn-xls)와 같다. btn-line 과 함께 붙인다(모양은 btn-line, 색만 덮음). */
+  .btn-line.logi-xls { background:#e8f5ec; color:#1d6f42; border-color:#a9d6b8; font-weight:700; }
+  .btn-line.logi-xls:hover { background:#d5eddd; border-color:#6fba88; }
   .btn-teal:disabled, .btn-line:disabled { opacity:.42; cursor:not-allowed; }
   /* 재고현황 ① 선택행 — 클래스 하나로 표시한다(2026-08-06).
      행마다 인라인 style 을 지우고 다시 넣으면 그때마다 화면이 다시 계산돼 껌벅인다. */
@@ -4050,7 +4054,7 @@
           <button type="button" class="ctab ctab-red" data-t="gap" onclick="ohTab('gap')" title="정산서가 왔는데 출고수량과 정산수량이 다른 품목만 모아 봅니다(2026-07-27 요청).&#10;· 정산서가 아직 안 온 건은 '차이'가 아니라 미정산이라 여기 안 나옵니다 — ①탭 상태 칸에서 보세요.&#10;· 차이가 큰 것부터 정렬되고, 출고장 소계(통합)도 함께 나옵니다.&#10;· 수량차이 = <b>정산수량 − 출고수량</b>  ( + 정산이 많음 = 과청구·출고기록 누락 후보 / − 출고가 많음 = 청구 누락 후보 )&#10;  ※ ①②③탭의 수량차이는 반대 방향(출고−정산)입니다.&#10;· 품목코드 앞 화살표(▶)를 누르면 <b>정산서 원본행 + 출고 원본행</b>이 펼쳐집니다.&#10;★대사는 <b>납품일자</b>만 비교합니다. 출고일자는 정산서와 출고장이 다를 수 있어 비교하지 않습니다&#10;   — 코네트에서 <b>김해·제주는 멀어서 미리 출고</b>하기 때문입니다(정상). 화면에서도 참고용(회색 괄호)으로만 보여 줍니다.">⚠️ 수량차이 품목</button>
           <button type="button" class="ctab"    data-t="ship"   onclick="ohTab('ship')" title="원천: 출고내역(발주현황표) · 사업장축 · 출고수량 전용&#10;어느 점포로 얼마나 나갔나. 사업장 줄을 누르면 출고 원본행이 펼쳐집니다.&#10;&#10;※ 사업장별 정산금액은 만들지 않습니다.&#10;   정산서에 사업장 칸이 없어 쪼개면 추정이 되기 때문입니다.&#10;   금액은 ①출고장별 합계 · ②출고장▸품목 에서 보세요.&#10;&#10;맨 오른쪽 「정산 대사」는 배분이 아니라 사실입니다 —&#10;   대사됨: 이 행의 납기일자·출고장·품목코드가 정산서에 있음&#10;   미정산: 보냈는데 정산서에 없음(청구 누락 후보)">🏢 출고장 ▸ 사업장</button>
           <button type="button" class="ctab"    data-t="settle" onclick="ohTab('settle')" title="원천: 정산서(TBL_SALES_MST) 단독&#10;출고장이 보낸 엑셀 원본 행 그대로. 「출고수량」 한 열만 대사로 붙였습니다.">📋 정산서 원본(엑셀)</button>
-          <button type="button" class="btn-line" style="height:30px;margin-bottom:2px;margin-left:8px" onclick="ohExcel()" title="지금 켜져 있는 탭의 표를 그대로 엑셀로 저장합니다 — 묶음 · 소계 · 총합계 그대로. 접어 둔 묶음은 합계 줄만 나옵니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button>
+          <button type="button" class="btn-line logi-xls" style="height:30px;margin-bottom:2px;margin-left:8px" onclick="ohExcel()" title="지금 켜져 있는 탭의 표를 그대로 엑셀로 저장합니다 — 묶음 · 소계 · 총합계 그대로. 접어 둔 묶음은 합계 줄만 나옵니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button>
           <span style="margin-left:auto"></span>
           <button type="button" class="btn-line" id="ohAllBtn" style="height:30px;margin-bottom:2px" onclick="ohToggleAll()">⊟ 전체 접기</button>
         </div>
@@ -4100,6 +4104,9 @@
               <option value="">전체</option><option value="납품">납품</option><option value="반품">반품</option>
             </select></div>
           <div class="fld" style="flex:0 0 90px"><button class="btn-teal" style="width:100%" onclick="spLoad()">조회</button></div>
+          <%-- [📥 엑셀출력] (2026-12-07 요청) — 입고내역과 같은 자리·모양([조회] 옆), 같은 공통 함수(lzExcel). 동작은 logi-oh.js spExcel.
+               ★요약줄 오른쪽 끝([전체 접기] 옆)에 두지 않는다 — 창이 좁으면 「직원 소통」 띠가 그 자리를 덮는다(실측). --%>
+          <div class="fld" style="flex:0 0 auto"><button type="button" class="btn-line logi-xls" style="height:36px; padding:0 12px" onclick="spExcel()" title="지금 표를 그대로 엑셀로 저장합니다 — 출고장 묶음 · 소계 · 총합계와 17칸이 보이는 대로 나옵니다.&#10;접어 둔 묶음은 합계 줄만 나오고, 화면에 아직 안 나온 줄까지 전부 담깁니다.&#10;거르개(기간 · 출고장 · 납품유형 · 품목)는 엑셀 맨 위 조회조건 줄에 적힙니다.">📥 엑셀출력</button></div>
         </div>
       </div>
       <%-- 머리글이 두 줄로 접히지 않게 — 칸이 17개라 규격·품목명이 길면 헤더가 밀려 두 줄이 된다.
@@ -4564,7 +4571,7 @@
         <div><h2 style="margin:0">품목별재고현황 <span class="badge b-done">현재고</span>
           <span style="font-size:12px;font-weight:400;color:#9aa7b3;margin-left:6px">입고(수불원장) − 출고(SHIPOUT) · 실시간 자동갱신</span></h2></div>
         <div class="actions">
-          <button class="btn-line" onclick="stkExcel()" title="지금 표의 품목 전부를 엑셀로 저장합니다 — 검색어·창고·기준일·체크 조건이 그대로 걸립니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button>
+          <button class="btn-line logi-xls" onclick="stkExcel()" title="지금 표의 품목 전부를 엑셀로 저장합니다 — 검색어·창고·기준일·체크 조건이 그대로 걸립니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button>
           <button class="btn-line" onclick="stkRebuild()" title="※ 평소에는 누를 필요가 없습니다.&#10;수불/출고 등록 시 실시간으로 자동집계되기 때문입니다.&#10;&#10;과거 SHIPOUT 최초 반영·보정 등 부득이한 경우에만 실행하세요.&#10;(마감 확정된 달은 제외됩니다)">🔄 출고반영 재집계</button>
           <button class="btn-teal" onclick="stkStatusLoad()">↻ 새로고침</button>
         </div>
@@ -5137,7 +5144,7 @@
           <div class="fld" style="flex:0 0 150px"><label>종료일자</label><input type="date" id="inbTo"></div>
           <div class="fld" style="flex:0 0 250px"><label>검색(품목/매입처)</label><input id="inbSrch" placeholder="검색어" onkeyup="if(event.keyCode===13)inboundListLoad()"></div>
           <div class="fld" style="flex:0 0 90px"><button class="btn-teal" style="width:100%" onclick="inboundListLoad()">조회</button></div>
-          <div class="fld" style="flex:0 0 auto"><button type="button" class="btn-line" style="height:36px; padding:0 12px" onclick="inbExcel()" title="지금 표를 그대로 엑셀로 저장합니다 — 고른 묶음(일자 ▸ 매입처 / 매입처 ▸ 일자)과 소계 · 총합계가 그대로 나옵니다. 접어 둔 묶음은 합계 줄만 나옵니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button></div>
+          <div class="fld" style="flex:0 0 auto"><button type="button" class="btn-line logi-xls" style="height:36px; padding:0 12px" onclick="inbExcel()" title="지금 표를 그대로 엑셀로 저장합니다 — 고른 묶음(일자 ▸ 매입처 / 매입처 ▸ 일자)과 소계 · 총합계가 그대로 나옵니다. 접어 둔 묶음은 합계 줄만 나옵니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button></div>
           <div class="fld" style="flex:0 0 auto; margin-left:auto">
             <span class="tipx" title="[원천] 재고 수불원장(TBL_STOCK_LEDGER) 중 입고(IO_GB='I') 거래만 최신순으로.&#10;&#10;[등록하는 곳] 상품(품목)관리 ▸ 품목 행 클릭 ▸ 하단 재고 탭에서 입고를 등록하면 여기에 나옵니다.&#10;  (이 화면은 조회 전용입니다)&#10;&#10;[기간] 비우면 전체입니다.&#10;&#10;[출고는 안 나옵니다] 출고는 발주현황표에서 자동 기록되며 재고현황·매출내역에서 봅니다.">ℹ️ 도움말</span>
           </div>

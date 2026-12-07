@@ -7720,6 +7720,9 @@ function ssOutQty(o){
     });
 
     if(!rows.length){
+      /* ★앞 조회의 표 기억(_lz)을 지운다 (2026-12-07) — 여기는 lzMount 를 안 거치므로 그대로 두면
+           [📥 엑셀출력](lzExcel)이 <앞 조회 자료>를 내보냈다(화면 0행인데 엑셀 120줄 — 실측). 스크롤해도 옛 줄이 다시 붙지 않게 된다. */
+      wrap._lz=null;
       wrap.innerHTML=head+totRow+'<tr><td colspan="17" style="text-align:center;color:#9aa7b3;padding:22px">'
         +'조회된 정산서 자료가 없습니다. (기간·품목·납품유형을 확인하세요)</td></tr></tbody></table>';
       var pg0=document.getElementById('spPager'); if(pg0) pg0.innerHTML='';
@@ -7779,6 +7782,22 @@ function ssOutQty(o){
               rows:KONET_GRID_ROWS, capTop:214, fill:true });
 
   }
+  /* 정산실적 [📥 엑셀출력] (2026-12-07 사용자 「정산실적에서 엑셀기능 구성해줘 기존 스타일로」) —
+       입고내역(inbExcel) · 매출내역(ohExcel)과 **같은 공통 함수**(lzExcel)를 쓴다. 화면의 표를 그대로 내므로
+       출고장 묶음 · 소계 · 총합계 17칸이 보이는 대로 나오고, 접어 둔 묶음은 합계 줄만 나온다(스크롤로 아직 안 붙은 줄까지 전부).
+     ★엑셀용 표를 따로 만들지 않는다 — 따로 만들면 화면 칸(17개)이 바뀔 때 한쪽만 고쳐 값이 통째로 밀린다(2026-08-02에 겪은 그 결함).
+     ★조회조건 줄은 이 화면의 거르개 넷(기간 · 출고장 · 납품유형 · 품목)을 그대로 적는다 — 받은 사람이 무슨 자료인지 알 수 있게. */
+  function spExcel(){
+    var v=function(id){ var e=document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
+    var f=v('spFrom'), t=v('spTo'), it=v('spItem'), ty=v('spType');
+    var dcE=document.getElementById('spDcLbl'), dc=dcE ? String(dcE.textContent||'').trim() : '';
+    var cond=['납품일자 '+((f && t) ? (f+' ~ '+t) : (f||t||'전체')), '출고장 '+(dc||'전체'), '납품유형 '+(ty||'전체')];
+    if(it) cond.push('품목 「'+it+'」');
+    lzExcel({ wrap:'spWrap', title:'일자별/품목별 납품실적조회(발주번호)', cond:cond, sheet:'정산실적',
+              file:'정산실적_'+((f && t) ? (f.replace(/-/g, '')+'-'+t.replace(/-/g, '')) : '전체')
+                   +(ty ? '_'+ty : '')+((dc && dc!=='전체') ? '_'+dc.replace(/[\s]+/g, '') : '') });
+  }
+  window.spExcel=spExcel;
 
   /* ══════════════════════════════════════════════════════════════════════════
      매출 그래프 탭 (2026-08-02) — 종전 화면 2개(salesChartDay/salesChart)를 iframe 그대로 탭으로.

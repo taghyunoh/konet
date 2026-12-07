@@ -38,6 +38,9 @@
   .btn:disabled{ opacity:.5; cursor:default; }
   .btn-teal{ background:var(--teal); color:#fff; border-color:var(--teal); }
   .btn-red{ color:var(--red); }
+  /* [📥 엑셀출력] 초록 (2026-12-07) — 셸 화면들의 엑셀 단추(.logi-xls · .btn-xls)와 같은 색 */
+  .btn-xls{ background:#e8f5ec; color:#1d6f42; border-color:#a9d6b8; }
+  .btn-xls:hover{ background:#d5eddd; border-color:#6fba88; }
   .card{ background:#fff; border:1px solid var(--bd); border-radius:10px; margin-bottom:14px; }
   .card .hd{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:9px 12px; border-bottom:1px solid #eef1f5; font-weight:800; color:#125a4e; font-size:14px; }
   .card .hd small{ font-weight:600; color:#6b7a89; font-size:12px; }
@@ -155,6 +158,7 @@
         <input type="date" id="fr"> ~ <input type="date" id="to">
         <input type="text" id="lsQ" placeholder="품목코드" style="width:120px" title="품목코드·우리 품목·품목명 부분일치 — 치는 대로 아래 목록을 거릅니다(기간 안에서 · 서버 재조회 없음) · Esc = 지우기" oninput="lsRender()" onkeydown="if(event.key==='Escape'){this.value='';lsRender();}">
         <button class="btn btn-teal" onclick="load()">🔍 조회</button>
+        <button class="btn btn-xls" onclick="lsXls()" title="아래 목록을 그대로 엑셀로 저장합니다 — 조회 기간 · 품목코드 검색으로 거른 줄 전부, 맨 위에 총합계.&#10;정산서 칸은 화면 배지 글자(반영 N · 정산서 미적용 · 대기)로 들어갑니다.">📥 엑셀출력</button>
         <button class="btn btn-red" onclick="del()">🗑 선택 삭제</button>
       </span>
       <button class="btn" style="margin-left:auto" onclick="delHist()" title="이 기간(납기일자)에 지운 줄과 다시 올려 대체된 옛 줄을 봅니다">🗂 삭제 이력</button><%-- 2026-10-07 「삭제이력 — 버튼 실행으로」→「우측으로」 : 합계 바로 왼쪽 --%>
@@ -535,6 +539,53 @@ function lsRender(){
 function lsHit(x){ var q=String((document.getElementById('lsQ')||{}).value||'').trim().toLowerCase(); if(!q) return true;
   return [x.itemCd,x.prodCd,x.itemNm].some(function(v){ return String(v||'').toLowerCase().indexOf(q)>=0; }); }
 function lsHitCnt(){ return _ls.filter(lsHit).length; }
+/* 등록된 DC 발주 [📥 엑셀출력] (2026-12-07 사용자 「DC 발주등록 표시 내용도 엑셀출력」) — 서식은 셸의 입고내역·매출내역·정산실적 엑셀(lzExcel)과 같은 꼴 :
+     맑은 고딕 10 · 제목 15 굵게(두 줄 병합) · 조회조건 줄(밑줄) · 머리줄 하늘 · 총합계 크림 · 테두리 · 제목~머리줄 고정.
+   ★줄 = 화면에 보이는 것 그대로(_ls 중 lsHit — 품목코드 검색으로 거른 것). 정산서 칸은 화면 배지 글자로. 수량은 숫자로 넣는다(엑셀에서 합계가 되게). */
+function lsXls(){
+  var L=_ls.filter(lsHit);
+  if(!L.length){ err('엑셀로 낼 자료가 없습니다. 먼저 조회해 주세요.'); return; }
+  if(!window.XLSX || !XLSX.utils){ err('엑셀 도구를 불러오지 못했습니다 — 화면을 새로 고친 뒤 다시 해 보세요.'); return; }
+  var fr=(document.getElementById('fr')||{}).value||'', to=(document.getElementById('to')||{}).value||'', q=String((document.getElementById('lsQ')||{}).value||'').trim();
+  var p2=function(v){ return ('0'+v).slice(-2); }, now=new Date(), stamp=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
+  var H=['납기일자','출고장','발주번호','품목코드','품목명','수량','단위','우리 품목','정산서','원본 파일','비고','등록일시','등록자'], NC=H.length, QC=5;
+  var E=function(k){ var a=[]; for(var i=0;i<k;i++) a.push(''); return a; };
+  var st=function(x){ return x.settleYn==='Y' ? '반영 '+fmt(x.settleQty) : (x.settleDayYn==='Y' ? '정산서 미적용' : '대기'); };
+  var tq=0; L.forEach(function(x){ tq+=n(x.qty); });
+  var cond=['납기일자 '+((fr&&to)?(fr+' ~ '+to):(fr||to||'전체'))]; if(q) cond.push('품목코드 「'+q+'」');
+  var aoa=[ ['등록된 DC 발주'].concat(E(NC-1)), E(NC), ['조회조건 : '+cond.join(' · ')+'   |   출력일자 : '+stamp].concat(E(NC-1)), H,
+            ['■ 총합계 ('+L.length.toLocaleString()+'줄)','','','','',tq,'','','','','','',''] ];
+  var kinds=['t','t','p','h','tot'];
+  L.forEach(function(x){
+    aoa.push([ d10(x.dlvDt), dcNm(x.dcCd), x.ordNo||'', x.itemCd||'', x.itemNm||'', n(x.qty), x.unit||'', x.prodCd||'미매핑', st(x), x.srcFile||'', x.remark||'',
+               String(x.uploadDttm||'').slice(0,16), x.regUser||'' ]);
+    kinds.push('row');
+  });
+  var ws=XLSX.utils.aoa_to_sheet(aoa), bd={ style:'thin', color:{ rgb:'000000' } }, bx={ top:bd, bottom:bd, left:bd, right:bd };
+  var AL=['center','center','center','center','left','right','center','center','center','left','left','center','center'];
+  for(var r=0;r<aoa.length;r++){ var k=kinds[r];
+    for(var c=0;c<NC;c++){ var ref=XLSX.utils.encode_cell({ r:r, c:c }); if(!ws[ref]) ws[ref]={ t:'s', v:'' };
+      var s={ font:{ name:'맑은 고딕', sz:10 }, alignment:{ vertical:'center', wrapText:true } };
+      if(k==='t'){ s.font={ name:'맑은 고딕', sz:15, bold:true }; s.alignment.horizontal='center'; }
+      else if(k==='p'){ s.alignment.horizontal='left'; s.border={ bottom:bd }; }
+      else if(k==='h'){ s.font.bold=true; s.alignment.horizontal='center'; s.fill={ fgColor:{ rgb:'D9EDF7' } }; s.border=bx; }
+      else {
+        s.border=bx; s.alignment.horizontal=(k==='tot' && c===0) ? 'left' : AL[c];
+        s.fill={ fgColor:{ rgb:(k==='tot' ? 'FCF8E3' : 'FFFFFF') } }; if(k==='tot') s.font.bold=true;
+        if(k==='row' && c===7 && aoa[r][7]==='미매핑') s.font.color={ rgb:'B45309' };            // 화면의 미매핑 배지 색
+        if(k==='row' && c===8 && aoa[r][8]!=='' && aoa[r][8].indexOf('반영')!==0) s.font.color={ rgb:'B45309' };   // 대기 · 미적용 = 호박색
+        if(ws[ref].t==='n') ws[ref].z=(Math.round(ws[ref].v)!==ws[ref].v ? '#,##0.##' : '#,##0');
+      }
+      ws[ref].s=s; } }
+  ws['!merges']=[ { s:{ r:0, c:0 }, e:{ r:1, c:NC-1 } }, { s:{ r:2, c:0 }, e:{ r:2, c:NC-1 } }, { s:{ r:4, c:0 }, e:{ r:4, c:QC-1 } } ];
+  ws['!cols']=[{ wch:11 },{ wch:8 },{ wch:13 },{ wch:13 },{ wch:36 },{ wch:9 },{ wch:6 },{ wch:12 },{ wch:13 },{ wch:30 },{ wch:22 },{ wch:16 },{ wch:10 }];
+  ws['!rows']=aoa.map(function(a,i){ return { hpt:(i<2?18.75:16.5) }; });
+  ws['!freeze']={ xSplit:0, ySplit:5, topLeftCell:'A6', activePane:'bottomLeft', state:'frozen' };   // 제목 · 조건 · 머리줄 · 총합계 고정
+  var f8=fr.replace(/-/g,''), t8=to.replace(/-/g,'');
+  var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'DC발주');
+  XLSX.writeFile(wb, 'DC발주_'+((f8&&t8)?(f8+'-'+t8):'전체')+(q?'_'+q.replace(/[\\\/:*?"<>|\[\]\s]+/g,'_'):'')+'.xlsx');
+  if(window._toast) _toast('📥 등록된 DC 발주 — '+L.length.toLocaleString()+'줄 · 수량 '+fmt(tq)+' 엑셀로 저장했습니다','success');
+}
 function lsAllChk(el){ Array.prototype.forEach.call(document.querySelectorAll('.lchk'), function(c){ c.checked=el.checked; }); }
 function del(){
   var ks=Array.prototype.filter.call(document.querySelectorAll('.lchk'), function(c){ return c.checked; }).map(function(c){ var x=_ls[+c.getAttribute('data-i')]; return { dlvDt:x.dlvDt, itemCd:x.itemCd }; });

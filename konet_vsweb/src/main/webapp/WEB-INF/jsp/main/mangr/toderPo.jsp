@@ -460,10 +460,13 @@ function lgBuild(rows){
   return { lines:out, cnt:list.length, bizCnt:bizCnt, tot:tot };
 }
 function lgOpen(){
-  /* ★처음 값 = «지난달» 1일부터 말일까지 (2026-10-02 사용자 「이전달 월 기본으로」) — 마감장부는 지난달 치를 마감하며 본다.
-       종전엔 아래 목록의 조회 기간을 가져왔다. 다른 기간은 창에서 날짜를 고치거나 [이번 달]을 누른다. */
+  /* ★처음 값 = «앞 화면(저장된 토더 발주)의 조회 기간» (2026-12-07 사용자 「토더는 앞에 기간을 가져오게」).
+       내력 : 처음엔 목록 기간 → 2026-10-02 「이전달 월 기본으로」 지난달 고정 → 다시 목록 기간(이번).
+       목록 기간이 비어 있을 때만 지난달 1일~말일로. 창에서 날짜를 고치거나 [지난달][이번 달]을 눌러도 목록 기간은 그대로다. */
   var t=new Date(), a=new Date(t.getFullYear(), t.getMonth()-1, 1), b=new Date(t.getFullYear(), t.getMonth(), 0);
-  document.getElementById('lgFr').value=ymd(a); document.getElementById('lgTo').value=ymd(b);
+  var lf=(document.getElementById('fr')||{}).value||'', lt=(document.getElementById('to')||{}).value||'';
+  var useLs=!!(lf && lt && lf<=lt);
+  document.getElementById('lgFr').value=useLs?lf:ymd(a); document.getElementById('lgTo').value=useLs?lt:ymd(b);
   document.getElementById('lgPop').classList.add('on');
   try{ var sv=localStorage.getItem('tdLedgerType'); if(sv && sv!=='토더') document.getElementById('lgType').value=sv; }catch(e){}
   lgLoad();
