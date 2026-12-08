@@ -4300,3 +4300,11 @@ Chart.js 2.7.2(프로젝트 내장 `js/Chart.min.js`, CDN 안 씀) · 조회는 
 · ⚠**겪은 것** : 「첫 `</head>` 앞에 넣기」가 taxBillList.jsp 에서 **엑셀 내보내기 글자열 안의 `</head>`** 에 걸렸다(문서 머리가 없는 조각 화면) — jspsyn 이 잡았다. 태그 앞의 `<script` 열림·닫힘 수를 세어 18곳 자리를 다시 확인(scratch date8fix.js). **자리 찾기는 글자 한 개가 아니라 «스크립트 블록 밖인가»까지 본다.**
 · 검증 = node --check 2 · jspsyn 44 화면 bad 0 · 임시 include 로 실제 글쇠 입력 : 재고내용분석(달력 없는 화면) 20261125 → **2026-11-25** · 비용 등록 월 칸 202611 → **2026-11** · 매입 등록(달력 있는 화면) 날짜 칸 10개 전부 max · 달력(udn-on) 그대로 · 나중에 만든 칸에도 붙음 · 화면이 준 max(2030-01-01)는 안 건드림.
   ⛔로그인한 실제 화면 전부를 돌며 쳐 보지는 않았다. 발주서 관리 4칸의 max 속성은 그대로 두었다(겹쳐도 무해).
+
+## [2026-12-08] 로컬 톰캣(9071) — VS Code 서버 패널이 「Stopped」인데 실제로는 떠 있던 일 (이 PC · 코드 변경 없음)
+· 이 PC 의 로컬 톰캣은 **VS Code 「Community Server Connectors」(RSP, 127.0.0.1:9000)** 가 띄운다 — `D:egvServerskonet_vsweb-tomcat` · JRE 1.8 · 셧다운 포트 9013. (docs/tools/tomcat-start.ps1 은 다른 PC(C:egv) 용이다.)
+· 증상 = 패널은 Stopped, 톰캣은 9071 에서 응답. 그 상태에서 Start 를 누르면 **두 번째 톰캣이 뜨다가 `Address already in use: bind`(Failed to initialize connector 9071)로 죽고** 패널은 계속 Stopped — 오늘 19:12~19:35 사이 14번.
+· **확인된 것** : ①패널로 내리고 올리는 것 자체는 된다(오늘 12:58 · 13:10 · 13:28 · 17:57 에 셧다운 명령이 로그에 있다) ②떠 있는 것을 죽이고(Stop-Process) 패널 Start → 커넥터 상태 2(Started)로 정상(19:36:56 사용자).
+  ③⚠**내가 커넥터에 JSON-RPC(server/startServerAsync)로 직접 시작을 보낸 것(19:33)은 톰캣은 뜨지만 커넥터가 Stopped 로 적는다** — 그 순간 커넥터 로그(확장 폴더 server/logs/rsp-server.log)에 `PollThread - null`(기동 확인기가 바로 죽음). **이 방법으로 띄우지 말 것.**
+· **확인 못 한 것** : 내가 손대기 전(17:58 기동 ~ 19:12 첫 실패) 무엇이 패널을 Stopped 로 돌렸는지 — 커넥터 로그에 그 구간 기록이 없다. 후보 = 떠 있는데 Start 가 한 번 들어감(실패한 두 번째 프로세스가 끝나며 Stopped 로 적힘) · 17:57 재시작 때 옛 프로세스 종료 통지가 늦게 와 덮음. 둘 다 추정.
+· **절차** : 패널보다 `http://localhost:9071/konet.do` 가 열리는지를 믿는다. 패널이 Stopped 인데 떠 있으면 → `(Get-NetTCPConnection -LocalPort 9071 -State Listen).OwningProcess` 로 번호 확인 → `Stop-Process -Id <번호>` → 패널 Start. 커넥터 상태만 보려면 scratch rsp.js 의 list(조회만) — 값 2 = 떠 있음 · 4 = 내려감.
