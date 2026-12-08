@@ -4260,6 +4260,7 @@ Chart.js 2.7.2(프로젝트 내장 `js/Chart.min.js`, CDN 안 씀) · 조회는 
 · 되돌리려면 그 한 줄을 상품코드등록 아래로 도로 올린다(자리 표시 주석이 남아 있다).
 
 ## [2026-12-08] 발주서 「입고예정일」 + 로그인 「📦 입고 예정 발주」 창 (⛔DDL 1 → WAR 재빌드 + 재기동)
+· ✅**[같은 날] 사용자 확인 완료**(「입고예정 확인했음」 — DDL 실행 · 로컬 화면에서 등록·목록 확인). 운영 반영은 WAR 재빌드+재기동.
 · 사용자(발주서 관리 캡처 — 비고에 「반드시 12월 23일 입고 부탁드립니다」) 「발주서관리에서 입고예정일 등록하게 하고 로그인하면 입고예정일 3일전부터 팝업으로 발주정보 뜨게」.
 · **칸** = `TBL_PO_MST.DUE_DT CHAR(8)` — [docs/sql/20261208_po_due_dt.sql](docs/sql/20261208_po_due_dt.sql)(칸 + 걸러 낸 색인 · 두 번 돌려도 안전) ⛔**사용자 실행**.
 · ★**이 칸을 보는 문장은 따로 뗀 셋뿐**(`selectPoDueList` · `updatePoDueDt` · `selectPoDueSoon`) — 목록·한 장·저장 SQL(selectPoList · selectPoMst · insertPoMst · updatePoMst)에는 일부러 안 넣었다.
