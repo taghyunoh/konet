@@ -328,6 +328,65 @@ function fnPwdClear(){
   @media (max-height:620px){ html, body{ overflow:auto !important; } #footer{ position:relative; } }
   #login .login-box{ box-shadow:0 18px 48px rgba(0,0,0,.38) !important; border-radius:12px; overflow:hidden; }
   #footer, #footer p{ color:rgba(230,241,238,.85) !important; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  /* ══ [2026-12-08] 좌우 두 칸 로그인 카드 — 왼쪽 노란 그림 칸(.lg-side) · 오른쪽 입력 칸(.login-wrap) ══
+     위 두 블록(크기 압축 · 청록 콘셉)의 규칙 위에 덮는다 — 같은 명시도라 **뒤에 있어야** 이긴다(이 블록을 앞으로 옮기지 말 것).
+     되돌리려면 : 이 블록 + 마크업의 .lg-side · .lg-mbrand · .lg-title · .lg-f 를 걷고 h1(로고+제목)·h2「로그인」을 되살린다(git 이력). */
+  #login .login-box{ height:600px !important; max-width:960px !important; width:calc(100vw - 48px); align-items:stretch !important; justify-content:flex-start !important; }
+  /* 왼쪽 — 바탕색은 그림의 노랑(#FFB32C)과 같아 이음새가 없다. 그림은 아래에 붙이고 트럭(코네트 로고)이 가운데쯤 오게 */
+  #login .lg-side{ flex:0 0 50%; min-width:0; box-sizing:border-box; padding:38px 40px 0; color:#1c1c1c;
+    background:#FFB32C url('${pageContext.request.contextPath}/asset/img/login-side.png') 47% 100% / auto 196px no-repeat;
+    display:flex; flex-direction:column; }
+  #login .lg-brand{ display:flex; align-items:center; gap:12px; }
+  #login .lg-logo{ flex:0 0 auto; background:#fff; border-radius:10px; padding:5px 9px 4px; box-shadow:0 2px 8px rgba(120,70,0,.18); line-height:0; }
+  #login .lg-logo img{ height:40px; width:auto; display:block; }
+  #login .lg-bn{ display:flex; flex-direction:column; line-height:1.25; min-width:0; }
+  #login .lg-bn b{ font-size:18px; font-weight:800; letter-spacing:-.02em; color:#1c1c1c; white-space:nowrap; }
+  #login .lg-bn i{ font-style:normal; font-size:12px; color:rgba(40,28,0,.72); letter-spacing:.01em; }
+  #login .lg-tag{ margin-top:44px; font-size:28px; font-weight:800; line-height:1.34; letter-spacing:-.03em; color:#161616; word-break:keep-all; }
+  #login .lg-pts{ list-style:none; margin:22px 0 0; padding:0; }
+  #login .lg-pts li{ position:relative; padding-left:16px; margin-top:9px; font-size:14.5px; font-weight:500; color:#2b2206; letter-spacing:-.01em; word-break:keep-all; }
+  #login .lg-pts li:before{ content:""; position:absolute; left:2px; top:.56em; width:6px; height:6px; border-radius:50%; background:#21376C; }   /* 점 = 로고의 남색 */
+  /* 오른쪽 */
+  #login .login-wrap{ flex:1 1 0 !important; min-width:0; padding:0 56px !important; align-items:stretch !important; gap:0 !important; background:#fff; }
+  #login .lg-mbrand{ display:none; }
+  #login .lg-title{ font-size:30px; font-weight:800; color:#16202b; letter-spacing:-.03em; margin:0 0 18px; }
+  #login .lg-f{ margin-top:13px; position:relative; }
+  #login .lg-f label{ display:block; font-size:13.5px; font-weight:500; color:#5b6877; margin:0 0 6px 1px; }
+  #login .login-wrap .lg-f input.form-control{ margin-top:0 !important; padding:0 13px 0 40px !important; }
+  /* 칸 안 아이콘 = 입력칸의 배경이 아니라 **감싸는 칸(.lg-f)의 :after** (2026-12-08 사용자 「비밀번호 칸 아이콘이 안 보여요」) —
+     브라우저가 저장된 값을 자동으로 채우면(:-webkit-autofill) 입력칸의 background-image 를 지워 버려 아이콘이 사라졌다(작성자 CSS 로는 못 이긴다).
+     입력칸 높이 46 · 아이콘 19 → 아래에서 13.5px. 입력칸 높이를 바꾸면 이 숫자도 같이 */
+  #login .lg-f:after{ content:""; position:absolute; left:12px; bottom:13.5px; width:19px; height:19px; pointer-events:none;
+    background-repeat:no-repeat; background-position:center; background-size:19px 19px; }
+  #login .lg-f-comp:after{ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a97a6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V6l8-3v17'/%3E%3Cpath d='M12 9h8v11'/%3E%3Cpath d='M2 20h20'/%3E%3Cpath d='M7.5 9v.01M7.5 12.5v.01M7.5 16v.01M16 12.5v.01M16 16v.01'/%3E%3C/svg%3E"); }
+  #login .lg-f-user:after{ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a97a6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c1.2-3.6 4.2-5.4 8-5.4s6.8 1.8 8 5.4'/%3E%3C/svg%3E"); }
+  #login .lg-f-lock:after{ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a97a6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='10.5' width='14' height='9.5' rx='2'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+  #login .login-wrap .form-check{ margin-top:16px !important; }
+  #login .login-wrap .btn-primary.btn-lg{ margin-top:12px !important; height:50px; padding-top:0; padding-bottom:0; }
+  /* 로그인 단추 = 옅은 파랑 바탕 + 파란 글자 + 가는 테두리 (2026-12-08 사용자 「이 색으로 변경」 — 홈택스 「다른 로그인 안내」 단추를 가리킴. 캡처에서 잰 값 : 바탕 #F6F9FF · 테두리 #DADDE5 · 글자 #3868B8 안팎)
+     같은 날 청록 → 로고 남색(#21376C 채움) → 이 색. 남색 채움으로 되돌리려면 background·border-color 를 #21376C · color 를 #fff 로 */
+  #login .login-wrap .btn-primary.btn-lg{ background:#2467EB !important; border:1px solid #2467EB !important; color:#fff !important; }   /* 최종 = 파랑 채움 + 흰 글자(홈택스 파랑 #2467EB · 「파랑으로 채우고 글자는 흰색으로」) — 그 앞 = 옅은 파랑 바탕 #F6F9FF → #E2ECFF → #CADBFF → #AAC5FF 세 번 「더 진하게」 */
+  #login .login-wrap .btn-primary.btn-lg:hover{ background:#1B55CC !important; border-color:#1B55CC !important; color:#fff !important; }
+  #login .login-wrap .btn-primary.btn-lg:focus{ box-shadow:0 0 0 3px rgba(36,103,235,.28) !important; }
+  /* 체크 · 입력칸 초점 · 작은 단추 hover 도 남색으로 (같은 날 「체크와 입력칸 테두리도 남색으로」) — 이 화면의 강조색은 이제 전부 로고 남색이다 */
+  #login .login-wrap input.form-control:focus{ border-color:#21376C !important; box-shadow:0 0 0 3px rgba(33,55,108,.16) !important; }
+  #login .form-check-input:checked{ background-color:#21376C !important; border-color:#21376C !important; }
+  #login .form-check-input:focus{ box-shadow:0 0 0 3px rgba(33,55,108,.16) !important; border-color:#21376C !important; }
+  #login .login-wrap .set-btn-box .btn:hover{ border-color:#21376C !important; color:#21376C !important; }
+  #login .login-wrap .set-btn-box{ margin-top:14px; }
+  #login .login-wrap .set-btn-box .btn{ font-size:14px; padding-top:8px; padding-bottom:8px; }
+  /* 낮은 창 — 카드를 조금 낮추고, 더 낮으면(620px 미만) 스크롤을 풀어 준다(위 블록의 규칙과 한 묶음) */
+  @media (max-height:700px){ #login .login-box{ height:540px !important; } #login .lg-side{ padding-top:28px; background-size:auto 170px; } #login .lg-tag{ margin-top:30px; font-size:25px; } #login .lg-pts{ margin-top:16px; } }
+  @media (max-height:620px){ #login.container{ height:auto !important; min-height:100vh; padding:16px 0; box-sizing:border-box; } }
+  /* 좁은 창 — 왼쪽 칸을 접고 입력 칸만(로고·이름은 입력 칸 위에 작게) */
+  @media (max-width:860px){
+    #login .login-box{ max-width:440px !important; height:auto !important; }
+    #login .lg-side{ display:none; }
+    #login .login-wrap{ padding:34px 28px 30px !important; }
+    #login .lg-mbrand{ display:flex; align-items:center; gap:10px; margin-bottom:18px; }
+    #login .lg-mbrand img{ height:46px; width:auto; } #login .lg-mbrand b{ font-size:19px; font-weight:800; color:#21376C; letter-spacing:-.02em; }
+    #login .lg-title{ font-size:22px; margin-bottom:8px; }
+  }
 </style>
 </head>
 
@@ -335,14 +394,33 @@ function fnPwdClear(){
   <div id="login" class="container">
 
     <div class="login-box">
+      <%-- ★[2026-12-08] 좌우 두 칸 (사용자 「로그인화면을 좌측 스타일로」 「이 배경을 좌측 놓고」 「문구는 업무에 맞게」) —
+           왼쪽 = 코네트 쇼핑몰 메인 그림(노란 바탕 · asset/img/login-side.png = 원본 720×319 에서 위쪽 글자 줄을 잘라낸 아래 205px) + 업무 문구,
+           오른쪽 = 로그인 입력. 입력칸 id(compCd·userId·userPw·save_id)와 동작은 그대로다. 좁은 창(860px 미만)에서는 왼쪽 칸을 접는다. --%>
+      <div class="lg-side" aria-hidden="true">
+        <div class="lg-brand">
+          <span class="lg-logo"><img src="${pageContext.request.contextPath}/asset/img/konet_login.svg?v=20261125f" alt=""></span>
+          <span class="lg-bn"><b>코네트 물류관리 시스템</b><i>Konet Logistics Management</i></span>
+        </div>
+        <div class="lg-tag">발주부터 출고 · 정산까지<br>한 흐름으로 관리합니다</div>
+        <ul class="lg-pts">
+          <li>발주 · 입고 · 출고 · 재고를 한 화면 흐름으로</li>
+          <li>납기출고현황표로 오늘 나갈 물량을 한눈에</li>
+          <li>거래처별 매입가 · 견적 · 정산서 관리</li>
+          <li>직송 · 택배 출고와 직원 업무 공유</li>
+        </ul>
+      </div>
       <div class="login-wrap">
-        <h1><img src="${pageContext.request.contextPath}/asset/img/konet_login.svg?v=20261125f" alt="Konet" class="title-logo"><%-- 2026-11-25 로고 선명하게 : konet_login.png(198×124, 흐림) → SVG(글자를 글꼴로 그려 72px 에서도 또렷). 2000px PNG(konet_logo_2000.png)도 걸어 봤으나 72px 로 줄이면 작은 글자가 번져 SVG 로 되돌림 --%>코네트 물류관리 시스템</h1>
+        <div class="lg-mbrand"><img src="${pageContext.request.contextPath}/asset/img/konet_login.svg?v=20261125f" alt="Konet"><b>코네트 물류관리 시스템</b></div>
+        <div class="lg-title">로그인</div>
 
         <div class="id-box w-100">
-          <h2>로그인</h2>
-          <input name="compCd" class="form-control" type="text" id="compCd" placeholder="회사코드" aria-label="회사코드">
-          <input name="userId" class="form-control mt-3" type="text" id="userId" placeholder="아이디" aria-label="아이디">
-          <input type="password" class="form-control mt-3" id="userPw" placeholder="비밀번호" onKeypress="hitEnterKey(event);">
+          <div class="lg-f lg-f-comp"><label for="compCd">회사코드</label>
+            <input name="compCd" class="form-control lg-i-comp" type="text" id="compCd" placeholder="회사코드" aria-label="회사코드"></div>
+          <div class="lg-f lg-f-user"><label for="userId">아이디</label>
+            <input name="userId" class="form-control lg-i-user" type="text" id="userId" placeholder="아이디" aria-label="아이디"></div>
+          <div class="lg-f lg-f-lock"><label for="userPw">비밀번호</label>
+            <input type="password" class="form-control lg-i-lock" id="userPw" placeholder="비밀번호" onKeypress="hitEnterKey(event);"></div>
         </div>
 
         <!-- ID 저장 체크박스 -->
