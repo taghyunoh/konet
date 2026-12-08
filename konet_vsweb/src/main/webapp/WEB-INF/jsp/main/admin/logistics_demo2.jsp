@@ -967,6 +967,8 @@
        뒤에 붙인 ☆ 까지 이름에 섞여 "📤매출내역☆" 가 된다. 담을 때 붙인 이름과
        나중에 찾을 때 만든 이름이 서로 달라 <아무 일도 안 일어난 것처럼> 보였다. */
   function favLabel(a){
+    var f=a.getAttribute ? a.getAttribute('data-favnm') : '';   /* 이름이 겹치는 메뉴(실적그래프 ▸ 정산실적)는 구분용 이름을 쓴다 (2026-12-08) */
+    if(f) return f;
     var s='';
     for(var i=0;i<a.childNodes.length;i++){
       var c=a.childNodes[i];
@@ -3589,7 +3591,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/emp-badge.js?v=<%=_ebJsVer%>"></script>
 <%-- 메뉴 검색 (2026-11-19 「상단에 검색 기능 — 메뉴 내용·간단한 설명 보여 주고 클릭하면 들어가게」) — 상단 줄 오른쪽 검색 칸. 마크업·스타일·동작 전부 이 파일 안(JSP 크기 한도 때문). 고치면 v= 를 올린다 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261208a"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261208d"></script>
 </head>
 <body>
 <%-- 좌측 메뉴 접힘 상태를 <그리기 전에> 입힌다 (2026-08-05) —
@@ -3735,13 +3737,17 @@
            수금/미수 관리는 [거래처별 채권·채무]의 「미수 경과」·[🔒 이 달 마감 확정]이 맡는다(docs/설계_수금미수_연동_2026-09-16.md).
            (EL 표기는 JSP 주석 안에서도 파서를 건드릴 수 있어 일부러 풀어 적었다) --%>
       <a class="mi" data-key="closeSales" onclick="logiGo('closeSales', this)"><span class="ic">📒</span>매출마감</a>
-      <%-- 매출 그래프 — 월별/일자별 화면 2개를 탭 하나로 통합(2026-08-02 요청).
-           화면 자체(salesChart(Day).jsp)는 그대로 두고, 셸에서 iframe 을 탭으로 갈아끼운다.
-           '월별이 일자 자료를 받아 무거워진다' 던 분리 사유는 iframe 탭이라 그대로 유효하다(각자 따로 조회). --%>
-      <a class="mi" data-key="salesChartTab" onclick="logiGo('salesChartTab', this); scTabEnter();"><span class="ic">📈</span>매출 그래프</a>
-      <%-- 정산 그래프 — 정산서(TBL_SALES_MST)+직접판매를 일자별/월별 탭으로. JS 는 전부 logi-oh.js(sg*) — 이 JSP 에 스크립트 금지(65535).
-           ★순서 확정 이력: 처음엔 매출 그래프 위(2026-08-02 오전 지정) → 같은 날 매출 그래프 아래로 재지정. --%>
-      <a class="mi" data-key="settleChart" onclick="logiGo('settleChart', this); sgEnter();"><span class="ic">📊</span>정산 그래프</a>
+      <%-- 실적그래프 (2026-12-08 사용자 「두개를 주메뉴 실적그래프 서브메뉴로 매출실적 / 정산실적으로」 → 같은 날 「매출관리에 넣어서 해주세요」) —
+           매출 관리에 낱개로 있던 「매출 그래프」「정산 그래프」를 **매출 관리 안의 2단 묶음 「실적그래프」**로 묶고 이름을 매출실적 / 정산실적으로 바꿨다(거래처 발주 등록과 같은 2단 접이식 · 자리는 원래 두 메뉴가 있던 매출마감 아래).
+           처음엔 따로 주메뉴(재고 관리 뒤)로 냈다가 바로 이 자리로 옮겼다. data-key·패널(panel-salesChartTab · panel-settleChart)·함수(scTabEnter · sgEnter)는 그대로 — 화면 안 제목(「매출 그래프」「정산 그래프」)도 손대지 않았다.
+           ★「정산실적」은 바로 위에 같은 이름의 메뉴(settlePerf · 정산서 원본 조회)가 이미 있다 — 자주 쓰는 메뉴·메뉴 검색은 «이름»으로 메뉴를 찾으므로
+             여기 것은 data-favnm="정산실적(그래프)" 로 따로 구분한다(favLabel · menu-search.js 가 이 값을 먼저 본다). 보이는 글자는 「정산실적」 그대로.
+           매출 그래프 탭 통합 내력(2026-08-02 — 월별/일자별 화면 2개를 iframe 탭으로) · 정산 그래프 JS 는 전부 logi-oh.js(sg*) — 이 JSP 에 스크립트 금지(65535). --%>
+      <a class="mi has-sub" data-sub="perfchart" onclick="logiToggleSub('perfchart', this)"><span class="ic">📈</span>실적그래프<span class="caret">▶</span></a>
+      <div class="sub-menu" id="sub-perfchart">
+      <a class="mi" data-key="salesChartTab" onclick="logiGo('salesChartTab', this); scTabEnter();"><span class="ic">📈</span>매출실적</a>
+      <a class="mi" data-key="settleChart" data-favnm="정산실적(그래프)" onclick="logiGo('settleChart', this); sgEnter();"><span class="ic">📊</span>정산실적</a>
+      </div><%-- /sub-perfchart --%>
     </div>
 
     <div class="grp">매입 관리</div>
@@ -3828,8 +3834,11 @@
     <div class="grp">정보 현황</div>
     <a class="mi has-sub" data-sub="infomng" onclick="logiToggleSub('infomng', this)"><span class="ic">📈</span>정보 현황<span class="caret">▶</span></a>
     <div class="sub-menu" id="sub-infomng">
-      <%-- 진행 현황 (2026-10-06 사용자 「발주리스트등록·발주서등록·매입전환 / 견적 등록·제출·채택·판매등록 진행 상황」 → 「정보현황 메뉴에 추가」).
-           두 흐름을 단계 띠로 보고, 단계를 누르면 목록, 줄을 누르면 그 일을 하는 화면으로. iframe 화면(mangr/pipeline.jsp) — 아래 panel-pipeline 이 짝 --%>
+      <%-- 진행 현황 (2026-10-06 사용자 「발주리스트등록·발주서등록·매입전환 / 견적 등록·제출·채택·판매등록 진행 상황」 → 「정보현황 메뉴에 추가」). iframe 화면(mangr/pipeline.jsp) — 아래 panel-pipeline 이 짝.
+           [2026-12-08] 하루 사이 왕복 : 「메뉴 상단 대시보드 위치에 · 이미지 컨셉으로」로 사이드바 맨 위 「대시보드」가 됐다가, 같은 날 「정보현황에 진행상황으로 원위치 · 수정사항은 그대로」로 «자리와 이름만» 돌아왔다.
+           ★화면 내용(요약 카드·그래프·오늘 처리할 업무·줄을 누르면 아래 목록)은 그대로다. 다시 맨 위로 올리자는 얘기가 나오면 이 왕복부터 볼 것.
+           ★처음 뜨는 화면은 «모두 납기출고현황표» — 그날 낮 「마스터는 대시보드가 먼저 뜨게」로 총괄관리자만 이 화면이 먼저 뜨게 했다가(data-home + 셸 「첫 화면」 스크립트),
+             원위치 뒤 「첫 화면도 예전처럼 납기출고현황표로 되돌려줘」로 둘 다 지웠다. 커밋된 적 없는 코드라 git 이력에는 없다 — 되살리는 법은 CLAUDE.md 2026-12-08 「원위치」 절 --%>
       <a class="mi" data-key="pipeline" onclick="logiFrame('pipeline','${pageContext.request.contextPath}/mangr/pipeline.do', this)"><span class="ic">🔄</span>진행 현황</a>
       <%-- 매입/판매 등록현황 (2026-11-24 사용자 「매입등록·판매등록을 통한 내용 — 거래처별·일자별 판매·매입 내역」) — iframe 화면(mangr/trxStat.jsp) · 아래 panel-trxStat 이 짝 --%>
       <a class="mi" data-key="trxStat" onclick="logiFrame('trxStat','${pageContext.request.contextPath}/mangr/trxStat.do', this)"><span class="ic">🧮</span>매입/판매 등록현황</a>
@@ -4552,7 +4561,7 @@
             다른 전표 줄은 <b>[📂 전표 열기]</b>로 그 전표부터 엽니다. 창의 <b>[🔄 새로고침]</b>으로 읽음 상태를 다시 읽어 옵니다.</div></details></td></tr>
           <tr><td class="m">매출마감</td><td>출고 × <b>납기일자 시점 단가</b>로 매출·매입·매출총이익을 냅니다. 출고장별·사업장별·품목별 3탭 · 검색 · <b>[🏬 출고장]</b> 고르기.<details class="gx"><summary></summary><div class="gxb">출고 × <b>납기일자 시점 단가</b> → 매출·매입·매출총이익(순마진은 마감현황에서 비용을 뺀 값). 출고장별(오산센터 등 2단)·사업장별·품목별 3탭, 품목 검색 공통. <b>토더 발주</b>는 정산서 없이 저장하면 곧 매출 — 수량 × 토더 판매가(엑셀 매입가, 부가세 포함), 근거 「토더」 · 받을 곳 = 거래처 「토더」(채권·채무·일계장에도). 반품은 토더 발주 등록의 저장 목록에서 수량을 고친다. 검색칸 옆 <b>[🏬 출고장 ▾]</b> 콤보로 출고장을 전체·하나·여러 곳(체크) 골라 볼 수 있다 — 세 탭의 합계가 함께 바뀐다(2026-11-18).</div></details></td></tr>
           <tr><td class="m">토더 · 대상 · 동원홈푸드 등록</td><td>정산서 없이 <b>발주가 곧 출고·매출</b>인 거래처 셋. 엑셀을 올려 사업장·품목코드를 맞추고 저장하면 그 날짜 재고가 빠지고 매출이 섭니다.<details class="gx"><summary></summary><div class="gxb">정산서 없이 <b>발주가 곧 출고·매출</b>인 거래처 셋 — 엑셀(토더 「상품별 발주 목록」 · 대상 배송요청 표 · <b>동원홈푸드 「직송발주정보_주문내역」</b>)을 올려 사업장코드·품목코드를 넣고 저장하면 그 날짜 재고가 빠지고 매출(수량 × 판매가)이 선다. 동원홈푸드는 엑셀에 단가가 없어 <b>지난 저장 → 계약단가 → 상품 판매가</b> 차례로 채우고 고친다(부가세 별도 · 수량 = 출고단위 BOX 그대로). 코드 짝은 한 번 저장하면 다음부터 자동(동원 상품코드를 매칭코드에 걸어 두면 처음부터 자동). 저장 뒤 목록에서 코드·수량(반품 = 줄이기, 0 = 전량)·단가를 고친다. <b>[📒 동원홈푸드 매출장부]</b> = 배송처·배송일자별 일계·소계·합계·공급가액·부가세 엑셀(송부용). 거래처 「동원홈푸드」(DONGWON) — 채권·채무·일계장·마감(근거 「동원」)에도 같은 식. 저장 목록 조회줄의 <b>품목코드</b> 칸(DC 발주 등록도 같다) — 치는 대로 기간 안 목록을 품목코드·우리 품목·품목명으로 거른다(Esc = 지우기).</div></details></td></tr>
-          <tr><td class="m">매출 그래프(월별/일자별)</td><td>매출액·매입액·순마진 그래프+표. <b>금액 기준은 마감현황과 동일</b>(매출 = 정산서 + 정산서 없는 출고의 추정 + 직접판매). <b>최근이 왼쪽</b>. <span style="color:#b45309">매입가 미등록 품목은 매입액 0이라 마진이 커 보입니다.</span></td></tr>
+          <tr><td class="m">매출 관리 ▸ 실적그래프 ▸ 매출실적(월별/일자별)</td><td>매출액·매입액·순마진 그래프+표. <b>금액 기준은 마감현황과 동일</b>(매출 = 정산서 + 정산서 없는 출고의 추정 + 직접판매). <b>최근이 왼쪽</b>. <span style="color:#b45309">매입가 미등록 품목은 매입액 0이라 마진이 커 보입니다.</span></td></tr>
         </tbody></table>
       </div>
 
@@ -5704,7 +5713,7 @@
     <section id="panel-shipstatus2" class="panel show" style="padding:0;">
       <iframe id="if-shipstatus2" src="" title="출고현황표(데시보드2)" style="width:100%; height:calc(100vh - 44px); border:0; display:block;"></iframe>
       <%-- iframe 이 뜰 때까지의 흰 화면 대체 안내 (아래 스크립트에서 load 시 해제) --%>
-      <div id="d2FrameLoading"><div class="box"><span class="sp"></span><span>대시보드를 불러오는 중입니다…</span></div></div>
+      <div id="d2FrameLoading"><div class="box"><span class="sp"></span><span>납기출고현황표를 불러오는 중입니다…</span></div></div>
     </section>
 
     <%-- 직원 소통 (2026-09-22) — 메뉴 logiFrame('empNotice'|'empMsg',…) 의 짝 --%>

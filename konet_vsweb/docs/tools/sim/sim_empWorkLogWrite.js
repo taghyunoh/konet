@@ -43,7 +43,9 @@ function run(opt) {
     else r = { result: 'FAIL', message: '?' };
     return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(r))) });
   };
-  const code = [...src.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
+  /* 메신저 글 끊는 날(MSG_CUT 2026-12-08) — 이 시뮬은 오늘 날짜로 메신저 글을 만들므로 기본은 끈다(opt.cut 으로 켠다) */
+  const code = [...src.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n').replace(/var MSG_CUT='[^']*';/, "var MSG_CUT='" + (opt.cut || '9999-12-31') + "';");
+  if (code.indexOf("var MSG_CUT='" + (opt.cut || '9999-12-31') + "';") < 0) throw new Error('MSG_CUT 자리를 못 찾음');
   w.eval(code);
   return { w, d: w.document, calls, get WL() { return WL; } };
 }
@@ -394,6 +396,36 @@ function type(S, html) { S.d.getElementById('ed').innerHTML = html; S.w.edTouche
     ok(/전원배/.test(O2.d.getElementById('gHead').innerHTML), '직원 목록을 못 받으면 종전대로(거르지 않음)');
   }
 
+  console.log('⑬ 메신저 글 — 등록 시간 12/8 이후는 전부 빼고, 그 전 글도 대화 글은 뺀다 (2026-12-08)');
+  {
+    const P = run({ cut: '2026-12-08' }).w.parseWorkLog;
+    ok(/var MSG_CUT='2026-12-08';/.test(src), '화면의 끊는 날 = 2026-12-08');
+    ok(P('1. 피킹 및 창고정리\n2. 택배 피킹', '2026-12-08 09:00:00').length === 0, '① 12/8 에 보낸 글은 번호 일지여도 안 넣는다');
+    ok(P('12/7\n1. 어제 것 늦게 적음', '2026-12-09 08:00:00').length === 0, '① 12/9 에 보낸 글은 날짜 줄이 12/7 이어도 안 넣는다(기준 = 보낸 때)');
+    const a = P('1. 피킹\n2. 택배', '2026-12-07 18:00:00');
+    ok(a.length === 1 && a[0].date === '2026-12-07' && a[0].items.join('|') === '피킹|택배', '12/7 에 보낸 번호 일지는 종전대로');
+    const b = P('12/8\n1. 내일 할 일', '2026-12-07 18:00:00');
+    ok(b.length === 1 && b[0].date === '2026-12-08' && b[0].items.length === 1, '12/7 에 미리 보낸 12/8 예정은 남는다');
+    ok(P('네 알겠습니다.', '2026-12-05 10:00:00').length === 0, '② 그 전 글이라도 대화 글(번호·날짜 줄 없음)은 뺀다');
+    ok(P('확인했습니다\n감사합니다', '2026-11-20 10:00:00').length === 0, '② 여러 줄 대화 글도 뺀다');
+    ok(P('5시에 출발합니다', '2026-11-20 10:00:00').length === 0, '② 숫자로 시작해도 번호 꼴이 아니면 대화 글');
+    ok(P('- 연차', '2026-11-20 10:00:00').length === 1 && P('3 창고정리', '2026-11-20 10:00:00').length === 1 && P('1,입고', '2026-11-20 10:00:00').length === 1, '② 글머리·「3 창고」·쉼표 번호는 일지');
+    const c = P('11/19\n연차', '2026-11-20 10:00:00');
+    ok(c.length === 1 && c[0].date === '2026-11-19' && c[0].items[0] === '연차', '② 날짜 줄이 있으면 번호 없어도 일지');
+    ok(P('머리말\n1. 실제 항목', '2026-11-20 10:00:00')[0].items.length === 2, '② 번호 줄이 하나라도 있으면 글 전체가 일지(머리 줄 포함)');
+    /* 화면 — 격자에 대화 글·12/8 이후 글이 안 나온다 */
+    const M2 = [ { msgSeq: 1, roomSeq: 1, userId: 'K003', userNm: '설재우', msgTxt: '네 알겠습니다.', regDttm: '2026-12-08 10:00:00' },
+                 { msgSeq: 2, roomSeq: 1, userId: 'K001', userNm: '강인성', msgTxt: '1. 피킹 및 창고정리\n2. 택배 피킹 및 출고', regDttm: '2026-12-08 09:00:00' },
+                 { msgSeq: 3, roomSeq: 1, userId: 'K001', userNm: '강인성', msgTxt: '1. 어제 피킹\n2. 어제 택배', regDttm: '2026-12-07 09:00:00' },
+                 { msgSeq: 4, roomSeq: 1, userId: 'K003', userNm: '설재우', msgTxt: '확인 부탁드립니다', regDttm: '2026-12-07 11:00:00' } ];
+    const S9 = run({ cut: '2026-12-08', msgs: M2, master: true, users: [{ userId: 'K001', userNm: '강인성' }, { userId: 'K003', userNm: '설재우' }] });
+    await tick(60);
+    S9.d.getElementById('frDt').value = '2026-12-01'; S9.d.getElementById('toDt').value = '2026-12-08'; S9.w.build(); S9.w.render(); await tick(30);
+    const gb = S9.d.getElementById('gBody') ? S9.d.getElementById('gBody').textContent : S9.d.body.textContent;
+    ok(!/네 알겠습니다|확인 부탁드립니다/.test(gb), '격자에 대화 글이 없다');
+    ok(!/피킹 및 창고정리/.test(gb), '격자에 12/8 에 보낸 메신저 일지가 없다');
+    ok(/어제 피킹/.test(gb) && /어제 택배/.test(gb), '12/7 에 보낸 메신저 일지는 그대로 보인다');
+  }
   console.log((failN ? '✗ ' : '✓ ') + 'pass ' + pass + ' / fail ' + failN);
   process.exit(failN ? 1 : 0);
 })().catch(e => { console.log('ERR', e); process.exit(2); });

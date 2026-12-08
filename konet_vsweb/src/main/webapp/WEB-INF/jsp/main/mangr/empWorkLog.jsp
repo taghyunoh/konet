@@ -17,6 +17,7 @@
         날짜 줄 = ^\s*(\d{4}[./-])?(\d{1,2})[./-](\d{1,2})\s*(\([^)]{1,4}\))?\s*$   (「11/6」「11.06」「2026-11-06」「11/6(목)」)
           연도가 없으면 보낸 날짜의 연도. 단 보낸 달과 6달 넘게 어긋나면 해를 넘긴 것(12월에 쓴 「1/3」 = 다음 해 · 1월에 쓴 「12/30」 = 지난 해).
         항목 줄 = 날짜 줄 다음부터 다음 날짜 줄·글 끝까지의 빈 줄 아닌 줄 — 머리 번호(「1.」「1)」「1,」「3 」「- 」「• 」, 「3.평택」처럼 공백 없어도)는 떼고 번호는 다시 센다.
+        ★등록 시간(보낸 때)이 2026-12-08 이후인 메신저 글은 일지에 안 넣는다(MSG_CUT) · 그 전 글도 날짜 줄·번호 줄이 없는 대화 글은 뺀다 — parseWorkLog 머리말.
         날짜 줄이 하나도 없는 글 = 보낸 날짜 한 묶음. 같은 직원·같은 날짜가 여러 글에 있으면 합친다(나중 글이 뒤에 · 원문은 둘 다 보인다).
     · 조회 기간 = 일지 날짜(묶음의 날짜) 기준. 서버에는 보낸 때를 앞뒤 14일 넓혀 묻는다(캡처처럼 11/6 에 11/8 일지를 미리 쓰는 경우) — 그 뒤 날짜로 거른다.
     · 격자 = 열 직원 · 행 날짜(최근이 위) · 칸 = 번호 줄 목록 + 「n건」. 칸을 누르면 아래 상세(원문·보낸 때·방). [👤 직원별] 탭 = 한 명의 일지를 날짜 순으로 · 🖨 인쇄(새 창 — iframe 이라 window.print 금지) · 📥 엑셀.
@@ -230,7 +231,7 @@
 <body>
 <div class="wrap">
   <h2>📋 직원 업무일지 <span class="hint">여기서 작성 · 줄마다 진행 체크</span></h2>
-  <div class="sub"><b>[✏ 내 일지 작성]</b> 달력에서 날짜를 눌러 한 줄에 하나씩 적어 저장합니다. 줄 앞 칩·네모를 누르면 <b>완료 → 취소 → 빈칸</b> 으로 바뀝니다(내 일지만 · 누르면 바로 저장). 예전에 직원 메신저로 올린 일지도 함께 보입니다(💬 · 읽기 전용).</div>
+  <div class="sub"><b>[✏ 내 일지 작성]</b> 달력에서 날짜를 눌러 한 줄에 하나씩 적어 저장합니다. 줄 앞 칩·네모를 누르면 <b>완료 → 취소 → 빈칸</b> 으로 바뀝니다(내 일지만 · 누르면 바로 저장). 12/7 까지 직원 메신저로 올린 일지(번호·날짜 줄이 있는 글)도 함께 보입니다(💬 · 읽기 전용).</div>
   <div id="noTbl"></div>
   <div class="bar">
     <span class="lb">기간</span>
@@ -347,17 +348,28 @@ function dateOf(m, sent){   /* m = DATE_RE 결과, sent = 'YYYY-MM-DD…' 보낸
   var dt=new Date(y, mo-1, d); if(dt.getMonth()!==mo-1) return null;   /* 2/30 같은 것 */
   return iso(dt);
 }
+/* ★메신저 글 가운데 일지로 치는 것 (2026-12-08 사용자 캡처 — 설재우 12/8 칸에 메신저 답글 「네 알겠습니다.」가 일지 1건으로 떠 있었다) — 사용자 말 세 번으로 정해진 규칙 둘 :
+   ① 「등록시간 오늘이후부터는 제거」 = **등록 시간(보낸 때 REG_DTTM)이 12/8 이후인 메신저 글은 통째로 안 넣는다**(MSG_CUT — 기준은 일지 날짜가 아니라 보낸 때).
+      업무일지는 12/7 부터 이 화면에서 쓴다. 12/7 에 미리 적어 보낸 「12/8」 예정 묶음은 남는다(일지 꼴이면).
+   ② 「이전거라도 업무일지 아닌것은 제거」 = 그 전에 보낸 글도 **날짜 줄도 없고 머리 번호·글머리(1. · 1) · 1, · 3 창고 · - · • …) 붙은 줄도 하나 없으면 대화 글**로 보고 뺀다.
+      ⚠번호 없이 줄만 나눠 쓴 옛 일지도 ②에 걸려 빠진다(구별할 표시가 없다). 되살리려면 marked 검사 한 줄만 지운다.
+   격자·직원별·달력·[📥 메신저 일지 넣기]·전날 이어쓰기가 전부 이 함수를 지나므로 한 곳에서 걸린다. 메신저 화면·글은 그대로다(보는 쪽만).
+   날짜를 바꾸려면 MSG_CUT 한 줄 · ①을 끄려면 '9999-12-31'(시뮬은 그렇게 돌린다 — 오늘 날짜로 메신저 글을 만든다) */
+var MSG_CUT='2026-12-08';
 function parseWorkLog(msg, sentDttm){
   var sent=(sentDttm||'').slice(0,10), lines=(''+(msg||'')).replace(/\r\n?/g,'\n').split('\n');
-  var out=[], cur=null, hasDate=false;
+  if(sent>=MSG_CUT) return [];   /* ① */
+  var out=[], cur=null, hasDate=false, marked=false;
   for(var i=0;i<lines.length;i++){
     var ln=lines[i], m=DATE_RE.exec(ln);
     if(m){ var dt=dateOf(m, sent); if(dt){ hasDate=true; cur={ date:dt, items:[], hasDate:true }; out.push(cur); continue; } }
     var t=ln.replace(ITEM_RE,'').trim();
     if(!t) continue;
+    if(ITEM_RE.test(ln)) marked=true;
     if(!cur){ cur={ date:sent, items:[], hasDate:false }; out.push(cur); }
     cur.items.push(t);
   }
+  if(!hasDate && !marked) return [];   /* ② 대화 글 */
   return out.filter(function(g){ return g.items.length>0 || g.hasDate; });
 }
 
