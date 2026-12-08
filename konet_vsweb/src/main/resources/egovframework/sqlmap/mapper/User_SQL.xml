@@ -9729,6 +9729,52 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	   WHERE D.PO_SEQ = #{poSeq,jdbcType=BIGINT} AND D.ACTION_YN = 'Y'
 	   ORDER BY D.ROW_NO, D.PO_DTL_SEQ
 	]]></select>
+	<!-- ★입고예정일 (2026-12-08 사용자 「발주서관리에서 입고예정일 등록하게 하고 로그인하면 입고예정일 3일전부터 팝업으로 발주정보 뜨게」)
+	     · 칸 = TBL_PO_MST.DUE_DT CHAR(8) (docs/sql/20261208_po_due_dt.sql)
+	     · ★이 칸을 보는 문장은 아래 셋뿐이다 — 목록·한 장·저장(selectPoList · selectPoMst · insertPoMst · updatePoMst)에는 일부러 안 넣었다.
+	       DDL 보다 WAR 가 먼저 올라가도 발주서 관리가 통째로 죽지 않게(컨트롤러가 이 셋만 try 로 감싼다). 칸이 생긴 뒤에도 그대로 둔다.
+	     · selectPoDueList = 목록(발주일자 기간) 또는 한 장(poSeq)의 예정일 → 컨트롤러가 목록·한 장에 dueDt 로 끼워 준다
+	     · updatePoDueDt   = 저장 뒤 예정일만 따로 적는다(빈 값 = 지움). 회사 조건은 반드시 건다
+	     · selectPoDueSoon = 로그인 알림 : 예정일이 오늘+days 안쪽이고(지난 것은 lateDays 일 전까지) **아직 덜 들어온**(마감 안 한 줄의 잔량 > 0) 발주서.
+	       잔량 세는 법은 selectPoList 와 같다(연결된 매입 명세 합 · 반품은 −). 다 들어왔거나 남은 줄을 전부 마감하면 빠진다 -->
+	<select id="selectPoDueList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT M.PO_SEQ AS poSeq, M.DUE_DT AS dueDt
+	    FROM TBL_PO_MST M
+	   WHERE M.ACTION_YN = 'Y' AND ISNULL(M.DUE_DT,'') <> ''
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR M.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND ( ( ISNULL(#{poSeq,jdbcType=BIGINT},0) > 0 AND M.PO_SEQ = #{poSeq,jdbcType=BIGINT} )
+	        OR ( ISNULL(#{poSeq,jdbcType=BIGINT},0) = 0
+	             AND M.PO_DT >= REPLACE(ISNULL(NULLIF(#{fromDt,jdbcType=VARCHAR},''),'00000000'),'-','')
+	             AND M.PO_DT <= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99999999'),'-','') ) )
+	]]></select>
+	<update id="updatePoDueDt" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_PO_MST
+	     SET DUE_DT = NULLIF(REPLACE(ISNULL(#{dueDt,jdbcType=VARCHAR},''),'-',''),'')
+	   WHERE PO_SEQ = #{poSeq,jdbcType=BIGINT} AND ACTION_YN = 'Y' AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	]]></update>
+	<select id="selectPoDueSoon" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 200 M.PO_SEQ AS poSeq, M.PO_DT AS poDt, M.PO_NO AS poNo, M.VENDOR_NM AS vendorNm, M.MGR_NM AS mgrNm, M.DUE_DT AS dueDt,
+	         M.TOT_QTY AS totQty, M.TOT_AMT AS totAmt, M.REMARK AS remark,
+	         ISNULL(S.lineCnt,0) AS lineCnt, ISNULL(S.remainSum,0) AS remainSum, ISNULL(S.inSum,0) AS inSum,
+	         ( SELECT TOP 1 D1.PROD_NM FROM TBL_PO_DTL D1 WHERE D1.PO_SEQ = M.PO_SEQ AND D1.ACTION_YN = 'Y' ORDER BY D1.ROW_NO, D1.PO_DTL_SEQ ) AS firstNm
+	    FROM TBL_PO_MST M
+	    OUTER APPLY ( SELECT COUNT(*) AS lineCnt,
+	                         SUM(CASE WHEN ISNULL(D.CLOSE_YN,'N') = 'Y' OR ISNULL(D.QTY,0) - ISNULL(R.inQty,0) <= 0 THEN 0
+	                                  ELSE ISNULL(D.QTY,0) - ISNULL(R.inQty,0) END) AS remainSum,
+	                         SUM(ISNULL(R.inQty,0)) AS inSum
+	                    FROM TBL_PO_DTL D
+	                    OUTER APPLY ( SELECT SUM(CASE WHEN X.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(X.QTY,0) ELSE ISNULL(X.QTY,0) END) AS inQty
+	                                    FROM TBL_PURCHASE_DTL X
+	                                    JOIN TBL_PURCHASE_MST XM ON XM.PURCH_SEQ = X.PURCH_SEQ AND XM.ACTION_YN = 'Y'
+	                                   WHERE X.PO_DTL_SEQ = D.PO_DTL_SEQ AND X.ACTION_YN = 'Y' ) R
+	                   WHERE D.PO_SEQ = M.PO_SEQ AND D.ACTION_YN = 'Y' ) S
+	   WHERE M.ACTION_YN = 'Y' AND M.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	     AND M.DUE_DT IS NOT NULL AND M.DUE_DT <> ''
+	     AND M.DUE_DT <= CONVERT(CHAR(8), DATEADD(DAY,  #{days,jdbcType=INTEGER},     GETDATE()), 112)
+	     AND M.DUE_DT >= CONVERT(CHAR(8), DATEADD(DAY, -#{lateDays,jdbcType=INTEGER}, GETDATE()), 112)
+	     AND ISNULL(S.remainSum,0) > 0
+	   ORDER BY M.DUE_DT, M.PO_DT, M.PO_NO
+	]]></select>
 	<insert id="insertPoMst" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="poSeq" keyColumn="PO_SEQ"><![CDATA[
 	  INSERT INTO TBL_PO_MST
 	    (COMP_CD, PO_DT, PO_NO, VENDOR_CD, VENDOR_NM, MGR_CD, MGR_NM, TOT_BOX_QTY, TOT_EA_QTY, TOT_QTY,

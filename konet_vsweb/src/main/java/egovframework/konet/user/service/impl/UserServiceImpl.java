@@ -3481,6 +3481,10 @@ public class UserServiceImpl implements UserService {
 		return mapper.selectPoMst(p);
 	}
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDtl(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDtl(p); }
+	/* 입고예정일 (2026-12-08) — 그대로 넘긴다. 감싸기(try)는 컨트롤러가 한다 */
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueList(p); }
+	@Override public int updatePoDueDt(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDueDt(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueSoon(p); }
 	@Override public int updatePoShared(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoShared(p); }
 	@Override public int updatePoPurchSeq(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoPurchSeq(p); }
 	@Override public java.util.Map<String,Object> selectCompInfo(java.util.Map<String,Object> p) throws Exception { return mapper.selectCompInfo(p); }

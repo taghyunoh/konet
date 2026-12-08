@@ -45,6 +45,7 @@
   td.w2{ padding-top:1px; padding-bottom:1px; }
   .items thead td{ background:#f6f7f9; font-weight:700; text-align:center; }
   .foot td{ font-weight:700; }
+  .foot td .due{ font-weight:800; font-size:13.5px; margin-bottom:3px; }   /* 비고 칸 맨 위 입고예정일 줄 (2026-12-08) */
   .none{ text-align:center; padding:60px 20px; color:#8a97a4; font-size:16px; }
   /* 회사 도장 (2026-09-19 「발주서·견적서·거래명세표 나갈 때 회사 도장」) — 거래명세표(stmt-sheet)와 같은 수법 :
      성명 칸 오른쪽에 겹쳐 찍고 칸 높이는 안 늘린다(그림이 칸 밖으로 비어져 나온다). 도장 = 회사 정보 수정 ② 에서 올린 것 */
@@ -97,13 +98,16 @@
     <c:forEach begin="${fn:length(items) + 1}" end="20" var="i"><tr><td class="c">${i}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr></c:forEach>
     </tbody>
     <tfoot class="foot">
+      <%-- ★입고예정일 (2026-12-08 사용자 「발주서 인쇄에도 입고예정일 나오게」 → 비고 칸 캡처 「여기에 찍는것으로 · 예정일 없으면 (안 찍음)」)
+           — 비고 칸 맨 위에 굵게 한 줄(.due), 그 밑에 비고 글. 예정일이 없으면 그 줄이 없고 종전 그대로. 잠깐 머리표 맨 아래 줄에 넣었다가 이 자리로 옮겼다.
+           글 = 컨트롤러 poFillPrint 가 만든 dueTxt(「2026년 12월 23일 (수)」). 이 JSP 는 카톡 공개 페이지(/pub/po.do)도 같이 쓴다 --%>
       <%-- ★부가세 포함 거래처 = 양식은 같고 세액만 비운다 (2026-11-16 「양식은 다른 것과 동일하게 · 부가세 표시만 하지 말고」) — 공급가 총액 = 합계 --%>
       <c:choose><c:when test="${vatInc}">
-      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal">${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
+      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal"><c:if test="${not empty mst.dueTxt}"><div class="due">입고예정일 : ${mst.dueTxt}</div></c:if>${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">세 액 ( 부가가치세 )</td><td class="r"></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">합 계 금 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
       </c:when><c:otherwise>
-      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal">${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.supplyAmt}" pattern="#,##0"/></td></tr>
+      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal"><c:if test="${not empty mst.dueTxt}"><div class="due">입고예정일 : ${mst.dueTxt}</div></c:if>${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.supplyAmt}" pattern="#,##0"/></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">세 액 ( 부가가치세 )</td><td class="r"><fmt:formatNumber value="${mst.vatAmt}" pattern="#,##0"/></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">합 계 금 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
       </c:otherwise></c:choose>

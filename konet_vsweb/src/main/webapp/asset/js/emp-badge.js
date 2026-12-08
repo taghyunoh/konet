@@ -409,13 +409,113 @@
       .catch(function () { });
   }
   window.konetCeoWeek = ceoWeekShow;
-  /* 로그인 화면이 남긴 표식 — 읽자마자 지운다(누구든). 총괄관리자면 요약 창 */
+  /* ── ⑥ 로그인 직후 「입고 예정 발주」 창 (2026-12-08 사용자 「발주서관리에서 입고예정일 등록하게 하고 로그인하면 입고예정일 3일전부터 팝업으로 발주정보 뜨게」) ──
+       · 무엇 : 발주서 관리에서 «입고예정일»을 적은 발주서 가운데, 예정일이 오늘부터 3일 안쪽이거나 이미 지났는데(30일 전까지) **아직 덜 들어온** 것.
+                다 들어오거나(매입전환) 남은 줄을 마감하면 빠진다. 날짜별로 묶어 — 발주 번호 · 거래처 · 품목 · 수량 · 금액 · 입고 상태 · 비고.
+                조회 = /mangr/poDueSoon.do (날수 3 · 지난 것 30일은 서버가 정한다). 한 건도 없으면 창을 안 띄운다(대표자 일정 창과 다른 점 — 알릴 것이 없다)
+       · 누구 : 로그인한 사람 누구나(왼쪽 메뉴에 「발주서 관리」가 있는 사람). 회사는 서버가 세션으로 가른다
+       · 언제 : 로그인 직후 한 번(⑤와 같은 표식 konetJustLogin). 「오늘은 그만 보기」 = localStorage('konetPoDueSkip') 에 오늘 날짜 — 그날은 다시 로그인해도 안 뜬다
+       · 들어가기 : 줄을 누르면 발주서 관리가 열리고 그 발주서가 뜬다(poOpen). [발주서 관리로 →] 는 화면만 연다
+       · 대표자 일정 창(⑤ z-index 4000)과 같이 뜨면 이 창(3990)은 그 밑에 깔려 있다가, 일정 창을 닫으면 보인다. Esc 도 위의 것부터 닫는다(아래 poDueKey)
+       · 다시 보고 싶으면 콘솔에서 konetPoDue() */
+  function poDueCss() {
+    if (document.getElementById('poDueCss')) return;
+    var st = document.createElement('style'); st.id = 'poDueCss';
+    st.textContent =
+        '#poDue{position:fixed;inset:0;z-index:3990;background:rgba(15,23,32,.38);display:flex;align-items:flex-start;justify-content:center;padding-top:9vh;font-family:"맑은 고딕","Malgun Gothic",sans-serif}'
+      + '#poDue .pd-box{width:min(680px,94vw);max-height:80vh;display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:0 14px 44px rgba(0,0,0,.34);overflow:hidden;color:#1f2a37}'
+      + '#poDue .pd-h{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#1d4f91;color:#fff}'
+      + '#poDue .pd-h b{font-size:16px}#poDue .pd-h span{flex:1;font-size:12.5px;opacity:.9}'
+      + '#poDue .pd-x{width:28px;height:28px;border:0;border-radius:6px;background:rgba(255,255,255,.18);color:#fff;font-size:14px;cursor:pointer}#poDue .pd-x:hover{background:rgba(255,255,255,.32)}'
+      + '#poDue .pd-s{padding:8px 16px;background:#f2f6fc;border-bottom:1px solid #dbe2ea;font-size:13px;color:#37475a}#poDue .pd-s b{color:#1d4f91}#poDue .pd-s b.late{color:#b23b3b}'
+      + '#poDue .pd-b{flex:1 1 auto;min-height:60px;overflow:auto;padding:6px 16px 10px}'
+      + '#poDue .pd-d{display:flex;align-items:center;gap:8px;margin:10px 0 4px;padding-bottom:3px;border-bottom:1px solid #e3e8ee;font-size:13px;font-weight:800;color:#48606f}'
+      + '#poDue .pd-d.tdy{color:#1d4f91}#poDue .pd-d.late{color:#b23b3b}'
+      + '#poDue .pd-d i{font-style:normal;padding:0 8px;border-radius:9px;font-size:11.5px;background:#fff1dc;color:#9a4b00}#poDue .pd-d.tdy i,#poDue .pd-d.late i{background:#fde8e8;color:#a12b2b}'
+      + '#poDue .pd-i{padding:6px 8px;border-radius:7px;cursor:pointer}#poDue .pd-i:hover{background:#f2f6fc}'
+      + '#poDue .pd-1{display:flex;align-items:baseline;gap:8px;font-size:13.5px}'
+      + '#poDue .pd-1 .no{flex:none;color:#5a6b7a;font-size:12.5px;font-variant-numeric:tabular-nums}'
+      + '#poDue .pd-1 .vn{flex:none;max-width:34%;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '#poDue .pd-1 .pn{flex:1;min-width:0;color:#37475a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '#poDue .pd-1 .tg{flex:none;padding:0 7px;border-radius:9px;background:#eef1f4;color:#5a6b7a;font-size:11.5px;font-weight:800}#poDue .pd-1 .tg.part{background:#fde8e8;color:#a12b2b}'
+      + '#poDue .pd-2{margin-top:2px;font-size:12.5px;color:#6b7a89;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#poDue .pd-2 b{color:#37475a;font-weight:700}'
+      + '#poDue .pd-f{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid #dbe2ea;background:#fff}'
+      + '#poDue .pd-ck{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#48606f;cursor:pointer;user-select:none}#poDue .pd-ck input{width:16px;height:16px;accent-color:#1d4f91;cursor:pointer}'
+      + '#poDue .pd-f button{height:34px;padding:0 16px;border-radius:6px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit}'
+      + '#poDue .pd-go{border:1px solid #1d4f91;background:#1d4f91;color:#fff}#poDue .pd-go:hover{background:#173f75}'
+      + '#poDue .pd-cl{border:1px solid #cbd5e1;background:#fff;color:#37475a}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function poDueClose() {
+    var p = document.getElementById('poDue');
+    if (p) { var ck = p.querySelector('#poDueSkip'); if (ck && ck.checked) { try { localStorage.setItem('konetPoDueSkip', ymd8(new Date())); } catch (e) { } } }
+    if (p && p.parentNode) p.parentNode.removeChild(p); document.removeEventListener('keydown', poDueKey, true);
+  }
+  /* 캡처 단계에서 듣는다 — 대표자 일정 창이 위에 떠 있으면 그 창의 Esc 차례라 여기서는 손대지 않는다(한 번에 둘 다 닫히지 않게) */
+  function poDueKey(e) { if (e.key === 'Escape' && !document.getElementById('ceoWeek')) poDueClose(); }
+  /* 연도까지 (2026-12-08 사용자 「로그인창도 년도표시」) — 2026-12-23(수). 대표자 일정 창의 mdw(12/23(수))는 그대로 */
+  function poDueYmdw(s) { s = String(s); return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8) + '(' + WK7[toD8(s).getDay()] + ')'; }
+  function poDueNum(v) { var x = Number(v); if (!isFinite(x)) return '0'; return (Math.round(x * 100) / 100).toLocaleString('ko-KR'); }
+  function poDueGo(seq) {
+    poDueClose();
+    if (seq) openScreen('poReg', function (w) { return typeof w.poOpen === 'function'; }, function (w) { w.poOpen(Number(seq)); });
+    else openScreen('poReg', function () { return true; }, function () { });
+  }
+  function poDueShow() {
+    if (!document.querySelector('.logi-side a.mi[data-key="poReg"]')) return;   /* 발주서 관리 메뉴가 없는 화면·사람 */
+    post('/mangr/poDueSoon.do', {})
+      .then(function (j) {
+        var list = (j && j.data) || []; if (!list.length) return;                /* 알릴 것이 없으면 조용히 */
+        var a = /^\d{8}$/.test(String(j.today || '')) ? String(j.today) : ymd8(new Date()), days = Number(j.days) || 3;
+        var nLate = 0, nToday = 0, h = '', day = '';
+        list.forEach(function (x) {
+          var d = String(x.dueDt || '').replace(/[^0-9]/g, ''); if (d.length !== 8) return;
+          var df = Math.round((toD8(d) - toD8(a)) / 86400000);
+          if (df < 0) nLate++; else if (df === 0) nToday++;
+          if (d !== day) {
+            day = d;
+            h += '<div class="pd-d' + (df < 0 ? ' late' : (df === 0 ? ' tdy' : '')) + '">' + esc(poDueYmdw(d)) + ' 입고 예정 <i>' + (df < 0 ? Math.abs(df) + '일 지남' : (df === 0 ? '오늘' : 'D-' + df)) + '</i></div>';
+          }
+          var cnt = Number(x.lineCnt) || 0, part = Number(x.inSum) > 0, pd = String(x.poDt || '');
+          h += '<div class="pd-i" data-pd="open" data-seq="' + esc(x.poSeq) + '" title="누르면 발주서 관리에서 이 발주서를 엽니다">'
+            + '<div class="pd-1"><span class="no">' + esc(pd.slice(0, 4) + '-' + pd.slice(4, 6) + '-' + pd.slice(6, 8) + ' ' + (x.poNo || '')) + '</span>'
+            + '<span class="vn" title="' + esc(x.vendorNm) + '">' + esc(x.vendorNm || '(거래처 없음)') + '</span>'
+            + '<span class="pn" title="' + esc(x.firstNm) + '">' + esc(x.firstNm || '') + (cnt > 1 ? ' 외 ' + (cnt - 1) + '종' : '') + '</span>'
+            + '<span class="tg' + (part ? ' part' : '') + '">' + (part ? '부분 입고' : '미입고') + '</span></div>'
+            + '<div class="pd-2">수량 <b>' + poDueNum(x.totQty) + '</b>' + (part ? ' · 남은 수량 <b>' + poDueNum(x.remainSum) + '</b>' : '') + ' · 합계 <b>' + poDueNum(x.totAmt) + '</b>원'
+            + (x.mgrNm ? ' · 담당 ' + esc(x.mgrNm) : '') + (x.remark ? ' · ' + esc(x.remark) : '') + '</div></div>';
+        });
+        if (!h) return;
+        poDueCss(); poDueClose();
+        var p = document.createElement('div'); p.id = 'poDue';
+        p.innerHTML = '<div class="pd-box">'
+          + '<div class="pd-h"><b>📦 입고 예정 발주</b><span>입고예정일 ' + days + '일 전부터 · 다 들어오면 빠집니다</span><button type="button" class="pd-x" data-pd="close" title="닫기 (Esc)">✕</button></div>'
+          + '<div class="pd-s">입고 예정 <b>' + list.length + '</b>건' + (nToday ? ' · 오늘 <b>' + nToday + '</b>' : '') + (nLate ? ' &nbsp;|&nbsp; 예정일 지남 <b class="late">' + nLate + '</b>건' : '') + '</div>'
+          + '<div class="pd-b">' + h + '</div>'
+          + '<div class="pd-f"><label class="pd-ck" title="체크하고 닫으면 오늘은 다시 로그인해도 이 창이 뜨지 않습니다 — 내일부터는 다시 뜹니다. 체크하지 않으면 로그인할 때마다 뜹니다"><input type="checkbox" id="poDueSkip"> 오늘은 그만 보기</label><span style="flex:1"></span><button type="button" class="pd-go" data-pd="go" title="왼쪽 메뉴 「발주서 관리」 화면을 엽니다">📋 발주서 관리로 →</button><button type="button" class="pd-cl" data-pd="close">닫기</button></div>'
+          + '</div>';
+        p.addEventListener('click', function (e) {
+          var bt = e.target.closest ? e.target.closest('[data-pd]') : null, k = bt ? bt.getAttribute('data-pd') : '';
+          if (k === 'open') { poDueGo(bt.getAttribute('data-seq')); return; }
+          if (k === 'go') { poDueGo(''); return; }
+          if (bt || e.target === p) poDueClose();                   /* [닫기] · ✕ · 창 바깥 */
+        });
+        document.body.appendChild(p);
+        document.addEventListener('keydown', poDueKey, true);
+      })
+      .catch(function () { });
+  }
+  window.konetPoDue = poDueShow;
+
+  /* 로그인 화면이 남긴 표식 — 읽자마자 지운다(누구든). 총괄관리자면 일정 요약 창(⑤) · 누구에게나 입고 예정 발주 창(⑥ — 있을 때만) */
   function ceoWeekOnLogin() {
     var just = false;
     try { just = (sessionStorage.getItem('konetJustLogin') === '1'); if (just) sessionStorage.removeItem('konetJustLogin'); } catch (e) { }
     if (!just) return;
-    var skip = ''; try { skip = localStorage.getItem('konetCeoWeekSkip') || ''; } catch (e) { }
-    if (skip === ymd8(new Date())) return;                       /* 「오늘은 그만 보기」로 닫았다 */
+    var td = ymd8(new Date()), skip = '', skipPo = '';
+    try { skip = localStorage.getItem('konetCeoWeekSkip') || ''; skipPo = localStorage.getItem('konetPoDueSkip') || ''; } catch (e) { }
+    if (skipPo !== td) setTimeout(poDueShow, 500);               /* ⑥ 입고 예정 발주 — 「오늘은 그만 보기」가 아니면 */
+    if (skip === td) return;                                     /* ⑤ 「오늘은 그만 보기」로 닫았다 */
     setTimeout(ceoWeekShow, 500);
   }
 

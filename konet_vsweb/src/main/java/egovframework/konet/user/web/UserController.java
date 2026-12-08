@@ -3165,7 +3165,36 @@ public class UserController {
 			Map<String,Object> p = new HashMap<String,Object>();
 			p.put("fromDt", fromDt); p.put("toDt", toDt); p.put("vendorCd", vendorCd); p.put("findData", findData); p.put("compCd", session.getAttribute("s_comp_cd"));
 			Map<String,Object> res = new HashMap<String,Object>();
-			res.put("data", svc.selectPoList(p));
+			java.util.List<Map<String,Object>> rows = svc.selectPoList(p);
+			poDueFill(rows, p);   /* 입고예정일(dueDt)을 끼워 준다 (2026-12-08) */
+			res.put("data", rows);
+			return res;
+		}
+		/* ★입고예정일 (2026-12-08 사용자 「발주서관리에서 입고예정일 등록하게 하고 로그인하면 입고예정일 3일전부터 팝업으로 발주정보 뜨게」)
+		   · TBL_PO_MST.DUE_DT 는 목록·한 장 SQL 에 넣지 않고 따로 읽어 끼운다 — DDL(docs/sql/20261208_po_due_dt.sql) 전에 WAR 가 먼저 올라가도
+		     발주서 관리가 죽지 않게. 칸이 없으면 여기서 오류를 삼키고 dueDt 없이 간다(화면 칸은 비어 보인다).
+		   · 저장은 poSave 가 머리·줄을 다 적은 뒤 예정일만 한 번 더 적는다 — 실패하면 응답 머리 X-Po-Due: FAIL 로 알려 화면이 「입고예정일은 저장되지 않았습니다」를 띄운다. */
+		private void poDueFill(java.util.List<Map<String,Object>> rows, Map<String,Object> p) {
+			if (rows == null || rows.isEmpty()) return;
+			try {
+				Map<String,String> due = new HashMap<String,String>();
+				for (Map<String,Object> d : svc.selectPoDueList(p)) { if (d != null && d.get("poSeq") != null && d.get("dueDt") != null) due.put(String.valueOf(d.get("poSeq")), String.valueOf(d.get("dueDt")).trim()); }
+				if (due.isEmpty()) return;
+				for (Map<String,Object> r : rows) { if (r == null) continue; String v = due.get(String.valueOf(r.get("poSeq"))); if (v != null) r.put("dueDt", v); }
+			} catch (Exception e) { log.error(" poDueFill ERROR (DDL 20261208_po_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
+		}
+		/* 로그인 알림 — 입고예정일이 3일 안쪽이거나 지났는데(30일 전까지) 아직 덜 들어온 발주서. 회사는 세션 것만. 칸·세션이 없으면 빈 목록(셸의 창이 안 뜬다) */
+		@RequestMapping(value="/mangr/poDueSoon.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poDueSoon(HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>(); res.put("data", new java.util.ArrayList<Object>());
+			res.put("days", 3);
+			res.put("today", new java.text.SimpleDateFormat("yyyyMMdd").format(new java.util.Date()));
+			if (session.getAttribute("s_comp_cd") == null) return res;
+			try {
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); p.put("days", 3); p.put("lateDays", 30);
+				res.put("data", svc.selectPoDueSoon(p));
+			} catch (Exception e) { log.error(" poDueSoon ERROR (DDL 20261208_po_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
 			return res;
 		}
 		/* 품목별 최근 발주 (2026-09-16 「①재고 파악이 안 돼 중복 발주」) — 발주서 화면의 「최근발주」 칸. 로그인 회사 것만.
@@ -3195,7 +3224,9 @@ public class UserController {
 		public Map<String,Object> poDetail(@RequestParam("poSeq") long poSeq, HttpSession session) throws Exception {
 			Map<String,Object> p = new HashMap<String,Object>(); p.put("poSeq", poSeq);
 			Map<String,Object> res = new HashMap<String,Object>();
-			res.put("mst", svc.selectPoMst(p));
+			Map<String,Object> mst = svc.selectPoMst(p);
+			if (mst != null) { java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, p); }   /* 입고예정일 (2026-12-08) */
+			res.put("mst", mst);
 			res.put("items", svc.selectPoDtl(p));
 			return res;
 		}
@@ -3219,8 +3250,22 @@ public class UserController {
 				if (venCd.isEmpty()) return ResponseEntity.status(400).body("거래처를 선택하세요.");
 				if (!(items instanceof java.util.List) || ((java.util.List<?>) items).isEmpty()) return ResponseEntity.status(400).body("상품을 한 줄 이상 입력하세요.");
 				String u = (session.getAttribute("s_user_id") != null ? String.valueOf(session.getAttribute("s_user_id")) : "");
+				/* 입고예정일 (2026-12-08) — 화면이 dueDt 를 실어 보낼 때만 손댄다(안 보내는 호출은 있던 값을 지키게). 8자리 날짜가 아니면 저장 전에 돌려보낸다 */
+				boolean hasDue = body.containsKey("dueDt");
+				String dueDt = hasDue ? String.valueOf(body.get("dueDt") == null ? "" : body.get("dueDt")).replaceAll("[^0-9]", "") : "";
+				if (hasDue && dueDt.length() != 0 && dueDt.length() != 8) return ResponseEntity.status(400).body("입고예정일이 올바르지 않습니다.");
+				if (hasDue && dueDt.length() == 8 && dueDt.compareTo(poDt.replaceAll("[^0-9]", "")) < 0) return ResponseEntity.status(400).body("입고예정일이 발주일자보다 빠릅니다.");
 				body.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
 				long seq = svc.savePo(body, u, request.getRemoteAddr());
+				if (hasDue && seq > 0) {
+					try {
+						Map<String,Object> dp = new HashMap<String,Object>(); dp.put("poSeq", seq); dp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); dp.put("dueDt", dueDt);
+						svc.updatePoDueDt(dp);
+					} catch (Exception de) {
+						log.error(" poSave dueDt ERROR (DDL 20261208_po_due_dt.sql 실행 전이면 정상) : " + de.getMessage());
+						if (dueDt.length() == 8) return ResponseEntity.ok().header("X-Po-Due", "FAIL").body(String.valueOf(seq));   /* 발주서는 저장됐다 — 예정일만 못 적었다 */
+					}
+				}
 				return ResponseEntity.ok(String.valueOf(seq));
 			} catch (Exception e) {
 				log.error(" poSave ERROR ! : " + e.getMessage());
@@ -3400,6 +3445,19 @@ public class UserController {
 			if (mst == null) { model.addAttribute("pub", pub); model.addAttribute("notFound", true); return ".raw/main/mangr/poPrint"; }
 			Map<String,Object> q = new HashMap<String,Object>(); q.put("poSeq", mst.get("poSeq"));
 			Map<String,Object> c = new HashMap<String,Object>(); c.put("compCd", mst.get("compCd"));
+			/* 입고예정일 (2026-12-08 사용자 「발주서 인쇄에도 입고예정일 나오게」) — 인쇄와 카톡 공개 페이지가 같은 JSP(poPrint)라 둘 다에 찍힌다.
+			   예정일이 있을 때만 dueTxt(「2026년 12월 23일 (수)」)를 싣는다 — 없거나 칸이 아직 없으면(DDL 전) 그 줄 자체가 안 나온다 */
+			try {
+				Map<String,Object> dq = new HashMap<String,Object>(); dq.put("poSeq", mst.get("poSeq")); dq.put("compCd", mst.get("compCd"));
+				java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, dq);
+				String dd = mst.get("dueDt") == null ? "" : String.valueOf(mst.get("dueDt")).replaceAll("[^0-9]", "");
+				if (dd.length() == 8) {
+					java.util.Calendar cal = java.util.Calendar.getInstance(); cal.setLenient(false); cal.clear();
+					cal.set(Integer.parseInt(dd.substring(0, 4)), Integer.parseInt(dd.substring(4, 6)) - 1, Integer.parseInt(dd.substring(6, 8)));
+					String[] wk = { "일", "월", "화", "수", "목", "금", "토" };
+					mst.put("dueTxt", cal.get(java.util.Calendar.YEAR) + "년 " + (cal.get(java.util.Calendar.MONTH) + 1) + "월 " + cal.get(java.util.Calendar.DAY_OF_MONTH) + "일 (" + wk[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1] + ")");
+				}
+			} catch (Exception de) { log.error(" poFillPrint dueDt ERROR : " + de.getMessage()); }
 			model.addAttribute("mst", mst);
 			model.addAttribute("items", svc.selectPoDtl(q));
 			/* company.properties 에 값이 있으면 그것을 쓰고, 없으면 회사 마스터 값 (2026-09-03 「129-86-67271 사업자번호 추가 · (주)코네트」) */
