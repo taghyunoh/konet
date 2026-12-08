@@ -184,6 +184,17 @@ public class UserController {
 					return res;
 				}
 
+				// ★사용여부 'N' = 로그인 자체가 안 된다 — 비밀번호보다 먼저 본다 (2026-12-08 사용자 「'N' 이면 로그인 자체가 안 되게」).
+				//   종전엔 비밀번호 확인 뒤에 봐서, 비밀번호가 틀리면 「비밀번호를 확인하세요」만 떠 막힌 계정인지 알 수 없었다. Y/NULL/공백은 허용
+				//   ★★진짜 원인 (같은 날 실측) : UserDTO 에 useYn 과 useyn(소문자 호환용) 두 칸이 있어 MyBatis 가 대소문자 구분 없이 짝을 찾다가
+				//     값을 **useyn 쪽에** 넣는다 → getUseYn() 은 늘 null 이라 이 검사가 한 번도 걸린 적이 없었다(N 계정도 비밀번호만 맞으면 로그인됐다). 그래서 둘 다 본다
+				String loginUseYn = result.getUseYn() != null ? result.getUseYn() : result.getUseyn();
+				if (loginUseYn != null && "N".equalsIgnoreCase(loginUseYn.trim())) {
+					res.put("error_code", "10002");
+					res.put("error_mess", "사용이 중지된 계정입니다. 관리자에게 문의하세요.");
+					return res;
+				}
+
 				// WNN_CONSULT 와 동일한 2-way 비교 (salt=userId / salt=userId.toLowerCase 후 URL-base64)
 				String chkpwd1  = EgovFileScrty.encryptPassword(dto.getPassWd(), dto.getUserId());
 				String inputEnc = EgovFileScrty.encryptPassword(dto.getPassWd(), dto.getUserId().toLowerCase());
@@ -192,12 +203,6 @@ public class UserController {
 				if (!chkpwd1.equals(result.getPassWd()) && !chkpwd2.equals(result.getPassWd())) {
 					res.put("error_code", "20000");
 					res.put("error_mess", "비밀번호를 확인하세요.");
-					return res;
-				}
-				// 사용여부: 명시적으로 'N' 인 경우에만 차단 (Y/NULL/공백은 허용)
-				if ("N".equals(result.getUseYn())) {
-					res.put("error_code", "10002");
-					res.put("error_mess", "사용자 사용여부를 확인하세요.");
 					return res;
 				}
 

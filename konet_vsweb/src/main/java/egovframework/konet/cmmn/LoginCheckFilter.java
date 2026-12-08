@@ -65,7 +65,12 @@ public class LoginCheckFilter implements Filter {
 		if (isPublic(path)) { chain.doFilter(request, response); return; }
 
 		HttpSession session = req.getSession(false);
-		if (session != null && session.getAttribute("s_comp_cd") != null) { chain.doFilter(request, response); return; }
+		if (session != null && session.getAttribute("s_comp_cd") != null) {
+			if (stillUsable(req, session)) { chain.doFilter(request, response); return; }
+			/* ★사용여부 'N'(또는 사용자 관리에서 지운) 계정 — 로그인해 있어도 끊는다 (2026-12-08 사용자 「사용여부 'N' 모든 경우 적용 안 되게」).
+			     로그인(loginChk)은 원래 막았지만, 이미 들어와 있는 사람은 N 으로 바꿔도 계속 쓸 수 있었다 */
+			try { session.invalidate(); } catch (IllegalStateException e) { /* 이미 끊김 */ }
+		}
 
 		/* 미로그인 — 화면 이동이면 로그인 화면으로, 데이터 요청이면 401 */
 		String accept = req.getHeader("Accept");
@@ -90,6 +95,31 @@ public class LoginCheckFilter implements Filter {
 		res.setContentType("text/plain; charset=UTF-8");
 		res.setHeader("Cache-Control", "no-store");
 		res.getWriter().write("로그인이 필요합니다. 다시 로그인해 주세요.");
+	}
+
+	/** 이 세션의 사람이 아직 쓸 수 있나 — 세션마다 1분에 한 번만 DB 에 묻는다(요청마다 묻지 않게). DB·빈 오류면 막지 않는다(전 직원이 잠기면 안 된다) */
+	private static final long USE_CHK_MS = 60000L;
+	static boolean stillUsable(HttpServletRequest req, HttpSession session) {
+		try {
+			long now = System.currentTimeMillis();
+			Object at = session.getAttribute("_useChkAt");
+			if (at instanceof Long && now - (Long) at < USE_CHK_MS) return true;
+			Object uid = session.getAttribute("s_user_id"), comp = session.getAttribute("s_comp_cd");
+			if (uid == null || comp == null) return true;
+			org.springframework.web.context.WebApplicationContext wac =
+				org.springframework.web.context.support.WebApplicationContextUtils.getWebApplicationContext(req.getServletContext());
+			if (wac == null) return true;
+			egovframework.konet.user.service.UserService svc = wac.getBean(egovframework.konet.user.service.UserService.class);
+			java.util.Map<String,Object> p = new java.util.HashMap<String,Object>();
+			p.put("compCd", String.valueOf(comp).trim());
+			p.put("userId", String.valueOf(uid).trim());
+			String yn = svc.selectUserUseYn(p);
+			boolean ok = yn != null && !"N".equalsIgnoreCase(yn.trim());
+			if (ok) session.setAttribute("_useChkAt", Long.valueOf(now));
+			return ok;
+		} catch (Exception e) {
+			return true;
+		}
 	}
 
 	static boolean isPublic(String path) {

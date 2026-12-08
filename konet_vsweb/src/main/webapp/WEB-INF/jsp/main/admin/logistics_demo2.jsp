@@ -231,6 +231,23 @@
   #favBar #favHint b { color:#d8a92a; }
   #favBar #favClearBtn { margin-left:auto; font-size:12px; color:#9aa7b3; cursor:pointer; white-space:nowrap; }
   #favBar #favClearBtn:hover { color:#c0392b; }
+  /* 사용자 전환 = 줄 맨 오른쪽 끝(글자 크기 [가－][100%][가＋] 뒤)의 계정 칩 「👤 이름 ▾」 (2026-12-08 「합리적인 위치」 → 오른쪽 위 계정 자리) — userSwMount 가 끝으로 옮긴다 */
+  #favBar #userSwBtn { display:inline-flex; align-items:center; gap:5px; margin-left:10px; padding:4px 10px; max-width:180px; font-size:12.5px; font-weight:700; color:#1f3b4d;
+    background:#fff; border:1px solid #cfd9df; border-radius:16px; cursor:pointer; white-space:nowrap; }
+  #favBar #userSwBtn .nm { overflow:hidden; text-overflow:ellipsis; } #favBar #userSwBtn .dn { font-size:10px; color:#7a8a96; }
+  #favBar #userSwBtn:hover { background:#eaf5f3; border-color:#7fcabb; color:#137a6c; }
+  .logi-side .side-user.sw { cursor:pointer; } .logi-side .side-user.sw:hover b { text-decoration:underline; text-underline-offset:3px; }
+  #userSwMask { position:fixed; inset:0; background:rgba(15,30,40,.38); z-index:13000; display:none; align-items:center; justify-content:center; }
+  #userSwMask.on { display:flex; }
+  #userSwCard { width:360px; max-width:92vw; background:#fff; border-radius:16px; box-shadow:0 18px 50px rgba(0,0,0,.25); padding:22px 24px 18px; font-size:14px; color:#22313c; }
+  #userSwCard h4 { margin:0 0 4px; font-size:17px; font-weight:800; } #userSwCard .now { color:#6b7c88; font-size:12.5px; margin-bottom:14px; }
+  #userSwCard label { display:block; font-size:12.5px; color:#5a6b7a; margin:8px 0 3px; }
+  #userSwCard input { width:100%; box-sizing:border-box; height:36px; padding:0 10px; border:1px solid #cfd9df; border-radius:8px; font-size:14px; }
+  #userSwCard input::-webkit-calendar-picker-indicator { display:none !important; }   /* 추천 목록(datalist) 화살표 숨김 — 글자를 치거나 칸을 두 번 누르면 목록은 그대로 뜬다 (2026-12-08 「화살표 제거」) */
+  #userSwCard input:focus { outline:none; border-color:#2a9d8f; box-shadow:0 0 0 3px rgba(42,157,143,.15); }
+  #userSwCard .err { color:#c0392b; font-size:12.5px; min-height:18px; margin-top:8px; }
+  #userSwCard .btns { display:flex; gap:8px; margin-top:10px; } #userSwCard .btns button { flex:1; height:40px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; border:0; }
+  #userSwCard .ok { background:#2a9d8f; color:#fff; } #userSwCard .ok:disabled { opacity:.6; cursor:default; } #userSwCard .no { background:#eef2f4; color:#4a5a66; }
 
   /* ★그 줄을 화면 맨 위에 <딱> 붙인다 (2026-08-05 요청) —
        sticky 는 스크롤 상자의 <안쪽 위 여백(padding-top)> 아래에서 멈춘다. 본문 위 여백이 남아 있으면
@@ -1126,6 +1143,111 @@
       msg: '로그아웃 하시겠습니까?', icon: '🚪', okText: '로그아웃', okColor: 'blue',
       onOk: function(){ location.href='${pageContext.request.contextPath}/user/loginOutAct.do'; }
     });
+  }
+  // 사용자 전환 (2026-12-08) — 상단 줄 [👤 사용자 전환] → 아이디·비밀번호 → /user/loginChk.do(로그인 화면과 같은 길) 성공하면 메인을 다시 연다.
+  //  ★loginChk 가 세션 값(s_user_id·s_user_nm·s_main_gu…)을 새 사람으로 덮어쓴다 — 로그아웃을 거치지 않아도 된다.
+  //  ★비밀번호는 저장하지 않는다. 회사코드+아이디만 최근 목록(localStorage konetUserSwRecent2, 8개)에 남긴다 · 회사코드 칸(기본 = 지금 회사, 다른 기관이면 고친다). 직원 목록은 /emp/users.do 로 추천(datalist).
+  var USW_COMP='<%= session.getAttribute("s_comp_cd")==null ? "" : String.valueOf(session.getAttribute("s_comp_cd")).trim().replace("\\","").replace("'","") %>';
+  var USW_COMPNM='<%= session.getAttribute("s_comp_nm")==null ? "" : String.valueOf(session.getAttribute("s_comp_nm")).trim().replace("\\","").replace("'","") %>';
+  var USW_ME='<%= session.getAttribute("s_user_id")==null ? "" : String.valueOf(session.getAttribute("s_user_id")).trim().replace("\\","").replace("'","") %>';
+  function userSwEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  /* 최근 전환 = [{c:회사코드, i:아이디}] 최대 8개 — 회사코드 칸에 맞는 아이디만 추천한다(다른 기관 계정과 섞이지 않게) */
+  function userSwRecent(){ try{ var a=JSON.parse(localStorage.getItem('konetUserSwRecent2')||'[]'); return Array.isArray(a)?a.filter(function(x){ return x && x.c && x.i; }):[]; }catch(e){ return []; } }
+  var USW_USERS=[];   /* 지금 회사 직원(/emp/users.do) — 회사코드 칸이 지금 회사일 때만 추천에 쓴다 */
+  function userSwBuild(){
+    var m=document.getElementById('userSwMask'); if(m) return m;
+    m=document.createElement('div'); m.id='userSwMask';
+    var nowNm=(document.querySelector('.side-user b')||{}).textContent||USW_ME;
+    m.innerHTML='<div id="userSwCard" role="dialog" aria-modal="true">'
+      +'<h4>👤 사용자 전환</h4><div class="now">지금 : <b>'+userSwEsc(nowNm)+'</b> ('+userSwEsc(USW_ME)+')'+(USW_COMPNM ? ' · '+userSwEsc(USW_COMPNM) : '')+'<br>로그아웃 없이 바로 바꿉니다 — 다른 기관이면 회사코드를 바꾸세요</div>'
+      +'<label for="userSwComp">회사코드</label><input id="userSwComp" list="userSwCompList" autocomplete="off" spellcheck="false" placeholder="회사코드">'
+      +'<datalist id="userSwCompList"></datalist>'
+      +'<label for="userSwId">아이디</label><input id="userSwId" list="userSwList" autocomplete="off" spellcheck="false" placeholder="바꿀 직원 아이디">'
+      +'<datalist id="userSwList"></datalist>'
+      +'<label for="userSwPw">비밀번호</label><input id="userSwPw" type="password" autocomplete="off" placeholder="그 직원의 비밀번호">'
+      +'<div class="err" id="userSwErr"></div>'
+      +'<div class="btns"><button type="button" class="no" onclick="userSwClose()">취소</button><button type="button" class="ok" id="userSwGo" onclick="userSwGo()">전환</button></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('mousedown',function(e){ if(e.target===m) userSwClose(); });
+    m.addEventListener('keydown',function(e){
+      if(e.isComposing||e.keyCode===229) return;
+      if(e.key==='Escape') userSwClose();
+      else if(e.key==='Enter'){ e.preventDefault();
+        if(e.target.id==='userSwComp') document.getElementById('userSwId').focus();
+        else if(e.target.id==='userSwId' && !document.getElementById('userSwPw').value) document.getElementById('userSwPw').focus();
+        else userSwGo(); }
+    });
+    document.getElementById('userSwComp').addEventListener('input', userSwFill);   /* 회사코드를 바꾸면 그 회사 아이디만 추천 */
+    return m;
+  }
+  function userSwFill(){
+    var dl=document.getElementById('userSwList'), cl=document.getElementById('userSwCompList'); if(!dl) return;
+    var comp=(document.getElementById('userSwComp').value||'').trim(), rec=userSwRecent(), seen={}, h='', ch='', cs={};
+    var okIds=null; if(comp===USW_COMP && USW_USERS.length){ okIds={}; USW_USERS.forEach(function(u){ okIds[String(u.userId||'').trim()]=1; }); }   /* 지금 회사면 쓰는 계정(사용여부 'N' 빠짐)만 — 2026-12-08 */
+    rec.forEach(function(x){ if(x.c===comp && !(comp===USW_COMP && x.i===USW_ME) && !(okIds && !okIds[x.i]) && !seen[x.i]){ seen[x.i]=1; h+='<option value="'+userSwEsc(x.i)+'">최근 전환</option>'; } });
+    if(comp===USW_COMP) USW_USERS.forEach(function(u){ var id=String(u.userId||'').trim(); if(id && id!==USW_ME && !seen[id]){ seen[id]=1; h+='<option value="'+userSwEsc(id)+'">'+userSwEsc(u.userNm||id)+'</option>'; } });
+    dl.innerHTML=h;
+    if(cl){ [USW_COMP].concat(rec.map(function(x){ return x.c; })).forEach(function(c){ if(c && !cs[c]){ cs[c]=1; ch+='<option value="'+userSwEsc(c)+'">'+(c===USW_COMP ? '지금 회사' : '최근 전환')+'</option>'; } }); cl.innerHTML=ch; }
+  }
+  /* ★전환해도 보던 화면 그대로 (2026-12-08 사용자 「사용자전환하면 해당화면은 변동없게」) — 켜져 있던 메뉴(.mi.on)의 data-key + 글자를 sessionStorage 에 적고,
+       새로 열린 메인이 그 메뉴를 다시 누른다(userSwRestore). 새 사람에게 그 메뉴가 없으면(권한) 기본 화면 그대로. 화면 안 입력·조회 조건은 남지 않는다. */
+  function userSwKeep(){
+    try{ var a=document.querySelector('.logi-side a.mi.on'); if(!a) return;
+      sessionStorage.setItem('konetUserSwKeep', JSON.stringify({ k:a.getAttribute('data-key')||'', t:(a.textContent||'').replace(/\s+/g,' ').trim() })); }catch(e){}
+  }
+  function userSwRestore(){
+    var v=null; try{ v=JSON.parse(sessionStorage.getItem('konetUserSwKeep')||'null'); sessionStorage.removeItem('konetUserSwKeep'); }catch(e){}
+    if(!v || !v.t) return;
+    var a=null; document.querySelectorAll('.logi-side a.mi').forEach(function(x){ if(!a && (x.getAttribute('data-key')||'')===v.k && (x.textContent||'').replace(/\s+/g,' ').trim()===v.t) a=x; });
+    if(!a || a.classList.contains('on') || a.style.display==='none') return;   /* 새 사람에게 없는(권한 — 서버가 안 그림)·숨긴 메뉴면 기본 화면 그대로 */
+    var sub=a.closest('.sub-menu');
+    while(sub){ if(!sub.classList.contains('open')){ sub.classList.add('open'); var h=sub.previousElementSibling; if(h && h.classList.contains('has-sub')) h.classList.add('open'); }
+      sub = sub.parentElement ? sub.parentElement.closest('.sub-menu') : null; }
+    a.click();
+  }
+  (function(){ var go=function(){ setTimeout(userSwRestore, 400); };
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go(); })();
+  /* 단추를 줄 맨 끝으로 — 글자 크기 단추(#favZoom)는 ui-fontsize.js 가 나중에 맨 끝에 붙이므로, 붙은 뒤 그 뒤로 다시 옮긴다(최대 6초) */
+  function userSwMount(){
+    var btn=document.getElementById('userSwBtn'); if(!btn) return;
+    var nm=((document.querySelector('.side-user b')||{}).textContent||USW_ME||'').trim();
+    btn.querySelector('.nm').textContent = nm || '사용자 전환';
+    var n=0, t=setInterval(function(){
+      n++; var bar=btn.parentNode, zoom=document.getElementById('favZoom');
+      if(bar && bar.lastElementChild!==btn) bar.appendChild(btn);
+      if(zoom || n>40) clearInterval(t);
+    }, 150);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', userSwMount); else userSwMount();
+  function userSwOpen(){
+    var m=userSwBuild(); m.classList.add('on');
+    var id=document.getElementById('userSwId'), pw=document.getElementById('userSwPw');
+    document.getElementById('userSwComp').value=USW_COMP;   /* 기본 = 지금 회사 — 다른 기관이면 고친다 */
+    id.value=''; pw.value=''; document.getElementById('userSwErr').textContent=''; document.getElementById('userSwGo').disabled=false;
+    userSwFill();
+    try{ fetch('${pageContext.request.contextPath}/emp/users.do',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'',credentials:'same-origin'})
+      .then(function(r){ return r.json(); }).then(function(d){ if(d && d.result==='OK'){ USW_USERS=d.list||[]; userSwFill(); } }).catch(function(){}); }catch(e){}
+    setTimeout(function(){ id.focus(); },30);
+  }
+  function userSwClose(){ var m=document.getElementById('userSwMask'); if(m) m.classList.remove('on'); var pw=document.getElementById('userSwPw'); if(pw) pw.value=''; }
+  function userSwGo(){
+    var comp=(document.getElementById('userSwComp').value||'').trim(), id=(document.getElementById('userSwId').value||'').trim(), pw=document.getElementById('userSwPw').value||'', err=document.getElementById('userSwErr'), go=document.getElementById('userSwGo');
+    if(!comp){ err.textContent='회사코드를 입력하세요.'; document.getElementById('userSwComp').focus(); return; }
+    if(!id){ err.textContent='아이디를 입력하세요.'; document.getElementById('userSwId').focus(); return; }
+    if(!pw){ err.textContent='비밀번호를 입력하세요.'; document.getElementById('userSwPw').focus(); return; }
+    err.textContent=''; go.disabled=true; go.textContent='전환 중…';
+    var body='compCd='+encodeURIComponent(comp)+'&userId='+encodeURIComponent(id)+'&passWd='+encodeURIComponent(pw);
+    fetch('${pageContext.request.contextPath}/user/loginChk.do',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'},body:body,credentials:'same-origin'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(!d || d.error_code!=='00000'){ go.disabled=false; go.textContent='전환'; document.getElementById('userSwPw').value=''; err.textContent=(d && d.error_mess) || '전환하지 못했습니다.'; document.getElementById('userSwPw').focus(); return; }
+        try{ var a=userSwRecent().filter(function(x){ return !(x.c===comp && x.i===id); }); a.unshift({c:comp, i:id}); localStorage.setItem('konetUserSwRecent2', JSON.stringify(a.slice(0,8))); }catch(e){}
+        /* 로그인 화면 「아이디 저장」(base_login.jsp 의 sejong_saved_*)을 켜 둔 PC 면 바꾼 회사·아이디로 맞춘다 — 안 그러면 다음 로그인 화면에 옛 기관이 뜬다. 꺼 둔 PC 는 손대지 않는다 */
+        try{ if(localStorage.getItem('sejong_saved_user_id')!==null || localStorage.getItem('sejong_saved_comp_cd')!==null){ localStorage.setItem('sejong_saved_comp_cd', comp); localStorage.setItem('sejong_saved_user_id', id); } }catch(e){}
+        userSwKeep();
+        location.href='${pageContext.request.contextPath}/main.do';
+      })
+      .catch(function(){ go.disabled=false; go.textContent='전환'; err.textContent='전환 요청 중 오류가 발생했습니다.'; });
   }
   // 마감관리 기간(년월) 기본값 = 현재월. 각 마감 패널 진입 시 표시용
   function closePeriodInit(){
@@ -3517,7 +3639,7 @@
        String _gu = session.getAttribute("s_main_gu") == null ? "" : String.valueOf(session.getAttribute("s_main_gu")).trim();
        String _guNm = "1".equals(_gu) ? "총괄관리자" : "2".equals(_gu) ? "부관리자" : "3".equals(_gu) ? "담당자" : "";
        if (_uId != null && !_uId.trim().isEmpty()) { %>
-    <div class="side-user" title="로그인 사용자">👤 <b><%= (_uNm == null || _uNm.trim().isEmpty()) ? _uId.trim() : _uNm.trim() %></b><small><%= _uId.trim() %><%= _guNm.isEmpty() ? "" : " · " + _guNm %></small></div>
+    <div class="side-user sw" title="눌러서 사용자 전환 — 로그아웃 없이 다른 직원 계정으로" onclick="userSwOpen()">👤 <b><%= (_uNm == null || _uNm.trim().isEmpty()) ? _uId.trim() : _uNm.trim() %></b><small><%= _uId.trim() %><%= _guNm.isEmpty() ? "" : " · " + _guNm %></small></div>
     <% } %>
     </div><%-- /side-fix --%>
 
@@ -3812,6 +3934,9 @@
       <div id="favList"></div>
       <span id="favHint">메뉴를 쓰시면 여기에 <b>쓴 순서대로</b> 쌓입니다 — 최대 7개 (한 번 담기면 <b>✕ 로 내리기 전까지 고정</b>)</span>
       <span id="favClearBtn" title="전부 비웁니다" onclick="favClear()">✕ 비우기</span>
+      <%-- 사용자 전환 (2026-12-08 사용자 「로그아웃 했다가 들어가서 작업하는 번거로움」) — 아이디·비밀번호만 넣으면 그 사람으로 바로 다시 로그인(/user/loginChk.do 그대로).
+           ★비밀번호는 반드시 받는다(남의 계정으로 비밀번호 없이 넘어가는 길은 만들지 않는다) · 아이디만 브라우저에 기억(비밀번호는 저장 안 함). --%>
+      <button id="userSwBtn" type="button" onclick="userSwOpen()" title="사용자 전환 — 로그아웃 없이 다른 직원(다른 기관) 계정으로 바꿉니다"><span>👤</span><span class="nm"></span><span class="dn">▾</span></button>
       <%-- 상단 조회조건 접기 (2026-08-28 요청) — 출고현황표·출고세부조회(iframe)와 데시보드1의
            검색 도구줄을 접는다. ★조회조건 줄(출고일자·조회·요약숫자·엑셀 업로드)은 접지 않는다
            (2026-08-28 「해당라인의 제외」). 대상이 아닌 화면에서는 konetTbFoldBtnUpd 가 숨긴다.

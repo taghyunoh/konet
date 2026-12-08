@@ -43,6 +43,8 @@ public class UserServiceImpl implements UserService {
 	public UserDTO compUserInfo(UserDTO dto) throws Exception {
 		return mapper.compUserInfo(dto);
 	}
+	@Override public String selectUserUseYn(java.util.Map<String,Object> p) throws Exception { return mapper.selectUserUseYn(p);
+	}
 
 	@Override
 	public int compPwdUpdate(UserDTO dto) throws Exception {

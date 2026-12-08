@@ -283,6 +283,7 @@ public interface UserService {
 
 	/** KOLGSDB 비밀번호 변경/초기화용 현재 정보 조회 */
 	UserDTO compUserInfo(UserDTO dto) throws Exception;
+	String selectUserUseYn(java.util.Map<String,Object> p) throws Exception;
 
 	/** KOLGSDB 비밀번호 갱신 (변경/초기화 공용) */
 	int compPwdUpdate(UserDTO dto) throws Exception;

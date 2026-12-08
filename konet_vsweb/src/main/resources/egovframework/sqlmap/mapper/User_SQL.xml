@@ -73,6 +73,15 @@
 	]]>
 	</select>
 
+	<!-- 로그인 중인 사람이 아직 쓸 수 있나 (2026-12-08 사용자 「사용여부 'N' 모든 경우 적용 안 되게」) — LoginCheckFilter 가 1분마다 묻는다.
+	     그 아이디의 활성 최근 1줄의 USE_YN(빈 값 = 'Y'). 줄이 없으면(사용자 관리에서 지움) NULL → 필터가 세션을 끊는다 -->
+	<select id="selectUserUseYn" parameterType="java.util.HashMap" resultType="java.lang.String"><![CDATA[
+	  SELECT TOP 1 ISNULL(NULLIF(LTRIM(RTRIM(A.USE_YN)),''),'Y')
+	    FROM TBL_USER_MST A
+	   WHERE A.COMP_CD = #{compCd,jdbcType=VARCHAR} AND LTRIM(RTRIM(A.USER_ID)) = #{userId,jdbcType=VARCHAR} AND A.ACTION_YN = 'Y'
+	   ORDER BY A.START_DT DESC, A.JOB_SEQ DESC
+	]]></select>
+
 	<!-- KOLGSDB 비밀번호 변경/초기화용 현재 정보 조회 -->
 	<select id="compUserInfo" parameterType="UserDTO" resultType="UserDTO"><![CDATA[
 	  SELECT TOP 1

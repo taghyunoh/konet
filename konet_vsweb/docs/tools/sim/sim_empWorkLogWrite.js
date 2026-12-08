@@ -39,7 +39,8 @@ function run(opt) {
         else if (b.content) { cur = { wlSeq: ++seq, userId: OW, userNm: OW === 'K003' ? '설재우' : OW === 'K001' ? '강인성' : OW, workDt: b.workDt, content: b.content, regDttm: T + ' 18:50:00', updDttm: '' }; WL.push(cur); r = { result: 'OK', wlSeq: cur.wlSeq }; }
         else r = { result: 'OK', deleted: 'Y' };
       }
-    } else r = { result: 'FAIL', message: '?' };
+    } else if (url.endsWith('/emp/users.do') && opt.users) r = { result: 'OK', list: opt.users };
+    else r = { result: 'FAIL', message: '?' };
     return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(r))) });
   };
   const code = [...src.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
@@ -79,16 +80,17 @@ function type(S, html) { S.d.getElementById('ed').innerHTML = html; S.w.edTouche
   /* ★마스터는 보기만 · 직원 선택과 상관없이 누구든 본다 — 격자·직원별·달력 (2026-12-07 사용자 「마스터는 보기만」 · 「아무나 볼 수 있게 직원 선택 상관없이 — 격자/직원별/내일지」) */
   /* 달력은 마스터도 직원을 골라야 본다 (같은 날 사용자 「내 일지 작성 직원 선택하고 보게 · 마스터도 직원 선택하고 보게」) */
   let mc = M.calls.length; M.w.tab('write'); await tick(60);
-  ok(M.calls.slice(mc).some(c => c.alert && /직원.*먼저 고르세요/.test(c.alert)) && M.d.getElementById('writeWrap').style.display === 'flex', '마스터 「전체」 = 달력 탭 들어가며 「직원을 먼저 고르세요」');
-  ok(!/택배 피킹/.test(M.d.getElementById('cal').innerHTML) && /직원을 고르세요/.test(M.d.getElementById('calSum').innerHTML), '마스터 「전체」 달력 = 비어 있음 · 달력 줄 「직원을 고르세요」');
+  ok(!M.calls.slice(mc).some(c => c.alert) && M.d.getElementById('writeWrap').style.display === 'flex', '마스터 「전체」 = 달력 탭 알림 없이 (㉜)');
+  { const ch = M.d.getElementById('cal').innerHTML; ok(/택배 피킹/.test(ch) && /class="who"/.test(ch) && /전체 직원/.test(M.d.getElementById('calSum').innerHTML) && ch.indexOf('ckTog(') < 0 && ch.indexOf('msgTog(') < 0, '마스터 「전체」 달력 = 모든 직원(칸마다 이름) · 「전체 직원 · 보기만」 · 네모 못 누름 (㉜)'); }
+  ok(M.d.getElementById('kLock').style.display === 'none', '마스터 = 🔒 안내 안 보임 (㉜)');
   mc = M.calls.length; M.w.calOpen(T); await tick(40);
-  ok(M.calls.slice(mc).some(c => c.alert && /직원.*먼저 고르세요/.test(c.alert)) && !M.d.getElementById('wPop').classList.contains('on'), '마스터 「전체」 날짜 칸 → 알림 · 쓰기 창 안 열림');
+  ok(!M.calls.slice(mc).some(c => c.alert) && !M.d.getElementById('wPop').classList.contains('on'), '마스터 「전체」 날짜 칸 → 알림 없이 고르기만 · 쓰기 창 안 열림');
   M.d.getElementById('emp').value = 'K001'; mc = M.calls.length; M.w.empChg(); await tick(60);
   { const ch = M.d.getElementById('cal').innerHTML; ok(!M.calls.slice(mc).some(c => c.alert) && /강인성/.test(M.d.getElementById('calSum').innerHTML) && /보기만/.test(M.d.getElementById('calSum').innerHTML) && /택배 피킹/.test(ch) && !/피킹 및 창고정리/.test(ch) && ch.indexOf('ckTog(') < 0 && ch.indexOf('msgTog(') < 0, '직원 고르면 그 직원 달력만 · 보기만(네모 없음)'); }
   mc = M.calls.length; M.w.calOpen(T); await tick(40);
   ok(!M.calls.slice(mc).some(c => c.alert) && !M.d.getElementById('wPop').classList.contains('on'), '직원 고른 뒤 날짜 칸 → 고르기만 · 쓰기 창 안 열림');
   M.d.getElementById('emp').value = ''; mc = M.calls.length; M.w.empChg(); await tick(40);
-  ok(M.calls.slice(mc).some(c => c.alert && /직원.*먼저 고르세요/.test(c.alert)), '달력 탭에서 「전체」로 되돌리면 알림');
+  ok(!M.calls.slice(mc).some(c => c.alert) && /전체 직원/.test(M.d.getElementById('calSum').innerHTML), '달력 탭에서 「전체」로 되돌리면 모든 직원 달력 (㉜)');
   M.d.getElementById('emp').value = 'K001'; M.w.empChg(); await tick(40);
   mc = M.calls.length; M.w.calCarry(); await tick(40);
   ok(M.calls.slice(mc).some(c => c.alert && /본인 계정/.test(c.alert)) && !M.calls.slice(mc).some(c => c.alert && /보기만 합니다/.test(c.alert)), '[미완료 가져오기] → 「각 직원이 본인 계정으로」(첫 줄 「보기만 합니다」 없음)');
@@ -97,13 +99,13 @@ function type(S, html) { S.d.getElementById('ed').innerHTML = html; S.w.edTouche
   M.d.getElementById('emp').value = 'K001'; M.w.empChg(); await tick(10);
   { const gh = M.d.getElementById('gBody').innerHTML; ok(gh.indexOf('ckTog(') < 0 && gh.indexOf('msgTog(') < 0 && !/class="cb on/.test(gh), '마스터가 직원을 골라도 네모를 못 누른다'); }
   mc = M.calls.length; M.w.pick('K001', T); await tick(40);
-  ok(!M.d.getElementById('wPop').classList.contains('on') && M.calls.slice(mc).some(c => c.toast && /본인 계정/.test(c.toast)), '마스터 격자 칸 → 안내 토스트 · 창 안 열림');
+  ok(!M.d.getElementById('wPop').classList.contains('on') && !M.calls.slice(mc).some(c => c.alert || c.toast), '마스터 격자 칸 → 알림 없이 보기만 · 창 안 열림(㉕)');
   mc = M.calls.length; M.w.ckTog(null, 12, 1); M.w.msgTog('K001', T, 0, 'grid'); M.w.wFor('K001', T); await tick(60);
   ok(!M.calls.slice(mc).some(c => c.url && c.url.endsWith('/emp/wlSave.do')) && !M.d.getElementById('wPop').classList.contains('on'), '마스터가 ckTog·msgTog·wFor 를 불러도 저장·창 없음');
   M.d.getElementById('emp').value = ''; mc = M.calls.length; M.w.tab('emp'); await tick(10);
   { const eh = M.d.getElementById('eBody').innerHTML; ok(!M.calls.slice(mc).some(c => c.alert) && /전체 직원/.test(M.d.getElementById('eTitle').textContent) && /class="enm">강인성/.test(eh) && /택배 피킹/.test(eh), '마스터 직원별 「전체」 = 알림 없이 모든 직원(이름 표시)'); }
   { const eh = M.d.getElementById('eBody').innerHTML; ok(eh.indexOf('ckTog(') < 0 && eh.indexOf('msgTog(') < 0, '마스터 직원별 = 누를 네모 없음'); }
-  { const gh = S.d.getElementById('gBody').innerHTML; ok(gh.indexOf('ckTog(') < 0 && gh.indexOf("empNeed('K003')") >= 0 && gh.indexOf("empNeed('K001')") < 0, '일반 직원 「전체」 = 내 줄 네모는 메시지 · 남의 줄은 못 누름');
+  { const gh = S.d.getElementById('gBody').innerHTML; ok(gh.indexOf('ckTog(null,11,') >= 0 && gh.indexOf('ckTog(null,12,') < 0 && gh.indexOf('empNeed(') < 0, '일반 직원 「전체」 = 내 줄은 바로 체크 · 남의 줄은 못 누름(㉗)');
     const ac = S.calls.length; S.w.empNeed('K003'); ok(S.calls.slice(ac).some(c => c.alert && /설재우/.test(c.alert)) && S.d.getElementById('emp').value === 'K003', '메시지의 [설재우 님 고르기] = 직원 칸이 나로'); S.d.getElementById('emp').value = ''; S.w.empChg(); }
   S.d.getElementById('emp').value = 'K003'; S.w.empChg(); await tick(10);
   const gbMine = S.d.getElementById('gBody').innerHTML;
@@ -155,16 +157,19 @@ function type(S, html) { S.d.getElementById('ed').innerHTML = html; S.w.edTouche
   ok(S.d.getElementById('wPop').classList.contains('on') && S.d.getElementById('wMsgBtn').style.display !== 'none', '내 메신저 일지 칸 → 쓰기 창 + [📥 메신저 일지 넣기]');
   S.w.wClose(true);
   let pc = S.calls.length; S.w.pick('K005', T); await tick(20);
-  ok(!S.d.getElementById('wPop').classList.contains('on') && S.calls.slice(pc).some(c => c.toast && /전원배 님 일지/.test(c.toast)), '남의 일지 칸 → 안내만');
+  ok(!S.d.getElementById('wPop').classList.contains('on') && !S.calls.slice(pc).some(c => c.alert || c.toast), '남의 일지 칸 → 알림 없이 보기만(㉕)');
 
   console.log('④ 내 일지 달력 → 날짜 칸 → 쓰기 창(편집기) → 저장');
   S.d.getElementById('emp').value = ''; S.w.render();
   let cw = S.calls.length; S.w.tab('write'); await tick(60);
-  ok(!S.calls.slice(cw).some(c => c.alert) && S.d.getElementById('emp').value === '' && S.w.WU() === 'K003', '일반 직원 「전체」로 작성 탭 → 알림 없이 내 달력');
+  ok(!S.calls.slice(cw).some(c => c.alert) && S.d.getElementById('emp').value === 'K003' && S.w.WU() === 'K003', '일반 직원 작성 탭 → 알림 없이 직원 칸 = 나(㉞) · 내 달력');
   cw = S.calls.length; S.d.getElementById('emp').value = 'K001'; S.w.empChg();
-  ok(S.calls.slice(cw).some(c => c.alert && /본인 것만/.test(c.alert)) && S.d.getElementById('emp').value === 'K003', '작성 탭에서 다른 직원 고르면 알림 + 나로 되돌림');
+  ok(!S.calls.slice(cw).some(c => c.alert) && S.d.getElementById('emp').value === 'K001' && /보기만/.test(S.d.getElementById('calSum').innerHTML), '작성 탭에서 다른 직원 고르면 그 직원 달력 보기만(㉕)');
   S.w.tab('grid'); S.d.getElementById('emp').value = 'K001'; S.w.empChg(); cw = S.calls.length; S.w.tab('write'); await tick(60);
-  ok(S.calls.slice(cw).some(c => c.alert && /강인성/.test(c.alert)) && S.d.getElementById('emp').value === 'K003', '다른 직원을 보다가 작성 탭 → 그 이름으로 알리고 나로');
+  ok(!S.calls.slice(cw).some(c => c.alert) && S.d.getElementById('emp').value === 'K003', '다른 직원을 보다가 작성 탭 → 직원 칸 = 나(㉞)');
+  S.d.getElementById('emp').value = 'K001'; S.w.empChg(); await tick(60);
+  ok(/보기만/.test(S.d.getElementById('calSum').innerHTML), '작성 탭 안에서 다른 직원을 고르면 그 달력 보기만(㉕)');
+  S.d.getElementById('emp').value = 'K003'; S.w.empChg(); await tick(60);   /* 이하 내 달력 */
   cw = S.calls.length; S.w.tab('grid'); S.w.tab('write'); await tick(40);
   ok(!S.calls.slice(cw).some(c => c.alert), '이미 나면 알림 없음');
   const cal =S.d.getElementById('cal');
@@ -309,11 +314,17 @@ function type(S, html) { S.d.getElementById('ed').innerHTML = html; S.w.edTouche
     ok([...F3.d.querySelectorAll('#cal .dc')].filter(e => e.getAttribute('onclick') === "calOpen('" + Y2 + "')")[0].querySelector('.ev.ms'), '저장 실패면 도로 메신저 일지'); }
 
   console.log('⑨ 직원별 · 엑셀 자료');
-  S.d.getElementById('emp').value = ''; S.w.render(); let ec = S.calls.length; S.w.tab('emp'); await tick(10);
-  ok(S.calls.slice(ec).some(c => c.alert && /직원.*먼저 고르세요/.test(c.alert)) && S.d.getElementById('emp').value === '' && /한 명을 고르세요/.test(S.d.getElementById('eBody').innerHTML), '직원별 탭 + 「전체」 = 알림 (저절로 고르지 않음)');
+  S.d.getElementById('emp').value = ''; S.w.render(); S.w.tab('grid'); let ec = S.calls.length; S.w.tab('emp'); await tick(10);
+  ok(S.d.getElementById('emp').value === 'K003', '직원별 탭으로 오면 직원 칸 = 나(㉞)');
+  S.w.tab('grid'); ok(S.d.getElementById('emp').value === '', '격자로 오면 직원 칸 = 「전체」(㉞)');
+  S.w.tab('emp'); S.d.getElementById('emp').value = ''; S.w.empChg(); await tick(10);
+  { const eh = S.d.getElementById('eBody').innerHTML;
+    ok(!S.calls.slice(ec).some(c => c.alert) && S.d.getElementById('emp').value === '' && /전체 직원/.test(S.d.getElementById('eTitle').textContent) && /class="enm">설재우/.test(eh) && /class="enm">전원배/.test(eh), '직원별 탭 + 「전체」 = 알림 없이 모든 직원(이름 표시) (㉘)');
+    ok(/ckTog\(event,11,/.test(eh) && !/ckTog\(event,12,/.test(eh), '직원별 「전체」 = 내 줄은 바로 체크 · 남의 줄은 못 누름 (㉘)'); }
+  { const trs=[...S.d.querySelectorAll('#eBody tr.wr')]; ok(trs.length>0 && trs.every(t=>(t.getAttribute('onclick')||'').startsWith("wFor('K003','")) && !S.d.querySelector('#eBody tr.wr[onclick*="K005"]'), '직원별 내 줄 = 줄을 누르면 쓰기 창(wFor) · 남의 줄은 없음 (㉛)'); }
   S.d.getElementById('emp').value = 'K003'; S.w.empChg(); await tick(10);
   ec = S.calls.length; S.d.getElementById('emp').value = ''; S.w.empChg(); await tick(10);
-  ok(S.calls.slice(ec).some(c => c.alert && /직원.*먼저 고르세요/.test(c.alert)), '직원별 탭에서 「전체」로 바꿔도 알림');
+  ok(!S.calls.slice(ec).some(c => c.alert) && /전체 직원/.test(S.d.getElementById('eTitle').textContent), '직원별 탭에서 「전체」로 바꾸면 모든 직원 (㉘)');
   S.d.getElementById('emp').value = 'K003'; S.w.empChg(); await tick(10);
   const eb = S.d.getElementById('eBody').innerHTML;
   ok(/업무일지\(작성\)/.test(eb) && /전체방/.test(eb), '출처 = 작성/방');
@@ -331,6 +342,57 @@ function type(S, html) { S.d.getElementById('ed').innerHTML = html; S.w.edTouche
   S.d.getElementById('emp').value = 'K001'; S.w.render(); await tick(10);
   const ed2 = S.w.eData();
   ok(ed2.some(r => r[4] === '[창고]' && r[3] === '' && r[2] === '') && ed2.some(r => r[2] === '1' && r[4] === '택배 피킹'), '엑셀 — 묶음 머리 [창고] · 번호는 글의 번호 — ' + JSON.stringify(ed2));
+
+  console.log('⑩ 등록된 직원 전부(마스터 제외) · 격자에서 내 일지 쓰기 · 안내 늘 보임 (2026-12-08)');
+  { const users = [{ userId: 'admin', userNm: '마스터', mainGu: '1' }, { userId: 'K001', userNm: '강인성', mainGu: '3' }, { userId: 'K003', userNm: '설재우', mainGu: '3' }, { userId: 'K005', userNm: '전원배', mainGu: '3' }, { userId: 'K009', userNm: '테스트', mainGu: '3' }];
+    const U = run({ msgs, wl, users }); await tick(60);
+    const hd = U.d.getElementById('gHead').innerHTML, eo = U.d.getElementById('emp').innerHTML;
+    ok(/테스트/.test(hd) && /value="K009"/.test(eo), '일지 없는 등록 직원도 격자 열·직원 칸에');
+    ok(!/마스터/.test(hd) && !/value="admin"/.test(eo), '마스터는 열·직원 칸에서 뺀다');
+    ok(/<th class="me"[^>]*>.*설재우.*(나)/.test(hd) && (hd.match(/class="me"/g)||[]).length === 1 && /<td class="me wr"/.test(U.d.getElementById('gBody').innerHTML), '들어가면 내 열 머리에 ✔·(나) + 열 바탕 (㉙)');
+    ok(U.d.getElementById('room').style.display === 'none', '방 칸 숨김');
+    ok(U.d.getElementById('kLock').style.display === 'none' && U.d.getElementById('kNote').style.display === 'none', '🔒 안내 없음 · 「거르기」 칸은 거를 때만 (㉝)');
+    ok(new RegExp('>' + T + '<').test(U.d.getElementById('gBody').innerHTML) || U.d.getElementById('gBody').innerHTML.indexOf(T) >= 0, '오늘 줄은 늘 있다');
+    ok(U.d.getElementById('gBody').innerHTML.indexOf("wFor('K003','" + T + "')") >= 0 && !/wFor\('K009'/.test(U.d.getElementById('gBody').innerHTML) && U.d.getElementById('gBody').innerHTML.indexOf('empNeed(') < 0, '「전체」여도 내 칸 = 눌러서 쓰기 · 남의 빈 칸은 그냥 빈 칸(㉗)');
+    U.d.getElementById('emp').value = 'K003'; U.w.empChg(); await tick(20);
+    { const tds = [...U.d.querySelectorAll('#gBody td.me.wr')]; const gb = U.d.getElementById('gBody').innerHTML;
+      ok(tds.length >= 2 && tds.some(t => t.getAttribute('onclick') === "wFor('K003','" + T + "')") && !/＋ 쓰기/.test(gb), '내 칸은 칸 전체가 누르는 자리(wFor) · 「＋ 쓰기」 글자 없음 (㉚)');
+      ok(tds.every(t => !t.querySelector('.cell[onclick]')), '내 칸 안쪽 div 엔 onclick 없음(두 번 안 열림)'); }
+    U.w.wFor('K003', T); await tick(40);   /* 인라인 onclick 은 jsdom(outside-only)에서 안 돈다 — 같은 함수를 직접 */
+    ok(U.d.getElementById('wPop').classList.contains('on') && U.d.getElementById('wDate').value === T, '[＋ 쓰기] → 그 날 쓰기 창');
+    U.w.wClose(true);
+    const MU = run({ msgs, wl, users, master: true }); await tick(60);
+    ok(!MU.d.querySelector('#gBody td.wr'), '마스터 = 누르는 칸 없음');
+    MU.d.getElementById('emp').value = 'K001'; MU.w.empChg(); MU.w.tab('grid'); ok(MU.d.getElementById('emp').value === '', '마스터도 [격자] 누르면 「전체」 (㊱)');
+    U.d.getElementById('emp').value = 'K005'; U.w.empChg(); U.w.tab('grid'); ok(U.d.getElementById('emp').value === '', '격자에서 직원을 골라 둔 채 [격자] 다시 누르면 「전체」 (㊱)');
+  }
+
+  console.log('⑪ 직원별 엑셀·인쇄 — 「전체」도 (전체 시트 + 직원마다 시트) (2026-12-08)');
+  { const X = run({ msgs, wl }); await tick(60);
+    let cap = null; const sheets = [];
+    X.w.XLSX = { utils: { aoa_to_sheet: a => ({ _a: a }), encode_cell: o => o.r + ':' + o.c, book_new: () => ({}), book_append_sheet: (wb, ws, n) => sheets.push([n, ws._a]) }, writeFile: (wb, f) => { cap = f; } };
+    X.w.tab('emp'); X.d.getElementById('emp').value = ''; X.w.render(); await tick(10);
+    X.w.eExcel();
+    ok(cap && /전체 직원/.test(cap) && sheets.length >= 3 && sheets[0][0] === '전체', '「전체」 엑셀 = 첫 시트 「전체」 + 직원마다 시트 — ' + sheets.map(x => x[0]).join(','));
+    ok(sheets[0][1][2].join('|') === '날짜|요일|직원|번호|상태|항목|작성·보낸 때|출처' && sheets[0][1].slice(3).every(r => r.length === 8), '전체 시트 = 직원 열 포함 8칸');
+    const per = sheets.slice(1).map(x => x[0]); ok(per.join(',') === per.slice().sort().join(',') && sheets.slice(1).every(x => x[1].slice(3).every(r => r.length === 7)), '직원 시트 = 이름 차례 · 7칸');
+    const tot = sheets[0][1].length - 3, sum = sheets.slice(1).reduce((a, x) => a + x[1].length - 3, 0); ok(tot === sum && tot > 0, '전체 줄 수 = 직원 시트 줄 합 (' + tot + ')');
+    sheets.length = 0; cap = null; X.d.getElementById('emp').value = 'K001'; X.w.render(); await tick(10); X.w.eExcel();
+    ok(sheets.length === 1 && /강인성/.test(cap), '한 명 = 시트 1장(종전 그대로)');
+    let html = ''; X.w.open = () => ({ document: { open() {}, write(h) { html += h; }, close() {} } });
+    X.d.getElementById('emp').value = ''; X.w.render(); await tick(10); X.w.ePrint();
+    ok(/전체 직원/.test(html) && (html.match(/class="emp"/g) || []).length >= 2, '「전체」 인쇄 = 직원마다 이름 머리');
+  }
+
+  console.log('⑫ 사용여부 N(직원 목록에 없는) 계정은 어디에도 안 나온다 (2026-12-08)');
+  { const users = [{ userId: 'admin', userNm: '마스터', mainGu: '1' }, { userId: 'K001', userNm: '강인성', mainGu: '3' }, { userId: 'K003', userNm: '설재우', mainGu: '3' }];   /* K005 = 사용 안 함(목록에 없음) — 메신저 일지는 있다 */
+    const O = run({ msgs, wl, users }); await tick(60);
+    ok(!/전원배/.test(O.d.getElementById('gHead').innerHTML) && !/value="K005"/.test(O.d.getElementById('emp').innerHTML), '격자 열·직원 칸에 N 계정 없음(메신저 일지가 있어도)');
+    O.w.tab('emp'); O.d.getElementById('emp').value = ''; O.w.render(); await tick(10);
+    ok(!/전원배/.test(O.d.getElementById('eBody').innerHTML) && O.w.eData().length > 0, '직원별·엑셀 자료에도 없음');
+    const O2 = run({ msgs, wl }); await tick(60);
+    ok(/전원배/.test(O2.d.getElementById('gHead').innerHTML), '직원 목록을 못 받으면 종전대로(거르지 않음)');
+  }
 
   console.log((failN ? '✗ ' : '✓ ') + 'pass ' + pass + ' / fail ' + failN);
   process.exit(failN ? 1 : 0);

@@ -357,6 +357,8 @@ public interface UserMapper {
 
 	/** KOLGSDB 비밀번호 변경/초기화용 현재 정보 조회 */
 	UserDTO compUserInfo(UserDTO dto) throws Exception;
+	/** 로그인 중인 사람의 사용여부(활성 최근 1줄 · 빈 값=Y · 줄 없으면 null) — LoginCheckFilter (2026-12-08) */
+	String selectUserUseYn(java.util.Map<String,Object> p) throws Exception;
 
 	/** KOLGSDB 비밀번호 갱신 (변경/초기화 공용) */
 	int compPwdUpdate(UserDTO dto) throws Exception;

@@ -87,6 +87,9 @@
   table.g{ border-collapse:separate; border-spacing:0; min-width:100%; font-size:13px; }
   table.g th{ background:#eaf2f0; color:#125a4e; font-weight:700; font-size:15px; border-bottom:1px solid #cfe0da; border-right:1px solid #d8e6e1; padding:9px 8px; text-align:center; position:sticky; top:0; z-index:3; white-space:nowrap; }
   table.g th.dt{ left:0; z-index:4; min-width:128px; }
+  table.g th.me{ background:#cfe9e2; color:#0b5a4e; box-shadow:inset 0 -3px 0 var(--teal); } table.g th .meck{ display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; margin-right:5px; border-radius:4px; background:var(--teal); color:#fff; font-size:12px; vertical-align:1px; } table.g th .mek{ margin-left:4px; font-size:13px; color:#0f6b5e; }
+  table.g td.me{ background:#f6fbf9; }   /* 내 열 */
+  table.g td.me.wr{ cursor:pointer; } table.g td.me.wr:hover{ background:#e9f5f1; }   /* 칸 전체 = 누르면 쓰기 창 */
   table.g th .cnt{ margin-left:6px; color:#3f6e64; font-weight:600; font-size:13px; }
   table.g th small{ display:block; margin-top:2px; color:#3f6e64; font-weight:600; font-size:13px; }
   table.g td{ border-bottom:1px solid #c9d4de; border-right:1px solid #c9d4de; padding:0; vertical-align:top; min-width:210px; }
@@ -97,6 +100,7 @@
   .cell{ padding:6px 8px 7px; cursor:pointer; min-height:34px; }
   .cell:hover{ background:#f3f8f6; }
   .cell.on{ background:#e6f3f0; box-shadow:inset 3px 0 0 var(--teal); }
+  .cell.add{ min-height:40px; } .cell.add .plus{ font-size:12px; font-weight:700; color:#a6b3bf; } .cell.add:hover .plus{ color:var(--teal); }   /* 내 열 빈 칸 = 눌러서 쓰기 */
   .cell .n{ display:inline-block; font-size:11px; font-weight:800; color:#0f6b5e; background:#e3f2ee; border:1px solid #bcd9d1; border-radius:9px; padding:0 7px; margin-bottom:3px; }
   .cell .n.z{ color:#9aa5b1; background:#f2f4f6; border-color:#e1e6eb; }
   .cell ol{ margin:0; padding-left:20px; line-height:1.45; }
@@ -122,6 +126,7 @@
   table.e td.r{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   table.e td.sat{ color:#1f5fbf; } table.e td.sun{ color:#c0392b; }
   table.e tr.d0 td{ border-top:2px solid #cfe0da; }
+  table.e tr.wr{ cursor:pointer; } table.e tr.wr:hover td{ background:#eef7f4; }   /* 내 줄 = 누르면 쓰기 창 */
   table.e td.empty{ color:var(--dim); padding:30px 0; text-align:center; }
   table.e td.meta{ color:var(--dim); font-size:12px; white-space:nowrap; }
   .hint{ color:var(--dim); font-size:12px; margin-left:4px; }
@@ -233,16 +238,15 @@
     <button class="btn qb" id="rgD" onclick="rg('d')" title="오늘 하루">당일</button>
     <button class="btn qb" id="rgW" onclick="rg('w')" title="오늘 포함 최근 7일">1주일</button>
     <button class="btn qb" id="rgM" onclick="rg('m')" title="이번 달 1일 ~ 오늘">해당월</button>
-    <span class="lb" style="margin-left:6px">방</span>
-    <select id="room" onchange="load()"><option value="0">전체 방</option></select>
-    <span class="lb">직원</span>
+    <select id="room" style="display:none"><option value="0">전체 방</option></select>   <%-- 방 칸 숨김(2026-12-08 사용자 「방은 이제 필요 없음 — 여기서 업무일지 작성」) · 늘 전체 방 --%>
+    <span class="lb" style="margin-left:30px">직원</span>   <%-- 직원부터 오른쪽으로 조금(2026-12-08 사용자) --%>
     <select id="emp" onchange="empChg()"><option value="">전체</option></select>
     <input type="text" id="q" placeholder="🔎 항목 글자 거르기" oninput="render()" onkeydown="if(event.key==='Escape'){ this.value=''; render(); }">
     <button class="btn btn-teal" onclick="load()">조회</button>
     <div class="tabs">
       <button class="tb on" id="tbGrid" onclick="tab('grid')">📊 격자</button>
-      <button class="tb" id="tbEmp" onclick="tab('emp')">👤 직원별</button>
       <button class="tb" id="tbWrite" onclick="tab('write')" title="내 업무일지를 날짜별로 적고 고칩니다 — 줄마다 완료·취소 체크">✏ 내 일지 작성</button>
+      <button class="tb" id="tbEmp" onclick="tab('emp')">👤 직원별</button>   <%-- 탭 차례 = 격자 · 내 일지 작성 · 직원별 (2026-12-08 사용자 「직원별과 내 일지 작성 위치 변경」) --%>
     </div>
   </div>
   <div class="kpis">
@@ -251,7 +255,7 @@
     <div class="kpi"><div class="k">항목</div><div class="v" id="kItem">—</div></div>
     <div class="kpi" title="작성 일지의 줄 중 완료로 체크한 것 (취소한 줄은 셈에서 뺀다)"><div class="k">완료 체크</div><div class="v" id="kDone">—</div></div>
     <div class="kpi"><div class="k">글(메신저)</div><div class="v" id="kMsg">—</div></div>
-    <div class="kpi" id="kNote" style="min-width:0;flex:1;display:none"><div class="k">거르기</div><div class="v" id="kNoteV" style="font-size:13px;color:#37475a;display:inline-block"></div><span id="kLock" style="display:none;margin-left:40px;font-size:12.5px;font-weight:700;color:#c0392b">🔒 로그인한 본인 일지만 작업할수 있습니다</span></div>
+    <div class="kpi" id="kNote" style="min-width:0;flex:1;display:none"><div class="k">거르기</div><div class="v" id="kNoteV" style="font-size:13px;color:#37475a;display:inline-block"></div><span id="kLock" style="display:none;margin-left:40px;font-size:16px;font-weight:800;color:#c0392b;vertical-align:-1px">🔒 로그인한 본인 일지만 작업할 수 있습니다</span></div>
   </div>
   <div class="cols">
     <div class="card" id="gridWrap">
@@ -299,6 +303,9 @@
 </div>
 <script>
 var CTX='${pageContext.request.contextPath}';
+var USERS=[], MASTER_IDS={}, USER_OK=null;   /* USER_OK = 쓰는 계정(/emp/users.do — 사용여부 'N'·지운 계정은 빠져 있다) 아이디 표 · 못 받으면 null(거르지 않음) */
+/* ★사용여부 'N'(또는 지운) 계정은 어디에도 안 나온다 (2026-12-08 사용자 「사용여부 'N' 모든 경우 적용 안 되게」) — 옛 메신저 일지·작성 일지가 있어도 격자 열·직원 칸·직원별·달력·엑셀에서 뺀다 */
+function userOff(id){ return !!USER_OK && !USER_OK[id] && !MASTER_IDS[id]; }   /* 등록된 직원(TBL_USER_MST · /emp/users.do) — 마스터(MAIN_GU 1)는 빼고 직원 칸·격자 열에 일지가 없어도 보인다 (2026-12-08 사용자 「등록된 마스터 제외 모두 보이게 · 도표에 직원 표시」) */
 var MSGS=[], ROOMS={}, GROUPS=[], EMPS=[], LOAD_REQ=0, _rg='m', _loadedAt=0, _todayAt='', TAB='grid', SEL=null, ME='', ME_NM='', MASTER=false, _empInit=false, _afterLoad=null, _empAuto='';
 var WRITE_ON=true;    /* [✏ 내 일지 작성] 탭 — 2026-11-08 「메신저로 보내기」 판은 숨겼다가 2026-12-07 「여기서 작성」으로 바꿔 켰다(저장 = TBL_EMP_WORKLOG) */
 var WLS=[], NO_TABLE=false, _saveChain=Promise.resolve();   /* WLS = 작성 일지 [{wlSeq,userId,userNm,workDt(YYYY-MM-DD),content,regDttm,updDttm}] */
@@ -514,9 +521,11 @@ function load(){
   /* 두 원천을 함께 — 메신저 일지(내가 든 방 · 보낸 때 ±14일) + 작성 일지(TBL_EMP_WORKLOG · 일지 날짜). 한쪽이 실패해도 다른 쪽은 그린다 */
   var pMsg=post('/emp/workLogList.do',{ frDt:addDays(f,-14), toDt:addDays(e,14), roomSeq:+document.getElementById('room').value||0 }).catch(function(){ return null; });
   var pWl=post('/emp/wlList.do',{ frDt:f, toDt:e }).catch(function(){ return null; });
-  Promise.all([pMsg, pWl]).then(function(r){
+  var pUsr=post('/emp/users.do',{}).catch(function(){ return null; });
+  Promise.all([pMsg, pWl, pUsr]).then(function(r){
     if(my!==LOAD_REQ) return;
-    var j=r[0], w=r[1];
+    var j=r[0], w=r[1], us=r[2];
+    if(us && us.result==='OK'){ MASTER_IDS={}; USERS=[]; USER_OK={}; (us.list||[]).forEach(function(u){ var id=String(u.userId||'').trim(); if(!id) return; USER_OK[id]=1; if(String(u.mainGu||'').trim()==='1') MASTER_IDS[id]=1; else USERS.push({ userId:id, userNm:u.userNm||id }); }); }   /* 못 받으면 종전대로(일지 있는 사람만) */
     if((j && j.login==='N') || (w && w.login==='N')){ err('로그인이 끊겼습니다 — 다시 로그인해 주세요.'); document.getElementById('gBody').innerHTML='<tr><td class="empty">조회하지 못했습니다.</td></tr>'; return; }
     var okMsg = j && j.result==='OK', okWl = w && w.result==='OK';
     if(!okMsg && !okWl){ err((w&&w.message)||(j&&j.message)||'서버에서 답이 오지 않았습니다.'); document.getElementById('gBody').innerHTML='<tr><td class="empty">조회하지 못했습니다.</td></tr>'; return; }
@@ -550,7 +559,9 @@ function roomNm(seq){ var r=ROOMS[seq]; return r ? ((r.roomGb==='D'?'1:1 · ':''
 function build(){
   var f=document.getElementById('frDt').value, e=document.getElementById('toDt').value;
   var map={}, emps={};
+  USERS.forEach(function(u){ emps[u.userId]=u.userNm; });   /* 등록된 직원은 일지가 없어도 */
   MSGS.slice().sort(function(a,b){ return a.regDttm<b.regDttm?1:a.regDttm>b.regDttm?-1:(b.msgSeq||0)-(a.msgSeq||0); }).forEach(function(m){
+    if(userOff(m.userId)) return;   /* 사용 안 함 계정 */
     var gs=parseWorkLog(m.msgTxt, m.regDttm);
     gs.forEach(function(g){
       if(g.date<f || g.date>e) return;
@@ -574,7 +585,7 @@ function build(){
   /* ★작성 일지가 있으면 그 직원·날짜 칸은 작성 일지로 (2026-12-07) — 같은 날 메신저 글은 srcs 로 남겨 상세 아래에 «참고»로 보인다 */
   var byK={}; GROUPS.forEach(function(o){ byK[o.userId+'|'+o.date]=o; });
   WLS.forEach(function(w){
-    if(w.date<f || w.date>e) return;
+    if(w.date<f || w.date>e || userOff(w.userId)) return;
     var k=w.userId+'|'+w.date, old=byK[k];
     var o={ userId:w.userId, userNm:w.userNm, date:w.date, src:'wl', wl:w, items:wlItems(w.content), srcs: old ? old.srcs : [] };
     if(old) GROUPS[GROUPS.indexOf(old)]=o; else GROUPS.push(o);
@@ -582,7 +593,7 @@ function build(){
   });
   GROUPS.forEach(function(o){ o.mine = !!ME && !MASTER && o.userId===ME; });   /* ★본인 것은 본인만 · 마스터는 보기만 (2026-12-07 사용자 「마스터도 본인 것만 수정되게 · 본인 것은 본인이 · 마스터는 보기만 합니다」) */
   if(ME && !MASTER && !emps[ME]) emps[ME]=ME_NM||ME;   /* 기간 안에 내 일지가 없어도 직원 칸에서 나를 고를 수 있게 */
-  EMPS=Object.keys(emps).map(function(id){ return { userId:id, userNm:emps[id] }; }).sort(function(a,b){ return a.userNm<b.userNm?-1:a.userNm>b.userNm?1:0; });
+  EMPS=Object.keys(emps).filter(function(id){ return !MASTER_IDS[id]; }).map(function(id){ return { userId:id, userNm:emps[id] }; }).sort(function(a,b){ return a.userNm<b.userNm?-1:a.userNm>b.userNm?1:0; });
   var sel=document.getElementById('emp'), cur=sel.value, h='<option value="">전체</option>';
   EMPS.forEach(function(u){ h+='<option value="'+esc(u.userId)+'">'+esc(u.userNm)+(u.userId===ME && !MASTER?' (나)':'')+'</option>'; });
   sel.innerHTML=h; sel.value=cur; if(sel.value!==cur) sel.value='';
@@ -597,7 +608,7 @@ function masterView(){ if(!MASTER) return false; _alertBox(MASTER_MSG,{icon:'ℹ
 function canEdit(uid){ var sel=document.getElementById('emp').value||'';
   if(NO_TABLE || MASTER || !uid || uid!==ME) return false;
   if(TAB==='write') return uid===WU();                 /* 내 일지 작성(달력) = 늘 쓰는 사람(일반 직원은 나 · 마스터는 고른 직원) */
-  return sel===uid;                                   /* ★격자·직원별 = 그 직원을 고른 때만 — 「전체」는 보기만(누구든 · 2026-12-07 사용자 「격자에서도 직원 선택 안 되어 있으면 메시지」) */
+  return sel===uid || (!sel && uid===ME);   /* ★격자·직원별 = 그 직원을 고른 때 · 「전체」여도 내 것은 바로 쓰고 고친다(2026-12-08 사용자 「이 상태에서도 수정 등록 가능하게」 — ⑱의 「전체는 보기만」을 내 것에 한해 거둠) */ // — 「전체」는 보기만(누구든 · 2026-12-07 사용자 「격자에서도 직원 선택 안 되어 있으면 메시지」) */
 }
 /* 고를 수 있는데 안 고른 상태(「전체」) — 체크·쓰기를 누르면 이 메시지. [○○ 님 고르기]를 누르면 직원 칸을 그 사람으로 */
 function couldEdit(uid){ return !NO_TABLE && !MASTER && !!uid && uid===ME && !document.getElementById('emp').value; }
@@ -615,8 +626,7 @@ var CAL_PICK_MSG='위 <b>「직원」</b> 칸에서 직원을 먼저 고르세�
 var EMP_PICK_MSG='위 <b>「직원」</b> 칸에서 직원을 먼저 고르세요.<br>직원별 탭은 고른 직원의 일지를 날짜 순으로 보여 줍니다.';
 function empChg(){
   var es=document.getElementById('emp');
-  if(TAB==='emp' && !es.value && !MASTER){ render(); _alertBox(EMP_PICK_MSG,{icon:'⚠️'}); return; }   /* 마스터는 「전체」면 모든 직원 */
-  if(TAB==='write' && MASTER){ render(); calLoad(); if(!es.value) _alertBox(CAL_PICK_MSG,{icon:'⚠️'}); return; }   /* 마스터 = 고른 직원의 달력만 본다(보기만) · 「전체」면 알림 */
+  if(TAB==='write' && MASTER){ render(); calLoad(); return; }   /* 마스터 = 고른 직원의 달력(「전체」면 모든 직원) · 보기만 */
   if(TAB==='write'){ render(); calLoad(); return; }   /* 일반 직원도 다른 직원 달력을 본다(보기만) · 「전체」= 내 달력 */
   render();
 }
@@ -638,9 +648,10 @@ function render(){
   var V=view(), q=qOf(), emp=document.getElementById('emp').value;
   var days={}, cols={}, nItem=0, msgs={};
   V.forEach(function(g){ days[g.date]=1; cols[g.userId]=g.userNm; nItem+=g.items.length; g.srcs.forEach(function(s){ msgs[s.msgSeq]=1; }); });
+  var _t=todayIso(); if(!q && ME && !MASTER && _t>=document.getElementById('frDt').value && _t<=document.getElementById('toDt').value) days[_t]=1;   /* 오늘 줄은 늘(내 일지를 격자에서 바로 쓰게) */
   var dayList=Object.keys(days).sort().reverse();
-  var colList=EMPS.filter(function(u){ return cols[u.userId]; });
-  document.getElementById('kEmp').innerHTML=colList.length+'<small>명</small>';
+  var colList=EMPS.filter(function(u){ return emp ? u.userId===emp : (q ? !!cols[u.userId] : true); });   /* 「전체」 = 등록된 직원 전부(일지 없는 사람도 빈 열) · 글자 거르기 중엔 걸린 사람만 */
+  document.getElementById('kEmp').innerHTML=colList.filter(function(u){ return cols[u.userId]; }).length+'<small>명</small>';
   document.getElementById('kDay').innerHTML=dayList.length+'<small>일</small>';
   document.getElementById('kItem').innerHTML=nItem+'<small>건</small>';
   document.getElementById('kMsg').innerHTML=Object.keys(msgs).length+'<small>건</small>';
@@ -648,12 +659,12 @@ function render(){
   var dTot=dc.N+dc.Y;
   document.getElementById('kDone').innerHTML = dTot ? (dc.Y+'<small>/ '+dTot+'줄 · '+Math.round(dc.Y*100/dTot)+'%</small>') : '—';
   var note=[]; if(emp){ var u=EMPS.filter(function(x){ return x.userId===emp; })[0]; note.push('직원 '+(u?u.userNm:emp)); } if(q) note.push('「'+q+'」 든 항목만');
-  document.getElementById('kNote').style.display=note.length?'':'none'; document.getElementById('kNoteV').textContent=note.join(' · ');
-  var _se=document.getElementById('emp').value||''; document.getElementById('kLock').style.display = (_se && (MASTER || _se!==ME)) ? '' : 'none';   /* 2026-12-07 사용자 「로그인 본인 아니면 작업할 수 없다고 메세지 표시만」 */
+  document.getElementById('kNote').style.display=note.length?'':'none'; document.getElementById('kNoteV').textContent=note.join(' · ');   /* 거를 때만(🔒 안내를 없애며 되돌림 · 2026-12-08) */   /* 늘 보인다 — 안내(kLock)를 직원을 안 골라도 보이게 (2026-12-08 사용자 「이름 선택 안 해도 메시지 기본적으로 보이게」) */
+  var _se=document.getElementById('emp').value||''; document.getElementById('kLock').style.display = 'none';   /* 🔒 안내 없앰 — 마스터·직원 모두(2026-12-08 사용자 「제거해 주세요」 · 「직원 화면에서도 제거해 주세요」) */   /* 2026-12-07 사용자 「로그인 본인 아니면 작업할 수 없다고 메세지 표시만」 */
   if(TAB==='emp'){ renderEmp(V); return; }
   if(TAB==='write'){ calRender(); return; }
   var head='<tr><th class="dt">날짜</th>';
-  colList.forEach(function(u){ var n=V.filter(function(g){ return g.userId===u.userId; }).reduce(function(a,g){ return a+g.items.length; },0); head+='<th>'+esc(u.userNm)+'<span class="cnt">('+n+'건)</span></th>'; });
+  colList.forEach(function(u){ var n=V.filter(function(g){ return g.userId===u.userId; }).reduce(function(a,g){ return a+g.items.length; },0); var me = !MASTER && u.userId===ME; head+='<th'+(me?' class="me" title="로그인한 나 — 이 열은 바로 쓰고 고칩니다"':'')+'>'+(me?'<span class="meck">✔</span>':'')+esc(u.userNm)+(me?'<span class="mek">(나)</span>':'')+'<span class="cnt">('+n+'건)</span></th>'; });
   head+='</tr>';
   document.getElementById('gHead').innerHTML=head;
   if(!dayList.length){ document.getElementById('gBody').innerHTML='<tr><td class="empty" colspan="'+(colList.length+1)+'">'+((MSGS.length||WLS.length)?'이 조건에 맞는 일지가 없습니다.':'기간 안에 일지가 없습니다 — [✏ 내 일지 작성]에서 써 보세요.')+'</td></tr>'; return; }
@@ -662,11 +673,12 @@ function render(){
   dayList.forEach(function(d){
     h+='<tr><td class="dt '+wcls(d)+'">'+esc(d)+'<small>'+wday(d)+'요일</small></td>';
     colList.forEach(function(u){
-      var g=by[u.userId+'|'+d];
-      if(!g){ h+='<td></td>'; return; }
+      var g=by[u.userId+'|'+d], mine=!MASTER && u.userId===ME, wr=mine && !NO_TABLE && canEdit(u.userId);
+      var TD = wr ? '<td class="me wr" onclick="wFor(\''+esc(u.userId)+'\',\''+d+'\')" title="눌러서 이 날 업무일지 '+(g ? '쓰기·고치기' : '쓰기')+'">' : mine ? '<td class="me">' : '<td>';   /* 내 열 — 칸 전체가 누르는 자리 */
+      if(!g){ h+=TD+'</td>'; return; }
       var on = SEL && SEL.userId===u.userId && SEL.date===d;
       var c=stCnt(g.items), late = g.src==='wl' && d<todayIso() && c.N>0;
-      h+='<td><div class="cell'+(on?' on':'')+'" onclick="pick(\''+esc(u.userId)+'\',\''+d+'\')" title="'+(g.mine && !NO_TABLE ? '누르면 이 날 업무일지 쓰기 창' : esc(g.userNm)+' 님 일지 — 보기만')+(g.src==='wl'?'':' (💬 메신저로 올린 일지)')+'">'
+      h+=TD+'<div class="cell'+(on?' on':'')+'"'+(wr ? '' : ' onclick="pick(\''+esc(u.userId)+'\',\''+d+'\')"')+' title="'+(g.mine && !NO_TABLE ? '누르면 이 날 업무일지 쓰기 창' : esc(g.userNm)+' 님 일지 — 보기만')+(g.src==='wl'?'':' (💬 메신저로 올린 일지)')+'">'
         +'<span class="n">'+g.items.length+'건'+(g.all>g.items.length?' / '+g.all:'')+'</span>'
         +(g.src==='wl' && c.Y ? ' <span class="n dn">완료 '+c.Y+'</span>' : '')
         +(late ? ' <span class="n lt" title="지난 날짜인데 아직 체크 안 된 줄">미완료 '+c.N+'</span>' : '')
@@ -784,7 +796,6 @@ function tab(t){
   if(t==='write'){
     if(!ME && !MASTER){ _alertBox('로그인한 계정을 확인하지 못해 내 일지를 쓸 수 없습니다.<br>[조회]를 다시 누르거나, 다시 로그인해 주세요.',{icon:'⚠️'}); return; }
     var esw=document.getElementById('emp');
-    if(MASTER && !esw.value) _alertBox(CAL_PICK_MSG,{icon:'⚠️'});   /* 마스터 = 직원을 골라야 달력이 찬다 */
     if(false && !MASTER && esw.value && esw.value!==ME){   /* 2026-12-07 사용자 「직원도 볼 수는 있게」 — 다른 직원을 골라 둔 채면 그 달력(보기만) */   /* 다른 직원을 골라 둔 채면 나로 바꾸고 알린다 · 「전체」는 그대로(달력은 늘 내 것) — 마스터도 같다 */
       var was=esw.value ? ((EMPS.filter(function(u){ return u.userId===esw.value; })[0]||{}).userNm||esw.value) : '';
       esw.value=ME; _empAuto='';
@@ -792,6 +803,11 @@ function tab(t){
         +'<br>내 일지 작성은 <b>로그인한 본인 것만</b> 쓸 수 있어 직원을 「'+esc(ME_NM||ME)+'(나)」로 바꿨습니다.',{icon:'ℹ️'});
     }
   }
+  /* ★탭마다 직원 칸 (2026-12-08 사용자 「격자는 전체로 · 직원별·내 일지 작성은 로그인한 사람 선택되게 — 마스터 빼고」) :
+     일반 직원 = 격자로 오면 「전체」 · 직원별·내 일지 작성으로 오면 「나」. 탭 안에서는 고른 대로. 마스터는 건드리지 않는다 */
+  var est=document.getElementById('emp');
+  if(t==='grid'){ est.value=''; _empAuto=''; }   /* [격자] 단추 = 늘 「전체」 — 마스터 포함 · 격자에서 다시 눌러도 (2026-12-08 사용자 「격자를 누르면 전체로 표시」) */
+  else if(!MASTER && ME && t!==TAB){ est.value=ME; if(est.value!==ME) est.value=''; _empAuto=''; }
   TAB=t;
   document.getElementById('tbGrid').className='tb'+(t==='grid'?' on':''); document.getElementById('tbEmp').className='tb'+(t==='emp'?' on':''); document.getElementById('tbWrite').className='tb'+(t==='write'?' on':'');
   document.getElementById('gridWrap').style.display = t==='grid' ? '' : 'none';
@@ -803,18 +819,17 @@ function tab(t){
   /* 직원별 탭이 「전체」를 첫 직원으로 바꾼 것은 그 탭 안에서만 — 격자로 돌아오면 「전체」로 되돌린다(손으로 고른 직원은 그대로). 2026-11-08 왕복 지적 */
   var es=document.getElementById('emp');
   /* ★직원별 탭인데 직원 칸이 「전체」면 알린다 (2026-12-07 사용자 「직원별 탭에서도 직원 선택 안 되어 있으면 메시지」 — 종전엔 첫 직원을 저절로 골랐다) */
-  if(t==='emp' && !es.value && !MASTER) _alertBox(EMP_PICK_MSG,{icon:'⚠️'});   /* 마스터는 「전체」면 모든 직원 */
-  else { if(_empAuto && es.value===_empAuto) es.value=''; _empAuto=''; }
+  if(_empAuto && es.value===_empAuto) es.value=''; _empAuto='';   /* 직원별 「전체」 = 모든 직원(누구나 · 2026-12-08) — 알림 없음 */
   render();
 }
 function eRows(V){
   var emp=document.getElementById('emp').value;
-  return V.filter(function(g){ return (MASTER && !emp) || g.userId===emp; }).sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:(a.userNm||'')<(b.userNm||'')?-1:(a.userNm||'')>(b.userNm||'')?1:0; });   /* 최근이 위 · 마스터 「전체」 = 모든 직원 */
+  return V.filter(function(g){ return !emp || g.userId===emp; }).sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:(a.userNm||'')<(b.userNm||'')?-1:(a.userNm||'')>(b.userNm||'')?1:0; });   /* 최근이 위 · 마스터 「전체」 = 모든 직원 */
 }
 function renderEmp(V){
   var emp=document.getElementById('emp').value, u=EMPS.filter(function(x){ return x.userId===emp; })[0];
   var rows=eRows(V);
-  var all=MASTER && !emp;
+  var all=!emp;   /* 「전체」 = 모든 직원 — 날짜 칸 밑에 이름 · 내 줄은 canEdit 로 체크 */
   document.getElementById('eTitle').textContent = u ? u.userNm : all ? '전체 직원' : '직원을 고르세요';
   document.getElementById('eSub').textContent = document.getElementById('frDt').value+' ~ '+document.getElementById('toDt').value+' · '+rows.length+'일 · '+rows.reduce(function(a,g){ return a+g.items.length; },0)+'건';
   if(!u && !all){ document.getElementById('eBody').innerHTML='<tr><td class="empty" colspan="7">위 「직원」에서 한 명을 고르세요.</td></tr>'; return; }
@@ -823,7 +838,8 @@ function renderEmp(V){
   rows.forEach(function(g){
     g.items.forEach(function(x, i){
       var m=itemMeta(g, x);
-      h+='<tr class="st'+(x.st||'N')+(i===0?' d0':'')+'">';
+      var wr = g.mine && !NO_TABLE && !MASTER && g.userId===ME;
+      h+='<tr class="st'+(x.st||'N')+(i===0?' d0':'')+(wr?' wr':'')+'"'+(wr ? ' onclick="wFor(\''+esc(g.userId)+'\',\''+g.date+'\')" title="눌러서 이 날 업무일지 쓰기·고치기"' : '')+'>';
       if(i===0) h+='<td class="c '+wcls(g.date)+'" rowspan="'+g.items.length+'">'+esc(g.date)+(all ? '<div class="enm">'+esc(g.userNm)+'</div>' : '')+'</td><td class="c '+wcls(g.date)+'" rowspan="'+g.items.length+'">'+wday(g.date)+'</td>';
       h+='<td class="r">'+esc(x.no ? x.no.replace(/[.)]$/,'') : (x.hd ? '' : i+1))+'</td><td class="c">'+(ckHtml(g, x, i)||(x.hd?'':'<span style="color:#c3ccd5">－</span>'))+'</td><td>'+(x.hd?'<b class="tx">':'<span class="tx">')+(x.html||esc(x.t))+(x.hd?'</b>':'</span>')+'</td><td class="meta">'+esc(m.when)+'</td><td class="meta">'+esc(m.from)+'</td></tr>';
     });
@@ -837,44 +853,65 @@ function itemMeta(g, x){
   return { when:s.regDttm||'', from:roomNm(s.roomSeq) };
 }
 function stTxt(g, x){ if(x.hd && (x.st||'N')==='N') return ''; var st=x.st||'N'; return st==='Y' ? '완료' : st==='C' ? '취소' : (g.src==='wl' ? '미완료' : ''); }
-/* 엑셀 — 날짜·요일·번호·상태·항목·작성/보낸 때·출처 (XLSX 가 없으면 CSV) */
-function eData(){
-  var V=view(), rows=eRows(V), out=[];
-  rows.forEach(function(g){ g.items.forEach(function(x,i){ var m=itemMeta(g, x); out.push([g.date, wday(g.date), x.no ? x.no.replace(/[.)]$/,'') : (x.hd ? '' : i+1), stTxt(g, x), x.hd ? '['+x.t+']' : x.t, m.when, (MASTER && !document.getElementById('emp').value ? g.userNm+' · ' : '')+m.from]); }); });
-  return out;
+/* 엑셀 — 날짜·요일·번호·상태·항목·작성/보낸 때·출처 (XLSX 가 없으면 CSV)
+   ★「전체」도 내려받는다 (2026-12-08 사용자 「직원별 업무일지도 엑셀출력」 — 종전엔 한 명을 골라야만 됐고, 직원별 기본이 「전체」가 되며 막혀 보였다) :
+     한 명 = 시트 1장(종전 그대로) · 「전체」 = 첫 시트 「전체」(직원 열 추가, 날짜 최근 위·같은 날 이름 차례) + 직원마다 시트 1장(이름 차례). 화면 목록(eRows)과 같은 자료·같은 차례 */
+function eLine(g, x, i, withNm){ var m=itemMeta(g, x), r=[g.date, wday(g.date)]; if(withNm) r.push(g.userNm||g.userId); return r.concat([x.no ? x.no.replace(/[.)]$/,'') : (x.hd ? '' : i+1), stTxt(g, x), x.hd ? '['+x.t+']' : x.t, m.when, m.from]); }
+function eData(rows, withNm){
+  var out=[]; (rows||eRows(view())).forEach(function(g){ g.items.forEach(function(x,i){ out.push(eLine(g, x, i, withNm)); }); }); return out;
 }
 function fnSafe(s){ return (s||'').replace(/[\\/:*?"<>|]/g,'_'); }
+/* 시트 한 장 — 머리 = 제목 / 빈 줄 / 열 이름(초록) · 상태 칸 색 */
+function eSheet(title, data, withNm){
+  var head=['날짜','요일'].concat(withNm ? ['직원'] : []).concat(['번호','상태','항목','작성·보낸 때','출처']), n=head.length, sc=withNm ? 4 : 3;
+  var aoa=[[title], [], head].concat(data);
+  var ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:12},{wch:5}].concat(withNm ? [{wch:10}] : []).concat([{wch:5},{wch:7},{wch:60},{wch:20},{wch:24}]);
+  ws['!merges']=[{ s:{r:0,c:0}, e:{r:0,c:n-1} }];
+  var TH={ font:{ bold:true, color:{ rgb:'FFFFFF' } }, fill:{ patternType:'solid', fgColor:{ rgb:'137A6C' } }, alignment:{ horizontal:'center' } };
+  for(var c=0;c<n;c++){ var ref=XLSX.utils.encode_cell({ r:2, c:c }); if(ws[ref]) ws[ref].s=TH; }
+  for(var r=3;r<aoa.length;r++){ var sr=XLSX.utils.encode_cell({ r:r, c:sc }); var sv=aoa[r][sc];
+    if(ws[sr]) ws[sr].s={ alignment:{ horizontal:'center' }, font:{ bold:sv==='완료', color:{ rgb: sv==='완료' ? '0F6B5E' : sv==='미완료' ? 'B06A00' : '7A8794' } } }; }
+  var t0=XLSX.utils.encode_cell({ r:0, c:0 }); if(ws[t0]) ws[t0].s={ font:{ bold:true, sz:14 } };
+  return { ws:ws, aoa:aoa };
+}
+/* 직원별로 묶기 — 이름 차례 */
+function eByEmp(rows){
+  var m={}, order=[];
+  rows.forEach(function(g){ if(!m[g.userId]){ m[g.userId]={ userId:g.userId, userNm:g.userNm||g.userId, rows:[] }; order.push(m[g.userId]); } m[g.userId].rows.push(g); });
+  return order.sort(function(a,b){ return a.userNm<b.userNm?-1:a.userNm>b.userNm?1:0; });
+}
 function eExcel(){
-  var emp=document.getElementById('emp').value, u=EMPS.filter(function(x){ return x.userId===emp; })[0];
-  if(!u){ _alertBox('위 「직원」에서 한 명을 고르세요.',{icon:'⚠️'}); return; }
-  var data=eData(); if(!data.length){ _alertBox('내려받을 일지가 없습니다.',{icon:'⚠️'}); return; }
-  var tag=document.getElementById('frDt').value+'~'+document.getElementById('toDt').value;
-  var aoa=[['직원 업무일지 — '+u.userNm+' · '+tag], [], ['날짜','요일','번호','상태','항목','작성·보낸 때','출처']].concat(data);
+  var emp=document.getElementById('emp').value, u=EMPS.filter(function(x){ return x.userId===emp; })[0], all=!emp;
+  if(!u && !all){ _alertBox('위 「직원」에서 한 명을 고르세요.',{icon:'⚠️'}); return; }
+  var rows=eRows(view()); if(!rows.length){ _alertBox('내려받을 일지가 없습니다.',{icon:'⚠️'}); return; }
+  var tag=document.getElementById('frDt').value+'~'+document.getElementById('toDt').value, who=all ? '전체 직원' : u.userNm;
+  var file=fnSafe('직원 업무일지 '+who+' '+tag);
   if(window.XLSX && XLSX.utils){
-    var ws=XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols']=[{wch:12},{wch:5},{wch:5},{wch:7},{wch:60},{wch:20},{wch:24}];
-    ws['!merges']=[{ s:{r:0,c:0}, e:{r:0,c:6} }];
-    var TH={ font:{ bold:true, color:{ rgb:'FFFFFF' } }, fill:{ patternType:'solid', fgColor:{ rgb:'137A6C' } }, alignment:{ horizontal:'center' } };
-    for(var c=0;c<7;c++){ var ref=XLSX.utils.encode_cell({ r:2, c:c }); if(ws[ref]) ws[ref].s=TH; }
-    for(var r=3;r<aoa.length;r++){ var sr=XLSX.utils.encode_cell({ r:r, c:3 }); var sv=aoa[r][3];
-      if(ws[sr]) ws[sr].s={ alignment:{ horizontal:'center' }, font:{ bold:sv==='완료', color:{ rgb: sv==='완료' ? '0F6B5E' : sv==='미완료' ? 'B06A00' : '7A8794' } } }; }
-    var t0=XLSX.utils.encode_cell({ r:0, c:0 }); if(ws[t0]) ws[t0].s={ font:{ bold:true, sz:14 } };
-    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, fnSafe('업무일지_'+u.userNm).slice(0,31));
-    XLSX.writeFile(wb, fnSafe('직원 업무일지 '+u.userNm+' '+tag)+'.xlsx');
+    var wb=XLSX.utils.book_new(), used={};
+    var addSheet=function(nm, sh){ var base=fnSafe(nm).replace(/[\[\]]/g,'_').slice(0,31)||'시트', k=base, i=2; while(used[k]){ k=(base.slice(0,28)+'_'+i++); } used[k]=1; XLSX.utils.book_append_sheet(wb, sh.ws, k); };
+    if(all){
+      addSheet('전체', eSheet('직원 업무일지 — 전체 직원 · '+tag, eData(rows, true), true));
+      eByEmp(rows).forEach(function(p){ addSheet(p.userNm, eSheet('직원 업무일지 — '+p.userNm+' · '+tag, eData(p.rows, false), false)); });
+    } else addSheet('업무일지_'+u.userNm, eSheet('직원 업무일지 — '+u.userNm+' · '+tag, eData(rows, false), false));
+    XLSX.writeFile(wb, file+'.xlsx');
   } else {
-    var csv='﻿'+aoa.map(function(r){ return r.map(function(v){ return '"'+(''+(v==null?'':v)).replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n');
-    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download=fnSafe('직원 업무일지 '+u.userNm+' '+tag)+'.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    var aoa=[['직원 업무일지 — '+who+' · '+tag], [], ['날짜','요일'].concat(all ? ['직원'] : []).concat(['번호','상태','항목','작성·보낸 때','출처'])].concat(eData(rows, all));
+    var csv='\ufeff'+aoa.map(function(r){ return r.map(function(v){ return '"'+(''+(v==null?'':v)).replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n');
+    var el=document.createElement('a'); el.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); el.download=file+'.csv'; document.body.appendChild(el); el.click(); document.body.removeChild(el);
   }
-  _toast('엑셀을 내려받습니다.','ok');
+  _toast('엑셀을 내려받습니다.'+(all ? ' (전체 + 직원마다 시트)' : ''),'ok');
 }
 /* 인쇄 — ★새 창에 그린다. 이 화면은 셸 iframe 이라 여기서 window.print() 를 부르면 셸이 찍힌다 */
 function ePrint(){
-  var emp=document.getElementById('emp').value, u=EMPS.filter(function(x){ return x.userId===emp; })[0];
-  if(!u){ _alertBox('위 「직원」에서 한 명을 고르세요.',{icon:'⚠️'}); return; }
+  var emp=document.getElementById('emp').value, u=EMPS.filter(function(x){ return x.userId===emp; })[0], all=!emp;
+  if(!u && !all){ _alertBox('위 「직원」에서 한 명을 고르세요.',{icon:'⚠️'}); return; }
   var rows=eRows(view()); if(!rows.length){ _alertBox('인쇄할 일지가 없습니다.',{icon:'⚠️'}); return; }
+  if(all) u={ userNm:'전체 직원' };   /* 「전체」 = 직원마다 묶어 (이름 차례 · 사람마다 이름 머리) — 2026-12-08 엑셀과 함께 */
   var tag=document.getElementById('frDt').value+' ~ '+document.getElementById('toDt').value, b='';
-  rows.forEach(function(g){ b+='<h3>'+esc(g.date)+' ('+wday(g.date)+')</h3><ol>'; g.items.forEach(function(x){ var s=stTxt(g, x); b+= x.hd ? '</ol><div class="hd">'+(x.html||esc(x.t))+'</div><ol>' : '<li'+(x.no?' value="'+parseInt(x.no,10)+'"':'')+'>'+(s ? '<span class="s s'+(x.st||'N')+'">'+s+'</span> ' : '')+(x.html||esc(x.t))+'</li>'; }); b+='</ol>'; });
-  var html='<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>직원 업무일지 — '+esc(u.userNm)+'</title><style>@page{margin:0}body{font-family:"맑은 고딕",sans-serif;padding:14mm 12mm;font-size:13px;color:#1f2a37}h2{margin:0 0 2px;font-size:19px}h3{margin:12px 0 3px;font-size:14px;color:#137a6c;border-bottom:1px solid #cfe0da;padding-bottom:2px}ol{margin:0 0 4px;padding-left:22px;line-height:1.5}.s{display:inline-block;min-width:38px;text-align:center;font-size:11px;font-weight:700;border:1px solid #cfd6dd;border-radius:8px;color:#7a8794}.sY{color:#0f6b5e;border-color:#7cc0ad}.sN{color:#b06a00;border-color:#f0b35a}.hd{font-weight:700;margin:6px 0 2px}</style></head><body><h2>📋 직원 업무일지 — '+esc(u.userNm)+'</h2><div class="s0" style="color:#6b7a89;font-size:12px;margin-bottom:12px">'+esc(tag)+' · '+rows.length+'일 · '+rows.reduce(function(a,g){ return a+g.items.length; },0)+'건</div>'+b+'<script>window.onload=function(){ setTimeout(function(){ window.print(); },250); }; window.onafterprint=function(){ window.close(); };<\/script></body></html>';
+  var groups = all ? eByEmp(rows) : [{ rows:rows }];
+  groups.forEach(function(p){ if(all) b+='<h2 class="emp">👤 '+esc(p.userNm)+'</h2>'; p.rows.forEach(function(g){ b+='<h3>'+esc(g.date)+' ('+wday(g.date)+')</h3><ol>'; g.items.forEach(function(x){ var s=stTxt(g, x); b+= x.hd ? '</ol><div class="hd">'+(x.html||esc(x.t))+'</div><ol>' : '<li'+(x.no?' value="'+parseInt(x.no,10)+'"':'')+'>'+(s ? '<span class="s s'+(x.st||'N')+'">'+s+'</span> ' : '')+(x.html||esc(x.t))+'</li>'; }); b+='</ol>'; }); });
+  var html='<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>직원 업무일지 — '+esc(u.userNm)+'</title><style>@page{margin:0}body{font-family:"맑은 고딕",sans-serif;padding:14mm 12mm;font-size:13px;color:#1f2a37}h2{margin:0 0 2px;font-size:19px}h3{margin:12px 0 3px;font-size:14px;color:#137a6c;border-bottom:1px solid #cfe0da;padding-bottom:2px}ol{margin:0 0 4px;padding-left:22px;line-height:1.5}.s{display:inline-block;min-width:38px;text-align:center;font-size:11px;font-weight:700;border:1px solid #cfd6dd;border-radius:8px;color:#7a8794}.sY{color:#0f6b5e;border-color:#7cc0ad}.sN{color:#b06a00;border-color:#f0b35a}.hd{font-weight:700;margin:6px 0 2px}h2.emp{margin:18px 0 0;font-size:16px;color:#1f3b4d;border-bottom:2px solid #137a6c;padding-bottom:3px}</style></head><body><h2>📋 직원 업무일지 — '+esc(u.userNm)+'</h2><div class="s0" style="color:#6b7a89;font-size:12px;margin-bottom:12px">'+esc(tag)+' · '+rows.length+'일 · '+rows.reduce(function(a,g){ return a+g.items.length; },0)+'건</div>'+b+'<script>window.onload=function(){ setTimeout(function(){ window.print(); },250); }; window.onafterprint=function(){ window.close(); };<\/script></body></html>';
   var w=window.open('','_blank'); if(!w){ _alertBox('팝업이 차단됐습니다. 이 사이트의 팝업을 허용해 주세요.',{icon:'⚠️'}); return; }
   w.document.open(); w.document.write(html); w.document.close();
 }
@@ -913,14 +950,16 @@ function calLoad(){
     if(my!==CAL.req) return;
     if(!j || j.result!=='OK'){ CAL.list=[]; calRender(); return; }
     if(j.me) ME=j.me;
-    var u=CU(); CAL.list=(j.list||[]).map(function(x){ x.date=x.workDt; return x; }).filter(function(x){ return !!u && x.userId===u; });
+    var u=CU(); CAL.list=(j.list||[]).map(function(x){ x.date=x.workDt; return x; }).filter(function(x){ return !userOff(x.userId) && (u ? x.userId===u : (MASTER && !MASTER_IDS[x.userId])); });   /* 마스터 「전체」 = 모든 직원 */
     calRender();
   }).catch(function(){ if(my!==CAL.req) return; CAL.list=[]; calRender(); });
 }
 /* 달력에 보이는 사람 — 일반 직원 = 나 · 마스터 = 직원 칸(「전체」면 빈 값 = 모든 직원) */
 function CU(){ var v=document.getElementById('emp').value||''; return MASTER ? v : (v||ME); }   /* 2026-12-07 사용자 「직원도 마스터처럼 볼 수는 있게」 — 일반 직원도 다른 직원을 고르면 그 달력(보기만) · 「전체」= 나 */
 function calView(){ return MASTER || CU()!==ME; }   /* 보기만 달력 */
-function calPeople(){ var u=CU(); return u ? [u] : []; }   /* 한 사람 — 마스터가 「전체」면 빈 달력(직원을 고르라고 알린다) */
+function calPeople(){ var u=CU(); if(u) return [u]; if(!MASTER) return [];   /* 마스터 「전체」 = 일지 있는 직원 전부(이름 차례) */
+  var nm={}; CAL.list.forEach(function(w){ nm[w.userId]=w.userNm; }); calMsgs().forEach(function(m){ if(!nm[m.userId]) nm[m.userId]=m.userNm; });
+  return Object.keys(nm).filter(function(id){ return !MASTER_IDS[id] && !userOff(id); }).sort(function(a,b){ return (nm[a]||a)<(nm[b]||b)?-1:(nm[a]||a)>(nm[b]||b)?1:0; }); }
 function calNm(u){ var w=CAL.list.filter(function(x){ return x.userId===u; })[0]; if(w) return w.userNm; var m=calMsgs().filter(function(x){ return x.userId===u; })[0]; if(m) return m.userNm; var e=EMPS.filter(function(x){ return x.userId===u; })[0]; return e ? e.userNm : u; }
 function calRender(){
   var el=document.getElementById('cal'); if(!el || !CAL.ym) return;
@@ -932,7 +971,7 @@ function calRender(){
     var d=addDays(r.from, k), dw=k%7, out=d.slice(0,7)!==CAL.ym, cls='dc'+(dw===0?' sun':dw===6?' sat':'')+(out?' out':'')+(d===t?' tdy':'')+(d===CAL.pick?' pick':'');
     h+='<div class="'+cls+'" onclick="calOpen(\''+d+'\')" title="'+d+(calView() ? '' : ' — 눌러서 이 날 일지 쓰기·고치기')+'"><span class="dn">'+(+d.slice(8,10))+'</span>';
     var dayM=false;
-    PP.forEach(function(p){ var w=by[p+'|'+d], who='';
+    PP.forEach(function(p){ var w=by[p+'|'+d], who=(MASTER && !CU()) ? '<span class="who">'+esc(calNm(p))+'</span>' : '';   /* 「전체」면 칸마다 이름 */
     if(w){
       var L=wlItems(w.content), c=stCnt(L), late=d<t && c.N>0;
       if(!out){ sum.d++; sum.Y+=c.Y; sum.N+=c.N; if(late) sum.late+=c.N; }
@@ -957,11 +996,10 @@ function calRender(){
   [].forEach.call(el.querySelectorAll('.dc'), function(c, i){ if(c.querySelector('.ev')) colHas[i%7]=1; });
   var any=colHas.some(Boolean);
   el.style.gridTemplateColumns=colHas.map(function(v, j){ return (any && v && j<6) ? 'minmax(64px, max-content)' : 'minmax(64px, auto)'; }).join(' ');
-  if(MASTER && !CU()){ document.getElementById('calSum').innerHTML='<b class="late">위 「직원」 칸에서 직원을 고르세요</b> — 고른 직원의 일지를 달력으로 봅니다'; return; }
-  document.getElementById('calSum').innerHTML = (calView() ? '<b>'+esc(calNm(CU()))+'</b> · 보기만 · ' : '') + (sum.d ? ('이 달 <b>'+sum.d+'</b>일 · 완료 <b>'+sum.Y+'</b> · 미완료 <b'+(sum.late?' class="late"':'')+'>'+sum.N+'</b>'+(sum.late?' (지난 날 '+sum.late+')':'')) : '이 달 작성한 일지가 없습니다') + (sum.m ? ' · <span style="color:#6b7a89">💬 메신저로 올린 날 '+sum.m+'일(읽기 전용)</span>' : '');
+  document.getElementById('calSum').innerHTML = (calView() ? '<b>'+(CU() ? esc(calNm(CU())) : '전체 직원')+'</b> · 보기만 · ' : '') + (sum.d ? ('이 달 <b>'+sum.d+'</b>일 · 완료 <b>'+sum.Y+'</b> · 미완료 <b'+(sum.late?' class="late"':'')+'>'+sum.N+'</b>'+(sum.late?' (지난 날 '+sum.late+')':'')) : '이 달 작성한 일지가 없습니다') + (sum.m ? ' · <span style="color:#6b7a89">💬 메신저로 올린 날 '+sum.m+'일(읽기 전용)</span>' : '');
 }
 function calOpen(d){ if(!MASTER && CU()!==ME){ CAL.pick=d; calRender(); calViewMsg(); return; }   /* 다른 직원 달력 = 보기만 */
-  if(MASTER){ if(!CU()){ _alertBox(CAL_PICK_MSG,{icon:'⚠️'}); return; } CAL.pick=d; calRender(); calViewMsg(); return; } if(wNeedEmp()) return; CAL.pick=d; calRender(); wGo(d); }   /* 마스터는 보기만 — 칸을 눌러도 고르기만 */
+  if(MASTER){ CAL.pick=d; calRender(); calViewMsg(); return; } if(wNeedEmp()) return; CAL.pick=d; calRender(); wGo(d); }   /* 마스터는 보기만 — 칸을 눌러도 고르기만 */
 /* 보기만 달력의 칸·줄을 누르면 격자와 같은 알림 (2026-12-07 사용자 「여기도 격자처럼 메세지 처리」) */
 function calViewMsg(){ return;   /* 2026-12-07 사용자 「클릭 시마다 메세지 제거」 — 알림 없이 보기만 */
   if(NO_TABLE){ _toast('업무일지 표가 없어 쓰고 고칠 수 없습니다','info'); return; } _toast(calNm(CU())+' 님 일지입니다 — '+(MASTER ? '각 직원이 본인 계정으로 씁니다' : '본인만 쓰고 고칠 수 있습니다'), 'info'); }
