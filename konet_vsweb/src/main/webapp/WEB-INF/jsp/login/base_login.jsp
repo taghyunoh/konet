@@ -365,9 +365,9 @@ function fnPwdClear(){
   #login .login-wrap .btn-primary.btn-lg{ margin-top:12px !important; height:50px; padding-top:0; padding-bottom:0; }
   /* 로그인 단추 = 옅은 파랑 바탕 + 파란 글자 + 가는 테두리 (2026-12-08 사용자 「이 색으로 변경」 — 홈택스 「다른 로그인 안내」 단추를 가리킴. 캡처에서 잰 값 : 바탕 #F6F9FF · 테두리 #DADDE5 · 글자 #3868B8 안팎)
      같은 날 청록 → 로고 남색(#21376C 채움) → 이 색. 남색 채움으로 되돌리려면 background·border-color 를 #21376C · color 를 #fff 로 */
-  #login .login-wrap .btn-primary.btn-lg{ background:#6B8FD9 !important; border:1px solid #6B8FD9 !important; color:#fff !important; }   /* 최종 = 차분한 파랑 채움 + 흰 글자 (#5279C9 → 「조금 더 연하게」 #6B8FD9 · 「로그인 색 너무 진해서 촌스러움」 — 홈택스 파랑 #2467EB 채움에서 채도를 낮춤). 그 앞 = 옅은 파랑 바탕 #F6F9FF → #E2ECFF → #CADBFF → #AAC5FF → #2467EB 채움 */
-  #login .login-wrap .btn-primary.btn-lg:hover{ background:#5A80CE !important; border-color:#5A80CE !important; color:#fff !important; }
-  #login .login-wrap .btn-primary.btn-lg:focus{ box-shadow:0 0 0 3px rgba(107,143,217,.30) !important; }
+  #login .login-wrap .btn-primary.btn-lg{ background:#F7F9FF !important; border:1px solid #BED0EF !important; color:#236AEB !important; font-weight:700 !important; }   /* 최종 = 홈택스 「다른 로그인 안내」 단추 그대로 (확대 캡처를 다시 보내며 「이 스타일로」 — 캡처에서 잰 값 : 바탕 #F7F9FF · 테두리 #BED0EF · 글자 #236AEB 굵게). 같은 날 왕복 : 청록 → 남색 채움 → 옅은 파랑(글자 #2B62C0) → 세 번 진하게 → #2467EB 채움(「촌스러움」) → 차분한 파랑 채움 두 번 연하게 → 검은 글자 → 이것 */
+  #login .login-wrap .btn-primary.btn-lg:hover{ background:#EDF2FF !important; border-color:#9DB7EA !important; color:#1B58D0 !important; }
+  #login .login-wrap .btn-primary.btn-lg:focus{ box-shadow:0 0 0 3px rgba(35,106,235,.18) !important; }
   /* 체크 · 입력칸 초점 · 작은 단추 hover 도 남색으로 (같은 날 「체크와 입력칸 테두리도 남색으로」) — 이 화면의 강조색은 이제 전부 로고 남색이다 */
   #login .login-wrap input.form-control:focus{ border-color:#21376C !important; box-shadow:0 0 0 3px rgba(33,55,108,.16) !important; }
   #login .form-check-input:checked{ background-color:#21376C !important; border-color:#21376C !important; }
