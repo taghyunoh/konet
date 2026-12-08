@@ -276,6 +276,8 @@
     table.pl td.ct table{ border-collapse:collapse; } table.pl td.ct td, table.pl td.ct th{ border:1px solid #999; padding:1px 4px; }
   }
 </style>
+<%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 </head>
 <body>
 <div class="wrap" id="wrap">

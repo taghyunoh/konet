@@ -1,5 +1,7 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
+<%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20260917c"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-gridgrip.js?v=20260910b"></script>
 <script type="text/javascript">konetGridGrip('tmListWrap', 'tmListWrap', 'taxMakeList'); konetGridGrip('tmDtlWrap', 'tmDtlWrap', 'taxMakeDtl');</script>

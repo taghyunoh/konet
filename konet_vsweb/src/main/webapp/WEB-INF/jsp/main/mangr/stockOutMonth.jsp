@@ -9,7 +9,7 @@
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창(_alertBox) — 브라우저 alert 대신 (2026-09-03 요청) --%>
 <script src="${pageContext.request.contextPath}/asset/js/stock-chk-act.js?v=20261126b"></script>   <%-- [재고 미적용]/[재고 적용] 단추 — 품목별재고현황과 같이 쓰는 공용 (2026-11-26) --%>
 <%-- 기간 = 납기현황표와 같은 우리 달력(ui-datenav.js) — 시작·종료가 달력 두 개로 한 번에 뜬다. 2026-09-03 「이런 형태로」 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script src="${pageContext.request.contextPath}/asset/js/som-vendor.js?v=20261204"></script>   <%-- 🏭 매입처별 보기 — 겹 화면 (2026-12-03) --%>
 <script src="${pageContext.request.contextPath}/asset/js/ui-gridgrip.js?v=20260910b"></script>   <%-- 표 높이 막대 — 판매·매입등록과 같은 공용 (2026-10-26) --%>
 <!--

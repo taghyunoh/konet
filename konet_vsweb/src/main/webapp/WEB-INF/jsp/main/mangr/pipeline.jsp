@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>진행 현황</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <!--
   진행 현황 (2026-10-06 신설 — 사용자 「①발주리스트등록·발주서등록·매입전환 ②견적 등록·제출·채택·판매등록, 두 가지 진행 상황 볼 수 있게」
              → 「정보현황 메뉴에 추가해서 구현」) — 정보 현황 ▸ 진행 현황. 셸 iframe(logiFrame).

@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>사진함</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창(_alertBox·_confirmBox·_toast) --%>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <%--
   사진함 (2026-11-26 신설 — 사용자 「모바일에서 여러 장 찍은 사진을 카톡으로 하나씩 보내 PC 에서 받던 일 — 한꺼번에 PC 에서 보게」
           → 「날짜별 모음 · 줄인 사진만」 · 「보관 1개월로(그때그때 정리하면 되니까)」)

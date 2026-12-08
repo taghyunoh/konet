@@ -83,6 +83,8 @@
   body.admin .onlyadmin{ display:inline-flex; align-items:center; justify-content:center; line-height:1; }   /* 세로 가운데 — 없으면 아이콘·글자가 한 줄에 안 앉는다(2026-09-22 지적) */
   @media (max-width:900px){ .cols{ flex-direction:column; } .left{ width:auto; min-width:0; max-height:45%; } }
 </style>
+<%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 </head>
 <body>
 <div class="wrap">

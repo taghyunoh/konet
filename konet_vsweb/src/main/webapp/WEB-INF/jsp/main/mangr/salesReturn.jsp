@@ -9,7 +9,7 @@
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창(_alertBox·_confirmBox·_toast) --%>
 <script src="${pageContext.request.contextPath}/assets/vendor/xlsx-js-style/xlsx.bundle.js"></script>   <%-- 엑셀 쓰기 (전역 XLSX, 서식 포함) --%>
 <%-- 우리 달력 — 기간칸 srFrom ~ srTo 를 짝으로 묶어 두 달을 나란히 띄운다(xxFrom/xxTo 이름 규칙). 기간을 다 고르면 종료칸 change 한 번 → dateChg() 로 조회 --%>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <%--
   매출 반품내역 (2026-11-18 신설 — 처음 이름 「반품내역」, 같은 날 매입 반품내역이 생기며 「매출관리에 반품내역도 매출반품내역 으로」) — 매출 관리 ▸ 매출 반품내역. 셸 iframe(logiFrame) 화면. 조회만 한다(저장 없음).
   · 사용자 「매출관리에서 반품내역 조회기능 구성해줘요」.

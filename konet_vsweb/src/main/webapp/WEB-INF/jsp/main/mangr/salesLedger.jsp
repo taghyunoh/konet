@@ -10,7 +10,7 @@
 <script src="${pageContext.request.contextPath}/assets/vendor/xlsx-js-style/xlsx.bundle.js"></script>   <%-- 엑셀 쓰기 (전역 XLSX, 서식 포함) --%>
 <%-- 우리 달력 (2026-10-07 사용자 「달력 두 개 뜨게」) — 공용 ui-datenav.js. 기간칸 slFrom ~ slTo 를 짝으로 묶어 두 달을 나란히 띄운다(xxFrom/xxTo 이름 규칙).
      달력에서 기간을 다 고르면 종료칸 change 한 번 → dateChg() 로 조회 --%>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <%--
   거래처 매출장 · 마감 (2026-10-07 신설) — 매출 관리 ▸ 거래처 매출장·마감. 셸 iframe(logiFrame) 화면.
   · 사용자 「샐러드플러스 0821 · 우리푸드 0821 = 매출장 거래처별로 / 우리푸드 샐러드플러스 7월 마감 = 두 거래처 이름 포함으로 마감 / 매출관리 메뉴에」

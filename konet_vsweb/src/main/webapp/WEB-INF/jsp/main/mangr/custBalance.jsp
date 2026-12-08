@@ -4,7 +4,7 @@
 <%-- ★날짜 칸에 [◀][▶][오늘] 을 자동으로 붙인다 (2026-08-17 요청) — 화면 수정 0.
      브라우저 기본 달력의 ↑↓ 는 앞/뒤가 안 읽혀 엉뚱한 달로 넘어가는 일이 잦았다.
      빼려면 그 칸에 data-nonav="1" --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <%-- 회사 설정(회사 정보 수정 「기능」 ▸ 수금 ▸ 미수 경과 경고·위험 일수, 2026-09-16 P2-g) — window.konetSet --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20260917"></script>
 <script src="${pageContext.request.contextPath}/asset/js/dc-map.js?v=20260916"></script>

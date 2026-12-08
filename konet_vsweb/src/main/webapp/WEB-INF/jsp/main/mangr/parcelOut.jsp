@@ -133,7 +133,7 @@
 <%-- 메시지는 프로젝트 공통 컴포넌트(asset/js/ui-message.js) — 로그인 화면·매입등록과 같은 모양.
      브라우저 기본 confirm/alert 은 쓰지 않는다(2026-08-06 요청). --%>
 <%-- 날짜 칸 공통(달력·[◀][▶][오늘]) — 2026-08-17 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script src="${ctx}/asset/js/ui-message.js"></script>
 <%-- 회사 설정 「기본 택배 운임」(2026-09-16 P2-e) — 종전 4500 하드코딩. 비용 등록의 직송 운임 자동 집계와 같은 값 --%>
 <script src="${ctx}/asset/js/comp-set.js?v=20260917"></script>

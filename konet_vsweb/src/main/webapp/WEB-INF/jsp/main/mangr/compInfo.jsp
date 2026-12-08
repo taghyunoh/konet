@@ -16,7 +16,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>회사 정보 수정</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20261208"></script>
 <script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <style>

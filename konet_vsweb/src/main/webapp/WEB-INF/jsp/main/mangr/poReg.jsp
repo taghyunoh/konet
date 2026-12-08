@@ -16,7 +16,7 @@
   · 표: TBL_PO_MST / TBL_PO_DTL — 매입전표와 별개. 재고에는 영향이 없다.
 -->
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20260917"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/vendor-pick.js?v=20260911"></script>
 <%-- 칸 폭 조절 — 머리글 오른쪽 경계를 끌면 그 칸이 늘고 준다(더블클릭 = 처음 폭으로).
@@ -129,7 +129,7 @@
 
   <div class="card">
     <div class="hd">
-      <label>발주일자</label><input type="date" id="poDt" onchange="poDtChanged()">
+      <label>발주일자</label><%-- max : 연도 4자리 뒤 저절로 월 칸으로 — 숫자 8자리(20261208)를 이어 칠 수 있게 (2026-12-08 사용자 「발주일자·조회기간도 숫자 8자리로 입력되게」 · 입고예정일 칸과 같은 수법). 이 화면의 날짜 칸 넷(poDt · frDt · toDt · cvDt) 모두 --%><input type="date" id="poDt" max="9999-12-31" onchange="poDtChanged()">
       <label>번호</label><input type="text" id="poNo" readonly style="width:64px; text-align:center">
       <label>거래처</label><input type="text" id="venNm" placeholder="거래처명 입력·선택" style="width:220px" autocomplete="off"><span id="poVatTag" style="display:none;margin-left:4px;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap" title="거래처 관리의 부가세 설정 — 포함이면 단가에 부가세가 들어 있어 매입금액 = 금액"></span>
       <button class="btn" onclick="venOpen()">거래처</button>
@@ -187,7 +187,7 @@
 
   <div class="card">
     <div class="hd">
-      <label>조회기간</label><input type="date" id="frDt" data-range-to="toDt"> <span style="color:#8a98a8">~</span> <input type="date" id="toDt">
+      <label>조회기간</label><input type="date" id="frDt" max="9999-12-31" data-range-to="toDt"> <span style="color:#8a98a8">~</span> <input type="date" id="toDt" max="9999-12-31">
       <label>거래처</label><input type="text" id="findNm" placeholder="거래처명" style="width:180px" onkeydown="if(event.key==='Enter') poLoad()">
       <%-- 🔎 품목 발주이력 (2026-11-05 3판) — 품목을 고르면 아래 목록이 「거래처 줄 → 그 거래처에 낸 발주 줄」로 바뀐다(날짜 무관). 비우거나 [리스트 조회]면 보통 목록 --%>
       <label title="품목 발주이력 — 코드·상품명을 치고 고르면 아래 목록이 그 품목의 발주 내역(거래처별)로 바뀝니다">품목</label><span style="position:relative"><input type="text" id="phQ" placeholder="품목 발주이력 — 코드·상품명" style="width:220px" autocomplete="off" oninput="phSuggest()" onkeydown="phKey(event)" onblur="setTimeout(phHide,150)"><div id="phList"></div></span>
@@ -336,7 +336,7 @@
   <div class="ph">📦 매입전환 — 들어온 수량만큼 매입전표로</div>
   <div class="pb" style="padding:14px 16px">
     <div id="cvInfo" style="margin-bottom:12px; color:#37475a; font-size:13.5px"></div>
-    <div class="hd" style="margin-bottom:8px"><label style="width:70px">매입일자</label><input type="date" id="cvDt" data-nonav="1"> <span style="color:#6b7a89; font-size:12px">← 실제 들어온 날(입고일)</span></div>
+    <div class="hd" style="margin-bottom:8px"><label style="width:70px">매입일자</label><input type="date" id="cvDt" max="9999-12-31" data-nonav="1"> <span style="color:#6b7a89; font-size:12px">← 실제 들어온 날(입고일)</span></div>
     <div class="hd" style="margin-bottom:8px"><label style="width:70px">창고</label><select id="cvWh" style="width:160px" title="입고될 창고(2026-09-16)"></select></div>
     <div class="hd"><label style="width:70px">지급구분</label><select id="cvPay"><option>현금</option><option>카드</option><option selected>외상</option><option>계좌이체</option></select></div>
     <%-- 줄별 이번 입고 (2026-09-16 P1-b 부분 입고) — cvRender() 가 채운다 --%>

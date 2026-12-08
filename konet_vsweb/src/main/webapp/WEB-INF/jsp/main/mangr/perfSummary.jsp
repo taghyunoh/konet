@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>종합 실적</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script src="${pageContext.request.contextPath}/assets/vendor/xlsx-js-style/xlsx.bundle.js"></script>   <%-- 엑셀 쓰기 (전역 XLSX, 서식 포함) — 매출장과 같은 번들 --%>
 <!--
   종합실적 (2026-11-11 신설 — 사용자 「홀세일에 있는 종합실적을 코네트 정보현황 메뉴 진행상황 밑에 추가」) — 경영자관리 ▸ 종합 실적(2026-11-20 옮김 · 처음엔 정보 현황). 셸 iframe(logiFrame).

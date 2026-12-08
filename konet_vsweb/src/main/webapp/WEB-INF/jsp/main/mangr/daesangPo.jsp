@@ -171,6 +171,8 @@
   .dpwarn{ background:#fff7d6; color:#8a5a00; border:1px solid #e9cf7a; border-radius:8px; padding:8px 12px; margin:0 12px 10px; font-size:12.5px; }
   a.vauto{ margin-left:3px; color:#1a73e8; text-decoration:none; font-size:14px; } a.vauto:hover{ color:#c0392b; }
 </style>
+<%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 </head>
 <body>
 <div class="wrap">

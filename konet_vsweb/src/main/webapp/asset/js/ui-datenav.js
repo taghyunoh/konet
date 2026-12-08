@@ -441,7 +441,19 @@
   window.addEventListener('hashchange', calClose);
 
   /* ── 칸에 붙이기 ────────────────────────────────────────────────────────── */
+  /* ★숫자 8자리 이어 치기 (2026-12-08 사용자 「다른 화면 날짜 칸도 전부 8자리로 입력되게 해줘」) — 크롬 날짜 칸은 연도를 6자리까지 받아
+       「20261125」를 이어 치면 202611-02-05 가 된다. max 가 있으면 연도 4자리 뒤 저절로 월 칸으로 넘어간다(→ 2026-11-25).
+       ⇒ max 가 없는 날짜 칸(월 칸은 9999-12)에 넣어 준다. 화면이 준 max 는 그대로. 읽기 전용·data-nonav 칸에도 넣는다(달력만 안 붙는 칸이다).
+       달력 없는 화면은 asset/js/ui-date8.js 가 같은 일을 한다 — 고치면 둘 다 */
+  function date8(el) {
+    if (!el || el.tagName !== 'INPUT') return;
+    var t = el.getAttribute('type');
+    if (t !== 'date' && t !== 'month') return;
+    if (el.getAttribute('max')) return;
+    el.setAttribute('max', t === 'date' ? '9999-12-31' : '9999-12');
+  }
   function attach(el) {
+    date8(el);
     if (!el || el.__udn) return;
     if (el.type !== 'date') return;
     if (el.readOnly || el.disabled) return;          // 못 바꾸는 칸엔 붙이지 않는다
@@ -465,6 +477,8 @@
   function scan(root) {
     var l = (root || document).querySelectorAll('input[type=date]');
     for (var i = 0; i < l.length; i++) attach(l[i]);
+    var m = (root || document).querySelectorAll('input[type=month]');   /* 월 칸 — 달력은 안 붙이고 max 만 (2026-12-08) */
+    for (var k = 0; k < m.length; k++) date8(m[k]);
   }
 
   function boot() {

@@ -251,6 +251,8 @@
   table.g tr.mainln > td:nth-child(2){ white-space:nowrap; min-width:74px; }
   table.g tr.sum td{ background:#fcf8e3 !important; color:#1f2a37; font-weight:800; }
 </style>
+<%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 </head>
 <body>
 <div class="wrap">

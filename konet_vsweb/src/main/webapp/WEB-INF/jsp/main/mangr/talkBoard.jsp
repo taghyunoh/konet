@@ -1,5 +1,7 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
+<%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 <%-- 휴대폰에서 카톡 카드의 [건 보기]로 들어왔을 때 980px 축소 화면이 아니라 폰 너비로 — 아래 @media(max-width:900px) 쌓기 배치가 먹는다. 셸 안(iframe)에는 영향 없다 --%>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <%-- 카톡 공유(2026-12-03) — 발주서(poReg.jsp)와 같은 Kakao JavaScript SDK. async 라 화면을 막지 않고, 못 받아 와도 [카톡 공유]는 «내용 복사» 로 된다 --%>

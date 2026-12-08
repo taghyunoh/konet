@@ -8,7 +8,7 @@
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창(_alertBox·_confirmBox·_toast) — 브라우저 alert 금지 --%>
 <script src="${pageContext.request.contextPath}/assets/vendor/xlsx-js-style/xlsx.bundle.js"></script>   <%-- 📥 엑셀 (전역 XLSX · 없으면 CSV 로 물러선다) --%>
 <script src="${pageContext.request.contextPath}/asset/js/ui-popdrag.js?v=20260910b"></script>   <%-- 일지 쓰기 창을 제목줄 잡고 끌어 옮긴다 (대표자 일정과 같은 공용) --%>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>   <%-- 날짜 칸 공용 달력 — 넣기만 하면 모든 type=date 에 붙는다(기간은 data-range-to 로 한 달력) --%>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>   <%-- 날짜 칸 공용 달력 — 넣기만 하면 모든 type=date 에 붙는다(기간은 data-range-to 로 한 달력) --%>
 <%--
   직원 업무일지 (2026-11-08 신설 — 사용자 「직원업무일지를 메신저로 보고 있는데, 직원별 업무일지를 한눈에 볼 수 있게」)
     · 셸 「직원관리」 ▸ 직원 메신저 밑 메뉴(logiFrame('empWorkLog')) · 읽기 전용 — 메신저 화면·글은 손대지 않는다.

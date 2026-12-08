@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>창고별 재고현황</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <!--
   창고별 재고현황 (2026-09-16 신설, P3 창고별 재고 1단계) — 재고 관리 ▸ 창고별 재고현황. 셸 iframe(logiFrame).
   · 한 줄 = 품목, 창고마다 한 칸 + 합계. 원천 = 재고 원장(TBL_STOCK_LEDGER.WH_CD) 창고별 합(selectStockByWh) — 합계는 품목별재고현황과 같은 숫자다.

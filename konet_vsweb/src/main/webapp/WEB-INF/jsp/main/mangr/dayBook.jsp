@@ -4,7 +4,7 @@
 <%-- ★날짜 칸에 [◀][▶][오늘] 을 자동으로 붙인다 (2026-08-17 요청) — 화면 수정 0.
      브라우저 기본 달력의 ↑↓ 는 앞/뒤가 안 읽혀 엉뚱한 달로 넘어가는 일이 잦았다.
      빼려면 그 칸에 data-nonav="1" --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <%-- 표 높이 막대 (2026-11-27 사용자 「중간에 막대모양 위아래 조정」) — 공용 ui-gridgrip.js(거래처별 채권·채무·판매·매입 등과 같은 것).
      위 거래처별 표·아래 건별 내역 표 밑에 막대 · 끌기 / [▲ 줄이기][▼ 늘리기] / 더블클릭 = 처음 높이 · localStorage konetGridH.dayBookList / dayBookDtl --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-gridgrip.js?v=20260910b"></script>

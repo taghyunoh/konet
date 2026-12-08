@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>창고 관리</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창 — 브라우저 alert 금지 --%>
-<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
+<script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <!--
   창고 관리 · 창고 이동 (2026-09-16 신설, P3 창고별 재고 1단계 — 사용자 「창고는 3개 · 설정할 수 있게」) — 물품동선관리 ▸ 창고 관리. 셸 iframe(logiFrame).
   · 위 = 창고 목록(TBL_WH_MST) : 이름·기본창고·차례·사용 을 고치고 새 창고를 더한다. 코드는 한 번 만들면 못 바꾼다(원장 행이 코드에 매달린다).

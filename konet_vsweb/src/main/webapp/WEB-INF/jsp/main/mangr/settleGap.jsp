@@ -77,6 +77,8 @@
   .sumbox.busy, #tabs.busy{ opacity:.45; pointer-events:none; transition:opacity .15s; }
   @media (max-width:900px){ .sumbox, .sumbox.n3, .sumbox.n5{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
 </style>
+<%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 </head>
 <body data-comp="<c:out value='${sessionScope.s_comp_nm}'/>">
 <div class="wrap">
