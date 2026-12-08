@@ -6,8 +6,28 @@
 <%@ taglib uri="http://java.sun.com/jsp/jstl/functions" prefix="fn"%>
 <%@ taglib prefix="spring" uri="http://www.springframework.org/tags"%>  
 <%@ page import = "java.util.*" %>
+<%
+  /* ── 로그인 화면 색 (2026-12-08 「두가지 만들고 설정에서 바꿀수있게」 · 「DB 설정」) ──
+     노랑(yellow · 처음 값) / 파랑(blue) 두 가지. 고르는 곳 = 기준정보관리 ▸ 회사 정보 수정 ▸ ⚙ 기능 ▸ 화면 ▸ 「로그인 화면 색」
+     → 회사 설정(TBL_COMP_SET.SET_JSON 의 func.loginTheme)에 저장된다. 어느 PC·브라우저에서 열어도 같다.
+     · 로그인 전이라 세션에 회사가 없다 → 기본 회사(W1234567 — UserServiceImpl.compSetInt 와 같은 값)의 설정을 읽는다.
+     · 자바를 안 고치려고 JSP 가 서비스 빈을 직접 꺼낸다(컨트롤러 여러 곳이 이 JSP 를 돌려준다 — /konet.do · /main.do 미로그인 · iframe 조각들).
+     · 못 읽으면 노랑. 주소에 ?theme=blue|yellow 를 붙이면 저장 없이 그 색으로 본다(설정 화면의 [미리보기]가 쓴다). */
+  String lgTheme = "yellow";
+  try {
+    org.springframework.web.context.WebApplicationContext lgAc =
+        org.springframework.web.context.support.WebApplicationContextUtils.getWebApplicationContext(application);
+    if (lgAc != null) {
+      Map<String,Object> lgP = new HashMap<String,Object>(); lgP.put("compCd", "W1234567");
+      String lgJs = lgAc.getBean(egovframework.konet.user.service.UserService.class).selectCompSetJson(lgP);
+      if (lgJs != null && java.util.regex.Pattern.compile("\"loginTheme\"\\s*:\\s*\"blue\"").matcher(lgJs).find()) lgTheme = "blue";
+    }
+  } catch (Exception lgEx) { /* 설정을 못 읽으면 노랑 */ }
+  String lgPv = request.getParameter("theme");
+  if ("blue".equals(lgPv) || "yellow".equals(lgPv)) lgTheme = lgPv;
+%>
 <!DOCTYPE html>
-<html>
+<html class="lg-<%= lgTheme %>">
 
  <head>
   <meta charset="UTF-8" />
@@ -388,6 +408,37 @@ function fnPwdClear(){
     #login .lg-mbrand img{ height:46px; width:auto; } #login .lg-mbrand b{ font-size:19px; font-weight:800; color:#21376C; letter-spacing:-.02em; }
     #login .lg-title{ font-size:22px; margin-bottom:8px; }
   }
+
+  /* ══ [2026-12-08] 파란 로그인 화면 (html.lg-blue) — 위의 노란 화면과 둘 중 하나. 고르는 곳·읽는 곳은 이 파일 맨 위 스크립틀릿 머리말 ══
+     사용자 「로그인 배경색을 좌측(동그라미), 노란색 제거」(InventMgr 로그인 캡처) → 「그림 이미지는 적용하고」 → 「보완 세 가지 넣어서」 → 「두가지 만들고 설정에서 바꿀수있게」.
+     · 왼쪽 칸 = 파랑→남색 그라데이션 + 옅은 흰 동그라미 둘 + 같은 그림의 파란 판(asset/img/login-side-blue.png — 노란 바탕을 투명으로, 안쪽 노랑은 하늘색으로 바꾼 것.
+       만드는 스크립트 = docs/tools/img/recolor_login_side.ps1. 그림 밑 28% 는 짙은 남색 바닥 띠 — 원본은 노란 바탕이 곧 바닥이라 투명하게만 빼면 건물이 떠 보였다)
+     · 보완 셋 = ①그림 밑 바닥 띠(그림 파일 안) ②로그인 단추도 파랑(청록 단추는 파란 칸 옆에서 따로 놀았다) ③뒤 사진의 덮개를 청록 → 남색으로 + 카드 테두리 한 줄(파란 칸이 어두운 사진에 묻혔다)
+     · 모양·크기·글자는 노란 화면과 똑같다 — 여기는 색만 덮는다. 그래서 위 블록을 고치면 두 화면이 같이 바뀐다. */
+  html.lg-blue #login .lg-side{ color:#fff;
+    background:
+      url('${pageContext.request.contextPath}/asset/img/login-side-blue.png?v=20261208') 47% 100% / auto 196px no-repeat,
+      radial-gradient(circle at 96% 4%, rgba(255,255,255,.085) 0, rgba(255,255,255,.085) 170px, transparent 171px),
+      radial-gradient(circle at -4% 60%, rgba(255,255,255,.07) 0, rgba(255,255,255,.07) 135px, transparent 136px),
+      linear-gradient(152deg,#1D4ED8 0%,#1B46BE 36%,#18379A 70%,#162C78 100%); }
+  html.lg-blue #login .lg-logo{ box-shadow:0 4px 14px rgba(0,0,0,.22); }
+  html.lg-blue #login .lg-bn b{ color:#fff; }
+  html.lg-blue #login .lg-bn i{ color:rgba(226,235,255,.78); }
+  html.lg-blue #login .lg-tag{ color:#fff; }
+  html.lg-blue #login .lg-pts li{ color:rgba(236,242,255,.92); }
+  html.lg-blue #login .lg-pts li:before{ background:#60A5FA; }
+  @media (max-height:700px){ html.lg-blue #login .lg-side{ background-size:auto 170px, auto, auto, auto; } }
+  html.lg-blue #login .login-wrap .btn-primary.btn-lg{ background:#2563EB !important; border:1px solid #2563EB !important; border-radius:6px !important; }
+  html.lg-blue #login .login-wrap .btn-primary.btn-lg:hover{ background:#1D4ED8 !important; border-color:#1D4ED8 !important; }
+  html.lg-blue #login .login-wrap .btn-primary.btn-lg:focus{ box-shadow:0 0 0 3px rgba(37,99,235,.28) !important; }
+  html.lg-blue #login .login-wrap input.form-control:focus{ border-color:#2563EB !important; box-shadow:0 0 0 3px rgba(37,99,235,.16) !important; }
+  html.lg-blue #login .form-check-input:checked{ background-color:#2563EB !important; border-color:#2563EB !important; }
+  html.lg-blue #login .form-check-input:focus{ box-shadow:0 0 0 3px rgba(37,99,235,.16) !important; border-color:#2563EB !important; }
+  html.lg-blue #login .login-wrap .set-btn-box .btn:hover{ border-color:#2563EB !important; color:#2563EB !important; }
+  html.lg-blue #login .login-box{ box-shadow:0 0 0 1px rgba(255,255,255,.30), 0 28px 80px rgba(0,0,0,.55) !important; }
+  html.lg-blue body{ background:#0b1430 !important; }
+  html.lg-blue body:before{ background-image:linear-gradient(135deg, rgba(20,44,110,.58) 0%, rgba(12,24,62,.56) 55%, rgba(6,12,32,.66) 100%), url('${pageContext.request.contextPath}/asset/img/login-bg-dark.jpg') !important; }
+  html.lg-blue body:after{ background-image:linear-gradient(135deg, rgba(20,44,110,.58) 0%, rgba(12,24,62,.56) 55%, rgba(6,12,32,.66) 100%), url('${pageContext.request.contextPath}/asset/img/login-bg.jpg') !important; }
 </style>
 </head>
 

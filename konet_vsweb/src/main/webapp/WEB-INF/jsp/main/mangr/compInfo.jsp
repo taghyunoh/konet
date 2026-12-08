@@ -17,7 +17,7 @@
 <title>회사 정보 수정</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
 <script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20260828f"></script>
-<script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20260917"></script>
+<script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20261208"></script>
 <script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <style>
   :root{ --bd:#dbe2ea; --teal:#137a6c; --teal2:#0f6b5e; --tl:#e3f2ee; --bg:#f5f7f9; --lab:#f6f8fa; --ink:#1f2a37; --mut:#6b7a89; }
@@ -292,6 +292,13 @@
         <div class="v"><span class="yn" data-f="avgZero"></span></div></div>
     </div>
 
+    <div class="grp">화면</div>
+    <div class="fm">
+      <div class="fld"><label>로그인 화면 색 <span class="tip" title="로그인 화면의 왼쪽 그림 칸·단추·뒤 배경의 색입니다.&#10;노랑 = 노란 그림 칸 + 청록 단추(처음 값) · 파랑 = 파란 그림 칸 + 파란 단추.&#10;저장하면 어느 PC 에서 열어도 그 색으로 뜹니다(모양·글자는 같고 색만 다릅니다).&#10;[미리보기] 는 저장하지 않고 고른 색의 로그인 화면을 새 창으로 보여 줍니다.">?</span></label>
+        <div class="v"><select data-f="loginTheme"><option value="yellow">노랑</option><option value="blue">파랑</option></select>
+          <button type="button" class="btn" style="margin-left:6px" onclick="ciLoginPreview()">미리보기</button></div></div>
+    </div>
+
     <div class="grp">세금계산서</div>
     <div class="fm">
       <div class="fld"><label>대표 상품명 <span class="tip" title="세금계산서에 품목을 한 줄로 묶을 때 쓰는 이름입니다.&#10;※ 세금계산서 발행 기능이 붙으면 이 값을 씁니다(지금은 저장만).">?</span></label>
@@ -525,6 +532,7 @@ function ciSave(){
   func.safeBufDays = Math.max(0, Math.min(90, func.safeBufDays)); func.safeMinDays = Math.max(1, Math.min(90, func.safeMinDays));
   if (func.safeLeadDays + func.safeBufDays > func.safeWindow) func.safeBufDays = Math.max(0, func.safeWindow - func.safeLeadDays);
   var rows = Number(prt.rows); prt.rows = isFinite(rows) ? Math.max(3, Math.min(40, Math.round(rows))) : D.prt.rows;
+  func.loginTheme = (func.loginTheme === 'blue') ? 'blue' : 'yellow';   // 로그인 화면 색(2026-12-08) — 두 값뿐
   var raw = {}; try { raw = _info.setJson ? JSON.parse(_info.setJson) : {}; } catch(e) {}
   raw.func = func; raw.prt = prt; raw.prtApp = app;      // 모르는 덩어리가 있으면 그대로 둔다
   $('ciSaveBtn').disabled = true; $('ciSaveBtn').textContent = '⏳ 저장 중…';
@@ -535,6 +543,12 @@ function ciSave(){
     ciLoad(false);
   }).catch(function(e){ _alertBox('저장하지 못했습니다.<br><small>' + esc(e.message) + '</small>', {icon:'❌', okColor:'red'}); })
     .then(function(){ $('ciSaveBtn').disabled = false; $('ciSaveBtn').textContent = '💾 저장'; });
+}
+
+/* 로그인 화면 색 미리보기 (2026-12-08) — 저장 없이 고른 색으로 로그인 화면을 새 창에. 로그인 화면이 ?theme= 을 읽는다(login/base_login.jsp 맨 위) */
+function ciLoginPreview(){
+  var el = document.querySelector('[data-f="loginTheme"]'), t = (el && el.value === 'blue') ? 'blue' : 'yellow';
+  window.open(CTX + '/konet.do?theme=' + t, 'konetLoginPreview', 'width=1280,height=820');
 }
 
 /* ── 우편번호 ───────────────────────────────────────────── */

@@ -128,6 +128,39 @@
   .logi-side .sub-menu .sub-menu a.mi { padding-left:52px; font-size:12px; }
   .logi-side .sub-menu .sub-menu a.mi.on { padding-left:48px; }
   .logi-side .sub-menu a.mi.has-sub.open { background:#1f2a36; }
+  /* ★★[2026-12-08] 메뉴 글자 = 「주 · 서브」 두 단 — 가비아(www.gabia.com) 메뉴에서 잰 값을 옮긴 것
+     (사용자 캡처 「메뉴글자폰트를 이미지처럼 (주,서브로 구성해줘)」 → 「가비아 참조」)
+     · 가비아 실측 : 묶음 제목 = Pretendard 16px · 700 · #0F0F16 · 자간 -0.01em / 항목 = 15px · 500 · #3E4552 · 자간 -0.01em.
+       ⇒ 두 단의 차이는 크기(1px)보다 **굵기(700 ↔ 500)와 진하기**다. 처음 판(14px 700 / 12.5px 400)은 서브가 너무 작고 가늘었다.
+     · 여기 메뉴는 어두운 바탕이라 색은 뒤집어 옮겼다 : 제목 = 거의 흰색(#F4F6F9) · 항목 = 한 톤 내린 회청색(#B9C4D1).
+     · 크기 = 넓은 화면(메뉴 폭 236px) 주 15px · 서브 14px · 2단 13px / 1500px 이하(메뉴 폭 208px — konet-notebook.css) 주 14px · 서브 13px · 2단 12.5px.
+       가비아 값(16/15)을 그대로 쓰면 208px 메뉴에서 긴 이름이 넘친다 — 한 단계 줄이고 비율·굵기만 지켰다.
+     · 서브 안의 묶음 머리(거래처 발주 등록 · 실적그래프) = 서브 크기 그대로 700. 마우스를 올려도 굵기는 그대로(굵어지면 글자 폭이 바뀌어 줄이 흔들린다) — 색만 밝아진다.
+     · ★같은 날 사용자 「주메뉴를 조금 진하지 않게」 → 주 메뉴 굵기 700 → **600** · 색 #F4F6F9 → #E7ECF2(한 톤 내림). 서브 안 묶음 머리도 700 → 600. 서브(500)와의 차이는 남는다. 고른 메뉴(.on)만 700.
+       더 옅게 = 굵기 500(서브와 같아지므로 색으로만 갈린다) · 도로 진하게 = 700 / #F4F6F9.
+     · 고른 메뉴(.on 청록 바탕)·별표·배지·여백·아이콘은 그대로. 종전 규칙(위 600/400 · konet-notebook.css 의 13/12px)보다 이기려고 .logi-side 를 두 번 적어 특이성을 올렸다(!important 없이).
+     · 1100px 이하(모바일 서랍)는 konet-notebook.css 의 큰 글자를 그대로 둔다. 되돌리려면 이 블록만 지운다. */
+  @media screen and (min-width:1101px){
+    .logi-wrap .logi-side.logi-side a.mi{ font-family:'Pretendard Variable',Pretendard,'맑은 고딕','Malgun Gothic',sans-serif; font-size:15px; font-weight:600; color:#e7ecf2; letter-spacing:-.01em; }
+    .logi-wrap .logi-side.logi-side a.mi.core{ color:#aef0e7; }
+    .logi-wrap .logi-side.logi-side a.mi.has-sub.open{ font-weight:600; color:#fff; }
+    .logi-wrap .logi-side.logi-side .sub-menu a.mi,
+    .logi-wrap .logi-side.logi-side .sub-menu a.mi:hover{ font-size:14px; font-weight:500; color:#b9c4d1; }
+    .logi-wrap .logi-side.logi-side .sub-menu a.mi:hover{ color:#fff; }
+    .logi-wrap .logi-side.logi-side .sub-menu a.mi.has-sub{ font-weight:600; color:#d9e0e8; }
+    .logi-wrap .logi-side.logi-side .sub-menu a.mi.has-sub.open{ color:#fff; }
+    .logi-wrap .logi-side.logi-side .sub-menu .sub-menu a.mi,
+    .logi-wrap .logi-side.logi-side .sub-menu .sub-menu a.mi:hover{ font-size:13px; font-weight:500; color:#a7b4c3; }
+    .logi-wrap .logi-side.logi-side .sub-menu .sub-menu a.mi:hover{ color:#fff; }
+    .logi-wrap .logi-side.logi-side a.mi.on,
+    .logi-wrap .logi-side.logi-side .sub-menu a.mi.on,
+    .logi-wrap .logi-side.logi-side .sub-menu .sub-menu a.mi.on{ color:#fff; font-weight:700; }
+  }
+  @media screen and (min-width:1101px) and (max-width:1500px){
+    .logi-wrap .logi-side.logi-side a.mi{ font-size:14px; }
+    .logi-wrap .logi-side.logi-side .sub-menu a.mi, .logi-wrap .logi-side.logi-side .sub-menu a.mi:hover{ font-size:13px; }
+    .logi-wrap .logi-side.logi-side .sub-menu .sub-menu a.mi, .logi-wrap .logi-side.logi-side .sub-menu .sub-menu a.mi:hover{ font-size:12.5px; }
+  }
   /* 직원 공지 흐름 띠 (2026-09-22 「하단에 공지사항 흐르게도 추가」) — 화면 맨 아래 고정. 채우기·동작은 asset/js/emp-badge.js(empTicker*).
      출고장 변경 알림 바(#konetAsqBar, 36px)가 켜지면 그 위에 얹힌다. [✕] 로 접으면 왼쪽 아래 작은 알약(#empTickerPill)만 남는다. 공지가 없으면 안 보인다.
      띠가 켜지면 body.emp-ticker-on — 아래 규칙이 iframe·패널 높이를 그만큼 줄여 마지막 줄이 안 가려진다. */
@@ -3894,12 +3927,14 @@
          이력/재고 패널 없이 목록+등록만. 서식은 매입/매출 거래처 관리와 동일(버튼 상단 공통 · 그리드에 수정/삭제 없음).
          ★2026-08-02 사용자 요청으로 상품(품목)관리보다 위로 — 코드 등록·정리가 먼저 들어가는 화면이다. --%>
     <a class="mi" data-key="prodcd" onclick="logiFrame('prodcd','${pageContext.request.contextPath}/prod/prodcd.do', this)"><span class="ic">🏷️</span>상품코드등록</a>
-    <a class="mi" data-key="prodmst" onclick="logiFrame('prodmst','${pageContext.request.contextPath}/prod/prodmst.do', this)"><span class="ic">📦</span>상품(품목)관리</a>
+    <%-- 상품(품목)관리는 아래 「기준정보관리」 서브메뉴 맨 위로 옮겼다 (2026-12-08 사용자 「상품(품목)관리는 기준정보관리에 넣어줘요」) — 여기 있던 자리. 상품코드등록은 그대로 바깥 --%>
     <%-- 거래처 매칭코드는 별도 메뉴로 두지 않는다(2026-08-01 확정) — 상품코드등록 화면 하단에 붙였다.
          자료가 구두·문서로 오고 진입이 언제나 '우리 상품이 먼저' 라, 상품을 고른 자리에서 바로 붙이는 게 맞다. --%>
     <%-- 품목코드(매핑)은 재고 관리 그룹으로 옮겼다(2026-08-01) — 여기 있던 자리 --%>
     <a class="mi has-sub" data-sub="baseinfo" onclick="logiToggleSub('baseinfo', this)"><span class="ic">📂</span>기준정보관리<span class="caret">▶</span></a>
     <div class="sub-menu" id="sub-baseinfo">
+      <%-- 상품(품목)관리 (2026-12-08 바깥 줄에서 옮겨 옴) — data-key·화면·패널은 그대로라 자주 쓰는 메뉴·메뉴 검색·메뉴 이름으로 찾는 것(자주 쓰는 메뉴·메뉴 검색)이 그대로 먹는다. 자주 쓰는 메뉴로 열면 이 묶음이 저절로 펼쳐진다(favRun) --%>
+      <a class="mi" data-key="prodmst" onclick="logiFrame('prodmst','${pageContext.request.contextPath}/prod/prodmst.do', this)"><span class="ic">📦</span>상품(품목)관리</a>
       <a class="mi" data-key="vendor"  onclick="logiFrame('vendor','${pageContext.request.contextPath}/mangr/vendorMng.do', this)"><span class="ic">🧾</span>매입/매출 거래처</a>
       <a class="mi" data-key="client"  onclick="logiFrame('client','${pageContext.request.contextPath}/mangr/clientMng.do', this)"><span class="ic">🤝</span>거래처관리(사업장)</a>
       <%-- 거래처 통합(수금 묶음) (2026-11-05 사용자 「우리푸드·샐러드 플러스 입금은 통합 — 기준정보 설정으로」) — 회사 설정 custGrp. 수금등록 미수 현황·현잔고가 통합으로 --%>

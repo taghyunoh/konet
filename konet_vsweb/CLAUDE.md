@@ -4217,3 +4217,44 @@ Chart.js 2.7.2(프로젝트 내장 `js/Chart.min.js`, CDN 안 씀) · 조회는 
   ⚠이 화면은 탭 단추가 `.tabs .tb` 라 편집 도구 줄은 **`.etb`**(ceoSched 는 `.tb`). 편집기 함수는 ceoSched.jsp 사본 — 그쪽을 고치면 여기도 본다.
 · 검증 = javac(Java 8) exit 0 · MapperParse 520문 bad 0 · 목록 SQL 운영 DB 읽기 전용(0줄, 오류 없음) · jspsyn 0 · 시뮬 [sim_empWorkLogWrite.js](docs/tools/sim/sim_empWorkLogWrite.js) **44 → 65 → 76**(편집기판 : 서식 보존 체크 · 묶음 머리 · 스크립트 거르기 · 번호 정리 · Ctrl+S/Esc · 옛 글자 일지 호환). 9071 은 18:43 재기동으로 새 클래스·매퍼 반영(주소 응답 확인). ⛔로그인한 실제 화면 왕복은 아직.
 · 배포 : 자바 + User_SQL.xml → **WAR 재빌드 + 재기동**(DDL 은 이미 실행).
+
+## ★[2026-12-08] 로그인 화면 두 가지(노랑 · 파랑) — 회사 설정(DB)에서 고른다 (JSP 2 + JS 1 + 그림 1 · 자바 0 → 재빌드 불필요)
+· 사용자 「로그인 배경색을 좌측(동그라미), 노란색 제거하고 시연」 → 「그림 이미지는 적용하고」 → 「보완 세 가지 넣어서」 → **「두가지 만들고 설정에서 바꿀수있게」 · 「DB 설정」**.
+· **고르는 곳** = 기준정보관리 ▸ 회사 정보 수정 ▸ ⚙ 기능 ▸ **화면 ▸ 「로그인 화면 색」**(노랑/파랑 + [미리보기]) → 💾 저장. 저장 자리 = `TBL_COMP_SET.SET_JSON` 의 `func.loginTheme`('yellow' 처음 값 / 'blue'). **DDL 없음**(기존 JSON 칸), 기본값은 [comp-set.js](src/main/webapp/asset/js/comp-set.js) DEF.func.
+· **읽는 곳** = [base_login.jsp](src/main/webapp/WEB-INF/jsp/login/base_login.jsp) 맨 위 스크립틀릿 — `WebApplicationContextUtils` 로 `UserService` 빈을 꺼내 `selectCompSetJson`(compCd **W1234567** — 로그인 전이라 세션에 회사가 없다, compSetInt 와 같은 기본 회사)을 읽고 html 태그에 `class="lg-blue"` / `"lg-yellow"` 를 찍는다.
+  ★자바를 안 고친 까닭 = 이 JSP 를 돌려주는 컨트롤러가 여러 곳(/konet.do · /main.do 미로그인 · iframe 조각 가드들)이라 모델에 실으려면 전부 손대야 한다. 서버에서 찍으므로 **깜박임 없음·PC 무관**. 못 읽으면 노랑.
+  ★`/konet.do?theme=blue` · `?theme=yellow` = 저장 없이 그 색으로 보기(설정 화면 [미리보기]가 새 창으로 연다). 그 밖의 값은 무시.
+· **파란 화면** = `html.lg-blue` 블록(스타일 맨 끝) — 노란 화면과 **모양·크기·글자는 같고 색만 덮는다**(위 블록을 고치면 둘이 같이 바뀐다) : 왼쪽 칸 파랑→남색 그라데이션 + 옅은 동그라미 둘 + 그림 파란 판 [login-side-blue.png](src/main/webapp/asset/img/login-side-blue.png) · 단추 #2563EB · 초점·체크도 파랑 · 뒤 사진 덮개 청록→남색 · 카드 테두리 한 줄.
+  그림 = [recolor_login_side.ps1](docs/tools/img/recolor_login_side.ps1)(-In login-side.png -Out login-side-blue.png · 바깥 노랑은 투명, 안쪽 노랑은 하늘색, 밑 28% 는 짙은 남색 바닥 띠 — 원본은 노란 바탕이 곧 바닥이라 투명하게만 빼면 건물이 떠 보였다). 원본 그림을 바꾸면 이 스크립트를 다시 돌린다.
+· 검증(9071) : `/konet.do` = lg-yellow(단추 rgb(79,150,156)) · `?theme=blue` = lg-blue(단추 rgb(37,99,235), 그림·테두리 확인, 캡처) · `?theme=zzz` = 노랑 · 서버가 설정 JSON 을 실제로 읽음(len 2346, 임시 JSP) · 정규식 blue/yellow · compInfo.jsp 컴파일 200 · jspsyn 0. ⛔**로그인해서 저장 → 로그인 화면이 파랑으로 뜨는 왕복은 아직**(비밀번호는 사용자가).
+· ⚠함정 : ①bash heredoc 으로 JSP 를 쓰면 역슬래시 둘이 하나로 줄어 「Invalid escape sequence」 — 임시 JSP 는 Write 도구로 ②bash 의 node -e "…" 안에 백틱 든 글을 넣으면 셸이 명령 치환으로 먹는다(이 절을 한 번 그렇게 망가뜨렸다) — 문서 블록은 파일 스크립트로 ③이 페이지는 head 닫는 태그가 3번 나온다 — 덮는 스타일은 마지막 style 블록 끝에.
+· 배포 : JSP 2 · comp-set.js · png 1 → **파일 교체만**(재빌드·재기동 없음). 시연용 login_demo.html · docs/preview 는 지웠다.
+
+## [2026-12-08] 공통코드 관리 — 화면에 꽉 차게 · 메뉴 글자 「주 · 서브」 두 단 (JSP 2 → 새로고침만)
+### 공통코드 관리([codecd.jsp](src/main/webapp/WEB-INF/jsp/main/base/codecd.jsp)) — 사용자 캡처 「화면에 맞게 쫙차게 구성」
+· 비어 있던 까닭 둘 : ①왼쪽 표가 카드 폭의 2/3 — 화면 스크립트가 표를 보여 줄 때 `display:inline-block` 을 박아 열 폭 합(약 625px)만 차지했다
+  ②표 높이가 600px 고정 — 08-28 에 넣은 높이 맞춤(kFit)이 `.dataTables_scrollBody` 를 찾는데 이 화면 DataTables 는 **2.1.8 이라 `.dt-scroll-body`** 다. 못 찾고 그냥 나가서 **그동안 아무 일도 안 하고 있었다**(큰 화면은 아래가 비고, 작은 화면은 카드가 창 밖으로).
+· 고침 : `#tableName.dataTable`·`#cd_tableName.dataTable` = display:table + 폭 100%(머리 복제 표 `.dt-scroll-headInner` 도) · kFit = 두 클래스 다 찾고, 아래 여백을 어림(26px) 대신 «몸통 아래끝~카드 아래끝» 을 재서 뺀다(두 카드 아래끝이 창 아래 10px 위로 똑같이) · 폭이 바뀌면 `columns.adjust()` ·
+  열 폭 = 체크 34 · No 46 · 대표코드 150 · **코드명칭 = 폭 없음(남는 폭 전부)** · 일자 120×2 — 표가 넓어지자 폭 없는 체크·No 칸이 남는 폭을 가져가서 · 오른쪽 카드 맨 아래 가로 스크롤 막대(`.left-panel` 이 7px 넘침) 가림.
+· 검증(임시 include + 가짜 줄) : 2000×1000 = 표 936/카드 972 · 열 34,46,150,466,120,120 · 두 카드 아래끝 990/990 · 머리·몸통 열 위치 일치 / 1366×680 = 아래끝 670/670, 세로 스크롤은 표 안에서만. ⛔로그인한 실제 자료 화면은 아직.
+### 회사/사용자 관리([compcd.jsp](src/main/webapp/WEB-INF/jsp/main/mangr/compcd.jsp)) — 이어서 사용자 「회사/사용자 관리도 화면에 꽉 차게 해줘」
+· 같은 함정이었다 : 08-28 의 「창 높이에 맞추기」 flex 사슬이 `.dataTables_scroll`·`.dataTables_scrollBody` 를 겨냥 — DataTables 2.1.8 에는 없는 클래스라 **표 세 개(회사·계약정보·사용자정보)가 전부 300px 고정**이었다(1900×980 에서 아래 46px 빔, 더 큰 화면은 더 빔 · 낮은 화면은 페이지 스크롤). 폭은 같은 날 앞서 고쳐져 있었다.
+· 고침 = `</head>` 바로 앞 style + script 한 묶음(`kFit3`) : 남는 높이를 **위(회사) 45% · 아래(계약·사용자) 55%** 로 나눠 몸통 높이를 픽셀로 박는다(`TOP_RATIO` 한 줄 · 최소 90/100px).
+  재는 법 = 지금 두 높이 + (창 아래끝 − 아래 카드 아래끝). 그러려고 `.dashboard-content` 를 제 높이(flex:0 0 auto)로 — 위 카드가 flex 로 늘어나면 그만큼이 「남는 높이」에서 사라진다. 카드 사이·아래 여백 30 → 8 · 0px.
+  높이가 바뀐 표만 `columns.adjust()`(세로 스크롤 막대가 생기고 사라지면 머리·몸통 폭이 달라진다). 안 보이는 동안엔 재지 않는다. 옛 flex 사슬 CSS 는 그대로 두었다(안 맞는 클래스라 무해).
+· 검증(임시 include + 가짜 회사 30줄) : 아래 카드 아래끝 = 창 높이 − 25px 로 일정(980→955 · 1000→975 · 1300→1275 · 820→795) · 1366×700 은 최소값(90/106)으로 페이지 스크롤 없이 담김 · 창 크기를 바꾸면 다시 맞음 · 회사 표 머리·몸통 열 위치 일치. ⛔로그인한 실제 자료 화면은 아직.
+· ★규칙 : **이 저장소의 DataTables 는 2.1.8 — 클래스는 `dt-scroll`·`dt-scroll-head`·`dt-scroll-body`·`dt-scroll-headInner`.** 옛 이름(`dataTables_scroll*`)으로 쓴 CSS·JS 는 조용히 안 먹는다. 높이·폭 맞춤을 넣으면 `offsetHeight` 로 실제로 바뀌었는지 잰다.
+### 메뉴 글자([logistics_demo2.jsp](src/main/webapp/WEB-INF/jsp/main/admin/logistics_demo2.jsp) 사이드바) — 사용자 캡처(가비아 메뉴) 「메뉴글자폰트를 이미지처럼 (주,서브로 구성해줘)」
+· ★같은 날 사용자 「가비아 참조」(www.gabia.com) → **그 사이트 메뉴를 열어 계산값을 재서 다시 맞췄다** : 묶음 제목 = Pretendard 16px · 700 · #0F0F16 · 자간 -0.01em / 항목 = 15px · 500 · #3E4552.
+  ⇒ 두 단의 차이는 크기(1px)보다 **굵기(700 ↔ 500)와 진하기**다. 처음 판(14px 700 / 12.5px 400)은 서브가 너무 작고 가늘었다.
+· 지금 값 : 글꼴 Pretendard(이미 싣고 있다) · 자간 -0.01em · **주 15px 700 #F4F6F9 · 서브 14px 500 #B9C4D1 · 2단 13px 500**(메뉴 폭 236px) / **1500px 이하(메뉴 폭 208px) 주 14 · 서브 13 · 2단 12.5px**.
+  가비아 값(16/15)을 그대로 쓰면 208px 메뉴에서 긴 이름이 넘쳐 한 단계 줄이고 비율·굵기만 지켰다. 어두운 바탕이라 색은 뒤집어 옮겼다. 서브 안 묶음 머리 = 700. 올려도 굵기는 그대로(색만).
+  종전 = 13px 600 / 12px 400 맑은 고딕(차이가 작았다). 줄 높이 = 넓은 화면 주 28→32px(서브 28 그대로) · 노트북 폭은 그대로.
+· ★이어서 사용자 「주메뉴를 조금 진하지 않게」 → **주 메뉴 굵기 700 → 600 · 색 #F4F6F9 → #E7ECF2** · 서브 안 묶음 머리도 600. 서브는 500 그대로, 고른 메뉴(.on)만 700. (위 「지금 값」의 주 700 은 이 줄로 바뀐 것)
+· 고른 메뉴(청록)·별표·배지·여백·아이콘은 그대로. 1100px 이하(모바일 서랍)는 종전 큰 글자 그대로. 블록 하나라 되돌리기 = 그 블록 삭제(「메뉴 글자 = 주 · 서브」 주석).
+· konet-notebook.css(13/12px)보다 이기려고 `.logi-side.logi-side` 로 특이성을 올렸다(!important 없음). 검증 = 셸을 스크립트 뺀 정적 사본으로 띄워 메뉴 76줄 전부 펼친 채 계산값 확인(1700px = 15/700 · 14/500 · 13/500 / 1400px = 14 · 13 · 12.5 · 두 폭 모두 글자 넘침·두 줄 접힘 0).
+
+## [2026-12-08] 메뉴 — 「상품(품목)관리」를 기준정보관리 서브메뉴 맨 위로 (JSP 1 → 새로고침만)
+· 사용자 「상품(품목)관리는 기준정보관리에 넣어줘요」. [logistics_demo2.jsp](src/main/webapp/WEB-INF/jsp/main/admin/logistics_demo2.jsp) — 바깥 줄(상품코드등록 바로 아래)에 있던 한 줄을 `#sub-baseinfo` 첫 줄로 옮겼다. **상품코드등록은 그대로 바깥**(말한 것은 상품(품목)관리 하나).
+· data-key(prodmst)·주소·패널(panel-prodmst)·화면은 그대로 → 자주 쓰는 메뉴(이름으로 기억)·메뉴 검색은 손댈 것 없음. 서브메뉴 안이라 글자는 서브 크기로 보인다.
+· 되돌리려면 그 한 줄을 상품코드등록 아래로 도로 올린다(자리 표시 주석이 남아 있다).

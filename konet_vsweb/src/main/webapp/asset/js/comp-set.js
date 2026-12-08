@@ -33,7 +33,8 @@
       inPriceAvg: 'N',       // 갱신할 때 평균 매입단가를 쓴다 (N = 이번 매입단가)
       avgZero: 'Y',          // 평균 매입단가 산출 시 금액 0 거래 포함 (종전 = 포함)
       taxItemNm: '',         // 세금계산서 대표 상품명
-      taxIssueGb: '매출 기준' // 세금계산서 기본 발행 기준
+      taxIssueGb: '매출 기준', // 세금계산서 기본 발행 기준
+      loginTheme: 'yellow'    // 로그인 화면 색 (2026-12-08) — yellow 노랑 / blue 파랑. 읽는 곳 = login/base_login.jsp 맨 위(서버에서 SET_JSON 을 바로 읽는다)
     },
     // 거래명세서 인쇄 옵션 (웹) — 판매등록 조건 창의 첫 값. 키는 salesReg SAPRT_DEF 와 같다(+새 칸 4개)
     prt: { ord: 'in', amt: 'Y', price: 'Y', bal: 'N', inv: 'N', boxp: 'N', chg: 'N', vat: 'N', rows: 10, mode: 'both',

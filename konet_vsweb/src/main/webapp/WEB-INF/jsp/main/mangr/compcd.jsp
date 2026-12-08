@@ -277,6 +277,50 @@ $(document).on('init.dt', function(e, settings) {
   }
 })();
 </script>
+<%-- ★★[2026-12-08 사용자 「회사/사용자 관리도 화면에 꽉 차게 해줘」] 표 세 개(회사 · 계약정보 · 사용자정보)가 전부 300px 에 굳어 있었다.
+     · 08-28 에 넣은 「창 높이에 맞추기」(위 flex 사슬)는 표 몸통을 .dataTables_scroll · .dataTables_scrollBody 로 찾는데,
+       이 화면의 DataTables 는 2.1.8 이라 클래스가 .dt-scroll · .dt-scroll-body 다 → 사슬이 표 몸통에 닿지 않아 **그동안 높이가 안 늘고 있었다**
+       (공통코드 관리 codecd.jsp 와 같은 함정 — 같은 날 거기서 먼저 찾았다). 큰 화면은 아래가 비고, 낮은 화면은 페이지가 스크롤됐다.
+     · 고침 = 공통코드와 같은 방식 : **표 몸통 높이를 JS(kFit3)가 픽셀로 잰 뒤 박는다.** 남는 높이를 위(회사) 45% · 아래(계약·사용자) 55% 로 나눈다
+       — 회사는 몇 줄뿐이고 사용자 목록이 더 길다. 비율은 아래 TOP_RATIO 한 줄.
+       재는 법 : 지금 높이 + (창 아래끝 − 아래 카드 아래끝) = 쓸 수 있는 몸통 높이의 합. 표 밖의 것(제목·조작줄·건수 줄·카드 여백)은 재지 않아도 된다.
+     · 그러려면 위 카드가 flex 로 늘어나면 안 된다(늘어난 만큼이 「남는 높이」에서 사라진다) → .dashboard-content 를 제 높이로(flex:0 0 auto).
+     · 카드 사이·아래 여백(테마 30px)은 8px · 0 으로 줄였다 — 그만큼 표가 길어진다.
+     ⚠화면이 안 보이는 동안(셸에서 다른 메뉴를 보는 중)에는 재지 않는다 — 폭·높이 0 으로 재면 표가 찌그러진다(위 kVisible 과 같은 이유).
+     ⚠DataTables 안쪽(머리글·조작줄)에는 손대지 않는다. 되돌리려면 이 style + script 블록만 지운다(그러면 종전 300px). --%>
+<style>
+  .dashboard-content{ flex:0 0 auto !important; }
+  .dashboard-content .card{ margin-bottom:8px !important; }
+  .bottom-section .card{ margin-bottom:0 !important; }
+</style>
+<script>
+(function(){
+  var TOP_RATIO=0.45, MIN_TOP=90, MIN_BOT=100, GAP=8;   /* 최소 높이 = 세 줄쯤. 노트북(창 높이 700 안팎)에서 페이지 스크롤 없이 담기는 값 — 이보다 낮은 창은 페이지가 스크롤된다 */
+  function body(id){ var w=document.getElementById(id+'_wrapper'); return w ? w.querySelector('.dt-scroll-body, .dataTables_scrollBody') : null; }
+  function setH(el, h){ if(!el) return false; if(Math.abs(el.offsetHeight-h)<1) return false;
+    el.style.setProperty('height', h+'px', 'important'); el.style.setProperty('max-height', h+'px', 'important'); return true; }
+  function adjust(id){ try{ if(window.jQuery && jQuery.fn.DataTable && jQuery.fn.DataTable.isDataTable('#'+id)) jQuery('#'+id).DataTable().columns.adjust(); }catch(e){} }
+  function kFit3(){
+    var wrap=document.querySelector('.dashboard-wrapper'), last=document.querySelector('.bottom-section');
+    var T=body('tableName'), C=body('hc_tableName'), U=body('hu_tableName');
+    if(!wrap || !last || !T || !(C||U)) return;
+    if(wrap.offsetParent===null && !wrap.getBoundingClientRect().width) return;            // 안 보이면 건너뜀
+    if(!T.getBoundingClientRect().width) return;
+    var B=C||U, wr=wrap.getBoundingClientRect();
+    var padB=parseFloat(getComputedStyle(wrap).paddingBottom)||0;
+    var slack=(wr.bottom - padB - GAP) - (last.getBoundingClientRect().bottom + wrap.scrollTop);   // 아래 카드 밑에 남은(음수 = 넘친) 높이. 페이지가 스크롤돼 있으면 그만큼 더 넘친 것
+    var total=T.offsetHeight + B.offsetHeight + slack;
+    var top=Math.max(MIN_TOP, Math.round(total*TOP_RATIO)), bot=Math.max(MIN_BOT, Math.floor(total-top));
+    var ch=setH(T, top), cc=setH(C, bot), cu=setH(U, bot);
+    if(ch) adjust('tableName'); if(cc) adjust('hc_tableName'); if(cu) adjust('hu_tableName');   // 세로 스크롤 막대가 생기고 사라지면 머리·몸통 폭이 달라진다
+  }
+  var t=null; function later(ms){ clearTimeout(t); t=setTimeout(kFit3, ms||0); }
+  window.addEventListener('load', function(){ kFit3(); setTimeout(kFit3,300); setTimeout(kFit3,1300); });
+  window.addEventListener('resize', function(){ later(60); });
+  try{ if(window.jQuery) jQuery(document).on('draw.dt init.dt', function(){ later(30); }); }catch(e){}
+  window.kFit3=kFit3;
+})();
+</script>
 </head>
 <body>
 <div class="dashboard-wrapper">

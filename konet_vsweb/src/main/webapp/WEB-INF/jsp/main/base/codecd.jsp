@@ -131,6 +131,20 @@ $(document).on('init.dt', function(e, settings) {
   table.dataTable thead th.sorting:after, table.dataTable thead th.sorting_asc:after, table.dataTable thead th.sorting_desc:after,
   table.dataTable thead th.sorting:before, table.dataTable thead th.sorting_asc:before, table.dataTable thead th.sorting_desc:before{ color:#1f2a37 !important; }
   table.dataTable tbody td{ border:1px solid #c9d3dc !important; padding:4px 6px !important; font-size:12.5px; }
+
+  /* ★★[2026-12-08 사용자 캡처 「화면에 맞게 쫙차게 구성」] 두 가지가 비어 있었다 :
+     ①왼쪽 표가 카드 폭의 2/3 만 썼다 — 화면 스크립트가 표를 보여 줄 때 display:inline-block 을 박는다(tableName.style.display).
+       inline-block 인 표는 열 폭 합(약 625px)만큼만 차지한다 → 넓은 모니터일수록 오른쪽이 비었다.
+       ⇒ DataTables 가 된 뒤(.dataTable 클래스)에는 display:table + 폭 100%. 머리 복제 표(.dt-scroll-headInner)도 같이 100%.
+         (.dataTable 을 조건으로 건 까닭 = 조회 전에는 스크립트가 display:none 으로 감춰 둔다 — 그건 그대로 둔다)
+     ②표 높이가 600px 로 굳어 있었다 — 아래 kFit 이 .dataTables_scrollBody 를 찾는데 이 화면의 DataTables 는 2.1.8 이라 클래스가 .dt-scroll-body 다.
+       못 찾고 그냥 나가서 큰 화면은 아래가 비고 작은 화면은 카드가 잘렸다 ⇒ kFit 을 고쳤다(아래). */
+  #tableName.dataTable, #cd_tableName.dataTable{ display:table !important; width:100% !important; }
+  #tableName_wrapper .dt-scroll-headInner, #cd_tableName_wrapper .dt-scroll-headInner,
+  #tableName_wrapper .dt-scroll-headInner > table, #cd_tableName_wrapper .dt-scroll-headInner > table{ width:100% !important; }
+  .dashboard-content > .row > [class*="col-"] > .card{ margin-bottom:0 !important; }
+  /* 오른쪽 카드 맨 아래의 가로 스크롤 막대 — 표가 아니라 감싼 칸(.left-panel, overflow-x:auto)이 7px 넘쳐서 생긴 것(건수 줄 .row 의 바깥 여백). 넘침만 가린다 */
+  .card .left-panel{ overflow-x:hidden !important; padding-right:0 !important; }
 </style>
 <script>
 (function(){
@@ -138,18 +152,24 @@ $(document).on('init.dt', function(e, settings) {
      ⚠DataTables 가 scrollY(600px)를 인라인으로 박으므로 setProperty(...,'important') 로 덮는다.
      ⚠화면이 <안 보이는 동안>에는 재지 않는다 — 폭·높이가 0 인 채로 재면 표가 찌그러진다(compcd 교훈).
      ⚠DataTables 내부(머리글·조작줄)에는 손대지 않는다 — 건드렸다가 표가 사라져 되돌린 적이 있다. */
-  var IDS=['tableName','cd_tableName'];
+  var IDS=['tableName','cd_tableName'], _w={};
+  /* ★2026-12-08 고침 — ①몸통 클래스 = DataTables 2 는 .dt-scroll-body(옛 이름 .dataTables_scrollBody 도 같이 찾는다 — 종전엔 옛 이름만 찾아 아무 일도 안 했다)
+     ②아래 여백을 어림(26px)으로 빼지 않고 «몸통 아래끝 ~ 카드 아래끝» 을 재서 뺀다 — 두 카드의 아래끝이 창 아래에서 10px 위로 똑같이 맞는다
+       (왼쪽은 [30 ▾]·페이지 단추 줄이 있어 아래가 더 길다 — 어림값이면 두 카드 높이가 어긋났다)
+     ③폭이 바뀌면 열 폭을 다시 맞춘다(columns.adjust) — 표가 이제 카드 폭을 따라 늘어나므로 머리·몸통 폭을 같이 움직인다 */
   function kFit(){
     var vh=document.documentElement.clientHeight;
     IDS.forEach(function(id){
       var w=document.getElementById(id+'_wrapper');
       if(!w || w.offsetParent===null || !w.getBoundingClientRect().width) return;   // 안 보이면 건너뜀
-      var body=w.querySelector('.dataTables_scrollBody'); if(!body) return;
-      var foot=w.querySelector(':scope > .row');                                    // 현재 N-M / 총 X건 + 페이지 단추
-      var top=body.getBoundingClientRect().top;
-      var h=Math.max(140, Math.floor(vh - top - (foot?foot.offsetHeight:0) - 26));
+      var body=w.querySelector('.dt-scroll-body, .dataTables_scrollBody'); if(!body) return;
+      var card=w.closest('.card') || w, br=body.getBoundingClientRect();
+      var below=Math.max(0, card.getBoundingClientRect().bottom - br.bottom);        // 몸통 아래에 붙은 것(건수·페이지 단추·카드 안쪽 여백)
+      var h=Math.max(140, Math.floor(vh - br.top - below - 10));
       body.style.setProperty('height', h+'px', 'important');
       body.style.setProperty('max-height', h+'px', 'important');
+      var cw=Math.round(w.getBoundingClientRect().width);
+      if(_w[id]!==cw){ _w[id]=cw; try{ if(window.jQuery && jQuery.fn.DataTable.isDataTable('#'+id)) jQuery('#'+id).DataTable().columns.adjust(); }catch(e){} }
     });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', kFit); else kFit();
@@ -601,10 +621,10 @@ $(document).on('init.dt', function(e, settings) {
 		var columnsSet = [  // data 컬럼 id는 반드시 DTO의 컬럼,Modal id는 일치해야 함 (조회시)
 	        				// name 컬럼 id는 반드시 DTO의 컬럼 일치해야 함 (수정,삭제시), primaryKey로 수정, 삭제함.
 	        				// dt-body-center, dt-body-left, dt-body-right	        				
-	        				{ data: 'codeCd',        visible: true,  className: 'dt-body-center'  , width: '100px',  name: 'keycodeCd', primaryKey: true },
-	        				{ data: 'codeNm',        visible: true,  className: 'dt-body-left'    , width: '300px',  },
+	        				{ data: 'codeCd',        visible: true,  className: 'dt-body-center'  , width: '150px',  name: 'keycodeCd', primaryKey: true },
+	        				{ data: 'codeNm',        visible: true,  className: 'dt-body-left'    },   /* 폭 없음 = 남는 폭을 다 가진다(2026-12-08 「화면에 맞게 쫙차게」) */
 	        				// getFormat 사용시 
-	        				{ data: 'startDt',        visible: true,  className: 'dt-body-center', width: '100px', 
+	        				{ data: 'startDt',        visible: true,  className: 'dt-body-center', width: '120px', 
 	                          	render: function(data, type, row) {
 		            				if (type === 'display') {
 		            					return getFormat(data,'d1')
@@ -612,7 +632,7 @@ $(document).on('init.dt', function(e, settings) {
 		                			return data;
 	            				}
 	        				},
-	        				{ data: 'endDt',    visible: true,  className: 'dt-body-center', width: '100px', 
+	        				{ data: 'endDt',    visible: true,  className: 'dt-body-center', width: '120px', 
 	                          	render: function(data, type, row) {
 		            				if (type === 'display') {
 		            					return getFormat(data,'d1')
@@ -1715,7 +1735,7 @@ $(document).on('init.dt', function(e, settings) {
         	gridColums = [];
         	let setnum = 0;
         	if (s_CheckBox) {
-	   			gridColums.push({ data: null, orderable: false, searchable: false, className: 'select-checkbox dt-body-center',
+	   			gridColums.push({ data: null, orderable: false, searchable: false, className: 'select-checkbox dt-body-center', width: '34px',   /* 2026-12-08 표가 카드 폭을 다 쓰게 되면서 폭 없는 칸(체크·No)이 남는 폭을 가져갔다 → 두 칸은 좁게 못 박고 남는 폭은 코드명칭으로 */
 	               	render: function (data, type, full, meta) {
 	                   	return '<input type="checkbox" name="id[]" value="' + $('<div/>').text(data.id).html() + '">';
 	               	}
@@ -1723,7 +1743,7 @@ $(document).on('init.dt', function(e, settings) {
 	   			setnum++;
        	 	}
         	if (s_AutoNums) {
-        		gridColums.push({ data: null, orderable: false, searchable: false, className: 'dt-body-center',
+        		gridColums.push({ data: null, orderable: false, searchable: false, className: 'dt-body-center', width: '46px',
                     render: function (data, type, row, meta) {
                         return meta.row + 1; // 자동순번: 현재 행 번호
                     }
