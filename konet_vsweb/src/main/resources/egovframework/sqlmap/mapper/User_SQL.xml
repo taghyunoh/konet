@@ -394,7 +394,7 @@
 	         A.PASS_CDT                      AS passCdt,
 	         A.BIGO                          AS bigo,
 	         A.COMMST_YN                     AS commstYn,
-	         A.USE_YN                        AS useYn,
+	         ISNULL(NULLIF(LTRIM(RTRIM(A.USE_YN)),''),'Y') AS useYn,   /* 빈 값 = 사용(Y) — 로그인·직원 목록과 같은 규칙. 화면 「사용여부」 칸이 비어 보이지 않게 (2026-12-08) */
 	         A.MBR_JOIN                      AS mbrJoin,
 	         RTRIM(ISNULL(A.JOIN_DT,''))     AS joinDt,
 	         A.REG_DTTM                      AS regDttm,

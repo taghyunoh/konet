@@ -173,10 +173,13 @@ public class UserDTO{
 	public void setLockYn(String lockYn) { this.lockYn = lockYn; }
 
 	public String getUseYn() { return useYn; }
-	public void setUseYn(String useYn) { this.useYn = useYn; }
+	/* ★useYn 과 useyn 은 늘 같은 값 (2026-12-08) — MyBatis 는 열 이름과 속성을 대소문자 구분 없이 짝지어서, 두 칸이 따로면
+	   `A.USE_YN AS useYn` 값이 useyn 쪽에만 들어가고 getUseYn() 은 null 이 됐다(사용자 관리 「사용여부」 칸이 다시 들어오면 비어 보임 ·
+	   로그인 N 검사가 안 걸림). 어느 setter 로 들어와도 둘 다 채운다. 새 DTO 에 대소문자만 다른 속성을 만들지 말 것 */
+	public void setUseYn(String useYn) { this.useYn = useYn; this.useyn = useYn; }
 
 	public String getUseyn() { return useyn; }
-	public void setUseyn(String useyn) { this.useyn = useyn; }
+	public void setUseyn(String useyn) { this.useyn = useyn; this.useYn = useyn; }
 
 	public String getBigo() { return bigo; }
 	public void setBigo(String bigo) { this.bigo = bigo; }

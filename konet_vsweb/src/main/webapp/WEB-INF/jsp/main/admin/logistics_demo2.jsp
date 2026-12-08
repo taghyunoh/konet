@@ -244,6 +244,16 @@
   #userSwCard label { display:block; font-size:12.5px; color:#5a6b7a; margin:8px 0 3px; }
   #userSwCard input { width:100%; box-sizing:border-box; height:36px; padding:0 10px; border:1px solid #cfd9df; border-radius:8px; font-size:14px; }
   #userSwCard input::-webkit-calendar-picker-indicator { display:none !important; }   /* 추천 목록(datalist) 화살표 숨김 — 글자를 치거나 칸을 두 번 누르면 목록은 그대로 뜬다 (2026-12-08 「화살표 제거」) */
+  /* ★아이디 칸 = 직접 그린 화살표(▾) + 직접 만든 목록 (2026-12-08 사용자 「화살표가 흐리게 보여요 직접 그려 넣어주세요」) — 브라우저 기본 datalist 화살표는 마우스를 올려야 진해져서 뺐다 */
+  #userSwCard .idw { position:relative; } #userSwCard .idw input { padding-right:38px; }
+  #userSwCard .idw .arr { position:absolute; right:1px; top:1px; width:34px; height:34px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+    color:#3d4f5c; font-size:13px; border-left:1px solid #e3e9ed; border-radius:0 7px 7px 0; background:#f6f9fa; user-select:none; }
+  #userSwCard .idw .arr:hover, #userSwCard .idw.open .arr { background:#e6f3f0; color:#137a6c; }
+  #userSwPop { display:none; position:absolute; left:0; right:0; top:38px; z-index:5; max-height:200px; overflow:auto; background:#fff; border:1px solid #cfd9df; border-radius:8px; box-shadow:0 10px 26px rgba(0,0,0,.16); }
+  #userSwCard .idw.open #userSwPop { display:block; }
+  #userSwPop .it { display:flex; align-items:center; gap:8px; padding:7px 10px; font-size:13.5px; cursor:pointer; white-space:nowrap; }
+  #userSwPop .it b { font-weight:700; color:#1f3b4d; min-width:64px; } #userSwPop .it span { color:#6b7c88; overflow:hidden; text-overflow:ellipsis; } #userSwPop .it em { margin-left:auto; font-style:normal; font-size:11px; color:#137a6c; background:#eaf5f3; border-radius:8px; padding:1px 7px; }
+  #userSwPop .it:hover, #userSwPop .it.cur { background:#eef7f4; } #userSwPop .none { padding:9px 10px; font-size:12.5px; color:#8a98a8; }
   #userSwCard input:focus { outline:none; border-color:#2a9d8f; box-shadow:0 0 0 3px rgba(42,157,143,.15); }
   #userSwCard .err { color:#c0392b; font-size:12.5px; min-height:18px; margin-top:8px; }
   #userSwCard .btns { display:flex; gap:8px; margin-top:10px; } #userSwCard .btns button { flex:1; height:40px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; border:0; }
@@ -1162,8 +1172,8 @@
       +'<h4>👤 사용자 전환</h4><div class="now">지금 : <b>'+userSwEsc(nowNm)+'</b> ('+userSwEsc(USW_ME)+')'+(USW_COMPNM ? ' · '+userSwEsc(USW_COMPNM) : '')+'<br>로그아웃 없이 바로 바꿉니다 — 다른 기관이면 회사코드를 바꾸세요</div>'
       +'<label for="userSwComp">회사코드</label><input id="userSwComp" list="userSwCompList" autocomplete="off" spellcheck="false" placeholder="회사코드">'
       +'<datalist id="userSwCompList"></datalist>'
-      +'<label for="userSwId">아이디</label><input id="userSwId" list="userSwList" autocomplete="off" spellcheck="false" placeholder="바꿀 직원 아이디">'
-      +'<datalist id="userSwList"></datalist>'
+      +'<label for="userSwId">아이디</label><div class="idw" id="userSwIdw"><input id="userSwId" autocomplete="off" spellcheck="false" placeholder="바꿀 직원 아이디">'
+      +'<span class="arr" id="userSwArr" title="직원 목록 펼치기">▼</span><div id="userSwPop"></div></div>'
       +'<label for="userSwPw">비밀번호</label><input id="userSwPw" type="password" autocomplete="off" placeholder="그 직원의 비밀번호">'
       +'<div class="err" id="userSwErr"></div>'
       +'<div class="btns"><button type="button" class="no" onclick="userSwClose()">취소</button><button type="button" class="ok" id="userSwGo" onclick="userSwGo()">전환</button></div></div>';
@@ -1178,15 +1188,44 @@
         else userSwGo(); }
     });
     document.getElementById('userSwComp').addEventListener('input', userSwFill);   /* 회사코드를 바꾸면 그 회사 아이디만 추천 */
+    /* 아이디 목록 — 화살표 = 전부 펼치기/접기 · 글자를 치면 맞는 것만 · ↓↑ 로 고르고 Enter · 줄을 누르면 넣고 비밀번호 칸으로 */
+    var idi=document.getElementById('userSwId'), pop=document.getElementById('userSwPop');
+    document.getElementById('userSwArr').addEventListener('mousedown',function(e){ e.preventDefault(); if(userSwPopOn()) userSwPopClose(); else { userSwPopShow(true); idi.focus(); } });
+    idi.addEventListener('input',function(){ userSwPopShow(false); });
+    idi.addEventListener('keydown',function(e){
+      if(e.isComposing||e.keyCode===229) return;
+      if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); if(!userSwPopOn()){ userSwPopShow(true); return; }
+        var n=USW_SHOWN.length; if(!n) return; USW_CUR = e.key==='ArrowDown' ? (USW_CUR+1)%n : (USW_CUR<=0 ? n : USW_CUR)-1; userSwPopPaint(); }
+      else if(e.key==='Enter' && userSwPopOn() && USW_CUR>=0){ e.preventDefault(); e.stopPropagation(); userSwPick(USW_CUR); }
+      else if(e.key==='Escape' && userSwPopOn()){ e.stopPropagation(); userSwPopClose(); }
+      else if(e.key==='Tab') userSwPopClose();
+    });
+    pop.addEventListener('mousedown',function(e){ var it=e.target.closest && e.target.closest('.it'); if(!it) return; e.preventDefault(); userSwPick(parseInt(it.getAttribute('data-i'),10)); });
+    m.addEventListener('mousedown',function(e){ var w=document.getElementById('userSwIdw'); if(w && !w.contains(e.target)) userSwPopClose(); });
     return m;
   }
+  var USW_OPTS=[], USW_SHOWN=[], USW_CUR=-1;   /* 아이디 목록 = [{id,nm,rec}] · 지금 보이는 것 · 고른 줄 */
+  function userSwPopOn(){ var w=document.getElementById('userSwIdw'); return !!w && w.classList.contains('open'); }
+  function userSwPopClose(){ var w=document.getElementById('userSwIdw'); if(w) w.classList.remove('open'); USW_CUR=-1; }
+  function userSwPopShow(all){
+    var w=document.getElementById('userSwIdw'), pop=document.getElementById('userSwPop'), q=(document.getElementById('userSwId').value||'').trim().toLowerCase();
+    USW_SHOWN = (all || !q) ? USW_OPTS.slice() : USW_OPTS.filter(function(o){ return o.id.toLowerCase().indexOf(q)>=0 || (o.nm||'').toLowerCase().indexOf(q)>=0; });
+    USW_CUR=-1;
+    if(!all && !USW_SHOWN.length){ userSwPopClose(); return; }   /* 치는 중에 맞는 것이 없으면 접는다(화살표로 열었을 때만 「없음」 안내) */
+    pop.innerHTML = USW_SHOWN.length ? USW_SHOWN.map(function(o,i){ return '<div class="it" data-i="'+i+'"><b>'+userSwEsc(o.id)+'</b><span>'+userSwEsc(o.nm)+'</span>'+(o.rec ? '<em>최근</em>' : '')+'</div>'; }).join('')
+      : '<div class="none">추천할 아이디가 없습니다 — 아이디를 직접 적으세요</div>';
+    w.classList.add('open'); pop.scrollTop=0;
+  }
+  function userSwPopPaint(){ var its=document.querySelectorAll('#userSwPop .it'); for(var i=0;i<its.length;i++){ its[i].classList.toggle('cur', i===USW_CUR); if(i===USW_CUR && its[i].scrollIntoView) its[i].scrollIntoView({ block:'nearest' }); } }
+  function userSwPick(i){ var o=USW_SHOWN[i]; if(!o) return; document.getElementById('userSwId').value=o.id; userSwPopClose(); document.getElementById('userSwErr').textContent=''; document.getElementById('userSwPw').focus(); }
   function userSwFill(){
-    var dl=document.getElementById('userSwList'), cl=document.getElementById('userSwCompList'); if(!dl) return;
-    var comp=(document.getElementById('userSwComp').value||'').trim(), rec=userSwRecent(), seen={}, h='', ch='', cs={};
+    var cl=document.getElementById('userSwCompList'); if(!document.getElementById('userSwPop')) return;
+    var comp=(document.getElementById('userSwComp').value||'').trim(), rec=userSwRecent(), seen={}, ch='', cs={}, nmOf={}, opts=[];
+    if(comp===USW_COMP) USW_USERS.forEach(function(u){ nmOf[String(u.userId||'').trim()]=u.userNm||''; });
     var okIds=null; if(comp===USW_COMP && USW_USERS.length){ okIds={}; USW_USERS.forEach(function(u){ okIds[String(u.userId||'').trim()]=1; }); }   /* 지금 회사면 쓰는 계정(사용여부 'N' 빠짐)만 — 2026-12-08 */
-    rec.forEach(function(x){ if(x.c===comp && !(comp===USW_COMP && x.i===USW_ME) && !(okIds && !okIds[x.i]) && !seen[x.i]){ seen[x.i]=1; h+='<option value="'+userSwEsc(x.i)+'">최근 전환</option>'; } });
-    if(comp===USW_COMP) USW_USERS.forEach(function(u){ var id=String(u.userId||'').trim(); if(id && id!==USW_ME && !seen[id]){ seen[id]=1; h+='<option value="'+userSwEsc(id)+'">'+userSwEsc(u.userNm||id)+'</option>'; } });
-    dl.innerHTML=h;
+    rec.forEach(function(x){ if(x.c===comp && !(comp===USW_COMP && x.i===USW_ME) && !(okIds && !okIds[x.i]) && !seen[x.i]){ seen[x.i]=1; opts.push({ id:x.i, nm:nmOf[x.i]||'', rec:true }); } });
+    if(comp===USW_COMP) USW_USERS.forEach(function(u){ var id=String(u.userId||'').trim(); if(id && id!==USW_ME && !seen[id]){ seen[id]=1; opts.push({ id:id, nm:u.userNm||'', rec:false }); } });
+    USW_OPTS=opts; if(userSwPopOn()) userSwPopShow(true);
     if(cl){ [USW_COMP].concat(rec.map(function(x){ return x.c; })).forEach(function(c){ if(c && !cs[c]){ cs[c]=1; ch+='<option value="'+userSwEsc(c)+'">'+(c===USW_COMP ? '지금 회사' : '최근 전환')+'</option>'; } }); cl.innerHTML=ch; }
   }
   /* ★전환해도 보던 화면 그대로 (2026-12-08 사용자 「사용자전환하면 해당화면은 변동없게」) — 켜져 있던 메뉴(.mi.on)의 data-key + 글자를 sessionStorage 에 적고,
@@ -1229,7 +1268,7 @@
       .then(function(r){ return r.json(); }).then(function(d){ if(d && d.result==='OK'){ USW_USERS=d.list||[]; userSwFill(); } }).catch(function(){}); }catch(e){}
     setTimeout(function(){ id.focus(); },30);
   }
-  function userSwClose(){ var m=document.getElementById('userSwMask'); if(m) m.classList.remove('on'); var pw=document.getElementById('userSwPw'); if(pw) pw.value=''; }
+  function userSwClose(){ userSwPopClose(); var m=document.getElementById('userSwMask'); if(m) m.classList.remove('on'); var pw=document.getElementById('userSwPw'); if(pw) pw.value=''; }
   function userSwGo(){
     var comp=(document.getElementById('userSwComp').value||'').trim(), id=(document.getElementById('userSwId').value||'').trim(), pw=document.getElementById('userSwPw').value||'', err=document.getElementById('userSwErr'), go=document.getElementById('userSwGo');
     if(!comp){ err.textContent='회사코드를 입력하세요.'; document.getElementById('userSwComp').focus(); return; }
@@ -3550,7 +3589,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/emp-badge.js?v=<%=_ebJsVer%>"></script>
 <%-- 메뉴 검색 (2026-11-19 「상단에 검색 기능 — 메뉴 내용·간단한 설명 보여 주고 클릭하면 들어가게」) — 상단 줄 오른쪽 검색 칸. 마크업·스타일·동작 전부 이 파일 안(JSP 크기 한도 때문). 고치면 v= 를 올린다 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261119g"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261208a"></script>
 </head>
 <body>
 <%-- 좌측 메뉴 접힘 상태를 <그리기 전에> 입힌다 (2026-08-05) —
@@ -3644,7 +3683,7 @@
     </div><%-- /side-fix --%>
 
     <div class="grp">조회·대시보드관리 ★</div>
-    <a class="mi core on" data-key="shipstatus2" onclick="logiShipView('zone', this)"><span class="ic">🗂️</span>납기현황표(대시보드)</a>
+    <a class="mi core on" data-key="shipstatus2" onclick="logiShipView('zone', this)"><span class="ic">🗂️</span>납기출고현황표</a>
      <%-- 출고세부조회: 출고장별 품목·사업장별·품목별을 한 화면 3탭으로 통합(2026-07-24).
           서브메뉴 3개 → 단일 메뉴. 탭 전환은 iframe(logistics_demo1) 상단 뷰버튼(zoneitem/biz/item). --%>
      <a class="mi" data-key="shipstatus2" onclick="logiShipView('zoneitem', this)"><span class="ic">🚚</span>납기세부조회</a>

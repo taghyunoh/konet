@@ -80,6 +80,11 @@ $(document).on('init.dt', function(e, settings) {
   .dashboard-content, .container-fluid { max-width:100% !important; width:100% !important; margin:0 !important; padding:0 !important; }
   /* 메인 그리드가 컨테이너 우측 끝까지 채우도록 강제 + 주소 컬럼이 남는 폭 흡수 */
   table#tableName.dataTable { width:100% !important; }
+  /* ★위 회사 표 오른쪽 빈 공간 (2026-12-08 사용자 「우측 빈공간 차게」) — 표가 display:inline-block 으로 잡혀 있어 상자는 100% 인데
+       안의 칸들은 지정 폭 합(약 1660px)에서 멈췄다(넓은 화면·메뉴를 접었을 때 오른쪽이 빔). 표로 놓이게 하면 남는 폭을 칸들이 비율대로 나눠 가진다.
+       머리 표(.dt-scroll-headInner)와 자료 표(.dt-scroll-body) 둘 다 — 한쪽만 하면 머리줄과 자료 칸이 어긋난다. DataTables 2.1.8(dt-scroll-*) 기준, 실측 1400·1900·2100px 일치 */
+  #tableName_wrapper .dt-scroll-body > table.dataTable,
+  #tableName_wrapper .dt-scroll-headInner > table.dataTable { display:table !important; }
 </style>
 <script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <!-- 카카오주소검색 -->
@@ -914,7 +919,7 @@ $(document).on('init.dt', function(e, settings) {
 		
 		
 		//  DataTable Columns 정의, c_Head_Set, columnsSet갯수는 항상 같아야함.
-		var c_Head_Set = [  '회사코드','회사명','가입일','대표자','사업자번호','사용여부','관리자여부','주소','등록일자'];
+		var c_Head_Set = [  '회사코드','회사명','가입일','대표자','사업자번호','사용여부','관리자여부','업태','종목','주소','등록일자'];   /* 업태·종목 = 2026-12-08 사용자 「업태, 종목 추가해줘요」(관리자여부와 주소 사이) */
 
 		var columnsSet = [  // data = SQL 별칭/ DTO 컬럼, name(keyXxx) = 수정/삭제 PK
 	        				{ data: 'compCd',  visible: true, className: 'dt-body-center', width: '110px', name: 'keyCompCd', primaryKey: true },
@@ -936,7 +941,9 @@ $(document).on('init.dt', function(e, settings) {
 	        			        return data;
 	        			      }
 	        				},
-	        				{ data: 'compAddr', visible: true, className: 'dt-body-left',   width: '600px' },
+	        				{ data: 'bizCond', visible: true, className: 'dt-body-left', width: '110px', defaultContent: '' },   /* 업태 — 조회문(selCompCdList)이 이미 내려준다 · 고치기는 [수정] 창 */
+	        				{ data: 'bizItem', visible: true, className: 'dt-body-left', width: '180px', defaultContent: '' },   /* 종목 */
+	        				{ data: 'compAddr', visible: true, className: 'dt-body-left' },   /* ★폭을 주지 않는다 — 남는 폭을 주소 칸이 다 가져가 표가 오른쪽 끝까지 찬다(2026-12-08 「우측 빈공간 차게」 · 종전 600px) */
 	        				{ data: 'updDttm', visible: true, className: 'dt-body-center', width: '120px' }
 					    ];
 		
@@ -2087,7 +2094,7 @@ $(document).on('init.dt', function(e, settings) {
         	gridColums = [];
         	let setnum = 0;
         	if (s_CheckBox) {
-	   			gridColums.push({ data: null, orderable: false, searchable: false, className: 'select-checkbox dt-body-center',
+	   			gridColums.push({ data: null, orderable: false, searchable: false, className: 'select-checkbox dt-body-center', width: '30px',   /* 폭을 못 박는다 — 안 박으면 남는 폭이 이 칸으로 온다(2026-12-08) */
 	               	render: function (data, type, full, meta) {
 	                   	return '<input type="checkbox" name="id[]" value="' + $('<div/>').text(data.id).html() + '">';
 	               	}
@@ -2095,7 +2102,7 @@ $(document).on('init.dt', function(e, settings) {
 	   			setnum++;
        	 	}
         	if (s_AutoNums) {
-        		gridColums.push({ data: null, orderable: false, searchable: false, className: 'dt-body-center',
+        		gridColums.push({ data: null, orderable: false, searchable: false, className: 'dt-body-center', width: '44px',
                     render: function (data, type, row, meta) {
                         return meta.row + 1; // 자동순번: 현재 행 번호
                     }
