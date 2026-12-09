@@ -138,12 +138,15 @@
      · 서브 안의 묶음 머리(거래처 발주 등록 · 실적그래프) = 서브 크기 그대로 700. 마우스를 올려도 굵기는 그대로(굵어지면 글자 폭이 바뀌어 줄이 흔들린다) — 색만 밝아진다.
      · ★같은 날 사용자 「주메뉴를 조금 진하지 않게」 → 주 메뉴 굵기 700 → **600** · 색 #F4F6F9 → #E7ECF2(한 톤 내림). 서브 안 묶음 머리도 700 → 600. 서브(500)와의 차이는 남는다. 고른 메뉴(.on)만 700.
        더 옅게 = 굵기 500(서브와 같아지므로 색으로만 갈린다) · 도로 진하게 = 700 / #F4F6F9.
+     · ★[2026-12-09] 사용자(하위 메뉴 동그라미 캡처) 「글자 폰트를 이 스타일로」 → 「큰 메뉴를 하위처럼」 — 주 메뉴도 **굵기 500 · 색 #B9C4D1**(서브와 같다). 크기(15 ↔ 14px)만 남겨 단을 가른다.
+       납기 묶음(.core)의 옅은 청록 글자색과 고른 메뉴(.on 700 흰색)는 그대로. 마우스를 올리면 흰색. 되돌리려면 아래 두 줄의 500/#b9c4d1 → 600/#e7ecf2.
      · 고른 메뉴(.on 청록 바탕)·별표·배지·여백·아이콘은 그대로. 종전 규칙(위 600/400 · konet-notebook.css 의 13/12px)보다 이기려고 .logi-side 를 두 번 적어 특이성을 올렸다(!important 없이).
      · 1100px 이하(모바일 서랍)는 konet-notebook.css 의 큰 글자를 그대로 둔다. 되돌리려면 이 블록만 지운다. */
   @media screen and (min-width:1101px){
-    .logi-wrap .logi-side.logi-side a.mi{ font-family:'Pretendard Variable',Pretendard,'맑은 고딕','Malgun Gothic',sans-serif; font-size:15px; font-weight:600; color:#e7ecf2; letter-spacing:-.01em; }
+    .logi-wrap .logi-side.logi-side a.mi{ font-family:'Pretendard Variable',Pretendard,'맑은 고딕','Malgun Gothic',sans-serif; font-size:15px; font-weight:500; color:#b9c4d1; letter-spacing:-.01em; }
+    .logi-wrap .logi-side.logi-side a.mi:hover{ color:#fff; }
     .logi-wrap .logi-side.logi-side a.mi.core{ color:#aef0e7; }
-    .logi-wrap .logi-side.logi-side a.mi.has-sub.open{ font-weight:600; color:#fff; }
+    .logi-wrap .logi-side.logi-side a.mi.has-sub.open{ font-weight:500; color:#fff; }
     .logi-wrap .logi-side.logi-side .sub-menu a.mi,
     .logi-wrap .logi-side.logi-side .sub-menu a.mi:hover{ font-size:14px; font-weight:500; color:#b9c4d1; }
     .logi-wrap .logi-side.logi-side .sub-menu a.mi:hover{ color:#fff; }
@@ -3718,7 +3721,13 @@
     </div><%-- /side-fix --%>
 
     <div class="grp">조회·대시보드관리 ★</div>
-    <a class="mi core on" data-key="shipstatus2" onclick="logiShipView('zone', this)"><span class="ic">🗂️</span>납기출고현황표</a>
+    <%-- 공지사항 (2026-12-09 사용자 「납기출고현황표 위에 공지사항 메뉴 추가하고 입고예정 보여주게 · 로그인 최초 뜨게」) — iframe 화면(mangr/homeNotice.jsp) · 아래 panel-homeNotice 가 짝.
+         로그인 직후 emp-badge.js 가 data-url 로 이 화면을 연다(메뉴 click 이 아니라 — 자주 쓰는 메뉴 칩이 로그인마다 저절로 담기지 않게) --%>
+    <%-- ★첫 화면 = 공지사항 (같은 날 사용자 「최초 납기출고현황표에서 공지사항으로 이동하는게 포함 최초 공지사항으로」) — 납기출고현황표가 먼저 그려졌다가 로그인 스크립트가 넘기면서 깜빡였다.
+         이제 처음부터 이 메뉴가 켜짐(on) · panel-homeNotice 가 show · iframe src 가 처음부터 박혀 있다. 납기출고현황표는 하단 알림 요약 때문에 종전대로 뒤에서 미리 읽힌다(아래 「알림 데이터 준비」).
+         새로고침(F5)도 공지사항으로 뜬다. 되돌리려면 이 on · 아래 두 패널의 show · if-homeNotice 의 src 를 납기출고현황표 쪽으로 되돌린다 --%>
+    <a class="mi on" data-key="homeNotice" data-url="${pageContext.request.contextPath}/mangr/homeNotice.do" onclick="logiFrame('homeNotice','${pageContext.request.contextPath}/mangr/homeNotice.do', this)"><span class="ic">📢</span>공지사항</a>
+    <a class="mi core" data-key="shipstatus2" onclick="logiShipView('zone', this)"><span class="ic">🗂️</span>납기출고현황표</a>
      <%-- 출고세부조회: 출고장별 품목·사업장별·품목별을 한 화면 3탭으로 통합(2026-07-24).
           서브메뉴 3개 → 단일 메뉴. 탭 전환은 iframe(logistics_demo1) 상단 뷰버튼(zoneitem/biz/item). --%>
      <a class="mi" data-key="shipstatus2" onclick="logiShipView('zoneitem', this)"><span class="ic">🚚</span>납기세부조회</a>
@@ -3844,8 +3853,7 @@
       <a class="mi" data-key="empWorkLog" onclick="logiFrame('empWorkLog','${pageContext.request.contextPath}/emp/workLog.do', this)" title="메신저에 올린 업무일지(「11/6」 날짜 줄 + 번호 줄)를 직원 × 날짜 격자로 — 읽기 전용(2026-11-08)"><span class="ic">📋</span>직원 업무일지</a>
       <%-- 직원 휴가 관리 (2026-10-21 사용자 「연차·월차·반차·병가 구분으로 직원별 휴가 관리, 달력·현황·엑셀」) — iframe 화면(mangr/leaveMng.jsp, panel-leaveMng). 표 = docs/sql/20261021_leave.sql --%>
       <a class="mi" data-key="leaveMng" onclick="logiFrame('leaveMng','${pageContext.request.contextPath}/mangr/leaveMng.do', this)"><span class="ic">🏖</span>직원 휴가 관리<span class="emp-badge" id="empLeaveBadge" style="display:none" title="오늘 휴가자"></span></a>
-      <%-- 📢 공지 띠 켜기/끄기 (2026-11-05) — 하단 공지 흐름 띠를 ✕ 로 접었을 때 되살리는 길. 접힘은 브라우저(localStorage konetEmpTickerFold)에 기억되므로 여기서 토글한다 --%>
-      <a class="mi" data-nofav="1" onclick="var on=(function(){ try{ return localStorage.getItem('konetEmpTickerFold')==='1'; }catch(e){ return false; } })(); empTickerFold(!on); if(window._toast) _toast(on?'📢 공지 띠를 다시 켰습니다 (화면 맨 아래)':'공지 띠를 접었습니다 — 왼쪽 아래 📢 알약이나 이 메뉴로 다시 켭니다','ok');" title="화면 맨 아래 공지·메신저 흐름 띠를 켜거나 접습니다. ✕ 로 접은 띠도 여기서 되살립니다"><span class="ic">📢</span>공지 띠 켜기/끄기</a>
+      <%-- (2026-12-09 사용자 「하단 공지도 제거 (공지띠켜기/끄기메뉴도 제거)」) 「📢 공지 띠 켜기/끄기」 메뉴를 뺐다 — 띠 자체가 없어졌다. 공지는 「공지사항」 화면의 공지사항 탭 · 우측 직원 소통 패널에서 본다 --%>
     </div>
 
     <%-- 경영자관리 (2026-11-20 사용자 「경영자관리 주메뉴에 서브메뉴로 대표자일정, 비용등록, 종합실적을 분리해서 구성 — 총괄관리자만 보는 메뉴」) —
@@ -5719,6 +5727,9 @@
     <section id="panel-profitVP" class="panel" style="padding:0;">
       <iframe id="if-profitVP" src="" title="거래처별 상품별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
+    <section id="panel-homeNotice" class="panel show" style="padding:0;">   <%-- 공지사항 (2026-12-09) — 첫 화면 --%>
+      <iframe id="if-homeNotice" src="${pageContext.request.contextPath}/mangr/homeNotice.do" data-loaded="1" title="공지사항" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+    </section>
     <section id="panel-settleGap" class="panel" style="padding:0;">   <%-- 정산서 누락 조회 (2026-11-24) --%>
       <iframe id="if-settleGap" src="" title="정산서 누락 조회" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
@@ -5745,7 +5756,7 @@
     <!-- 시스템관리 — 자체완결 화면을 iframe으로 사이드메뉴 우측에 종속 -->
     <!-- 출고현황표(데시보드2) — 별도 JSP(logistics_demo1.jsp)를 /admin/logistics_demo1.do 로 iframe 로드 (사이드바 종속)
          iframe 높이를 main 상하패딩(44px)만 뺀 값으로 잡아 세로를 거의 꽉 채움 -->
-    <section id="panel-shipstatus2" class="panel show" style="padding:0;">
+    <section id="panel-shipstatus2" class="panel" style="padding:0;">   <%-- 2026-12-09 첫 화면을 공지사항으로 넘겨 show 를 뗐다 --%>
       <iframe id="if-shipstatus2" src="" title="출고현황표(데시보드2)" style="width:100%; height:calc(100vh - 44px); border:0; display:block;"></iframe>
       <%-- iframe 이 뜰 때까지의 흰 화면 대체 안내 (아래 스크립트에서 load 시 해제) --%>
       <div id="d2FrameLoading"><div class="box"><span class="sp"></span><span>납기출고현황표를 불러오는 중입니다…</span></div></div>
@@ -5828,14 +5839,8 @@
   <span class="lbl">직원소통</span>
 </div>
 
-<!-- 직원 공지 흐름 띠 (2026-09-22) — 채우기·동작은 asset/js/emp-badge.js. 공지가 없으면 안 보인다. 출고장 알림 바 위에 얹힌다(CSS) -->
-<div id="empTickerBar">
-  <div class="et-lbl">📢 공지</div>
-  <div class="et-view"><div class="et-track" id="empTickerTrack"></div></div>
-  <button class="et-btn" id="empTickerToggle" onclick="empTickerToggle()" title="흐름 멈춤/재생">멈춤</button>
-  <button class="et-btn x" onclick="empTickerFold(true)" title="띠 접기 — 왼쪽 아래 작은 단추로 남습니다">✕</button>
-</div>
-<div id="empTickerPill" onclick="empTickerFold(false)" title="공지 띠 펼치기">📢 공지 <span id="empTickerPillN"></span></div>
+<%-- 직원 공지 흐름 띠(#empTickerBar)·접힌 알약(#empTickerPill) — 2026-12-09 사용자 「하단 공지도 제거」로 뺐다. 공지는 「공지사항」 화면 · 우측 직원 소통 패널.
+     emp-badge.js 는 띠가 없으면 그리지 않고, 공지 목록은 우측 패널을 위해 종전대로 읽는다. 위 #empTickerBar CSS 는 남아 있지만 쓰는 요소가 없다(되살리면 이 두 줄만 되넣는다) --%>
 
 <!-- 출고장 변경 알림 — 화면 하단 독립 고정 바 (데시보드2 iframe이 postMessage로 요약을 올림) -->
 <div id="konetAsqBar">

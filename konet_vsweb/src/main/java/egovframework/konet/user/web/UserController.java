@@ -3197,6 +3197,43 @@ public class UserController {
 			} catch (Exception e) { log.error(" poDueSoon ERROR (DDL 20261208_po_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
 			return res;
 		}
+		/* ── 공지사항 (2026-12-09 사용자 「납기출고현황표 위에 공지사항 메뉴 추가하고 입고예정 보여주게 · 로그인 최초 뜨게(나중에 다른 내용도 보여줄 예정)」) ──
+		     화면 mangr/homeNotice.jsp — 지금은 「입고 예정 발주」 한 칸. 칸이 늘면 그 화면에 카드를 더하고 자료 주소를 따로 둔다(이 화면 전용 주소 하나에 몰지 않는다).
+		     로그인 직후 셸이 이 화면을 먼저 연다(asset/js/emp-badge.js ceoWeekOnLogin) — 그때는 로그인 「입고 예정 발주」 창을 띄우지 않는다(같은 내용 두 번) */
+		@RequestMapping(value="/mangr/homeNotice.do")
+		public String homeNotice(HttpSession session) {
+			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";
+			return ".raw/main/mangr/homeNotice";
+		}
+		/* 입고 예정 발주 — 오늘 포함 이후 전부 + 지난 것(pastDays) (같은 날 사용자 「오늘것포함 이후 것 다보여주기, 그리고 이전것도 보여주는 기능」)
+		     pastDays : 0 = 오늘부터 · n = 오늘 − n 일부터(최대 3650) · all = 처음부터.  incDone : Y 면 다 들어온 발주서도.
+		     화면은 지난 것을 안 볼 때도 지난 날수만큼 받아 「예정일 지남 n건」을 알려 준다. 회사는 세션으로만 */
+		@RequestMapping(value="/mangr/poDueBoard.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poDueBoard(@RequestParam(value="pastDays", required=false) String pastDays,
+		                                     @RequestParam(value="incDone", required=false) String incDone, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>(); res.put("data", new java.util.ArrayList<Object>());
+			java.text.SimpleDateFormat f8 = new java.text.SimpleDateFormat("yyyyMMdd");
+			java.util.Calendar cal = java.util.Calendar.getInstance();
+			res.put("today", f8.format(cal.getTime()));
+			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
+			String frDt;
+			if ("all".equals(pastDays)) frDt = "00000000";
+			else {
+				int n = 0; try { n = Integer.parseInt(pastDays == null ? "0" : pastDays.trim()); } catch (Exception e) { n = 0; }
+				if (n < 0) n = 0; if (n > 3650) n = 3650;
+				cal.add(java.util.Calendar.DAY_OF_MONTH, -n); frDt = f8.format(cal.getTime());
+			}
+			res.put("frDt", frDt);
+			try {
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
+				p.put("frDt", frDt); p.put("incDone", "Y".equals(incDone) ? "Y" : "N");
+				java.util.List<Map<String,Object>> rows = svc.selectPoDueBoard(p);
+				res.put("data", rows); res.put("more", rows != null && rows.size() >= 1000 ? "Y" : "N");
+				res.put("result", "OK");
+			} catch (Exception e) { log.error(" poDueBoard ERROR : " + e.getMessage()); res.put("result", "FAIL"); res.put("msg", "입고 예정 발주를 읽지 못했습니다."); }
+			return res;
+		}
 		/* 품목별 최근 발주 (2026-09-16 「①재고 파악이 안 돼 중복 발주」) — 발주서 화면의 「최근발주」 칸. 로그인 회사 것만.
 		   현재고·적정재고는 새 엔드포인트 없이 /prod/stockQtyMap.do 와 상품마스터(safeStock)를 그대로 쓴다. */
 		@RequestMapping(value="/mangr/poRecentByProd.do", method = RequestMethod.POST)

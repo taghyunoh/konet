@@ -515,6 +515,7 @@ public interface UserMapper {
 	java.util.List<java.util.Map<String,Object>> selectPoDueList(java.util.Map<String,Object> p) throws Exception;   // 목록 기간 또는 한 장(poSeq)의 예정일
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;                                              // 예정일만 적는다(빈 값 = 지움)
 	java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception;   // 로그인 알림 — 예정일 임박·지남 + 덜 들어온 발주서
+	java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception;  // 공지사항 화면 — frDt 이후 예정일 전부(2026-12-09)
 	int insertPoMst(java.util.Map<String,Object> p) throws Exception;
 	int updatePoMst(java.util.Map<String,Object> p) throws Exception;
 	int deletePoMst(java.util.Map<String,Object> p) throws Exception;

@@ -17,7 +17,7 @@
 <title>회사 정보 수정</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
 <script src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
-<script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20261208"></script>
+<script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20261209"></script>
 <script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <style>
   :root{ --bd:#dbe2ea; --teal:#137a6c; --teal2:#0f6b5e; --tl:#e3f2ee; --bg:#f5f7f9; --lab:#f6f8fa; --ink:#1f2a37; --mut:#6b7a89; }
@@ -153,12 +153,13 @@
     <button class="btn pri" id="ciSaveBtn" onclick="ciSave()" title="Ctrl+S">💾 저장</button>
   </div>
 
-  <%-- 탭 3개 + 전체 (2026-09-11 요청 「1,2,3 을 기본 탭 3개로, 전체 누르면 아래로 전체가 스크롤」)
+  <%-- 탭 3개 + 전체 (2026-09-11 요청 「1,2,3 을 기본 탭 3개로, 전체 누르면 아래로 전체가 스크롤」) · ④ 화면 기준설정 (2026-12-09 「화면 분리」)
        ① 필수·기본 정보 / ② 도장·기능 / ③ 거래명세서 인쇄 옵션 — 고객이 보내 준 화면 3장의 나눔 그대로 --%>
   <div class="tabs" id="ciTabs">
     <button type="button" data-t="info">① 회사정보</button>
     <button type="button" data-t="stamp">② 도장 · 기능</button>
     <button type="button" data-t="prt">③ 거래명세서 인쇄 옵션</button>
+    <button type="button" data-t="scr">④ 화면 기준설정</button>
     <button type="button" data-t="all">전체</button>
   </div>
 
@@ -292,13 +293,6 @@
         <div class="v"><span class="yn" data-f="avgZero"></span></div></div>
     </div>
 
-    <div class="grp">화면</div>
-    <div class="fm">
-      <div class="fld"><label>로그인 화면 색 <span class="tip" title="로그인 화면의 왼쪽 그림 칸·단추·뒤 배경의 색입니다.&#10;노랑 = 노란 그림 칸 + 청록 단추(처음 값) · 파랑 = 파란 그림 칸 + 파란 단추.&#10;저장하면 어느 PC 에서 열어도 그 색으로 뜹니다(모양·글자는 같고 색만 다릅니다).&#10;[미리보기] 는 저장하지 않고 고른 색의 로그인 화면을 새 창으로 보여 줍니다.">?</span></label>
-        <div class="v"><select data-f="loginTheme"><option value="yellow">노랑</option><option value="blue">파랑</option></select>
-          <button type="button" class="btn" style="margin-left:6px" onclick="ciLoginPreview()">미리보기</button></div></div>
-    </div>
-
     <div class="grp">세금계산서</div>
     <div class="fm">
       <div class="fld"><label>대표 상품명 <span class="tip" title="세금계산서에 품목을 한 줄로 묶을 때 쓰는 이름입니다.&#10;※ 세금계산서 발행 기능이 붙으면 이 값을 씁니다(지금은 저장만).">?</span></label>
@@ -347,6 +341,20 @@
       <div class="fld"><label>부가세</label><div class="v"><span class="yn" data-a="vat"></span></div></div>
       <div class="fld"><label>잔고</label><div class="v"><span class="yn" data-a="bal"></span></div></div>
       <div class="fld"><label>빈 서명 라인 <span class="tip" title="아래에 받는 분 서명 줄을 비워 둡니다">?</span></label><div class="v"><span class="yn" data-a="sign"></span></div></div>
+    </div>
+  </div>
+
+  <!-- ④ 화면 기준설정 (2026-12-09 사용자 「화면 기준설정 탭 추가로(화면 분리)」 — 종전엔 ② 도장·기능 의 맨 아래 「화면」 묶음이었다.
+       칸·저장은 그대로(data-f = 회사 설정 func — 저장 단추 하나가 탭 전부를 함께 저장한다). 화면 모양·표시에 관한 값은 여기에 더한다 -->
+  <div class="card" id="scrCard" data-tab="scr">
+    <h3><span class="no">4</span>화면 기준설정 <small>— 화면 모양·표시에 관한 회사 기준값. 저장하면 모든 직원·PC 에 같이 걸립니다</small></h3>
+    <div class="fm">
+      <div class="fld"><label>로그인 화면 색 <span class="tip" title="로그인 화면의 왼쪽 그림 칸·단추·뒤 배경의 색입니다.&#10;노랑 = 노란 그림 칸 + 청록 단추(처음 값) · 파랑 = 파란 그림 칸 + 파란 단추.&#10;저장하면 어느 PC 에서 열어도 그 색으로 뜹니다(모양·글자는 같고 색만 다릅니다).&#10;[미리보기] 는 저장하지 않고 고른 색의 로그인 화면을 새 창으로 보여 줍니다.">?</span></label>
+        <div class="v"><select data-f="loginTheme"><option value="yellow">노랑</option><option value="blue">파랑</option></select>
+          <button type="button" class="btn" style="margin-left:6px" onclick="ciLoginPreview()">미리보기</button></div></div>
+      <div class="fld"><label>입고예정 알림 <span class="tip" title="공지사항 ▸ 입고예정 탭에서 입고 예정일 며칠 전부터 날짜 꼬리표·상태 표시(미입고·부분 입고)를 깜박여 알릴지 정합니다.&#10;지났는데 덜 들어온 것은 「끄기」가 아니면 늘 깜박입니다. 다 들어온 것은 깜박이지 않습니다.&#10;회사 설정이라 모든 직원·PC 에 같이 걸립니다(공지사항 화면에는 「⚡ 알림 3일 전부터」처럼 보여 주기만 합니다).">?</span></label>
+        <div class="v"><select data-f="poBlinkDays"><option value="-1">끄기</option><option value="0">오늘만</option><option value="1">1일 전부터</option><option value="2">2일 전부터</option>
+          <option value="3">3일 전부터</option><option value="5">5일 전부터</option><option value="7">7일 전부터</option><option value="14">14일 전부터</option></select></div></div>
     </div>
   </div>
 </div>
@@ -533,6 +541,7 @@ function ciSave(){
   if (func.safeLeadDays + func.safeBufDays > func.safeWindow) func.safeBufDays = Math.max(0, func.safeWindow - func.safeLeadDays);
   var rows = Number(prt.rows); prt.rows = isFinite(rows) ? Math.max(3, Math.min(40, Math.round(rows))) : D.prt.rows;
   func.loginTheme = (func.loginTheme === 'blue') ? 'blue' : 'yellow';   // 로그인 화면 색(2026-12-08) — 두 값뿐
+  var bk = Number(func.poBlinkDays); func.poBlinkDays = [-1,0,1,2,3,5,7,14].indexOf(bk) >= 0 ? bk : D.func.poBlinkDays;   // 입고예정 깜박임(2026-12-09) — 고르기 값뿐
   var raw = {}; try { raw = _info.setJson ? JSON.parse(_info.setJson) : {}; } catch(e) {}
   raw.func = func; raw.prt = prt; raw.prtApp = app;      // 모르는 덩어리가 있으면 그대로 둔다
   $('ciSaveBtn').disabled = true; $('ciSaveBtn').textContent = '⏳ 저장 중…';
@@ -744,7 +753,7 @@ document.querySelectorAll('.ci-pop .bd').forEach(function(b){ b.addEventListener
 
 /* ── 탭 (2026-09-11) — ①②③ = 그 덩어리만 · [전체] = 덩어리를 전부 이어서(아래로 스크롤). 고른 탭은 다음에도 그대로 ── */
 function ciTab(t){
-  if (!/^(all|info|stamp|prt)$/.test(t || '')) t = 'info';
+  if (!/^(all|info|stamp|prt|scr)$/.test(t || '')) t = 'info';
   document.querySelectorAll('#ciTabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-t') === t); });
   document.querySelectorAll('.card[data-tab]').forEach(function(c){ c.hidden = (t !== 'all' && c.getAttribute('data-tab') !== t); });
   try { localStorage.setItem('konetCompInfoTab', t); } catch(e) {}

@@ -170,7 +170,8 @@
     var tb = document.getElementById('empTickerToggle'); if (tb) tb.textContent = tickPaused ? '재생' : '멈춤';
   }
   function fetchTicker() {
-    if (tickBusy || document.hidden || !document.getElementById('empTickerBar')) return;
+    /* 2026-12-09 하단 띠를 없앴다(사용자 「하단 공지도 제거」) — 띠가 없어도 우측 패널(#empDockNotice)이 있으면 읽는다. 둘 다 없으면 쉰다 */
+    if (tickBusy || document.hidden || !(document.getElementById('empTickerBar') || document.getElementById('empDockNotice'))) return;
     tickBusy = true;
     post('/emp/noticeList.do', { findData: '' })
       .then(function (j) {
@@ -507,14 +508,29 @@
   }
   window.konetPoDue = poDueShow;
 
-  /* 로그인 화면이 남긴 표식 — 읽자마자 지운다(누구든). 총괄관리자면 일정 요약 창(⑤) · 누구에게나 입고 예정 발주 창(⑥ — 있을 때만) */
+  /* ⑦ 로그인 첫 화면 = 공지사항 (2026-12-09 사용자 「납기출고현황표 위에 공지사항 메뉴 추가하고 입고예정 보여주게 · 로그인 최초 뜨게(나중에 다른내용도 보여줄예정)」)
+       · 메뉴 「공지사항」(data-key homeNotice)이 있으면 그 화면을 연다 — 메뉴 click 이 아니라 셸의 logiFrame(key, url, null) 을 직접 불러
+         자주 쓰는 메뉴 칩·사용 횟수에 안 잡히게 한다(logiGo 는 el 이 있을 때만 센다). 켜짐 표시만 메뉴에 붙인다.
+       · 새로고침(F5)·메뉴 이동으로는 안 연다 — 로그인 표식(konetJustLogin)이 있을 때 한 번. 납기출고현황표는 종전대로 뒤에서 미리 읽힌다
+       · 열었으면 ⑥ 「입고 예정 발주」 창은 띄우지 않는다(같은 내용이 화면에 있다). 메뉴가 없으면(옛 셸) false — 창이 종전대로 뜬다
+       · ★같은 날 「최초 공지사항으로」 — 셸이 처음부터 공지사항을 켜고 연다(logistics_demo2.jsp). 그래서 여기서 다시 여는 것은 이미 열린 화면을 한 번 더 고르는 것뿐(깜빡임 없음 —
+         iframe 이 이미 읽혀 있으면 logiFrame 이 다시 읽지 않는다). 남겨 둔 까닭 = 옛 셸 대비 + 「창을 띄울지」 판단(true 면 ⑥ 생략) */
+  function homeNoticeOpen() {
+    var a = document.querySelector('.logi-side a.mi[data-key="homeNotice"]'), url = a && a.getAttribute('data-url');
+    if (!a || !url || typeof window.logiFrame !== 'function') return false;
+    try { window.logiFrame('homeNotice', url, null); a.classList.add('on'); return true; } catch (e) { return false; }
+  }
+  window.konetHomeNotice = homeNoticeOpen;
+
+  /* 로그인 화면이 남긴 표식 — 읽자마자 지운다(누구든). 공지사항 화면(⑦)을 먼저 열고 · 총괄관리자면 일정 요약 창(⑤) · 공지사항이 없을 때만 입고 예정 발주 창(⑥ — 있을 때만) */
   function ceoWeekOnLogin() {
     var just = false;
     try { just = (sessionStorage.getItem('konetJustLogin') === '1'); if (just) sessionStorage.removeItem('konetJustLogin'); } catch (e) { }
     if (!just) return;
     var td = ymd8(new Date()), skip = '', skipPo = '';
     try { skip = localStorage.getItem('konetCeoWeekSkip') || ''; skipPo = localStorage.getItem('konetPoDueSkip') || ''; } catch (e) { }
-    if (skipPo !== td) setTimeout(poDueShow, 500);               /* ⑥ 입고 예정 발주 — 「오늘은 그만 보기」가 아니면 */
+    var noticeOn = homeNoticeOpen();                             /* ⑦ 공지사항 화면 */
+    if (!noticeOn && skipPo !== td) setTimeout(poDueShow, 500);   /* ⑥ 입고 예정 발주 창 — 공지사항 화면이 없을 때만 · 「오늘은 그만 보기」가 아니면 */
     if (skip === td) return;                                     /* ⑤ 「오늘은 그만 보기」로 닫았다 */
     setTimeout(ceoWeekShow, 500);
   }

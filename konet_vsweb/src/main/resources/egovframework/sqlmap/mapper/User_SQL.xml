@@ -9775,6 +9775,49 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     AND ISNULL(S.remainSum,0) > 0
 	   ORDER BY M.DUE_DT, M.PO_DT, M.PO_NO
 	]]></select>
+	<!-- 공지사항 화면의 「입고 예정 발주」 (2026-12-09 사용자 「공지사항 메뉴 추가하고 입고예정 보여주게」 · 「오늘것포함 이후 것 다보여주기, 그리고 이전것도 보여주는 기능」)
+     · frDt(YYYYMMDD) 이후 예정일 전부 — 위쪽 끝 없음. 화면은 frDt = 오늘 − 지난 날수(0 이면 오늘)로 보낸다. '00000000' = 처음부터
+     · incDone = 'Y' 면 다 들어온(또는 남은 줄을 마감한) 발주서도 — 아니면 로그인 창과 같이 덜 들어온 것만
+     · 남은 수량·입고 수량 셈은 selectPoDueSoon·selectPoList 와 같다(OUTER APPLY 그대로)
+     · 1000건 상한 — 잘릴 때 오늘 이후가 먼저 남고, 지난 것은 최근 것부터 남는다(ORDER BY). 화면이 다시 줄 세운다 -->
+	<select id="selectPoDueBoard" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 1000 M.PO_SEQ AS poSeq, M.PO_DT AS poDt, M.PO_NO AS poNo, M.VENDOR_NM AS vendorNm, M.MGR_NM AS mgrNm, M.DUE_DT AS dueDt,
+	         M.TOT_QTY AS totQty, M.TOT_AMT AS totAmt, M.REMARK AS remark,
+	         ISNULL(S.lineCnt,0) AS lineCnt, ISNULL(S.remainSum,0) AS remainSum, ISNULL(S.inSum,0) AS inSum,
+	         ( SELECT TOP 1 D1.PROD_NM FROM TBL_PO_DTL D1 WHERE D1.PO_SEQ = M.PO_SEQ AND D1.ACTION_YN = 'Y' ORDER BY D1.ROW_NO, D1.PO_DTL_SEQ ) AS firstNm,
+	         /* 품목 전부 (같은 날 사용자 「두건인데 한건을 표시됨」 — 첫 품목 + 「외 n종」 만 보였다) — 줄마다 「품목명 TAB 수량 TAB 남은 수량 TAB 금액」, 줄은 LF 로 잇는다. 남은 수량 셈은 위 OUTER APPLY 와 같다 */
+	         ISNULL(STUFF(( SELECT CHAR(10) + ISNULL(D2.PROD_NM,'') + CHAR(9) + CONVERT(VARCHAR(40), ISNULL(D2.QTY,0)) + CHAR(9)
+	                               + CONVERT(VARCHAR(40), CASE WHEN ISNULL(D2.CLOSE_YN,'N') = 'Y' OR ISNULL(D2.QTY,0) - ISNULL(R2.inQty,0) <= 0 THEN 0
+	                                                           ELSE ISNULL(D2.QTY,0) - ISNULL(R2.inQty,0) END)
+	                               /* [같은 날] 「한개 이상은 각각하고 합계표시」 — 넷째 칸 = 그 품목 금액(TOT_AMT, 부가세 포함 — 품목 합 = 발주서 TOT_AMT) */
+	                               + CHAR(9) + CONVERT(VARCHAR(40), ISNULL(D2.TOT_AMT,0))
+	                          FROM TBL_PO_DTL D2
+	                          OUTER APPLY ( SELECT SUM(CASE WHEN X.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(X.QTY,0) ELSE ISNULL(X.QTY,0) END) AS inQty
+	                                          FROM TBL_PURCHASE_DTL X
+	                                          JOIN TBL_PURCHASE_MST XM ON XM.PURCH_SEQ = X.PURCH_SEQ AND XM.ACTION_YN = 'Y'
+	                                         WHERE X.PO_DTL_SEQ = D2.PO_DTL_SEQ AND X.ACTION_YN = 'Y' ) R2
+	                         WHERE D2.PO_SEQ = M.PO_SEQ AND D2.ACTION_YN = 'Y'
+	                         ORDER BY D2.ROW_NO, D2.PO_DTL_SEQ
+	                           FOR XML PATH(''), TYPE ).value('.', 'NVARCHAR(MAX)'), 1, 1, ''), '') AS items
+	    FROM TBL_PO_MST M
+	    OUTER APPLY ( SELECT COUNT(*) AS lineCnt,
+	                         SUM(CASE WHEN ISNULL(D.CLOSE_YN,'N') = 'Y' OR ISNULL(D.QTY,0) - ISNULL(R.inQty,0) <= 0 THEN 0
+	                                  ELSE ISNULL(D.QTY,0) - ISNULL(R.inQty,0) END) AS remainSum,
+	                         SUM(ISNULL(R.inQty,0)) AS inSum
+	                    FROM TBL_PO_DTL D
+	                    OUTER APPLY ( SELECT SUM(CASE WHEN X.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(X.QTY,0) ELSE ISNULL(X.QTY,0) END) AS inQty
+	                                    FROM TBL_PURCHASE_DTL X
+	                                    JOIN TBL_PURCHASE_MST XM ON XM.PURCH_SEQ = X.PURCH_SEQ AND XM.ACTION_YN = 'Y'
+	                                   WHERE X.PO_DTL_SEQ = D.PO_DTL_SEQ AND X.ACTION_YN = 'Y' ) R
+	                   WHERE D.PO_SEQ = M.PO_SEQ AND D.ACTION_YN = 'Y' ) S
+	   WHERE M.ACTION_YN = 'Y' AND M.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	     AND M.DUE_DT IS NOT NULL AND M.DUE_DT <> ''
+	     AND M.DUE_DT >= #{frDt,jdbcType=VARCHAR}
+	     AND ( #{incDone,jdbcType=VARCHAR} = 'Y' OR ISNULL(S.remainSum,0) > 0 )
+	   ORDER BY CASE WHEN M.DUE_DT >= CONVERT(CHAR(8), GETDATE(), 112) THEN 0 ELSE 1 END,
+	            CASE WHEN M.DUE_DT >= CONVERT(CHAR(8), GETDATE(), 112) THEN M.DUE_DT END ASC,
+	            M.DUE_DT DESC, M.PO_DT, M.PO_NO
+	]]></select>
 	<insert id="insertPoMst" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="poSeq" keyColumn="PO_SEQ"><![CDATA[
 	  INSERT INTO TBL_PO_MST
 	    (COMP_CD, PO_DT, PO_NO, VENDOR_CD, VENDOR_NM, MGR_CD, MGR_NM, TOT_BOX_QTY, TOT_EA_QTY, TOT_QTY,
