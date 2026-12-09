@@ -9791,6 +9791,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	                                                           ELSE ISNULL(D2.QTY,0) - ISNULL(R2.inQty,0) END)
 	                               /* [같은 날] 「한개 이상은 각각하고 합계표시」 — 넷째 칸 = 그 품목 금액(TOT_AMT, 부가세 포함 — 품목 합 = 발주서 TOT_AMT) */
 	                               + CHAR(9) + CONVERT(VARCHAR(40), ISNULL(D2.TOT_AMT,0))
+	                               /* [2026-12-09] 「품목앞에 품목코드 표시」 — 다섯째 칸 = 품목코드(뒤에 붙여 옛 화면도 그대로 읽힌다) */
+	                               + CHAR(9) + ISNULL(D2.PROD_CD,'')
 	                          FROM TBL_PO_DTL D2
 	                          OUTER APPLY ( SELECT SUM(CASE WHEN X.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(X.QTY,0) ELSE ISNULL(X.QTY,0) END) AS inQty
 	                                          FROM TBL_PURCHASE_DTL X

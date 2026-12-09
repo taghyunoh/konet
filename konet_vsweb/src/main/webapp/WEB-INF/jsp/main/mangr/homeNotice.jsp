@@ -106,6 +106,8 @@
   .pd-i .pn.ls .it .nm{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pd-i .pn.ls .it .q{ font-size:13px; color:#6b7a89; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
   .pd-i .pn.ls .it .q b{ color:#37475a; } .pd-i .pn.ls .it .q .lf{ color:#a12b2b; } .pd-i .pn.ls .it.fin .nm{ color:#8794a1; }
+  /* 품목코드 — 품목명 앞에 (2026-12-09 「품목앞에 품목코드 표시」) */
+  .pd-i .pn.ls .it .nm .cd{ display:inline-block; min-width:70px; margin-right:8px; color:#5b6b7b; font-size:12.5px; font-variant-numeric:tabular-nums; }
   /* ★[같은 날] 「한개 이상은 각각하고 합계표시」 — 품목이 둘 이상이면 품목 칸이 품목·수량·합계수량·금액 네 칸에 걸치고(span 4, 안쪽 격자 = 바깥 칸 너비·사이 12px 그대로)
        품목 줄마다 「이름 | 수량 | (빈칸) | 그 품목 금액」, 맨 아래 「합계 n종 | | 합계수량 | 합계 금액」 줄. 종전엔 합계가 첫 품목 줄에 붙어 첫 품목 값처럼 읽혔다. 품목 하나면 종전 한 줄 그대로 */
   .pd-i .pn.ls.mul{ grid-column:span 4; grid-template-columns:minmax(0,1fr) 110px 90px 120px; }
@@ -283,8 +285,8 @@ function hnPoItems(x, cnt){
   if(!raw) return '<span class="pn" title="'+esc(x.firstNm)+'">'+esc(x.firstNm||'')+(cnt>1 ? ' <small>외 '+(cnt-1)+'종</small>' : '')+'</span>';
   var h = '', lines = raw.split('\n').filter(function(ln){ return !!ln; }), mul = lines.length > 1;
   lines.forEach(function(ln){
-    var p = ln.split('\t'), nm = p[0] || '', q = Number(p[1]) || 0, lf = Number(p[2]) || 0;
-    h += '<span class="it'+(lf <= 0 ? ' fin' : '')+'"><span class="nm" title="'+esc(nm)+'">'+esc(nm)+'</span>'
+    var p = ln.split('\t'), nm = p[0] || '', q = Number(p[1]) || 0, lf = Number(p[2]) || 0, cd = p[4] || '';
+    h += '<span class="it'+(lf <= 0 ? ' fin' : '')+'"><span class="nm" title="'+esc((cd ? cd+' ' : '')+nm)+'">'+(cd ? '<span class="cd">'+esc(cd)+'</span>' : '')+esc(nm)+'</span>'
        + '<span class="q"><b>'+num(q)+'</b>'+(lf > 0 && lf < q ? ' · 남음 <span class="lf">'+num(lf)+'</span>' : (lf <= 0 ? ' · 입고 끝' : ''))+'</span>'
        /* 여럿일 때만 — 합계수량 칸에도 그 품목 수량(같은 날 「여기도 표시」 — 품목 하나짜리 줄처럼 수량·합계수량 둘 다), 금액 칸에 품목 금액(넷째 칸이 없는 옛 서버면 빈칸) */
        + (mul ? '<span class="t">'+num(q)+'</span>' : '')
@@ -339,7 +341,7 @@ function hnPoPaint(){
 
   /* 본문 — 지난 것(켰을 때) → 오늘 이후, 날짜별로 묶는다. 맨 위 머리줄 한 번(줄이 하나라도 있을 때) */
   var h = (fut.length || (showPast && past.length))
-    ? '<div class="pd-hd"><span class="no">발주일 · 번호</span><span class="vn">거래처</span><span class="pn">품목</span><span class="iq">수량</span><span class="tq">합계수량</span><span class="am">금액</span><span class="rm">비고</span><span class="tg">상태</span></div>'
+    ? '<div class="pd-hd"><span class="no">발주일 · 번호</span><span class="vn">거래처</span><span class="pn">품목코드 · 품목명</span><span class="iq">수량</span><span class="tq">합계수량</span><span class="am">금액</span><span class="rm">비고</span><span class="tg">상태</span></div>'
     : '';
   var bn = hnBlinkN();
   function group(list, isPast){
