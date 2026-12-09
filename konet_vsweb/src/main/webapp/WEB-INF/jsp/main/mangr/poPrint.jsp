@@ -45,6 +45,7 @@
   td.w2{ padding-top:1px; padding-bottom:1px; }
   .items thead td{ background:#f6f7f9; font-weight:700; text-align:center; }
   .foot td{ font-weight:700; }
+  .items .ld{ font-size:11px; font-weight:800; white-space:nowrap; }   /* 품명 뒤 (입고 12/18) — 이 줄만 입고예정일이 다를 때 (2026-12-09) */
   .foot td .due{ font-weight:800; font-size:13.5px; margin-bottom:3px; }   /* 비고 칸 맨 위 입고예정일 줄 (2026-12-08) */
   .none{ text-align:center; padding:60px 20px; color:#8a97a4; font-size:16px; }
   /* 회사 도장 (2026-09-19 「발주서·견적서·거래명세표 나갈 때 회사 도장」) — 거래명세표(stmt-sheet)와 같은 수법 :
@@ -89,7 +90,7 @@
     <thead><tr><td>번호</td><td>품명</td><td>규격</td><td>BOX/EA수량</td><td>총수량</td><td>BOX/EA단가</td><td>공급가액</td></tr></thead>
     <tbody>
     <c:forEach var="it" items="${items}" varStatus="s">
-      <tr><td class="c">${s.index + 1}</td><td class="l wrap" title="${it.prodNm}"><div class="tx">${it.prodNm}</div></td><td class="l wrap" title="${it.spec}"><div class="tx">${it.spec}</div></td>
+      <tr><td class="c">${s.index + 1}</td><td class="l wrap" title="${it.prodNm}"><div class="tx">${it.prodNm}<c:if test="${not empty it.dueTxt}"> <span class="ld">(입고 ${it.dueTxt})</span></c:if></div></td><%-- (입고 12/18) = 이 줄만 입고예정일이 다를 때(2026-12-09 줄별 입고예정일) — 컨트롤러 poFillPrint 가 머리 예정일과 다른 줄에만 dueTxt 를 싣는다 --%><td class="l wrap" title="${it.spec}"><div class="tx">${it.spec}</div></td>
           <td class="r"><fmt:formatNumber value="${it.boxQty}" pattern="#,##0.##"/>/<fmt:formatNumber value="${it.eaQty}" pattern="#,##0.##"/></td>
           <td class="r"><fmt:formatNumber value="${it.qty}" pattern="#,##0.##"/></td>
           <td class="r"><fmt:formatNumber value="${it.unitPrice * (empty it.packQty or it.packQty == 0 ? 1 : it.packQty)}" pattern="#,##0"/>/<fmt:formatNumber value="${it.unitPrice}" pattern="#,##0"/></td>

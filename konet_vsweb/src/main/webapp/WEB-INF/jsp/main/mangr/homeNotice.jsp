@@ -44,6 +44,9 @@
   .hn-ch b.t{ font-size:16.5px; color:var(--navy); }
   .hn-ch .sp{ flex:1; }
   .hn-ch label{ display:inline-flex; align-items:center; gap:5px; font-size:14px; color:#37475a; cursor:pointer; user-select:none; }
+  /* 거래처 검색 칸 (2026-12-09) — 글자가 들어 있으면(.on) 파란 테두리로 «걸러 보는 중»임을 알린다 */
+  .hn-ch input.hn-ven{ height:30px; width:190px; padding:0 10px; border:1px solid var(--bd); border-radius:7px; font-size:14px; font-family:inherit; background:#fff; color:#22303c; }
+  .hn-ch input.hn-ven.on{ border-color:#2f6fd6; background:#f1f6ff; font-weight:700; }
   .hn-ch label input{ width:15px; height:15px; accent-color:var(--navy); cursor:pointer; }
   .hn-ch select{ height:30px; border:1px solid var(--bd); border-radius:6px; font-family:inherit; font-size:13.5px; padding:0 4px; }
   .hn-ch select:disabled{ opacity:.45; }
@@ -182,6 +185,9 @@
       <div class="hn-ch">
         <b class="t">📦 입고 예정 발주</b>
         <span style="font-size:13.5px; color:#6b7a89">발주서 관리에서 적은 입고예정일 · 오늘 포함 이후 전부</span>
+        <%-- 거래처 검색 (2026-12-09 사용자 「거래처 검색가능하게」) — 거래처 이름 일부를 치면 그 거래처 발주만 남긴다. 받아 둔 목록을 화면에서 거른다(서버에 다시 안 묻는다).
+             ★검색어는 저장하지 않는다 — 로그인하면 먼저 뜨는 화면이라, 남아 있으면 다른 거래처의 입고 예정이 조용히 가려진다. 탭 숫자도 거르기 전 건수 그대로 --%>
+        <input type="search" class="hn-ven" id="hnVen" placeholder="🔍 거래처 검색" autocomplete="off" title="거래처 이름 일부를 치면 그 거래처의 입고 예정만 보입니다. 지우면 전부 보입니다(검색어는 저장되지 않습니다)">
         <span class="sp"></span>
         <label title="켜면 고른 기간 안의 지난 예정일도 위에 붙습니다"><input type="checkbox" id="hnPast"> 지난 예정일도 보기</label>
         <select id="hnPastDays" title="지난 예정일을 어디까지 볼지">
@@ -329,17 +335,23 @@ function hnPoPaint(){
   (j.data||[]).forEach(function(x){ var d = String(x.dueDt||'').replace(/[^0-9]/g,''); if(d.length !== 8) return; x._d = d; (d >= a ? fut : past).push(x); });
   function ord(p,q){ return p._d < q._d ? -1 : (p._d > q._d ? 1 : (String(p.poDt) < String(q.poDt) ? -1 : (String(p.poDt) > String(q.poDt) ? 1 : (String(p.poNo) < String(q.poNo) ? -1 : 1)))); }
   fut.sort(ord); past.sort(ord);
+  /* 거래처 검색 (2026-12-09 「거래처 검색가능하게」) — 거래처 이름에 검색어가 든 줄만. 탭 숫자(allN)는 거르기 전 건수 */
+  var allN = fut.length + (showPast ? past.length : 0);
+  var vEl = document.getElementById('hnVen'), vRaw = String(vEl.value||'').trim(), vq = vRaw.toLowerCase();
+  vEl.classList.toggle('on', !!vq);
+  if(vq){ var vHit = function(x){ return String(x.vendorNm||'').toLowerCase().indexOf(vq) >= 0; }; fut = fut.filter(vHit); past = past.filter(vHit); }
   var pastLeft = past.filter(function(x){ return Number(x.remainSum) > 0; }).length;
   var nToday = fut.filter(function(x){ return x._d === a; }).length, nLeft = fut.filter(function(x){ return Number(x.remainSum) > 0; }).length;
   var pastNm = { '7':'최근 7일', '30':'최근 30일', '90':'최근 90일', '365':'최근 1년', 'all':'전체 기간' }[sel.value] || '';
 
   /* 요약 줄 */
-  var s = '오늘 이후 <b>'+fut.length+'</b>건' + (done && nLeft !== fut.length ? ' (덜 들어온 것 <b>'+nLeft+'</b>)' : '') + (nToday ? ' · 오늘 <b>'+nToday+'</b>' : '');
+  var s = (vq ? '거래처 「<b>'+esc(vRaw)+'</b>」 · ' : '') + '오늘 이후 <b>'+fut.length+'</b>건' + (done && nLeft !== fut.length ? ' (덜 들어온 것 <b>'+nLeft+'</b>)' : '') + (nToday ? ' · 오늘 <b>'+nToday+'</b>' : '');
   if(showPast) s += ' &nbsp;|&nbsp; 지난 예정일('+esc(pastNm)+') <b class="late">'+past.length+'</b>건' + (done && pastLeft !== past.length ? ' (덜 들어온 것 <b class="late">'+pastLeft+'</b>)' : '');
   else if(pastLeft) s += ' &nbsp;|&nbsp; <a data-hn="pastOn" title="눌러서 지난 예정일도 봅니다">예정일 지났는데 덜 들어온 것 '+pastLeft+'건 ('+esc(pastNm)+') — 보기</a>';
   if(j.more === 'Y') s += ' &nbsp;<span style="color:#9a4b00">· 1000건까지만 보입니다 — 기간을 줄여 보세요</span>';
+  if(vq) s += ' &nbsp;<span style="color:#6b7a89">(전체 '+allN+'건 중)</span>';
   document.getElementById('hnPoSum').innerHTML = s;
-  document.getElementById('hnTabPoN').textContent = String(fut.length + (showPast ? past.length : 0));
+  document.getElementById('hnTabPoN').textContent = String(allN);
 
   /* 본문 — 지난 것(켰을 때) → 오늘 이후, 날짜별로 묶는다. 맨 위 머리줄 한 번(줄이 하나라도 있을 때) */
   var h = (fut.length || (showPast && past.length))
@@ -368,6 +380,7 @@ function hnPoPaint(){
     h += '<div class="pd-sep">오늘 이후</div>';
   }
   if(fut.length) group(fut, false);
+  else if(vq) h += '<div class="hn-e">거래처 「'+esc(vRaw)+'」 의 오늘 이후 입고 예정 발주서가 없습니다.<br><span style="font-size:13.5px">검색어를 지우면 전부 보입니다.</span></div>';
   else h += '<div class="hn-e">오늘 이후 입고 예정인 발주서가 없습니다.<br><span style="font-size:13.5px">발주서 관리에서 발주서를 열어 「입고예정일」을 적으면 여기에 보입니다.</span></div>';
   document.getElementById('hnPoBody').innerHTML = h;
 }
@@ -376,6 +389,7 @@ function hnPastOn(){ document.getElementById('hnPast').checked = true; hnPoOpt(f
 /* 줄 클릭 → 발주서 관리 이동은 뺐다(같은 날 사용자 「상단 버튼 제공하니까」) — 위 [📋 발주서 관리로 →] 만 */
 document.getElementById('hnPoSum').addEventListener('click', function(e){ if(e.target.closest && e.target.closest('[data-hn="pastOn"]')) hnPastOn(); });
 document.getElementById('hnPast').addEventListener('change', function(){ hnPoOpt(false); });
+document.getElementById('hnVen').addEventListener('input', function(){ if(HN_PO_DATA) hnPoPaint(); });   /* 거래처 검색 — 치는 대로 거른다(다시 묻지 않는다) */
 document.getElementById('hnPastDays').addEventListener('change', function(){ hnPoOpt(true); });
 document.getElementById('hnDone').addEventListener('change', function(){ hnPoOpt(true); });
 document.getElementById('hnGoPo').addEventListener('click', function(){ hnGoPo(''); });

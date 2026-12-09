@@ -3486,6 +3486,14 @@ public class UserServiceImpl implements UserService {
 	@Override public int updatePoDueDt(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDueDt(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueSoon(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueBoard(p); }
+	/* 줄별 입고예정일 (2026-12-09) — TBL_PO_DTL.DUE_DT. 칸이 없으면(DDL 전) 예외가 그대로 올라가고 컨트롤러가 삼킨다 */
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDtlDueList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDtlDueList(p); }
+	@Override public int updatePoDtlDueByRow(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDtlDueByRow(p); }
+	@Override public int updatePoDtlDueBySeq(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDtlDueBySeq(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueNextList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueNextList(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueSoonLine(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueSoonLine(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueBoardLine(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueBoardLine(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoOpenLineDue(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoOpenLineDue(p); }
 	@Override public int updatePoShared(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoShared(p); }
 	@Override public int updatePoPurchSeq(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoPurchSeq(p); }
 	@Override public java.util.Map<String,Object> selectCompInfo(java.util.Map<String,Object> p) throws Exception { return mapper.selectCompInfo(p); }

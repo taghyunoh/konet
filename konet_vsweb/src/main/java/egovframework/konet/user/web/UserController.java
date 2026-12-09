@@ -3167,8 +3167,47 @@ public class UserController {
 			Map<String,Object> res = new HashMap<String,Object>();
 			java.util.List<Map<String,Object>> rows = svc.selectPoList(p);
 			poDueFill(rows, p);   /* 입고예정일(dueDt)을 끼워 준다 (2026-12-08) */
+			poDueNextFill(rows, p);   /* 줄에 예정일을 따로 적은 발주서 — 덜 들어온 줄의 가장 빠른 예정일(dueNext)·가짓수(dueKinds) (2026-12-09) */
 			res.put("data", rows);
 			return res;
+		}
+		/* ★줄별 입고예정일 (2026-12-09 사용자 「입고예정일 전체적용하기도 하고 개별 입고예정일 입력할 수도 있게, 24개 박스 중에서 10개만 들어오면 14개는 입고예정일을 추가로 입력해서 관리하게」)
+		   · 칸 = TBL_PO_DTL.DUE_DT (docs/sql/20261209_po_dtl_due_dt.sql). 그 줄의 «남은 수량»이 들어오기로 한 날 — 비면 머리 예정일을 따른다(= 전체 적용).
+		   · 머리 예정일과 같은 원칙 : 이 칸을 보는 문장은 따로 떼어 try 로 감싼다 — 칸이 아직 없으면(DDL 전) 줄 예정일만 빠지고 화면은 그대로 돈다.
+		   · poDueNextFill  = 목록 : 줄에 예정일을 따로 적은 발주서에 dueNext(덜 들어온 줄의 가장 빠른 예정일)·dueKinds(가짓수)를 끼운다. 머리 dueDt 는 건드리지 않는다
+		   · poDtlDueFill   = 한 장 : 줄마다 dueDt(따로 적은 줄만)
+		   · poDtlDueOld    = 저장 전 : 지금 줄별 예정일(옛 poDtlSeq → 날짜). 화면이 줄에 dueDt 를 안 실어 보내는 호출이 있던 값을 지우지 않게
+		   · poDue8         = 날짜 글 → 숫자 8자리(아니면 빈 글 · 형식이 틀리면 null) */
+		private void poDueNextFill(java.util.List<Map<String,Object>> rows, Map<String,Object> p) {
+			if (rows == null || rows.isEmpty()) return;
+			try {
+				Map<String,Map<String,Object>> nx = new HashMap<String,Map<String,Object>>();
+				for (Map<String,Object> d : svc.selectPoDueNextList(p)) { if (d != null && d.get("poSeq") != null) nx.put(String.valueOf(d.get("poSeq")), d); }
+				if (nx.isEmpty()) return;
+				for (Map<String,Object> r : rows) { if (r == null) continue; Map<String,Object> d = nx.get(String.valueOf(r.get("poSeq"))); if (d == null) continue;
+					if (d.get("nextDue") != null && String.valueOf(d.get("nextDue")).trim().length() == 8) r.put("dueNext", String.valueOf(d.get("nextDue")).trim());
+					r.put("dueKinds", d.get("dueKinds")); }
+			} catch (Exception e) { log.error(" poDueNextFill ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
+		}
+		private void poDtlDueFill(java.util.List<Map<String,Object>> items, Map<String,Object> p) {
+			if (items == null || items.isEmpty()) return;
+			try {
+				Map<String,String> due = poDtlDueOld(p);
+				if (due.isEmpty()) return;
+				for (Map<String,Object> r : items) { if (r == null) continue; String v = due.get(String.valueOf(poLongOf(r.get("poDtlSeq")))); if (v != null) r.put("dueDt", v); }
+			} catch (Exception e) { log.error(" poDtlDueFill ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
+		}
+		private Map<String,String> poDtlDueOld(Map<String,Object> p) throws Exception {
+			Map<String,String> due = new HashMap<String,String>();
+			for (Map<String,Object> d : svc.selectPoDtlDueList(p)) {
+				if (d == null || d.get("poDtlSeq") == null || d.get("dueDt") == null) continue;
+				String v = String.valueOf(d.get("dueDt")).trim(); if (v.length() == 8) due.put(String.valueOf(poLongOf(d.get("poDtlSeq"))), v);
+			}
+			return due;
+		}
+		private static String poDue8(Object o) {
+			String v = (o == null) ? "" : String.valueOf(o).replaceAll("[^0-9]", "");
+			return (v.length() == 0 || v.length() == 8) ? v : null;
 		}
 		/* ★입고예정일 (2026-12-08 사용자 「발주서관리에서 입고예정일 등록하게 하고 로그인하면 입고예정일 3일전부터 팝업으로 발주정보 뜨게」)
 		   · TBL_PO_MST.DUE_DT 는 목록·한 장 SQL 에 넣지 않고 따로 읽어 끼운다 — DDL(docs/sql/20261208_po_due_dt.sql) 전에 WAR 가 먼저 올라가도
@@ -3193,7 +3232,11 @@ public class UserController {
 			if (session.getAttribute("s_comp_cd") == null) return res;
 			try {
 				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); p.put("days", 3); p.put("lateDays", 30);
-				res.put("data", svc.selectPoDueSoon(p));
+				/* 줄별 예정일(2026-12-09) — 발주서 × 예정일 묶음으로 먼저 읽고, 줄 칸이 아직 없으면(DDL 전) 종전대로 머리 예정일만 */
+				java.util.List<Map<String,Object>> rows;
+				try { rows = svc.selectPoDueSoonLine(p); }
+				catch (Exception le) { log.error(" poDueSoon line ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + le.getMessage()); rows = svc.selectPoDueSoon(p); }
+				res.put("data", rows);
 			} catch (Exception e) { log.error(" poDueSoon ERROR (DDL 20261208_po_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
 			return res;
 		}
@@ -3228,7 +3271,10 @@ public class UserController {
 			try {
 				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
 				p.put("frDt", frDt); p.put("incDone", "Y".equals(incDone) ? "Y" : "N");
-				java.util.List<Map<String,Object>> rows = svc.selectPoDueBoard(p);
+				/* 줄별 예정일(2026-12-09) — 한 발주서의 줄들이 날짜가 갈리면 날짜마다 한 줄. 줄 칸이 아직 없으면(DDL 전) 종전 문장으로 */
+				java.util.List<Map<String,Object>> rows;
+				try { rows = svc.selectPoDueBoardLine(p); }
+				catch (Exception le) { log.error(" poDueBoard line ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + le.getMessage()); rows = svc.selectPoDueBoard(p); }
 				res.put("data", rows); res.put("more", rows != null && rows.size() >= 1000 ? "Y" : "N");
 				res.put("result", "OK");
 			} catch (Exception e) { log.error(" poDueBoard ERROR : " + e.getMessage()); res.put("result", "FAIL"); res.put("msg", "입고 예정 발주를 읽지 못했습니다."); }
@@ -3264,7 +3310,9 @@ public class UserController {
 			Map<String,Object> mst = svc.selectPoMst(p);
 			if (mst != null) { java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, p); }   /* 입고예정일 (2026-12-08) */
 			res.put("mst", mst);
-			res.put("items", svc.selectPoDtl(p));
+			java.util.List<Map<String,Object>> its = svc.selectPoDtl(p);
+			poDtlDueFill(its, p);   /* 줄별 입고예정일 (2026-12-09) — 따로 적은 줄만 dueDt 가 실린다 */
+			res.put("items", its);
 			return res;
 		}
 		@RequestMapping(value="/mangr/poNextNo.do", method = RequestMethod.POST)
@@ -3292,16 +3340,65 @@ public class UserController {
 				String dueDt = hasDue ? String.valueOf(body.get("dueDt") == null ? "" : body.get("dueDt")).replaceAll("[^0-9]", "") : "";
 				if (hasDue && dueDt.length() != 0 && dueDt.length() != 8) return ResponseEntity.status(400).body("입고예정일이 올바르지 않습니다.");
 				if (hasDue && dueDt.length() == 8 && dueDt.compareTo(poDt.replaceAll("[^0-9]", "")) < 0) return ResponseEntity.status(400).body("입고예정일이 발주일자보다 빠릅니다.");
+				/* 줄별 입고예정일 (2026-12-09) — 줄마다 dueDt(빈 글 = 머리 예정일을 따른다).
+				   · 저장은 줄을 지우고 다시 넣으므로(svc.savePo) 새 줄의 예정일은 늘 비어 있다 → 저장 뒤 줄 번호(ROW_NO)로 적는다.
+				     줄 번호 = savePo 와 같은 차례(품목코드 없는 줄은 건너뛴다) — 여기서 같은 규칙으로 센다.
+				   · 줄에 dueDt 를 아예 안 실어 보낸 호출은 있던 값을 지킨다(null) — 저장 전에 옛 값을 읽어 둔다(저장 뒤엔 옛 줄이 지워져 못 읽는다).
+				   · 머리 예정일과 같은 날은 따로 적지 않는다(빈 글) — 머리 날짜를 고치면 같이 따라가게. */
+				String poDt8 = poDt.replaceAll("[^0-9]", "");
+				java.util.List<String> lineDue = new java.util.ArrayList<String>();
+				java.util.List<Long> lineOld = new java.util.ArrayList<Long>();
+				boolean lineKeep = false;
+				for (Object o : (java.util.List<?>) items) {
+					if (!(o instanceof Map)) continue;
+					Map<?,?> im = (Map<?,?>) o;
+					if (im.get("prodCd") == null || String.valueOf(im.get("prodCd")).trim().isEmpty()) continue;
+					lineOld.add(poLongOf(im.get("poDtlSeq")));
+					if (!im.containsKey("dueDt")) { lineDue.add(null); lineKeep = true; continue; }
+					String v = poDue8(im.get("dueDt"));
+					if (v == null) return ResponseEntity.status(400).body(lineDue.size() + 1 + "번째 줄의 입고예정일이 올바르지 않습니다.");
+					if (v.length() == 8 && v.compareTo(poDt8) < 0) return ResponseEntity.status(400).body(lineDue.size() + 1 + "번째 줄의 입고예정일이 발주일자보다 빠릅니다.");
+					if (hasDue && v.equals(dueDt)) v = "";
+					lineDue.add(v);
+				}
+				Map<String,String> oldDue = new HashMap<String,String>();
+				long oldSeq = poLongOf(body.get("poSeq"));
+				if (lineKeep && oldSeq > 0) {
+					try { Map<String,Object> oq = new HashMap<String,Object>(); oq.put("poSeq", oldSeq); oldDue = poDtlDueOld(oq); }
+					catch (Exception oe) { log.error(" poSave lineDue(old) ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + oe.getMessage()); }
+				}
 				body.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
 				long seq = svc.savePo(body, u, request.getRemoteAddr());
+				boolean dueFail = false, lineFail = false;
 				if (hasDue && seq > 0) {
 					try {
 						Map<String,Object> dp = new HashMap<String,Object>(); dp.put("poSeq", seq); dp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); dp.put("dueDt", dueDt);
 						svc.updatePoDueDt(dp);
 					} catch (Exception de) {
 						log.error(" poSave dueDt ERROR (DDL 20261208_po_due_dt.sql 실행 전이면 정상) : " + de.getMessage());
-						if (dueDt.length() == 8) return ResponseEntity.ok().header("X-Po-Due", "FAIL").body(String.valueOf(seq));   /* 발주서는 저장됐다 — 예정일만 못 적었다 */
+						if (dueDt.length() == 8) dueFail = true;   /* 발주서는 저장됐다 — 예정일만 못 적었다 */
 					}
+				}
+				if (seq > 0) {
+					for (int i = 0; i < lineDue.size(); i++) {
+						String v = lineDue.get(i);
+						if (v == null) v = oldDue.get(String.valueOf(lineOld.get(i)));
+						if (v == null || v.length() != 8) continue;   /* 새 줄은 이미 비어 있다 — 날짜가 있는 줄만 적는다 */
+						try {
+							Map<String,Object> lp = new HashMap<String,Object>(); lp.put("poSeq", seq); lp.put("rowNo", i + 1);
+							lp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); lp.put("dueDt", v);
+							svc.updatePoDtlDueByRow(lp);
+						} catch (Exception le) {
+							log.error(" poSave lineDue ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + le.getMessage());
+							lineFail = true; break;   /* 칸이 없으면 나머지 줄도 같다 */
+						}
+					}
+				}
+				if (dueFail || lineFail) {
+					ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
+					if (dueFail) ok.header("X-Po-Due", "FAIL");
+					if (lineFail) ok.header("X-Po-LineDue", "FAIL");
+					return ok.body(String.valueOf(seq));
 				}
 				return ResponseEntity.ok(String.valueOf(seq));
 			} catch (Exception e) {
@@ -3496,7 +3593,19 @@ public class UserController {
 				}
 			} catch (Exception de) { log.error(" poFillPrint dueDt ERROR : " + de.getMessage()); }
 			model.addAttribute("mst", mst);
-			model.addAttribute("items", svc.selectPoDtl(q));
+			java.util.List<Map<String,Object>> pItems = svc.selectPoDtl(q);
+			/* 줄별 입고예정일 (2026-12-09) — 머리 예정일과 «다른 날»을 따로 적은 줄만 dueTxt(「12/18」)를 싣는다. 품명 아래 작게 찍힌다(poPrint.jsp).
+			   머리와 같은 날·안 적은 줄은 종전 그대로. 칸이 아직 없으면(DDL 전) 아무 것도 안 실린다 */
+			try {
+				poDtlDueFill(pItems, q);
+				String hd = mst.get("dueDt") == null ? "" : String.valueOf(mst.get("dueDt")).replaceAll("[^0-9]", "");
+				if (pItems != null) for (Map<String,Object> it : pItems) {
+					if (it == null || it.get("dueDt") == null) continue;
+					String ld = String.valueOf(it.get("dueDt")).replaceAll("[^0-9]", "");
+					if (ld.length() == 8 && !ld.equals(hd)) it.put("dueTxt", Integer.parseInt(ld.substring(4, 6)) + "/" + Integer.parseInt(ld.substring(6, 8)));
+				}
+			} catch (Exception le) { log.error(" poFillPrint lineDue ERROR : " + le.getMessage()); }
+			model.addAttribute("items", pItems);
 			/* company.properties 에 값이 있으면 그것을 쓰고, 없으면 회사 마스터 값 (2026-09-03 「129-86-67271 사업자번호 추가 · (주)코네트」) */
 			Map<String,Object> comp = svc.selectCompInfo(c); if (comp == null) comp = new HashMap<String,Object>();
 			poFillDefault(comp, "compNm", "company.name"); poFillDefault(comp, "busiNum", "company.busi.num"); poFillDefault(comp, "compCeo", "company.ceo");
@@ -3833,7 +3942,20 @@ public class UserController {
 		public Map<String,Object> poOpenLines(@RequestParam(value="vendorCd", required=false) String vendorCd, HttpSession session) throws Exception {
 			Map<String,Object> p = new HashMap<String,Object>(); p.put("vendorCd", vendorCd); p.put("compCd", session.getAttribute("s_comp_cd"));
 			Map<String,Object> res = new HashMap<String,Object>();
-			res.put("data", svc.selectPoOpenLines(p));
+			java.util.List<Map<String,Object>> rows = svc.selectPoOpenLines(p);
+			/* 입고예정일 (2026-12-09 사용자 「매입 등록 발주분 창에도 입고예정일 칸 넣어줘」) — 줄마다 지금 예정일(dueDt : 줄에 따로 적은 날, 없으면 머리 예정일)을 끼운다.
+			   예정일 칸을 보는 문장은 따로 떼어 try — 실패해도 발주분 창은 날짜 없이 종전대로 뜬다 */
+			try {
+				if (rows != null && !rows.isEmpty()) {
+					Map<String,String> due = new HashMap<String,String>();
+					for (Map<String,Object> d : svc.selectPoOpenLineDue(p)) {
+						if (d == null || d.get("dueDt") == null) continue;
+						String v = String.valueOf(d.get("dueDt")).trim(); if (v.length() == 8) due.put(String.valueOf(poLongOf(d.get("poDtlSeq"))), v);
+					}
+					if (!due.isEmpty()) for (Map<String,Object> r : rows) { if (r == null) continue; String v = due.get(String.valueOf(poLongOf(r.get("poDtlSeq")))); if (v != null) r.put("dueDt", v); }
+				}
+			} catch (Exception e) { log.error(" poOpenLines dueDt ERROR : " + e.getMessage()); }
+			res.put("data", rows);
 			return res;
 		}
 		/** 이 발주서를 보고 있는 매입전표들 — 삭제 확인창이 보여 준다(막지 않는다) */
@@ -3857,6 +3979,44 @@ public class UserController {
 				if (n == 0) return ResponseEntity.status(404).body("발주 줄을 찾을 수 없습니다(다른 회사 것이거나 지워진 줄).");
 				return ResponseEntity.ok(String.valueOf(n));
 			} catch (Exception e) { log.error(" poLineClose ERROR : " + e.getMessage()); return ResponseEntity.status(500).body(e.getMessage()); }
+		}
+		/** 줄 입고예정일만 적는다 (2026-12-09) — 매입전환 창에서 «이번에 다 안 들어온 줄»의 다음 예정일을 받는다(발주서를 통째로 다시 저장하지 않고).
+		 *  body = { poSeq, items:[{ poDtlSeq, dueDt }] } · dueDt 빈 글 = 그 줄 날짜를 지워 머리 예정일을 따르게. 머리 예정일과 같은 날도 빈 글로 적는다.
+		 *  회사는 세션 것만(SQL 이 COMP_CD 를 건다). 응답은 Map(이 앱의 응답 변환기는 Jackson 하나). 칸이 없으면(DDL 전) result FAIL */
+		@RequestMapping(value="/mangr/poLineDue.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poLineDue(@RequestBody Map<String,Object> body, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>(); res.put("result", "FAIL");
+			if (session.getAttribute("s_comp_cd") == null) { res.put("msg", "로그인이 필요합니다."); return res; }
+			try {
+				long poSeq = poLongOf(body.get("poSeq"));
+				Object io = body.get("items");
+				if (poSeq <= 0 || !(io instanceof java.util.List)) { res.put("msg", "발주서 번호가 없습니다."); return res; }
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("poSeq", poSeq); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
+				Map<String,Object> mst = svc.selectPoMst(p);
+				if (mst == null) { res.put("msg", "발주서를 찾을 수 없습니다."); return res; }
+				java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, p);
+				String poDt8 = poStr(mst.get("poDt")).replaceAll("[^0-9]", ""), hd = poStr(mst.get("dueDt")).replaceAll("[^0-9]", "");
+				java.util.List<Map<String,Object>> todo = new java.util.ArrayList<Map<String,Object>>();
+				for (Object o : (java.util.List<?>) io) {
+					if (!(o instanceof Map)) continue;
+					Map<?,?> im = (Map<?,?>) o;
+					long k = poLongOf(im.get("poDtlSeq")); if (k <= 0) continue;
+					String v = poDue8(im.get("dueDt"));
+					if (v == null) { res.put("msg", "입고예정일이 올바르지 않습니다."); return res; }
+					if (v.length() == 8 && poDt8.length() == 8 && v.compareTo(poDt8) < 0) { res.put("msg", "입고예정일이 발주일자보다 빠릅니다."); return res; }
+					if (v.equals(hd)) v = "";
+					Map<String,Object> lp = new HashMap<String,Object>(); lp.put("poSeq", poSeq); lp.put("poDtlSeq", k); lp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); lp.put("dueDt", v);
+					todo.add(lp);
+				}
+				int n = 0;
+				for (Map<String,Object> lp : todo) n += svc.updatePoDtlDueBySeq(lp);
+				res.put("result", "OK"); res.put("n", n);
+			} catch (Exception e) {
+				log.error(" poLineDue ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + e.getMessage());
+				res.put("msg", "줄 입고예정일을 저장하지 못했습니다 — DB 에 칸이 아직 없으면 20261209_po_dtl_due_dt.sql 실행이 필요합니다.");
+			}
+			return res;
 		}
 		private static void poFillDefault(Map<String,Object> m, String key, String prop) {
 			String d = poPropOf("company", prop); if (d.length() > 0) m.put(key, d);   // 설정값이 있으면 우선

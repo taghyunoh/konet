@@ -436,6 +436,14 @@ public interface UserService {
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception;
+	/* 줄별 입고예정일 (2026-12-09) */
+	java.util.List<java.util.Map<String,Object>> selectPoDtlDueList(java.util.Map<String,Object> p) throws Exception;
+	int updatePoDtlDueByRow(java.util.Map<String,Object> p) throws Exception;
+	int updatePoDtlDueBySeq(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoDueNextList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoDueSoonLine(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoDueBoardLine(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoOpenLineDue(java.util.Map<String,Object> p) throws Exception;
 	long savePo(java.util.Map<String,Object> body, String user, String ip) throws Exception;   // 머리+줄 저장, poSeq 반환
 	int deletePo(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDelList(java.util.Map<String,Object> p) throws Exception;   // 삭제 이력 (2026-10-26)

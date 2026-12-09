@@ -516,6 +516,14 @@ public interface UserMapper {
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;                                              // 예정일만 적는다(빈 값 = 지움)
 	java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception;   // 로그인 알림 — 예정일 임박·지남 + 덜 들어온 발주서
 	java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception;  // 공지사항 화면 — frDt 이후 예정일 전부(2026-12-09)
+	/* 줄별 입고예정일 (2026-12-09) — TBL_PO_DTL.DUE_DT(docs/sql/20261209_po_dtl_due_dt.sql). 이 칸을 보는 문장은 이 여섯뿐 */
+	java.util.List<java.util.Map<String,Object>> selectPoDtlDueList(java.util.Map<String,Object> p) throws Exception;   // 한 장의 줄별 예정일
+	int updatePoDtlDueByRow(java.util.Map<String,Object> p) throws Exception;                                           // 저장 뒤 줄 번호로 적는다
+	int updatePoDtlDueBySeq(java.util.Map<String,Object> p) throws Exception;                                           // 줄 하나(매입전환 뒤 남는 수량의 다음 예정일)
+	java.util.List<java.util.Map<String,Object>> selectPoDueNextList(java.util.Map<String,Object> p) throws Exception;  // 목록 — 덜 들어온 줄의 가장 빠른 예정일
+	java.util.List<java.util.Map<String,Object>> selectPoDueSoonLine(java.util.Map<String,Object> p) throws Exception;  // 로그인 알림 — 발주서 × 예정일 묶음
+	java.util.List<java.util.Map<String,Object>> selectPoDueBoardLine(java.util.Map<String,Object> p) throws Exception; // 공지사항 — 발주서 × 예정일 묶음
+	java.util.List<java.util.Map<String,Object>> selectPoOpenLineDue(java.util.Map<String,Object> p) throws Exception;  // 매입등록 [발주분] 창 — 잔량 남은 줄의 지금 예정일
 	int insertPoMst(java.util.Map<String,Object> p) throws Exception;
 	int updatePoMst(java.util.Map<String,Object> p) throws Exception;
 	int deletePoMst(java.util.Map<String,Object> p) throws Exception;

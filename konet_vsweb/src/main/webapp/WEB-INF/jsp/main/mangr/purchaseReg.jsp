@@ -486,7 +486,7 @@
 </div>
 <!-- 발주분 팝업 (2026-09-16 P1-b 2단계) — 잔량이 남은 발주 줄. 매입분 팝업과 같은 뼈대. 이번 입고 기본값 = 잔량 -->
 <div class="pu-pop" id="puPoPop">
-  <div class="box" style="width:min(1180px,97vw)">
+  <div class="box" style="width:min(1360px,97vw)"><%-- 1180 → 1360 : 「남는 수량 · 입고예정일」 칸만큼 (2026-12-09) --%>
     <div class="hd">발주분 — 아직 안 들어온 발주 줄에서 골라 담기
       <label style="font-size:12.5px; font-weight:400; margin-left:12px; cursor:pointer; display:flex; align-items:center; gap:4px"><input type="checkbox" id="poAllVen" onchange="puPoLoad()"> 다른 거래처 발주도 보기</label>
       <span style="margin-left:auto"><span class="pu-btn" style="border:0;background:transparent;font-size:18px" onclick="puPoClose()">✕</span></span>
@@ -503,12 +503,13 @@
             <th style="width:106px; white-space:nowrap">발주</th><th style="width:130px">거래처</th><th style="width:100px">상품코드</th><th>상품명</th><th style="width:100px">규격</th>
             <th style="width:48px">입수</th><th style="width:84px">단가</th><th style="width:70px">발주</th><th style="width:70px">기입고</th><th style="width:70px">잔량</th>
             <th style="width:96px" title="이번에 들어온 수량 — 잔량으로 채워 둡니다. 실제 들어온 만큼 고치세요">이번 입고</th>
+            <th style="width:176px" title="이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 전표를 저장할 때 그 발주 줄의 입고예정일로 적습니다(로그인 알림·공지사항이 그 날로 뜹니다)">남는 수량 · 입고예정일</th>
           </tr></thead>
-          <tbody id="poBody"><tr><td colspan="12" class="pu-msg">불러오는 중…</td></tr></tbody>
+          <tbody id="poBody"><tr><td colspan="13" class="pu-msg">불러오는 중…</td></tr></tbody>
         </table>
       </div>
       <div style="margin-top:8px; font-size:12.5px; color:#3d4d5c">
-        체크한 <b>순서대로</b> 명세에 담깁니다. 이번 입고는 <b>잔량</b>으로 채워 둡니다 — 실제 들어온 만큼 고치세요. 저장하면 발주서에 입고·잔량이 잡힙니다. <span id="poPickInfo" style="color:#137a6c; font-weight:700"></span>
+        체크한 <b>순서대로</b> 명세에 담깁니다. 이번 입고는 <b>잔량</b>으로 채워 둡니다 — 실제 들어온 만큼 고치세요. 저장하면 발주서에 입고·잔량이 잡힙니다.<br>일부만 들어온 줄은 끝 칸에 <b>남는 수량</b>이 보입니다 — 그 수량이 들어올 날을 <b>입고예정일</b>에 적어 두면 전표를 <b>저장할 때</b> 발주서에 같이 적힙니다(발주서 관리 [매입전환] 창과 같습니다). <span id="poPickInfo" style="color:#137a6c; font-weight:700"></span>
       </div>
     </div>
     <div class="ft" style="display:flex; align-items:center; gap:8px">
@@ -1014,7 +1015,7 @@ window.konetShown=function(){
 
 /* ── 전표 입력 ────────────────────────────────────────── */
 function puNew(){
-  _cur = null; _curNet = 0; _rows = []; _rtRefClosed='';
+  _cur = null; _curNet = 0; _rows = []; _rtRefClosed=''; _poDuePend={};
   var ub=document.getElementById('puUndoBtn'); if(ub) ub.style.display='none';   /* 신규 전표엔 원위치할 반품이 없다 */
   document.getElementById('puVenNm').value=''; document.getElementById('puVenNm').dataset.cd='';
   puMgrMe();
@@ -1525,7 +1526,8 @@ function puSaveGo(){
   /* 성공 여부를 promise 로 돌려준다 — 일괄등록이 '저장 후 팝업 유지' 흐름에서 결과를 봐야 한다(2026-08-06) */
   return post('/mangr/purchaseSave.do', dto, true).then(function(r){
     return r.text().then(function(t2){ if(!r.ok) throw new Error(t2); return t2; });
-  }).then(function(){ swOk('저장했습니다.'); puNew(); puLoad(); return true; })
+  }).then(function(){ return puPoDueFlush(items); })   /* 발주분 창에서 고친 「남는 수량 입고예정일」 (2026-12-09) */
+    .then(function(dm){ swOk('저장했습니다.'+(dm||'')); puNew(); puLoad(); return true; })
     .catch(function(e){ swErr('저장에 실패했습니다.<br><span style="font-size:12.5px;color:#3d4d5c">'+esc(e.message)+'</span>'); return false; });
 }
 function puDelete(){
@@ -1884,7 +1886,7 @@ function puPick(i){
 }
 /* 서버에서 읽은 전표 1건을 상단 입력 영역에 그대로 얹는다 (선택·새로고침 공용) */
 function puApply(d){
-  _cur = d;
+  _cur = d; _poDuePend={};
   d._fixQ = puFixSum(d.items); d._fixDt = d.purchDt;   /* 불러온 순간의 품목별 수량·날짜 — 수정 저장 때 «달라진 품목»만 안내하려고 (2026-11-25 puFixGuard) */
   _curNet = n(d.totAmt) - n(d.payAmt) - n(d.dcAmt);   // 이 전표가 현잔고에 이미 반영해 둔 금액
   document.getElementById('puDt').value = fmtDt(d.purchDt);
@@ -2826,10 +2828,10 @@ function puPoOpen(){ _poPick=[]; document.getElementById('poQ').value=''; docume
   document.getElementById('puPoPop').classList.add('on'); puPoLoad(); }
 function puPoClose(){ document.getElementById('puPoPop').classList.remove('on'); }
 function puPoLoad(){ var cd=document.getElementById('puVenNm').dataset.cd||'', all=document.getElementById('poAllVen').checked;
-  document.getElementById('poBody').innerHTML='<tr><td colspan="12" class="pu-msg">불러오는 중…</td></tr>';
+  document.getElementById('poBody').innerHTML='<tr><td colspan="13" class="pu-msg">불러오는 중…</td></tr>';
   post('/mangr/poOpenLines.do','vendorCd='+encodeURIComponent(all?'':cd)).then(function(r){return r.json();})
-    .then(function(j){ _po=((j&&j.data)||[]).map(function(o){ o.inThis=Math.max(0,n(o.remainQty)); return o; }); puPoRender(); })
-    .catch(function(e){ document.getElementById('poBody').innerHTML='<tr><td colspan="12" class="pu-msg" style="color:#c0392b">조회 오류 — '+esc(e.message)+'</td></tr>'; }); }
+    .then(function(j){ _po=((j&&j.data)||[]).map(function(o){ o.inThis=Math.max(0,n(o.remainQty)); o.due=o.due0=fmtDt(String(o.dueDt||'').replace(/[^0-9]/g,'')); return o; }); puPoRender(); })   /* due = 남는 수량의 입고예정일(서버가 준 지금 값 due0 와 다를 때만 적는다, 2026-12-09) */
+    .catch(function(e){ document.getElementById('poBody').innerHTML='<tr><td colspan="13" class="pu-msg" style="color:#c0392b">조회 오류 — '+esc(e.message)+'</td></tr>'; }); }
 function puPoFiltered(){ var q=(document.getElementById('poQ').value||'').toLowerCase();
   return _po.filter(function(o){ if(!q) return true; return [fmtDt(o.poDt)+'-'+o.poNo, o.poNo, o.prodCd, o.prodNm, o.spec, o.vendorNm].some(function(x){ return String(x||'').toLowerCase().indexOf(q)>=0; }); }); }
 function puPoInRows(){ return _rows.filter(function(o){ return o.poDtlSeq; }).map(function(o){ return String(o.poDtlSeq); }); }
@@ -2841,12 +2843,35 @@ function puPoRender(){ var l=puPoFiltered(), inRows=puPoInRows();
       +'<td style="white-space:nowrap">'+esc(fmtDt(o.poDt))+'-'+esc(o.poNo)+'</td><td class="txt" style="text-align:left">'+esc(o.vendorNm)+'</td>'
       +'<td>'+esc(o.prodCd)+'</td><td class="txt" style="text-align:left">'+esc(o.prodNm)+'</td><td>'+esc(o.spec)+'</td>'
       +'<td class="num">'+fmt(o.packQty||1)+'</td><td class="num">'+fmtP(o.unitPrice)+'</td><td class="num">'+fmt(o.qty)+'</td><td class="num">'+fmt(o.inQty)+'</td><td class="num" style="color:#c0392b;font-weight:700">'+fmt(o.remainQty)+'</td>'
-      +'<td><input value="'+fmt(o.inThis)+'" style="width:80px;text-align:right" onclick="event.stopPropagation()" onchange="puPoQty(\''+id+'\',this.value)"'+(has?' disabled':'')+'></td></tr>'; }).join('')
-    : '<tr><td colspan="12" class="pu-msg">잔량이 남은 발주 줄이 없습니다.'+(document.getElementById('poAllVen').checked?'':' (다른 거래처 발주도 보려면 위 체크)')+'</td></tr>';
+      +'<td><input value="'+fmt(o.inThis)+'" style="width:80px;text-align:right" onclick="event.stopPropagation()" onchange="puPoQty(\''+id+'\',this.value)"'+(has?' disabled':'')+'></td>'+puPoDueTd(o,id,has)+'</tr>'; }).join('')
+    : '<tr><td colspan="13" class="pu-msg">잔량이 남은 발주 줄이 없습니다.'+(document.getElementById('poAllVen').checked?'':' (다른 거래처 발주도 보려면 위 체크)')+'</td></tr>';
   puPoInfo(); }
 function puPoQty(id,v){ var o=_po.filter(function(x){ return String(x.poDtlSeq)===id; })[0]; if(!o) return;
   o.inThis=Math.max(0,n(v)); if(o.inThis>0 && _poPick.indexOf(id)<0 && puPoInRows().indexOf(id)<0) _poPick.push(id);   // 수량을 치면 고른 것으로 본다
   puPoRender(); }
+/* ── 남는 수량 · 입고예정일 (2026-12-09 사용자 「매입 등록 발주분 창에도 입고예정일 칸 넣어줘」) ──
+   · 이번 입고가 잔량보다 적은 줄에만 날짜 칸이 뜬다(다 들어오는 줄은 —). 처음 값 = 그 발주 줄의 지금 예정일(줄에 따로 적은 날, 없으면 발주서 머리 예정일).
+   · 고친 줄만, 그 줄을 담아 **전표를 저장했을 때** 발주서에 적는다(/mangr/poLineDue.do — 발주서 관리 [매입전환] 창과 같은 길).
+     담기만 하고 저장하지 않으면 아무 것도 안 바뀐다. 기다리는 값은 _poDuePend(poDtlSeq → {poSeq, due}) — 줄 객체에 넣지 않는다(저장 본문에 실려 가지 않게).
+   · ★날짜 칸 change 에서 창을 다시 그리지 않는다 — 크롬은 날짜를 치는 도중에도 change 를 쏜다(다시 그리면 치던 칸이 사라진다). 값은 _po 에 둔다 */
+var _poDuePend={};
+function puPoLeft(o){ return Math.max(0, n(o.remainQty)-n(o.inThis)); }
+function puPoDueTd(o,id,has){ var left=puPoLeft(o); if(has || left<=0) return '<td style="text-align:center;color:#a9b4bf">—</td>';
+  return '<td onclick="event.stopPropagation()"><div style="display:flex;align-items:center;gap:6px"><b style="min-width:34px;text-align:right;color:#c0392b;white-space:nowrap" title="이번 입고 뒤에도 남는 수량">'+fmt(left)+'</b>'
+    +'<input type="date" data-nonav="1" max="9999-12-31" value="'+esc(o.due||'')+'" style="width:126px;height:26px;font-size:12.5px;'+(o.due!==o.due0?'color:#173f75;font-weight:800':'color:#8a97a4')+'" title="남는 '+fmt(left)+' 이(가) 들어올 날 — 고치면 전표를 저장할 때 이 발주 줄의 입고예정일로 적습니다. 비우면 발주서의 입고예정일을 따릅니다" onchange="puPoDue(\''+id+'\',this)"></div></td>'; }
+function puPoDue(id,el){ var o=_po.filter(function(x){ return String(x.poDtlSeq)===id; })[0]; if(!o) return;
+  var v=el.value||''; o.due=(v.replace(/[^0-9]/g,'').length===8)?v:''; var ch=(o.due!==o.due0); el.style.color=ch?'#173f75':'#8a97a4'; el.style.fontWeight=ch?'800':'400'; }
+/* 전표 저장이 끝난 뒤 — 저장한 줄 가운데 날짜를 고쳐 둔 발주 줄만 발주서에 적는다. 돌려주는 값 = 저장 알림 뒤에 붙일 글 */
+function puPoDueFlush(items){ var by={}, cnt=0;
+  (items||[]).forEach(function(o){ var k=String(o.poDtlSeq||''), p=k&&_poDuePend[k]; if(!p) return; (by[p.poSeq]=by[p.poSeq]||[]).push({ poDtlSeq:o.poDtlSeq, dueDt:p.due }); cnt++; });
+  _poDuePend={};
+  if(!cnt) return Promise.resolve('');
+  var bad='';
+  return Promise.all(Object.keys(by).map(function(sq){
+    return post('/mangr/poLineDue.do', { poSeq:sq, items:by[sq] }, true).then(function(r){ return r.json(); })
+      .then(function(d){ if(!d || d.result!=='OK') bad=(d&&d.msg)||'저장 실패'; }, function(){ bad='저장 실패'; }); }))
+    .then(function(){ return bad ? '<br><span style="font-size:12.5px;color:#c0392b">⚠ 남는 수량의 입고예정일은 저장되지 않았습니다 — '+esc(bad)+'</span>'
+                                 : '<br><span style="font-size:12.5px;color:#1d4f91">발주서에 남는 수량의 입고예정일 <b>'+cnt+'줄</b>을 적었습니다.</span>'; }); }
 function puPoPick(id){ if(puPoInRows().indexOf(id)>=0) return; var k=_poPick.indexOf(id); if(k>=0) _poPick.splice(k,1); else _poPick.push(id); puPoRender(); }
 function puPoAll(on){ var inRows=puPoInRows(); _poPick = on ? puPoFiltered().map(function(o){ return String(o.poDtlSeq); }).filter(function(id){ return inRows.indexOf(id)<0; }) : []; puPoRender(); }
 function puPoInfo(){ var el=document.getElementById('poPickInfo'); el.textContent=_poPick.length?('선택 '+_poPick.length+'줄'):''; }
@@ -2854,6 +2879,9 @@ function puPoApply(){ if(!_poPick.length){ swErr('담을 발주 줄을 체크하
   var picked=_poPick.map(function(id){ return _po.filter(function(x){ return String(x.poDtlSeq)===id; })[0]; }).filter(Boolean);
   var zero=picked.filter(function(o){ return !(o.inThis>0); });
   if(zero.length){ swErr('이번 입고가 0 인 줄이 '+zero.length+'개 있습니다 — 수량을 넣거나 체크를 푸세요.'); return; }
+  /* 남는 수량의 입고예정일 — 발주일자보다 빠르면 담기 전에 돌려보낸다(전표만 저장되고 날짜는 못 적는 일이 없게, 2026-12-09) */
+  var badDue=picked.filter(function(o){ return puPoLeft(o)>0 && o.due && o.due!==o.due0 && o.due<fmtDt(o.poDt); })[0];
+  if(badDue){ swErr('입고예정일이 발주일자보다 빠른 줄이 있습니다.<br><span style="font-size:12.5px;color:#3d4d5c">'+esc(badDue.prodNm||badDue.prodCd)+' · 입고예정 '+esc(badDue.due)+' · 발주일자 '+esc(fmtDt(badDue.poDt))+'</span>'); return; }
   var venEl=document.getElementById('puVenNm'), cd=venEl.dataset.cd||'';
   var run=function(){
     if(!cd){ venEl.dataset.cd=picked[0].vendorCd||''; venEl.value=picked[0].vendorNm||''; if(window._toast) _toast('거래처를 발주서의 「'+(picked[0].vendorNm||'')+'」 로 맞췄습니다.','ok'); }
@@ -2861,6 +2889,7 @@ function puPoApply(){ if(!_poPick.length){ swErr('담을 발주 줄을 체크하
     picked.forEach(function(s){ var o=emptyRow();
       o.prodSeq=s.prodSeq; o.prodCd=s.prodCd; o.prodNm=s.prodNm; o.spec=s.spec||''; o.packQty=n(s.packQty)||1; o.taxGb=s.taxGb||'과세'; o.unitPrice=n(s.unitPrice);
       o.poSeq=s.poSeq; o.poDtlSeq=s.poDtlSeq;                                   // ★발주 연결 — 저장이 그대로 되돌려 보낸다
+      if(puPoLeft(s)>0 && s.due!==s.due0) _poDuePend[String(s.poDtlSeq)]={ poSeq:s.poSeq, due:s.due };   // 남는 수량의 입고예정일 — 전표를 저장할 때 적는다(puPoDueFlush)
       var pk=o.packQty, q=n(s.inThis); o.boxQty=Math.floor(q/pk); o.eaQty=q-o.boxQty*pk;
       if(!String(o.remark||'').trim()) o.remark='발주 '+fmtDt(s.poDt)+'-'+s.poNo;
       puCalcRow(o); rows.push(o); added++; });
