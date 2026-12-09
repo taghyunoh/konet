@@ -549,6 +549,7 @@ public interface UserMapper {
 	java.util.List<java.util.Map<String,Object>> selectSendHistList(java.util.Map<String,Object> p) throws Exception;
 	int updateSendHistMailOpen(java.util.Map<String,Object> p) throws Exception;   // 메일 열림(1×1 그림)
 	int updateSendHistView(java.util.Map<String,Object> p) throws Exception;       // 링크 열람(공개 페이지)
+	java.util.Map<String,Object> selectSendHistByKey(java.util.Map<String,Object> p) throws Exception;   // 열쇠로 그 전송 한 줄 — 매입/판매 등록현황 공개 주소(/pub/trx.do, 2026-12-09)
 	/* ── 직원 공지사항 · 직원 메신저 (2026-09-22) — 표 5개 TBL_EMP_NOTICE(_READ)·TBL_EMP_ROOM(_MBR)·TBL_EMP_MSG. 전부 Map 파라미터(compCd·userId 는 서비스가 세션값으로 채운다) */
 	java.util.List<java.util.Map<String,Object>> selectEmpUsers(java.util.Map<String,Object> p) throws Exception;            // 회사 직원(활성 계정, 아이디마다 최근 1줄)
 	java.util.List<java.util.Map<String,Object>> selectEmpNoticeList(java.util.Map<String,Object> p) throws Exception;

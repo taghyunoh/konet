@@ -10098,6 +10098,19 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     AND ACTION_YN = 'Y'
 	]]></update>
 
+	<!-- 열쇠로 그 전송 한 줄 읽기 (2026-12-09 매입/판매 등록현황 카톡 공유 — 사용자 「발주서등록에서 카톡공유처럼」).
+	     발주서·거래명세서는 «전표»에 토큰이 있지만 등록현황은 전표가 아니라 «조회 조건»을 보낸다 — 그래서 보낸 줄(DOC_GB='TRX') 자체가 공개 주소의 열쇠다.
+	     MEMO 에 그때의 조건(기간·구분·탭·출력·거래처)이 적혀 있고, 공개 화면(/pub/trx.do)은 그 조건으로만 읽는다(주소로 조건을 받지 않는다).
+	     로그인 없는 요청이 부르므로 회사 필터 대신 열쇠가 권한이다 — 회사는 이 줄이 실어 온 COMP_CD. -->
+	<select id="selectSendHistByKey" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 1 H.SEND_SEQ AS sendSeq, H.COMP_CD AS compCd, H.DOC_GB AS docGb, H.MEMO AS memo, H.REG_DTTM AS regDttm
+	    FROM TBL_SEND_HIST H
+	   WHERE ISNULL(#{trackKey,jdbcType=VARCHAR},'') <> '' AND H.TRACK_KEY = #{trackKey,jdbcType=VARCHAR}
+	     AND H.DOC_GB = #{docGb,jdbcType=NVARCHAR}
+	     AND H.ACTION_YN = 'Y'
+	   ORDER BY H.SEND_SEQ DESC
+	]]></select>
+
 	<select id="selectSendHistList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
 	  /* docSeq 를 주면 «그 전표 하나»의 이력, 안 주면 기간 전체.
 	     REG_DTTM 이 'YYYY-MM-DD HH:MM:SS' 문자열이라 fromDt/toDt 도 'YYYY-MM-DD' 로 받아 그대로 견준다

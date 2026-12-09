@@ -462,6 +462,7 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectSendHistList(java.util.Map<String,Object> p) throws Exception;
 	int updateSendHistMailOpen(java.util.Map<String,Object> p) throws Exception;   // 메일 열림(1×1 그림)
 	int updateSendHistView(java.util.Map<String,Object> p) throws Exception;       // 링크 열람(공개 페이지)
+	java.util.Map<String,Object> selectSendHistByKey(java.util.Map<String,Object> p) throws Exception;   // 열쇠로 그 전송 한 줄 — 매입/판매 등록현황 공개 주소(/pub/trx.do, 2026-12-09)
 	/* ── 직원 공지사항 · 직원 메신저 (2026-09-22) — 컨트롤러는 세션(회사·아이디·이름)만 넘기고 권한·소속 확인은 여기서 한다 */
 	java.util.List<java.util.Map<String,Object>> empUsers(String compCd) throws Exception;
 	java.util.List<java.util.Map<String,Object>> empNoticeList(String compCd, String userId, String findData, boolean inclExp) throws Exception;   // inclExp = 기간 지남·게시 예정도(관리자만)

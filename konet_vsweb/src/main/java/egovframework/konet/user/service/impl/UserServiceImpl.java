@@ -3515,6 +3515,7 @@ public class UserServiceImpl implements UserService {
 	/* 읽음·열람 (2026-09-10) — 로그인 없는 공개 요청이 부른다. 열쇠(TRACK_KEY)가 맞는 줄의 횟수만 올린다 */
 	@Override public int updateSendHistMailOpen(java.util.Map<String,Object> p) throws Exception { return mapper.updateSendHistMailOpen(p); }
 	@Override public int updateSendHistView(java.util.Map<String,Object> p) throws Exception { return mapper.updateSendHistView(p); }
+	@Override public java.util.Map<String,Object> selectSendHistByKey(java.util.Map<String,Object> p) throws Exception { return mapper.selectSendHistByKey(p); }
 	@Override public int deletePo(java.util.Map<String,Object> p) throws Exception {
 		int n = mapper.deletePoMst(p);
 		if (n > 0) mapper.deletePoDtlAll(p);

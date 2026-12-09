@@ -5186,8 +5186,11 @@ public class UserController {
 		     매입등록·판매등록 전표 머리를 기간으로 한 번 읽고, 거래처별·일자별·거래처×일자·전표별은 화면이 접는다(selectTrxStat 주석 참조).
 		     기간이 비거나 틀리면 이번 달로 채운다 — SQL 에 「비면 전체」 갈래를 두지 않으려고(계획 돌려쓰기로 느려진다). 3년을 넘기면 끝에서 3년으로 줄인다. */
 		@RequestMapping(value="/mangr/trxStat.do")
-		public String trxStat(HttpSession session) {
+		public String trxStat(HttpSession session, Model model) {
 			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";
+			/* [💬 카톡 공유] (2026-12-09) — 발주서(poReg)와 같은 설정(kakao.properties). 키가 비면 화면이 «내용 복사» 로 물러선다.
+			   공개 주소는 화면이 아니라 서버(trxShare)가 만든다 — 아래 「매입/판매 등록현황 카톡 공유」 */
+			model.addAttribute("kakaoJsKey", poProp("kakao.js.key"));
 			return ".raw/main/mangr/trxStat";
 		}
 		@RequestMapping(value="/mangr/trxStatList.do", method = RequestMethod.POST)
@@ -5239,6 +5242,10 @@ public class UserController {
 		}
 		/** 매입/판매 등록현황 기간 — 비거나 틀리면 이번 달 · 거꾸로면 바꿈 · 3년 넘으면 끝에서 3년 (SQL 에 「비면 전체」 갈래를 두지 않으려고) */
 		private Map<String,Object> trxStatParam(String frDt, String toDt, HttpSession session) {
+			return trxStatParamOf(frDt, toDt, session.getAttribute("s_comp_cd"));
+		}
+		/** 같은 기간 규칙, 회사만 밖에서 받는다 — 공개 주소(/pub/trx.do)는 세션이 없어 «보낸 줄이 실어 온 회사»를 쓴다 (2026-12-09) */
+		private Map<String,Object> trxStatParamOf(String frDt, String toDt, Object compCd) {
 			String f = poStr(frDt).replace("-", ""), t = poStr(toDt).replace("-", "");
 			java.time.format.DateTimeFormatter F8 = java.time.format.DateTimeFormatter.BASIC_ISO_DATE;
 			java.time.LocalDate fd, td;
@@ -5247,11 +5254,117 @@ public class UserController {
 			if (fd.isAfter(td)) { java.time.LocalDate x = fd; fd = td; td = x; }
 			if (fd.isBefore(td.minusYears(3))) fd = td.minusYears(3);
 			Map<String,Object> p = new HashMap<String,Object>();
-			p.put("compCd", session.getAttribute("s_comp_cd"));
+			p.put("compCd", compCd);
 			p.put("frDt", fd.format(F8));
 			p.put("toDt", td.format(F8));
 			return p;
 		}
+		/* ── 매입/판매 등록현황 카톡 공유 = 발주서처럼 «로그인 없이 그 내용만 보는 공개 주소» (2026-12-09 사용자 「발주서등록에서 카톡공유처럼」) ──
+		     발주서 · 거래명세서는 «전표»에 토큰이 있지만 이 화면은 전표가 아니라 «조회 조건»(기간 · 구분 · 탭 · 출력 · 거래처)을 보낸다.
+		     그래서 보낼 때마다 전송이력(TBL_SEND_HIST · DOC_GB='TRX') 한 줄을 남기고, 그 줄의 열쇠(TRACK_KEY)가 곧 공개 주소다 — /pub/trx.do?k=열쇠.
+		     ★조건은 그 줄의 MEMO 에만 있다. 공개 쪽은 주소로 조건을 받지 않는다 — 받은 사람이 주소를 고쳐 다른 거래처를 볼 길이 없다.
+		     ★거래처 칸이 빈 공유는 만들지도 열지도 않는다 — 회사 전체 전표가 공개 주소로 나가면 안 된다.
+		     ★공개 조회(trxPublicData)는 거래처 · 구분을 «서버에서» 거른다. 로그인 화면의 목록은 기간 전체를 받아 화면이 거르지만, 공개 쪽은 그 거래처 줄만 내려보낸다.
+		     ★자료는 열 때마다 새로 읽는다(발주서 공개 페이지와 같다) — 보낸 뒤 전표를 고치면 고친 값이 보인다. */
+		@RequestMapping(value="/mangr/trxShare.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> trxShare(@RequestParam(value="frDt", required=false) String frDt,
+		                                   @RequestParam(value="toDt", required=false) String toDt,
+		                                   @RequestParam(value="gb", required=false) String gb,
+		                                   @RequestParam(value="v", required=false) String view,
+		                                   @RequestParam(value="out", required=false) String out,
+		                                   @RequestParam(value="q", required=false) String q,
+		                                   @RequestParam(value="sendGb", required=false) String sendGb,
+		                                   @RequestParam(value="vendorCd", required=false) String vendorCd,
+		                                   @RequestParam(value="vendorNm", required=false) String vendorNm,
+		                                   @RequestParam(value="totAmt", required=false) Double totAmt,
+		                                   HttpServletRequest request, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("error", "로그인이 끊겼습니다. 다시 로그인해 주세요."); return res; }
+			String qq = poCut(poStr(q), 100);
+			if (qq.isEmpty()) { res.put("error", "거래처 칸에 거래처를 먼저 입력해 주세요."); return res; }
+			try {
+				Map<String,Object> d = trxStatParam(frDt, toDt, session);
+				String g = ("S".equals(gb) || "P".equals(gb)) ? gb : "";
+				String vw = ("cust".equals(view) || "cd".equals(view) || "doc".equals(view)) ? view : "day";
+				String o = "ledger".equals(out) ? "ledger" : "tab";
+				String key = sendHistKey();
+				String url = poShareBase(request) + "/pub/trx.do?k=" + key;
+				Map<String,Object> p = new HashMap<String,Object>();
+				p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
+				p.put("docGb", "TRX"); p.put("docSeq", 0L); p.put("docDt", d.get("toDt"));
+				p.put("vendorCd", poCut(vendorCd, 20)); p.put("vendorNm", poCut(vendorNm, 100));
+				p.put("sendGb", "LINK".equals(sendGb) ? "LINK" : "KAKAO");
+				/* ★거래처(q)는 맨 끝 — 글 안에 & 나 = 가 있어도 «&q= 뒤 전부»로 되읽는다(trxPublicData) */
+				p.put("memo", "fr=" + d.get("frDt") + "&to=" + d.get("toDt") + "&gb=" + g + "&v=" + vw + "&out=" + o + "&q=" + qq);
+				p.put("shareUrl", url); p.put("totAmt", totAmt); p.put("resultGb", "OK"); p.put("trackKey", key);
+				p.put("regUser", session.getAttribute("s_user_id") == null ? "" : String.valueOf(session.getAttribute("s_user_id")));
+				p.put("regIp", request.getRemoteAddr());
+				svc.insertSendHist(p);
+				res.put("url", url);
+			} catch (Exception e) {
+				log.error(" trxShare ERROR : " + e.getMessage());
+				res.put("error", "공유 주소를 만들지 못했습니다.");
+			}
+			return res;
+		}
+		/** ★공개 등록현황 — 카톡 카드가 여는 주소. 로그인 없이 열쇠만으로 «그때 보낸 조건의 인쇄 내용»만 본다. 화면은 trxStat.jsp 가 공개 모양(pub)으로 그린다 */
+		@RequestMapping(value="/pub/trx.do")
+		public String trxPublic(@RequestParam(value="k", required=false) String key, Model model) {
+			model.addAttribute("pub", "Y");
+			model.addAttribute("pubKey", (key != null && key.matches("[0-9a-f]{20}")) ? key : "");
+			return ".raw/main/mangr/trxStat";
+		}
+		/** 공개 등록현황의 자료 — 열쇠가 틀리면 아무것도 주지 않는다(result=FAIL). 조건은 보낸 줄의 MEMO 에서만 읽는다 */
+		@RequestMapping(value="/pub/trxData.do")
+		@ResponseBody
+		public Map<String,Object> trxPublicData(@RequestParam(value="k", required=false) String key) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			res.put("result", "FAIL");
+			if (key == null || !key.matches("[0-9a-f]{20}")) return res;
+			try {
+				Map<String,Object> kp = new HashMap<String,Object>(); kp.put("trackKey", key); kp.put("docGb", "TRX");
+				Map<String,Object> h = svc.selectSendHistByKey(kp);
+				if (h == null) return res;
+				String memo = h.get("memo") == null ? "" : String.valueOf(h.get("memo"));
+				String compCd = poStr(h.get("compCd"));
+				int qi = memo.indexOf("&q=");
+				if (qi < 0 || compCd.isEmpty()) return res;
+				String q = memo.substring(qi + 3).trim();
+				if (q.isEmpty()) return res;   /* 거래처 없는 공유는 열지 않는다 */
+				Map<String,String> a = new HashMap<String,String>();
+				for (String kv : memo.substring(0, qi).split("&")) { int e = kv.indexOf('='); if (e > 0) a.put(kv.substring(0, e), kv.substring(e + 1)); }
+				String gb = ("S".equals(a.get("gb")) || "P".equals(a.get("gb"))) ? a.get("gb") : "";
+				String out = "ledger".equals(a.get("out")) ? "ledger" : "tab";
+				Map<String,Object> p = trxStatParamOf(a.get("fr"), a.get("to"), compCd);
+				res.put("data", trxPubPick(svc.selectTrxStat(p), gb, q));
+				if ("ledger".equals(out)) res.put("lines", trxPubPick(svc.selectTrxStatLine(p), gb, q));   /* 상품별 원장으로 보냈을 때만 줄까지 */
+				Map<String,Object> c = new HashMap<String,Object>(); c.put("compCd", compCd);
+				Map<String,Object> comp = svc.selectCompInfo(c);
+				res.put("compNm", comp == null ? "" : poStr(comp.get("compNm")));
+				res.put("fr", p.get("frDt")); res.put("to", p.get("toDt")); res.put("gb", gb);
+				res.put("v", poStr(a.get("v"))); res.put("out", out); res.put("q", q);
+				res.put("result", "OK");
+				sendHistView(key, "TRX");   /* 읽음 · 열람 — 그 전송 한 줄의 횟수만 올린다 */
+			} catch (Exception e) {
+				log.error(" trxPublicData ERROR : " + e.getMessage());
+				res.remove("data"); res.remove("lines"); res.put("result", "FAIL");
+			}
+			return res;
+		}
+		/** 화면의 picked() · lineHit() 과 같은 규칙 — 구분이 맞고, «거래처 이름 · 코드 · 전표번호»를 이은 글에 찾는 글이 들어 있는 줄만 남긴다 */
+		private static java.util.List<Map<String,Object>> trxPubPick(java.util.List<Map<String,Object>> all, String gb, String q) {
+			java.util.List<Map<String,Object>> out = new java.util.ArrayList<Map<String,Object>>();
+			if (all == null) return out;
+			String qq = q.toLowerCase(java.util.Locale.ROOT);
+			for (Map<String,Object> r : all) {
+				if (!gb.isEmpty() && !gb.equals(poStr(r.get("gb")))) continue;
+				String hay = (trxPubTxt(r.get("custNm")) + " " + trxPubTxt(r.get("custCd")) + " " + trxPubTxt(r.get("docNo"))).toLowerCase(java.util.Locale.ROOT);
+				if (hay.indexOf(qq) >= 0) out.add(r);
+			}
+			return out;
+		}
+		private static String trxPubTxt(Object o) { return o == null ? "" : String.valueOf(o); }
 		@RequestMapping(value="/mangr/profitStat.do")
 		public String profitStat(HttpSession session) {
 			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";

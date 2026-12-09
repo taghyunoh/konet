@@ -6,8 +6,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>매입/판매 등록현황</title>
+<c:if test="${pub eq 'Y'}"><meta name="robots" content="noindex,nofollow"></c:if>   <%-- 공개 주소(/pub/trx.do — 카톡 카드가 여는 곳)는 검색에 안 걸리게 --%>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
+<%-- 카톡 공유(2026-12-09) — 발주서(poReg.jsp) · 카톡 업무 대장과 같은 Kakao JavaScript SDK. async 라 화면을 막지 않고, 못 받아 와도 [카톡 공유]는 «내용 복사» 로 된다 --%>
+<c:if test="${pub ne 'Y'}">   <%-- 공개 주소에서는 보내기 · 엑셀이 없다 — 받는 사람은 인쇄 내용만 본다 --%>
+<script async src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" crossorigin="anonymous"></script>
 <script src="${pageContext.request.contextPath}/assets/vendor/xlsx-js-style/xlsx.bundle.js"></script>   <%-- 원장 엑셀(색·병합·테두리) — 2026-11-24 --%>   <%-- 공통 알림창(_alertBox·_toast) — 브라우저 alert 금지 --%>
+</c:if>
 <!--
   매입/판매 등록현황 (2026-11-24 신설 — 사용자 「정보현황에 매입등록·판매등록을 통한 내용, 매입/판매등록현황 추가 (거래처별 일자별 판매·매입 내역)」)
   정보 현황 ▸ 매입/판매 등록현황. 셸 iframe(logiFrame). 자료 /mangr/trxStatList.do → selectTrxStat
@@ -37,6 +42,8 @@
   .btn.sm{ height:30px; padding:0 10px; font-size:12.5px; }
   .btn-teal{ background:var(--teal); color:#fff; border-color:var(--teal); }
   .btn-red{ background:#e05c4a; color:#fff; border-color:#e05c4a; }
+  .btn-kakao{ background:#fee500; color:#191919; border-color:#f2d900; }
+  .btn-kakao.off{ opacity:.45; }   /* 거래처 칸이 비었을 때 — 눌러도 안내만 뜬다 */
   .dim{ color:#8a97a4; }
   .tabs{ display:flex; gap:4px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
   .tabs .t{ height:32px; padding:0 14px; border:1px solid var(--bd); background:#fff; border-radius:16px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; }
@@ -80,11 +87,16 @@
   .cnt{ margin-left:auto; color:#37475a; font-size:13px; font-weight:700; background:#eef4f2; border:1px solid #cfe0da; border-radius:14px; padding:5px 12px; white-space:nowrap; }
   .cnt b{ color:var(--teal); }
   @media (max-width:900px){ .sumbox{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  /* 공개 주소(/pub/trx.do)에서는 조회 화면을 아예 안 보여 준다 — 자료를 받으면 이 창이 인쇄 문서로 바뀐다(pubLoad) */
+  body.pub .wrap{ display:none; }
+  #pubMsg{ display:none; padding:48px 16px; text-align:center; color:#5b6b7a; font-size:15px; }
+  body.pub #pubMsg{ display:block; }
 </style>
 <%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
 </head>
-<body data-comp="<c:out value='${sessionScope.s_comp_nm}'/>">   <%-- 원장 머리 오른쪽 회사 이름(견본의 (주)코네트) --%>
+<body data-comp="<c:out value='${sessionScope.s_comp_nm}'/>"<c:if test="${pub eq 'Y'}"> class="pub"</c:if>>   <%-- 원장 머리 오른쪽 회사 이름(견본의 (주)코네트) --%>
+<div id="pubMsg">불러오는 중…</div>   <%-- 공개 주소에서만 보인다 --%>
 <div class="wrap one" id="wrap">
   <h2>매입/판매 등록현황 <span class="dim" style="font-size:13px;font-weight:400">— 매입등록·판매등록으로 넣은 전표</span></h2>
   <div class="bar">
@@ -101,6 +113,7 @@
       <option value="tab">출력 : 이 탭</option><option value="ledger">출력 : 상품별 원장</option></select>
     <button class="btn" onclick="excel()">📥 엑셀 다운로드</button>
     <button class="btn btn-red" onclick="printIt()">🖨 인쇄</button>
+    <button class="btn btn-kakao off" id="kkBtn" onclick="kakaoShare()" title="지금 [🖨 인쇄]로 나오는 내용을 카카오톡으로 보냅니다 — 왼쪽 거래처 칸에 거래처를 입력했을 때만 켜집니다(어느 탭이든). 발주서 관리의 카톡 공유처럼, 받는 쪽은 [웹페이지로 보기]를 눌러 로그인 없이 그 인쇄 내용만 봅니다">💬 카톡 공유</button>   <%-- 2026-12-09 사용자 「여기도 카톡공유 추가 · 인쇄 우측으로」 → 「인쇄 내용 카톡공유」 → 「거래처 선택했을 때만」 → 「탭에 상관없이 거래처 입력 시 뜨게」 → 「발주서등록에서 카톡공유처럼」 --%>
     <span class="cnt" id="cnt">—</span>
   </div>
   <div class="tabs" id="tabs">
@@ -119,6 +132,7 @@
 
 <script>
 var CTX='${pageContext.request.contextPath}';
+var PUB=('${pub}'==='Y'), PUB_KEY='${pubKey}';   /* 공개 주소(/pub/trx.do?k=열쇠)로 열렸을 때만 — 카톡 카드가 여는 곳. 아래 pubLoad */
 var ROWS=[], VIEW='day', SEL=null, FOLD={}, _loadSeq=0, _shownAt=0;
 
 function esc(s){ return (''+(s==null?'':s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -184,6 +198,7 @@ function render(){
   var list=picked(), sides=cols();
   document.getElementById('foldAll').hidden=(VIEW!=='cd');
   document.getElementById('wrap').classList.toggle('one', VIEW==='doc');
+  document.getElementById('kkBtn').classList.toggle('off', !gv('q').trim());   /* [카톡 공유]는 거래처 칸에 거래처를 입력했을 때만 — 어느 탭이든 (2026-12-09 「탭에 상관없이 거래처 입력 시 뜨게」) */
   /* 요약 — 판매·매입·차이·반품 */
   var a=z(); list.forEach(function(r){ add(a, r); });
   var kp=function(cls,k,v,s){ return '<div class="kpi '+cls+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; };
@@ -469,9 +484,9 @@ function specSheet(X, sp){
   return ws;
 }
 
-function printIt(){
-  specsGet(function(specs, file){
-    var w=window.open('', '_blank'); if(!w){ _alertBox('팝업이 막혀 인쇄 창을 열지 못했습니다.',{icon:'⚠️'}); return; }
+/* 인쇄 문서(HTML 한 장) — [🖨 인쇄]의 새 창과, 카톡 카드가 여는 공개 주소(pubLoad → pvShow)가 «같은 문서»를 쓴다 (2026-12-09 사용자 「인쇄 내용 카톡공유」).
+     bar=true 는 화면에서 볼 때만 붙는 윗줄([🖨 인쇄]) — 종이에는 안 찍힌다. bar=false 는 종전 인쇄 창과 글자 하나 다르지 않다 */
+function printDoc(specs, file, bar){
     var num=function(v,q){ return typeof v==='number' ? (q?(Math.round(v*100)/100):Math.round(v)).toLocaleString() : esc(v); };
     var CL={ l:'l', c:'c', r:'' };
     var body=specs.map(function(sp, gi){
@@ -487,22 +502,127 @@ function printIt(){
             return '<td class="'+(CL[a]||'')+'">'+num(v, sp.q&&sp.q[c])+'</td>'; }).join('')+'</tr>'; }).join('')
         +'</tbody></table></section>';
     }).join('');
-    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+esc(file)+'</title><style>'
+    var top=bar ? '<div class="pvbar"><b>매입/판매 등록현황</b><button type="button" onclick="window.print()">🖨 인쇄</button></div>' : '';
+    return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>'+esc(file)+'</title><style>'
       +'@page{size:A4 landscape;margin:9mm}body{font-family:"맑은 고딕","Malgun Gothic",sans-serif;font-size:10.5px;margin:0;color:#111}'
       +'h1{text-align:center;font-size:18px;margin:2px 0 8px}.per{margin:0 0 4px;font-size:11px}'
       +'table{border-collapse:collapse;width:100%}th,td{border:1px solid #8c96a0;padding:2px 4px}td{text-align:right;white-space:nowrap}td.l{text-align:left;white-space:normal}td.c{text-align:center}'
       +'th{background:#ddebf7;font-weight:700}tr.band th{font-size:11.5px}thead{display:table-header-group}tr{page-break-inside:avoid}'
       +'tr.day td{background:#f3f9c4;font-weight:700}tr.sub td{background:#e9cdf5;font-weight:700}tr.tot td{background:#ffe699;font-weight:800}'
       +'.pb{page-break-before:always}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-      +'</style></head><body>'+body+'</body></html>');
+      +(bar ? '@media screen{body{padding:0 10px 14px}}.pvbar{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:8px 2px;margin-bottom:8px;background:#fff;border-bottom:1px solid #c9d3dc;font-size:13px}'
+              +'.pvbar b{margin-right:auto;color:#125a4e}.pvbar button{height:30px;line-height:28px;padding:0 12px;border:1px solid #c9d3dc;border-radius:6px;background:#fff;color:#37475a;font-size:13px;font-weight:700;font-family:inherit;text-decoration:none;cursor:pointer}'
+              +'@media print{.pvbar{display:none}}' : '')
+      +'</style></head><body>'+top+body+'</body></html>';
+}
+function printIt(){
+  specsGet(function(specs, file){
+    var w=window.open('', '_blank'); if(!w){ _alertBox('팝업이 막혀 인쇄 창을 열지 못했습니다.',{icon:'⚠️'}); return; }
+    w.document.write(printDoc(specs, file, false));
     w.document.close(); setTimeout(function(){ w.focus(); w.print(); }, 300);
+  });
+}
+/* ── 공개 주소(/pub/trx.do?k=열쇠) — 카톡 카드 [웹페이지로 보기]가 여는 곳. 로그인이 없다 (2026-12-09 사용자 「발주서등록에서 카톡공유처럼」) ──
+     서버가 «그때 보낸 조건»과 그 조건에 걸리는 줄만 준다(/pub/trxData.do — 거래처 · 구분은 서버가 거른다). 받으면 칸을 그 조건으로 맞추고
+     이 창을 인쇄 문서(printDoc)로 바꾼다 — [🖨 인쇄]가 쓰는 같은 함수라 보낸 사람이 찍는 것과 같은 문서다.
+     조회 화면은 처음부터 감춰져 있다(body.pub) — 받는 사람은 인쇄 내용만 본다. 자동으로 인쇄 창을 띄우지는 않는다(폰에서도 그냥 보게). */
+function pubSay(m){ var x=document.getElementById('pubMsg'); if(x) x.textContent=m; }
+function pubLoad(){
+  if(!PUB_KEY){ pubSay('공유한 내용을 찾을 수 없습니다.'); return; }
+  fetch(CTX+'/pub/trxData.do?k='+PUB_KEY, { credentials:'same-origin' })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(!j || j.result!=='OK'){ pubSay('공유한 내용을 찾을 수 없습니다.'); return; }
+      document.getElementById('frDt').value=d10(j.fr); document.getElementById('toDt').value=d10(j.to);
+      document.getElementById('gb').value=(j.gb==='S' || j.gb==='P') ? j.gb : '';
+      document.getElementById('q').value=j.q||'';
+      document.getElementById('outMode').value=(j.out==='ledger') ? 'ledger' : 'tab';
+      document.body.setAttribute('data-comp', j.compNm||'');   /* 문서 머리 오른쪽 회사 이름 — 세션이 없어 서버가 준다 */
+      VIEW=({ cust:1, cd:1, doc:1 }[j.v]) ? j.v : 'day';      /* 보낸 사람이 보던 탭 */
+      ROWS=j.data||[];
+      if(j.lines){ LINES=j.lines; LINES_KEY=gv('frDt')+'|'+gv('toDt'); }   /* 상품별 원장으로 보냈을 때 — 줄을 따로 받으러 가지 않는다(그 주소는 로그인이 필요하다) */
+      if(!ROWS.length || (j.out==='ledger' && !(j.lines||[]).length)){ pubSay('보낸 조건에 맞는 전표가 지금은 없습니다.'); return; }
+      pvShow();
+    })
+    .catch(function(){ pubSay('내용을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'); });
+}
+function pvShow(){
+  specsGet(function(specs, file){
+    var h=printDoc(specs, file, true);
+    var go=function(){ setTimeout(function(){ document.open(); document.write(h); document.close(); }, 0); };
+    /* ⚠화면을 아직 읽는 중에 document.write 를 부르면 «바꾸지» 않고 뒤에 «덧붙는다» — 다 읽은 뒤에 바꾼다 */
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', go); else go();
+  });
+}
+
+/* ── 카톡 공유 (2026-12-09 사용자 「여기도 카톡공유 추가해줘 · 인쇄 우측으로」 → 「인쇄 내용 카톡공유」 → 「거래처 선택했을 때만」 → 「인쇄만 나가야 하는데」 → 「탭에 상관없이 거래처 입력 시 뜨게」 → 「발주서등록에서 카톡공유처럼」) ──
+     발주서 관리의 [카톡 공유]와 같은 방식 = 글 카드 + [웹페이지로 보기] → «로그인 없이 그 내용만 보는 공개 주소».
+     ★거래처 칸(#q)에 거래처를 «입력»했을 때만 보낸다 — 어느 탭이든 같다. 칸이 비어 있으면 단추가 흐리고 누르면 안내만. (줄을 눌러 고르는 것으로는 안 켜진다 — 인쇄가 그것을 안 따르기 때문)
+     ★보내는 것 = 지금 [🖨 인쇄]를 누르면 나오는 것 그대로(같은 기간 · 구분 · 탭 · 출력 · 거래처 입력).
+       카드 글 = 무엇(탭 이름/상품별 원장) · 거래처 · 기간 · 건수 · 합계(200자까지라 표는 못 싣는다).
+     ★공개 주소 = /pub/trx.do?k=열쇠. 발주서는 전표에 토큰이 있지만 여기는 전표가 아니라 «조회 조건»을 보내므로, 보낼 때마다 서버(/mangr/trxShare.do)가
+       전송이력 한 줄(DOC_GB='TRX')을 남기고 그 줄의 열쇠를 준다. 조건은 그 줄에만 있어 받은 사람이 주소를 고쳐 다른 거래처를 볼 수 없다.
+     ⚠공개 주소는 주소를 아는 사람이면 누구나 연다(발주서 · 거래명세서와 같다) — 그래서 거래처 칸이 빈 채로는 서버도 만들어 주지 않는다.
+     Kakao 열쇠가 없거나 SDK 를 못 받으면 같은 글 + 공개 주소를 «복사» 한다(카톡 대화창에 붙여넣기 — 이력에는 「링크복사」로 남는다). */
+var KAKAO_KEY='${kakaoJsKey}';
+function shareText(){
+  var list=picked(), a=z(), t=[], rt=0, cu={}, nc=0;
+  var won=function(v){ return Math.round(v).toLocaleString(); };
+  list.forEach(function(r){ add(a, r); var k=custKey(r); if(!cu[k]){ cu[k]=1; nc++; } });
+  t.push('📊 매입/판매 등록현황 · '+(OUTMODE()==='ledger' ? '상품별 원장' : ({ day:'일자별', cust:'거래처별', cd:'거래처×일자', doc:'전표별' }[VIEW]||'')));
+  t.push(nc===1 ? custTxt(list[0]) : ('「'+gv('q').trim()+'」 거래처 '+nc+'곳'));   /* 입력한 글에 여러 거래처가 걸리면 그대로 알린다 */
+  t.push(d10(gv('frDt'))+' ~ '+d10(gv('toDt'))+' · 전표 '+list.length.toLocaleString()+'건');
+  ['S','P'].forEach(function(s){ if(a[s].c){ t.push(SIDE_NM[s]+' '+won(a[s].tot)+' ('+a[s].c.toLocaleString()+'건)'); rt+=a[s].rtn; } });
+  if(a.S.c && a.P.c) t.push('판매−매입 '+won(a.S.tot-a.P.tot));
+  if(rt) t.push('반품 '+won(rt)+' (합계에서 뺀 금액)');
+  return t.join('\n');
+}
+/* 공개 주소 받기 — 서버가 지금 조건을 전송이력 한 줄로 남기고 그 줄의 주소를 준다. sendGb = 'KAKAO'(카드) / 'LINK'(복사) */
+var _shareBusy=false;
+function shareMake(sendGb, cb){
+  if(_shareBusy) return; _shareBusy=true;   /* 잇달아 눌러 같은 것이 두 줄 남지 않게 */
+  var list=picked(), a=z(), cu={}, nc=0, e=encodeURIComponent, q=gv('q').trim();
+  list.forEach(function(r){ add(a, r); var k=custKey(r); if(!cu[k]){ cu[k]=1; nc++; } });
+  var one=(a.S.c && a.P.c) ? null : (a.S.c ? a.S : a.P);   /* 이력의 금액 칸 — 판매 · 매입이 섞이면 더한 값은 뜻이 없어 비운다 */
+  var body='frDt='+e(gv('frDt'))+'&toDt='+e(gv('toDt'))+'&gb='+e(gv('gb'))+'&v='+e(VIEW)+'&out='+e(OUTMODE())+'&q='+e(q)+'&sendGb='+e(sendGb)
+    +'&vendorCd='+e(nc===1 ? (list[0].custCd||'') : '')+'&vendorNm='+e(nc===1 ? (list[0].custNm||'') : ('「'+q+'」 거래처 '+nc+'곳'))+(one ? '&totAmt='+Math.round(one.tot) : '');
+  var fail=function(m){ _shareBusy=false; if(window._alertBox) _alertBox(m, {icon:'⚠️'}); };
+  fetch(CTX+'/mangr/trxShare.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'}, credentials:'same-origin', body:body })
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if(!j || !j.url){ fail(esc((j && j.error) || '공유 주소를 만들지 못했습니다.')); return; } _shareBusy=false; cb(j.url); })
+    .catch(function(){ fail('공유 주소를 만들지 못했습니다 — 로그인이 끊겼을 수 있습니다. 새로고침 뒤 다시 눌러 주세요.'); });
+}
+function copyShare(note, txt, u){
+  var t=txt+'\n'+u;
+  var done=function(){ if(window._toast) _toast((note?note+'<br>':'')+'내용과 주소를 복사했습니다 — 카톡 대화창에 붙여 넣으세요(받는 쪽은 로그인 없이 봅니다)', 'ok'); };
+  var old=function(){
+    var x=document.createElement('textarea'); x.value=t; x.style.position='fixed'; x.style.left='-999px'; document.body.appendChild(x); x.select();
+    var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(x);
+    if(ok) done(); else if(window._alertBox) _alertBox('복사하지 못했습니다. 아래 내용을 직접 복사해 주세요.<br><br>'+esc(t).split('\n').join('<br>'), {icon:'⚠️'});
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old();
+}
+function kakaoShare(){
+  if(!gv('q').trim()){ if(window._toast) _toast('거래처 칸에 거래처를 먼저 입력해 주세요 — 그 거래처의 인쇄 내용을 보냅니다', 'warn'); document.getElementById('q').focus(); return; }
+  if(!picked().length){ if(window._toast) _toast('입력한 거래처에 보낼 전표가 없습니다 — 기간과 거래처 이름을 확인해 주세요', 'warn'); return; }
+  var useK=!!(window.Kakao && KAKAO_KEY), why='카카오 공유 설정이 없어 복사로 보냅니다.';
+  if(useK){ try{ if(!Kakao.isInitialized()) Kakao.init(KAKAO_KEY); }catch(e){ useK=false; why='카카오 초기화에 실패해 복사로 보냅니다.'; } }
+  var txt=shareText();   /* 주소를 받는 사이 화면이 바뀌어도 «누른 때»의 글이 나가게 먼저 만든다 */
+  shareMake(useK ? 'KAKAO' : 'LINK', function(u){
+    if(!useK){ copyShare(why, txt, u); return; }
+    try{
+      Kakao.Share.sendDefault({ objectType:'text', text:(txt.length>200 ? txt.substr(0,199)+'…' : txt),   /* 글 카드는 200자까지 */
+        link:{ mobileWebUrl:u, webUrl:u }, buttons:[ { title:'웹페이지로 보기', link:{ mobileWebUrl:u, webUrl:u } } ] });
+    }catch(e2){ copyShare('카카오 공유 창을 열지 못해 복사로 보냅니다.', txt, u); }
   });
 }
 
 /* 셸이 이 화면을 다시 보여 줄 때 — 다른 화면에서 전표를 넣었을 수 있다(3초 안 중복은 한 번만) */
 window.konetShown=function(){ if(Date.now()-_shownAt<3000) return; _shownAt=Date.now(); load(); };
 document.getElementById('q').addEventListener('keydown', function(e){ if(e.key==='Escape'){ this.value=''; render(); } });
-setRange('m0');
+/* 시작 — 공개 주소(/pub/trx.do?k=열쇠)면 그때 보낸 인쇄 내용만, 아니면 전처럼 이번 달 */
+if(PUB) pubLoad(); else setRange('m0');
 </script>
 </body>
 </html>
