@@ -5438,11 +5438,17 @@ public class UserController {
 		                                   @RequestParam(value="vendorCd", required=false) String vendorCd,
 		                                   @RequestParam(value="vendorNm", required=false) String vendorNm,
 		                                   @RequestParam(value="totAmt", required=false) Double totAmt,
+		                                   @RequestParam(value="ck", required=false) String ck,
 		                                   HttpServletRequest request, HttpSession session) {
 			Map<String,Object> res = new HashMap<String,Object>();
 			if (session.getAttribute("s_comp_cd") == null) { res.put("error", "로그인이 끊겼습니다. 다시 로그인해 주세요."); return res; }
 			String qq = poCut(poStr(q), 100);
-			if (qq.isEmpty()) { res.put("error", "거래처 칸에 거래처를 먼저 입력해 주세요."); return res; }
+			/* ck=1 (2026-12-09 사용자 「거래처별에서 거래처 선택했을때도 카톡공유되게」) — 거래처별 탭에서 줄을 눌러 고른 거래처 «하나»를 보낸다.
+			   그 거래처 = 이 줄의 VENDOR_CD(없으면 VENDOR_NM). 공개 조회가 그 값과 «똑같은» 거래처 줄만 내려보낸다(q 가 있으면 그것도 같이 건다).
+			   거래처 칸도 비고 고른 거래처도 없으면 만들어 주지 않는다 — 공개 주소가 회사 전체 전표를 열게 되므로 */
+			boolean ckOn = "1".equals(ck);
+			if (ckOn && poStr(vendorCd).isEmpty() && poStr(vendorNm).isEmpty()) { res.put("error", "거래처가 없는 전표는 공유할 수 없습니다."); return res; }
+			if (qq.isEmpty() && !ckOn) { res.put("error", "거래처 칸에 거래처를 입력하거나 거래처별 탭에서 거래처를 골라 주세요."); return res; }
 			try {
 				Map<String,Object> d = trxStatParam(frDt, toDt, session);
 				String g = ("S".equals(gb) || "P".equals(gb)) ? gb : "";
@@ -5456,7 +5462,7 @@ public class UserController {
 				p.put("vendorCd", poCut(vendorCd, 20)); p.put("vendorNm", poCut(vendorNm, 100));
 				p.put("sendGb", "LINK".equals(sendGb) ? "LINK" : "KAKAO");
 				/* ★거래처(q)는 맨 끝 — 글 안에 & 나 = 가 있어도 «&q= 뒤 전부»로 되읽는다(trxPublicData) */
-				p.put("memo", "fr=" + d.get("frDt") + "&to=" + d.get("toDt") + "&gb=" + g + "&v=" + vw + "&out=" + o + "&q=" + qq);
+				p.put("memo", "fr=" + d.get("frDt") + "&to=" + d.get("toDt") + "&gb=" + g + "&v=" + vw + "&out=" + o + (ckOn ? "&ck=1" : "") + "&q=" + qq);
 				p.put("shareUrl", url); p.put("totAmt", totAmt); p.put("resultGb", "OK"); p.put("trackKey", key);
 				p.put("regUser", session.getAttribute("s_user_id") == null ? "" : String.valueOf(session.getAttribute("s_user_id")));
 				p.put("regIp", request.getRemoteAddr());
@@ -5491,14 +5497,18 @@ public class UserController {
 				int qi = memo.indexOf("&q=");
 				if (qi < 0 || compCd.isEmpty()) return res;
 				String q = memo.substring(qi + 3).trim();
-				if (q.isEmpty()) return res;   /* 거래처 없는 공유는 열지 않는다 */
 				Map<String,String> a = new HashMap<String,String>();
 				for (String kv : memo.substring(0, qi).split("&")) { int e = kv.indexOf('='); if (e > 0) a.put(kv.substring(0, e), kv.substring(e + 1)); }
+				/* ck=1 = 거래처별 탭에서 고른 거래처 하나(2026-12-09) — 그 거래처는 보낸 줄의 VENDOR_CD(없으면 VENDOR_NM). 둘 다 비면 열지 않는다 */
+				boolean ckOn = "1".equals(a.get("ck"));
+				String ckCd = ckOn ? poStr(h.get("vendorCd")) : "", ckNm = ckOn ? poStr(h.get("vendorNm")) : "";
+				if (ckOn && ckCd.isEmpty() && ckNm.isEmpty()) return res;
+				if (q.isEmpty() && !ckOn) return res;   /* 거래처 없는 공유는 열지 않는다 */
 				String gb = ("S".equals(a.get("gb")) || "P".equals(a.get("gb"))) ? a.get("gb") : "";
 				String out = "ledger".equals(a.get("out")) ? "ledger" : "tab";
 				Map<String,Object> p = trxStatParamOf(a.get("fr"), a.get("to"), compCd);
-				res.put("data", trxPubPick(svc.selectTrxStat(p), gb, q));
-				if ("ledger".equals(out)) res.put("lines", trxPubPick(svc.selectTrxStatLine(p), gb, q));   /* 상품별 원장으로 보냈을 때만 줄까지 */
+				res.put("data", trxPubPick(svc.selectTrxStat(p), gb, q, ckOn, ckCd, ckNm));
+				if ("ledger".equals(out)) res.put("lines", trxPubPick(svc.selectTrxStatLine(p), gb, q, ckOn, ckCd, ckNm));   /* 상품별 원장으로 보냈을 때만 줄까지 */
 				Map<String,Object> c = new HashMap<String,Object>(); c.put("compCd", compCd);
 				Map<String,Object> comp = svc.selectCompInfo(c);
 				res.put("compNm", comp == null ? "" : poStr(comp.get("compNm")));
@@ -5513,12 +5523,18 @@ public class UserController {
 			return res;
 		}
 		/** 화면의 picked() · lineHit() 과 같은 규칙 — 구분이 맞고, «거래처 이름 · 코드 · 전표번호»를 이은 글에 찾는 글이 들어 있는 줄만 남긴다 */
-		private static java.util.List<Map<String,Object>> trxPubPick(java.util.List<Map<String,Object>> all, String gb, String q) {
+		/*  ckOn = 거래처별 탭에서 고른 거래처 하나만(화면의 custKey 와 같은 규칙) — 코드가 있으면 코드가 같은 줄, 코드가 없는 거래처면 «코드 없는 줄 가운데» 이름이 같은 줄 */
+		private static java.util.List<Map<String,Object>> trxPubPick(java.util.List<Map<String,Object>> all, String gb, String q, boolean ckOn, String ckCd, String ckNm) {
 			java.util.List<Map<String,Object>> out = new java.util.ArrayList<Map<String,Object>>();
 			if (all == null) return out;
 			String qq = q.toLowerCase(java.util.Locale.ROOT);
 			for (Map<String,Object> r : all) {
 				if (!gb.isEmpty() && !gb.equals(poStr(r.get("gb")))) continue;
+				if (ckOn) {
+					String rc = poStr(r.get("custCd"));
+					if (!ckCd.isEmpty()) { if (!ckCd.equals(rc)) continue; }
+					else if (!rc.isEmpty() || !ckNm.equals(poStr(r.get("custNm")))) continue;
+				}
 				String hay = (trxPubTxt(r.get("custNm")) + " " + trxPubTxt(r.get("custCd")) + " " + trxPubTxt(r.get("docNo"))).toLowerCase(java.util.Locale.ROOT);
 				if (hay.indexOf(qq) >= 0) out.add(r);
 			}

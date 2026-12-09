@@ -113,7 +113,7 @@
       <option value="tab">출력 : 이 탭</option><option value="ledger">출력 : 상품별 원장</option></select>
     <button class="btn" onclick="excel()">📥 엑셀 다운로드</button>
     <button class="btn btn-red" onclick="printIt()">🖨 인쇄</button>
-    <button class="btn btn-kakao off" id="kkBtn" onclick="kakaoShare()" title="지금 [🖨 인쇄]로 나오는 내용을 카카오톡으로 보냅니다 — 왼쪽 거래처 칸에 거래처를 입력했을 때만 켜집니다(어느 탭이든). 발주서 관리의 카톡 공유처럼, 받는 쪽은 [웹페이지로 보기]를 눌러 로그인 없이 그 인쇄 내용만 봅니다">💬 카톡 공유</button>   <%-- 2026-12-09 사용자 「여기도 카톡공유 추가 · 인쇄 우측으로」 → 「인쇄 내용 카톡공유」 → 「거래처 선택했을 때만」 → 「탭에 상관없이 거래처 입력 시 뜨게」 → 「발주서등록에서 카톡공유처럼」 --%>
+    <button class="btn btn-kakao off" id="kkBtn" onclick="kakaoShare()" title="지금 [🖨 인쇄]로 나오는 내용을 카카오톡으로 보냅니다 — 왼쪽 거래처 칸에 거래처를 입력했거나(어느 탭이든), 「거래처별」 탭에서 거래처 줄을 눌러 골랐을 때 켜집니다(고른 거래처 것만 나갑니다). 발주서 관리의 카톡 공유처럼, 받는 쪽은 [웹페이지로 보기]를 눌러 로그인 없이 그 인쇄 내용만 봅니다">💬 카톡 공유</button>   <%-- 2026-12-09 사용자 「여기도 카톡공유 추가 · 인쇄 우측으로」 → 「인쇄 내용 카톡공유」 → 「거래처 선택했을 때만」 → 「탭에 상관없이 거래처 입력 시 뜨게」 → 「발주서등록에서 카톡공유처럼」 --%>
     <span class="cnt" id="cnt">—</span>
   </div>
   <div class="tabs" id="tabs">
@@ -171,9 +171,12 @@ function load(){
 }
 
 /* ── 거르기 · 접기 — 네 보기·요약·엑셀·인쇄가 모두 이 두 함수를 쓴다(어긋날 수 없게) ── */
+/* ONLY = [카톡 공유]가 «거래처별 탭에서 고른 거래처 하나»를 보내는 동안만 그 거래처 키(custKey). 평소엔 null — 화면·엑셀·인쇄는 이것을 안 탄다 (2026-12-09) */
+var ONLY=null;
 function picked(){
   var gb=gv('gb'), q=gv('q').trim().toLowerCase();
   return ROWS.filter(function(r){
+    if(ONLY!=null && custKey(r)!==ONLY) return false;
     if(gb && r.gb!==gb) return false;
     if(q && [r.custNm,r.custCd,r.docNo].join(' ').toLowerCase().indexOf(q)<0) return false;
     return true;
@@ -198,7 +201,7 @@ function render(){
   var list=picked(), sides=cols();
   document.getElementById('foldAll').hidden=(VIEW!=='cd');
   document.getElementById('wrap').classList.toggle('one', VIEW==='doc');
-  document.getElementById('kkBtn').classList.toggle('off', !gv('q').trim());   /* [카톡 공유]는 거래처 칸에 거래처를 입력했을 때만 — 어느 탭이든 (2026-12-09 「탭에 상관없이 거래처 입력 시 뜨게」) */
+  document.getElementById('kkBtn').classList.toggle('off', !gv('q').trim() && shareCust()==null);   /* [카톡 공유] = 거래처 칸에 거래처를 입력했거나(어느 탭이든 — 「탭에 상관없이 거래처 입력 시 뜨게」), 거래처별 탭에서 거래처 줄을 골랐을 때(「거래처별에서 거래처 선택했을때도 카톡공유되게」, 2026-12-09) */
   /* 요약 — 판매·매입·차이·반품 */
   var a=z(); list.forEach(function(r){ add(a, r); });
   var kp=function(cls,k,v,s){ return '<div class="kpi '+cls+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>'; };
@@ -320,6 +323,7 @@ function openDoc(gb, seq){
 var LINES=null, LINES_KEY='', SIDE_LG={ S:{ ttl:'매출원장', amt:'판매액', gbNm:'판매등록', row:'매출' }, P:{ ttl:'매입원장', amt:'매입액', gbNm:'매입등록', row:'매입' } };
 function lineHit(r){
   var gb=gv('gb'), q=gv('q').trim().toLowerCase();
+  if(ONLY!=null && custKey(r)!==ONLY) return false;
   if(gb && r.gb!==gb) return false;
   if(q && [r.custNm,r.custCd,r.docNo].join(' ').toLowerCase().indexOf(q)<0) return false;
   return true;
@@ -557,7 +561,10 @@ function pvShow(){
 
 /* ── 카톡 공유 (2026-12-09 사용자 「여기도 카톡공유 추가해줘 · 인쇄 우측으로」 → 「인쇄 내용 카톡공유」 → 「거래처 선택했을 때만」 → 「인쇄만 나가야 하는데」 → 「탭에 상관없이 거래처 입력 시 뜨게」 → 「발주서등록에서 카톡공유처럼」) ──
      발주서 관리의 [카톡 공유]와 같은 방식 = 글 카드 + [웹페이지로 보기] → «로그인 없이 그 내용만 보는 공개 주소».
-     ★거래처 칸(#q)에 거래처를 «입력»했을 때만 보낸다 — 어느 탭이든 같다. 칸이 비어 있으면 단추가 흐리고 누르면 안내만. (줄을 눌러 고르는 것으로는 안 켜진다 — 인쇄가 그것을 안 따르기 때문)
+     ★보낼 수 있는 때 = ① 거래처 칸(#q)에 거래처를 «입력»했을 때(어느 탭이든) ② 「거래처별」 탭에서 거래처 줄을 눌러 «골랐을» 때
+       (같은 날 사용자 「거래처별에서 거래처 선택했을때도 카톡공유되게」). 둘 다 아니면 단추가 흐리고 누르면 안내만.
+       ②는 고른 거래처 «하나»의 것만 나간다 — 인쇄는 고른 줄을 안 따르므로, 보내는 동안만 ONLY 로 그 거래처만 남겨 같은 인쇄 문서를 만든다(칸에 글이 있으면 그 글도 같이 건다).
+       서버도 그 거래처 코드(없으면 이름)가 «똑같은» 줄만 내려보낸다(ck=1 — trxPublicData). 거래처×일자 · 일자별 탭의 고르기는 안 따른다(요청이 거래처별이었다).
      ★보내는 것 = 지금 [🖨 인쇄]를 누르면 나오는 것 그대로(같은 기간 · 구분 · 탭 · 출력 · 거래처 입력).
        카드 글 = 무엇(탭 이름/상품별 원장) · 거래처 · 기간 · 건수 · 합계(200자까지라 표는 못 싣는다).
      ★공개 주소 = /pub/trx.do?k=열쇠. 발주서는 전표에 토큰이 있지만 여기는 전표가 아니라 «조회 조건»을 보내므로, 보낼 때마다 서버(/mangr/trxShare.do)가
@@ -578,13 +585,15 @@ function shareText(){
   return t.join('\n');
 }
 /* 공개 주소 받기 — 서버가 지금 조건을 전송이력 한 줄로 남기고 그 줄의 주소를 준다. sendGb = 'KAKAO'(카드) / 'LINK'(복사) */
+/* 거래처별 탭에서 줄을 눌러 고른 거래처의 키 — 없으면 null */
+function shareCust(){ return (VIEW==='cust' && SEL && SEL.cust!=null && SEL.dt==null) ? SEL.cust : null; }
 var _shareBusy=false;
 function shareMake(sendGb, cb){
   if(_shareBusy) return; _shareBusy=true;   /* 잇달아 눌러 같은 것이 두 줄 남지 않게 */
   var list=picked(), a=z(), cu={}, nc=0, e=encodeURIComponent, q=gv('q').trim();
   list.forEach(function(r){ add(a, r); var k=custKey(r); if(!cu[k]){ cu[k]=1; nc++; } });
   var one=(a.S.c && a.P.c) ? null : (a.S.c ? a.S : a.P);   /* 이력의 금액 칸 — 판매 · 매입이 섞이면 더한 값은 뜻이 없어 비운다 */
-  var body='frDt='+e(gv('frDt'))+'&toDt='+e(gv('toDt'))+'&gb='+e(gv('gb'))+'&v='+e(VIEW)+'&out='+e(OUTMODE())+'&q='+e(q)+'&sendGb='+e(sendGb)
+  var body='frDt='+e(gv('frDt'))+'&toDt='+e(gv('toDt'))+'&gb='+e(gv('gb'))+'&v='+e(VIEW)+'&out='+e(OUTMODE())+'&q='+e(q)+'&ck='+(ONLY!=null?'1':'')+'&sendGb='+e(sendGb)
     +'&vendorCd='+e(nc===1 ? (list[0].custCd||'') : '')+'&vendorNm='+e(nc===1 ? (list[0].custNm||'') : ('「'+q+'」 거래처 '+nc+'곳'))+(one ? '&totAmt='+Math.round(one.tot) : '');
   var fail=function(m){ _shareBusy=false; if(window._alertBox) _alertBox(m, {icon:'⚠️'}); };
   fetch(CTX+'/mangr/trxShare.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'}, credentials:'same-origin', body:body })
@@ -604,12 +613,18 @@ function copyShare(note, txt, u){
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old();
 }
 function kakaoShare(){
-  if(!gv('q').trim()){ if(window._toast) _toast('거래처 칸에 거래처를 먼저 입력해 주세요 — 그 거래처의 인쇄 내용을 보냅니다', 'warn'); document.getElementById('q').focus(); return; }
-  if(!picked().length){ if(window._toast) _toast('입력한 거래처에 보낼 전표가 없습니다 — 기간과 거래처 이름을 확인해 주세요', 'warn'); return; }
-  var useK=!!(window.Kakao && KAKAO_KEY), why='카카오 공유 설정이 없어 복사로 보냅니다.';
-  if(useK){ try{ if(!Kakao.isInitialized()) Kakao.init(KAKAO_KEY); }catch(e){ useK=false; why='카카오 초기화에 실패해 복사로 보냅니다.'; } }
-  var txt=shareText();   /* 주소를 받는 사이 화면이 바뀌어도 «누른 때»의 글이 나가게 먼저 만든다 */
-  shareMake(useK ? 'KAKAO' : 'LINK', function(u){
+  var ck=shareCust();   /* 거래처별 탭에서 고른 거래처 — 있으면 그 거래처 하나만 보낸다 */
+  if(!gv('q').trim() && ck==null){ if(window._toast) _toast('거래처 칸에 거래처를 입력하거나, 「거래처별」 탭에서 거래처 줄을 눌러 고른 뒤 보내 주세요', 'warn'); document.getElementById('q').focus(); return; }
+  if(ck==='|'){ if(window._toast) _toast('거래처가 없는 전표는 공유할 수 없습니다', 'warn'); return; }
+  var useK=!!(window.Kakao && KAKAO_KEY), why='카카오 공유 설정이 없어 복사로 보냅니다.', txt='', go=null;
+  ONLY=ck;   /* 아래 picked() · shareText() · shareMake() 의 셈이 끝날 때까지만 — 끝나면 반드시 푼다(화면이 그 거래처만 남은 채로 그려지지 않게) */
+  try{
+    if(!picked().length){ if(window._toast) _toast(ck!=null ? '고른 거래처에 보낼 전표가 없습니다 — 거래처 줄을 다시 눌러 주세요' : '입력한 거래처에 보낼 전표가 없습니다 — 기간과 거래처 이름을 확인해 주세요', 'warn'); return; }
+    if(useK){ try{ if(!Kakao.isInitialized()) Kakao.init(KAKAO_KEY); }catch(e){ useK=false; why='카카오 초기화에 실패해 복사로 보냅니다.'; } }
+    txt=shareText();   /* 주소를 받는 사이 화면이 바뀌어도 «누른 때»의 글이 나가게 먼저 만든다 */
+    shareMake(useK ? 'KAKAO' : 'LINK', function(u){ go(u); });   /* 보낼 본문(조건 · 거래처)은 여기서 바로 만들어진다 — 응답은 나중에 온다 */
+  } finally { ONLY=null; }
+  go=(function(u){
     if(!useK){ copyShare(why, txt, u); return; }
     try{
       Kakao.Share.sendDefault({ objectType:'text', text:(txt.length>200 ? txt.substr(0,199)+'…' : txt),   /* 글 카드는 200자까지 */

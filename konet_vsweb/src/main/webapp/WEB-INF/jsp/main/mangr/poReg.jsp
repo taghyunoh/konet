@@ -58,6 +58,15 @@
   table.g input.ldue.inh{ color:#8a97a4; font-weight:400; }
   table.g input.ldue.late{ color:#c0392b; }
   table.g input.ldue.done{ opacity:.55; }
+  /* 줄별 입고예정일 [✕] — 그 줄 날짜를 통째로 지운다(날짜 칸의 Delete 는 커서 자리만 지운다). 2026-12-09 사용자 「일자초기화도 해줘 개별」 */
+  .ldbox{ display:flex; align-items:center; gap:2px; }
+  .ldbox input.ldue{ flex:1 1 auto; min-width:0; width:auto; }
+  .ldx{ flex:none; border:0; background:transparent; color:#7b8794; cursor:pointer; font-size:13px; font-weight:700; line-height:1; padding:2px 3px; border-radius:4px; font-family:inherit; }
+  .ldx:hover{ color:#fff; background:#c0392b; }
+  /* 매입전환 창 표 — 칸 너비를 고정하고 상품명만 줄바꿈한다(창이 좁아도 맨 끝 「남는 수량 · 입고예정일」이 안 잘리게) */
+  table.g.cvt{ table-layout:fixed; }
+  table.g.cvt th{ padding:6px 2px; }
+  table.g.cvt td.cvnm{ white-space:normal; word-break:break-all; line-height:1.3; font-size:12.5px; padding:3px 5px; }
   .btn{ height:34px; border:1px solid var(--bd); background:#fff; border-radius:7px; padding:0 13px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; white-space:nowrap; }
   .btn:hover{ border-color:var(--teal); }
   .btn.teal{ background:var(--teal); color:#fff; border-color:var(--teal); }
@@ -337,16 +346,16 @@
 </div></div>
 
 <!-- 매입전환 (2026-09-03) — 발주서를 그대로 매입전표로 넣는다. 매입일자 = 실제 들어온 날. 매입 등록과 같은 저장 경로(재고·단가이력 함께) -->
-<div class="pop" id="cvPop"><div class="box" style="width:min(1020px,96vw)">
+<div class="pop" id="cvPop"><div class="box" style="width:min(1120px,98vw); max-height:94vh; margin:3vh auto">
   <div class="ph">📦 매입전환 — 들어온 수량만큼 매입전표로</div>
   <div class="pb" style="padding:14px 16px">
-    <div id="cvInfo" style="margin-bottom:12px; color:#37475a; font-size:13.5px"></div>
-    <div class="hd" style="margin-bottom:8px"><label style="width:70px">매입일자</label><input type="date" id="cvDt" max="9999-12-31" data-nonav="1"> <span style="color:#6b7a89; font-size:12px">← 실제 들어온 날(입고일)</span></div>
-    <div class="hd" style="margin-bottom:8px"><label style="width:70px">창고</label><select id="cvWh" style="width:160px" title="입고될 창고(2026-09-16)"></select></div>
-    <div class="hd"><label style="width:70px">지급구분</label><select id="cvPay"><option>현금</option><option>카드</option><option selected>외상</option><option>계좌이체</option></select></div>
+    <div id="cvInfo" style="margin-bottom:8px; color:#37475a; font-size:13.5px"></div>
+    <div class="hd" style="gap:8px 10px"><label>매입일자</label><input type="date" id="cvDt" max="9999-12-31" data-nonav="1" title="실제 들어온 날(입고일)"> <span style="color:#6b7a89; font-size:12px; margin-right:14px">← 실제 들어온 날(입고일)</span>
+      <label>창고</label><select id="cvWh" style="width:150px; margin-right:14px" title="입고될 창고(2026-09-16)"></select>
+      <label>지급구분</label><select id="cvPay"><option>현금</option><option>카드</option><option selected>외상</option><option>계좌이체</option></select></div>
     <%-- 줄별 이번 입고 (2026-09-16 P1-b 부분 입고) — cvRender() 가 채운다 --%>
-    <div style="margin-top:10px; max-height:46vh; overflow:auto; border:1px solid var(--bd)">
-      <table class="g" style="width:100%"><thead><tr><th style="width:32px">#</th><th style="width:100px">코드</th><th>상품명</th><th style="width:50px">입수</th><th style="width:70px">발주</th><th style="width:70px">기입고</th><th style="width:70px">잔량</th><th style="width:80px" title="이번에 들어온 BOX 수">이번 BOX</th><th style="width:70px">EA</th><th style="width:80px">합계</th><th style="width:176px" title="이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 매입전표를 만들 때 그 줄의 입고예정일로 적습니다(알림이 그 날로 뜹니다)">남는 수량 · 입고예정일</th></tr></thead><tbody id="cvBody"></tbody></table>
+    <div style="margin-top:10px; max-height:max(160px, calc(94vh - 300px)); overflow:auto; border:1px solid var(--bd)">
+      <table class="g cvt" style="width:100%; min-width:640px"><thead><tr><th style="width:26px">#</th><th style="width:86px">코드</th><th>상품명</th><th style="width:36px">입수</th><th style="width:44px">발주</th><th style="width:48px">기입고</th><th style="width:44px">잔량</th><th style="width:62px" title="이번에 들어온 BOX 수">이번 BOX</th><th style="width:40px">EA</th><th style="width:48px">합계</th><th style="width:172px" title="[✕] = 그 줄 날짜 지우기. 이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 매입전표를 만들 때 그 줄의 입고예정일로 적습니다(알림이 그 날로 뜹니다)">남는 수량 · 입고예정일</th></tr></thead><tbody id="cvBody"></tbody></table>
     </div>
     <div id="cvSum" style="margin-top:8px; font-size:13px; color:#37475a"></div>
     <div style="margin-top:4px; font-size:12px; color:#6b7a89">「이번 입고」는 <b>잔량</b>으로 채워 둡니다. 안 들어온 줄은 0 으로 두면 전표에서 빠집니다. 잔량보다 많이 넣으면 <span style="color:#c0392b">초과 입고</span>로 표시하고 한 번 물을 뿐 막지 않습니다.<br>일부만 들어온 줄은 맨 끝 칸에 <b>남는 수량</b>이 보입니다 — 그 수량이 들어올 날을 <b>입고예정일</b>에 적어 두면 로그인 알림·공지사항에 그 날로 뜹니다. 몇 번에 나눠 들어와도 그때마다 다시 적으면 됩니다.</div>
@@ -1194,9 +1203,13 @@ function lineDueTip(o){ var own=lineDueOwn(o), h=hdDue(), saved=!!(_cur && o.poD
            : (h ? '위 입고예정일 '+h+' 을 따르는 줄 — 이 줄만 다른 날이면 여기에 적으세요' : '입고예정일 없음 — 이 줄만 적어도 됩니다(알림에 그 날로 뜹니다)');
   return t+'\n[발주서 저장]을 눌러야 반영됩니다.'; }
 function lineDueTd(o,i){ if(!o.prodCd) return '<td class="c"></td>';
-  return '<td class="c" style="padding:1px 2px"><input type="date" class="'+lineDueCls(o)+'" max="9999-12-31" value="'+esc(lineDueOwn(o)||hdDue())+'" title="'+esc(lineDueTip(o))+'" onchange="lineDueSet('+i+',this)" onblur="lineDueBlur('+i+',this)"></td>'; }
+  return '<td class="c" style="padding:1px 2px"><div class="ldbox"><input type="date" class="'+lineDueCls(o)+'" max="9999-12-31" value="'+esc(lineDueOwn(o)||hdDue())+'" title="'+esc(lineDueTip(o))+'" onchange="lineDueSet('+i+',this)" onblur="lineDueBlur('+i+',this)">'
+    +'<button type="button" class="ldx" tabindex="-1"'+(lineDueOwn(o)?'':' style="visibility:hidden"')+' title="이 줄만 따로 적은 날짜 지우기 — 위 입고예정일을 따릅니다. [발주서 저장]을 눌러야 반영됩니다" onclick="lineDueClr('+i+',this)">✕</button></div></td>'; }
+/* [✕] — 이 줄만 따로 적은 날짜를 지운다(따로 적은 줄에만 보인다). 2026-12-09 사용자 「일자초기화도 해줘 개별」 */
+function lineDueClr(i,btn){ var o=_rows[i]; if(!o) return; o.dueDt=''; var el=btn.parentNode.querySelector('input.ldue'); if(!el) return; el.value=hdDue(); lineDueMark(el,o); }
 /* 색·툴팁만 고친다 — class 를 통째로 갈면 공통 달력(ui-datenav)이 붙인 udn-on 이 떨어져 브라우저 달력 그림이 다시 나온다 */
-function lineDueMark(el,o){ var c=' '+lineDueCls(o)+' '; ['inh','late','done'].forEach(function(k){ el.classList.toggle(k, c.indexOf(' '+k+' ')>=0); }); el.title=lineDueTip(o); }
+function lineDueMark(el,o){ var c=' '+lineDueCls(o)+' '; ['inh','late','done'].forEach(function(k){ el.classList.toggle(k, c.indexOf(' '+k+' ')>=0); }); el.title=lineDueTip(o);
+  var x=el.parentNode && el.parentNode.querySelector('.ldx'); if(x) x.style.visibility=lineDueOwn(o)?'':'hidden'; }
 function lineDueSet(i,el){ var o=_rows[i]; if(!o) return; var v=el.value||''; o.dueDt=(dueDiff(v)!=null)?v:''; lineDueMark(el,o); }
 function lineDueBlur(i,el){ var o=_rows[i]; if(!o) return; var eff=lineDueOwn(o)||hdDue(); if(el.value!==eff) el.value=eff; lineDueMark(el,o); }
 /* 머리 날짜가 바뀌면 그 날짜를 따르는 줄을 다시 칠한다(치고 있는 칸은 건드리지 않는다) */
@@ -1213,9 +1226,12 @@ function dueAll(){ var h=hdDue(); if(!h){ toast('입고예정일을 먼저 넣�
 /* 매입전환 창 — 이번에 다 안 들어오는 줄의 「남는 수량 · 입고예정일」. 수량 칸을 고치면 창이 다시 그려지므로 값은 _cv 에 둔다 */
 function cvLeft(r){ return (r.closeYn!=='Y' && r.remain>0) ? r.remain-n(r.qty) : 0; }
 function cvDueTd(r,i){ var left=cvLeft(r); if(left<=0) return '<td class="c"><span class="dim">—</span></td>';
-  return '<td style="padding:1px 4px"><div style="display:flex;align-items:center;gap:6px"><b style="min-width:34px;text-align:right;font-size:12.5px;color:#c0392b;white-space:nowrap" title="이번 입고 뒤에도 남는 수량">'+fmtQ(left)+'</b>'
-    +'<input type="date" class="ldue'+(r.due!==r.due0?'':' inh')+'" data-nonav="1" max="9999-12-31" value="'+esc(r.due)+'" title="남는 '+fmtQ(left)+' 이(가) 들어올 날 — 고치면 매입전표를 만들 때 이 줄의 입고예정일로 적습니다. 비우면 발주서의 입고예정일을 따릅니다" onchange="cvDue('+i+',this)"></div></td>'; }
+  return '<td style="padding:1px 3px"><div class="ldbox"><b style="min-width:30px;margin-right:3px;text-align:right;font-size:12.5px;color:#c0392b;white-space:nowrap" title="이번 입고 뒤에도 남는 수량">'+fmtQ(left)+'</b>'
+    +'<input type="date" class="ldue'+(r.due!==r.due0?'':' inh')+'" data-nonav="1" max="9999-12-31" value="'+esc(r.due)+'" title="남는 '+fmtQ(left)+' 이(가) 들어올 날 — 고치면 매입전표를 만들 때 이 줄의 입고예정일로 적습니다. 비우면 발주서의 입고예정일을 따릅니다" onchange="cvDue('+i+',this)">'
+    +'<button type="button" class="ldx" title="이 줄 날짜 지우기 — 지우면 발주서의 입고예정일을 따릅니다(없으면 날짜 없음)" onclick="cvDueClr('+i+')">✕</button></div></td>'; }
 function cvDue(i,el){ var r=_cv[i]; if(!r) return; var v=el.value||''; r.due=(dueDiff(v)!=null)?v:''; el.classList.toggle('inh', r.due===r.due0); }
+/* [✕] — 그 줄 날짜를 통째로 지운다(치다 만 자리도 같이). 다시 그려도 수량 칸 값은 _cv 에 있어 그대로다 */
+function cvDueClr(i){ var r=_cv[i]; if(!r) return; r.due=''; cvRender(); }
 /* [✕ 비우기] (2026-12-08 사용자 「일자 비우기 버튼 — Delete 하면 연도만 지워짐」) — 날짜 칸의 Delete 는 커서가 있는 자리만 지운다. 값을 통째로 비운다(치다 만 자리도 같이). 저장해야 반영 */
 function dueClear(){ var d=document.getElementById('dueDt'); d.value=''; dueTagPaint(); }
 function dueTagPaint(){ var e=document.getElementById('dueTag'), v=document.getElementById('dueDt').value, df=dueDiff(v); document.getElementById('dueDt').classList.toggle('has', df!=null); lineDuePaint(); if(!e) return;
@@ -1401,7 +1417,7 @@ function cvOpen(){ if(!_cur){ toast('먼저 발주서를 저장하세요.','⚠�
 function cvRender(){ var h='', tq=0, cnt=0;
   _cv.forEach(function(r,i){ r.qty=n(r.box)*r.packQty+n(r.ea); if(r.qty>0){ tq+=r.qty; cnt++; }
     var over=(r.qty>0 && r.remain>=0 && r.qty>r.remain) ? r.qty-r.remain : 0;
-    h+='<tr'+(r.closeYn==='Y'?' style="opacity:.55"':'')+'><td class="c ro">'+(i+1)+'</td><td class="c">'+esc(r.prodCd)+'</td><td class="l">'+esc(r.prodNm)+(r.closeYn==='Y'?' <span class="dim">(마감)</span>':'')+'</td>'
+    h+='<tr'+(r.closeYn==='Y'?' style="opacity:.55"':'')+'><td class="c ro">'+(i+1)+'</td><td class="c">'+esc(r.prodCd)+'</td><td class="l cvnm">'+esc(r.prodNm)+(r.closeYn==='Y'?' <span class="dim">(마감)</span>':'')+'</td>'
       +'<td class="ro">'+fmtQ(r.packQty)+'</td><td class="ro">'+fmtQ(r.poQty)+'</td><td class="ro">'+fmtQ(r.inQty)+'</td><td class="ro'+(r.remain<0?' low':'')+'">'+fmtQ(r.remain)+'</td>'
       +'<td><input value="'+fmtQ(r.box)+'" onchange="cvSet('+i+',\'box\',this.value)"></td><td><input value="'+fmtQ(r.ea)+'" onchange="cvSet('+i+',\'ea\',this.value)"></td>'
       +'<td class="ro'+(over?' low':'')+'" title="'+(over?('잔량보다 '+fmtQ(over)+' 많습니다 — 초과 입고(막지 않습니다)'):'')+'">'+fmtQ(r.qty)+(over?' ⚠':'')+'</td>'+cvDueTd(r,i)+'</tr>'; });

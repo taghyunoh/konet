@@ -10252,7 +10252,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     MEMO 에 그때의 조건(기간·구분·탭·출력·거래처)이 적혀 있고, 공개 화면(/pub/trx.do)은 그 조건으로만 읽는다(주소로 조건을 받지 않는다).
 	     로그인 없는 요청이 부르므로 회사 필터 대신 열쇠가 권한이다 — 회사는 이 줄이 실어 온 COMP_CD. -->
 	<select id="selectSendHistByKey" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
-	  SELECT TOP 1 H.SEND_SEQ AS sendSeq, H.COMP_CD AS compCd, H.DOC_GB AS docGb, H.MEMO AS memo, H.REG_DTTM AS regDttm
+	  SELECT TOP 1 H.SEND_SEQ AS sendSeq, H.COMP_CD AS compCd, H.DOC_GB AS docGb, H.MEMO AS memo, H.REG_DTTM AS regDttm,
+	         H.VENDOR_CD AS vendorCd, H.VENDOR_NM AS vendorNm
 	    FROM TBL_SEND_HIST H
 	   WHERE ISNULL(#{trackKey,jdbcType=VARCHAR},'') <> '' AND H.TRACK_KEY = #{trackKey,jdbcType=VARCHAR}
 	     AND H.DOC_GB = #{docGb,jdbcType=NVARCHAR}
