@@ -107,7 +107,7 @@
   .pd-i .pn.ls .it .q{ font-size:13px; color:#6b7a89; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
   .pd-i .pn.ls .it .q b{ color:#37475a; } .pd-i .pn.ls .it .q .lf{ color:#a12b2b; } .pd-i .pn.ls .it.fin .nm{ color:#8794a1; }
   /* 품목코드 — 품목명 앞에 (2026-12-09 「품목앞에 품목코드 표시」) */
-  .pd-i .pn.ls .it .nm .cd{ display:inline-block; width:84px; margin-right:8px; vertical-align:baseline; color:#5b6b7b; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .pd-i .pn.ls .it .nm .cd{ display:inline-block; width:100px; margin-right:8px; vertical-align:baseline; font-variant-numeric:tabular-nums; }
   /* ★[같은 날] 「한개 이상은 각각하고 합계표시」 — 품목이 둘 이상이면 품목 칸이 품목·수량·합계수량·금액 네 칸에 걸치고(span 4, 안쪽 격자 = 바깥 칸 너비·사이 12px 그대로)
        품목 줄마다 「이름 | 수량 | (빈칸) | 그 품목 금액」, 맨 아래 「합계 n종 | | 합계수량 | 합계 금액」 줄. 종전엔 합계가 첫 품목 줄에 붙어 첫 품목 값처럼 읽혔다. 품목 하나면 종전 한 줄 그대로 */
   .pd-i .pn.ls.mul{ grid-column:span 4; grid-template-columns:minmax(0,1fr) 110px 90px 120px; }
@@ -122,8 +122,8 @@
   .pd-i .tq, .pd-i .am{ font-size:13.5px; color:#37475a; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .pd-i .tq b, .pd-i .am b{ font-weight:700; } .pd-i .tq small{ display:block; font-size:12px; color:#a12b2b; }
   .pd-hd .iq, .pd-hd .tq, .pd-hd .am{ text-align:right; }
-  /* 머리줄 품목코드 | 품목명 분리 (2026-12-09 「해더 분리」) — 품목코드 칸 너비 = 줄의 .cd(84px + 사이 8px) */
-  .pd-hd .pn{ text-align:left; } .pd-hd .pn .hcd{ display:inline-block; width:92px; } .pd-hd .pn .hnm{ display:inline-block; }
+  /* 머리줄 품목코드 | 품목명 분리 (2026-12-09 「해더 분리」) — 품목코드 칸 너비 = 줄의 .cd(100px + 사이 8px), 글꼴은 품목명과 같게 */
+  .pd-hd .pn{ text-align:left; } .pd-hd .pn .hcd{ display:inline-block; width:108px; } .pd-hd .pn .hnm{ display:inline-block; }
   .pd-i .tg{ justify-self:end; padding:1px 8px; border-radius:9px; background:#eef1f4; color:#5a6b7a; font-size:12.5px; font-weight:800; white-space:nowrap; }
   .pd-i .tg.part{ background:#fde8e8; color:#a12b2b; } .pd-i .tg.done{ background:#e3f4ee; color:#137a6c; }
   .pd-i.done .vn, .pd-i.done .pn{ color:#8794a1; font-weight:600; }
