@@ -66,6 +66,11 @@
   /* 매입전환 창 표 — 칸 너비를 고정하고 상품명만 줄바꿈한다(창이 좁아도 맨 끝 「남는 수량 · 입고예정일」이 안 잘리게) */
   table.g.cvt{ table-layout:fixed; }
   table.g.cvt th{ padding:6px 2px; }
+  /* «넣는 칸»(이번 BOX · EA) — 연노랑 바탕 + 굵은 파랑 글자. 나머지 칸은 보기만 하는 칸이다 (2026-12-10 사용자 캡처 「표시부분 색깔구분해줘요」) */
+  table.g.cvt th.cvin{ background:#ffe08a !important; color:#5c4300 !important; }   /* 머리줄 공통 색(아래 table.g th … !important)을 이긴다 */
+  table.g.cvt td.cvin{ background:#fff7cf; }
+  table.g.cvt td.cvin input{ color:#173f75; }   /* 굵게는 안 한다(같은 날 사용자 「굵은 숫자는 제거」) */
+  table.g.cvt td.cvin input:focus{ background:#fff; outline:2px solid #e0a800; outline-offset:-2px; }
   table.g.cvt td.cvnm{ white-space:normal; word-break:break-all; line-height:1.3; font-size:12.5px; padding:3px 5px; }
   .btn{ height:34px; border:1px solid var(--bd); background:#fff; border-radius:7px; padding:0 13px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; white-space:nowrap; }
   .btn:hover{ border-color:var(--teal); }
@@ -355,7 +360,7 @@
       <label>지급구분</label><select id="cvPay"><option>현금</option><option>카드</option><option selected>외상</option><option>계좌이체</option></select></div>
     <%-- 줄별 이번 입고 (2026-09-16 P1-b 부분 입고) — cvRender() 가 채운다 --%>
     <div style="margin-top:10px; max-height:max(160px, calc(94vh - 300px)); overflow:auto; border:1px solid var(--bd)">
-      <table class="g cvt" style="width:100%; min-width:640px"><thead><tr><th style="width:26px">#</th><th style="width:86px">코드</th><th>상품명</th><th style="width:36px">입수</th><th style="width:44px">발주</th><th style="width:48px">기입고</th><th style="width:44px">잔량</th><th style="width:62px" title="이번에 들어온 BOX 수">이번 BOX</th><th style="width:40px">EA</th><th style="width:48px">합계</th><th style="width:172px" title="[✕] = 그 줄 날짜 지우기. 이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 매입전표를 만들 때 그 줄의 입고예정일로 적습니다(알림이 그 날로 뜹니다)">남는 수량 · 입고예정일</th></tr></thead><tbody id="cvBody"></tbody></table>
+      <table class="g cvt" style="width:100%; min-width:640px"><thead><tr><th style="width:26px">#</th><th style="width:86px">코드</th><th>상품명</th><th style="width:36px">입수</th><th style="width:44px">발주</th><th style="width:48px">기입고</th><th style="width:44px">잔량</th><th class="cvin" style="width:62px" title="이번에 들어온 BOX 수 — 여기에 넣습니다">이번 BOX</th><th class="cvin" style="width:40px" title="이번에 들어온 낱개(EA) 수 — 여기에 넣습니다">EA</th><th style="width:48px">합계</th><th style="width:172px" title="[✕] = 그 줄 날짜 지우기. 이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 매입전표를 만들 때 그 줄의 입고예정일로 적습니다(알림이 그 날로 뜹니다)">남는 수량 · 입고예정일</th></tr></thead><tbody id="cvBody"></tbody></table>
     </div>
     <div id="cvSum" style="margin-top:8px; font-size:13px; color:#37475a"></div>
     <div style="margin-top:4px; font-size:12px; color:#6b7a89">「이번 입고」는 <b>잔량</b>으로 채워 둡니다. 안 들어온 줄은 0 으로 두면 전표에서 빠집니다. 잔량보다 많이 넣으면 <span style="color:#c0392b">초과 입고</span>로 표시하고 한 번 물을 뿐 막지 않습니다.<br>일부만 들어온 줄은 맨 끝 칸에 <b>남는 수량</b>이 보입니다 — 그 수량이 들어올 날을 <b>입고예정일</b>에 적어 두면 로그인 알림·공지사항에 그 날로 뜹니다. 몇 번에 나눠 들어와도 그때마다 다시 적으면 됩니다.</div>
@@ -1419,7 +1424,7 @@ function cvRender(){ var h='', tq=0, cnt=0;
     var over=(r.qty>0 && r.remain>=0 && r.qty>r.remain) ? r.qty-r.remain : 0;
     h+='<tr'+(r.closeYn==='Y'?' style="opacity:.55"':'')+'><td class="c ro">'+(i+1)+'</td><td class="c">'+esc(r.prodCd)+'</td><td class="l cvnm">'+esc(r.prodNm)+(r.closeYn==='Y'?' <span class="dim">(마감)</span>':'')+'</td>'
       +'<td class="ro">'+fmtQ(r.packQty)+'</td><td class="ro">'+fmtQ(r.poQty)+'</td><td class="ro">'+fmtQ(r.inQty)+'</td><td class="ro'+(r.remain<0?' low':'')+'">'+fmtQ(r.remain)+'</td>'
-      +'<td><input value="'+fmtQ(r.box)+'" onchange="cvSet('+i+',\'box\',this.value)"></td><td><input value="'+fmtQ(r.ea)+'" onchange="cvSet('+i+',\'ea\',this.value)"></td>'
+      +'<td class="cvin"><input value="'+fmtQ(r.box)+'" onchange="cvSet('+i+',\'box\',this.value)"></td><td class="cvin"><input value="'+fmtQ(r.ea)+'" onchange="cvSet('+i+',\'ea\',this.value)"></td>'
       +'<td class="ro'+(over?' low':'')+'" title="'+(over?('잔량보다 '+fmtQ(over)+' 많습니다 — 초과 입고(막지 않습니다)'):'')+'">'+fmtQ(r.qty)+(over?' ⚠':'')+'</td>'+cvDueTd(r,i)+'</tr>'; });
   document.getElementById('cvBody').innerHTML=h||'<tr><td colspan="11" class="empty">품목이 없습니다.</td></tr>';
   var w=document.getElementById('cvWarn'), allDone=!!_cv.length && _cv.every(function(r){ return r.remain<=0 || r.closeYn==='Y'; });
