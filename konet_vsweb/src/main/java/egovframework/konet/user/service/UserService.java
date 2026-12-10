@@ -431,6 +431,9 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectTrxEditHist(String kind, java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectTrxHistLines(String kind, java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDtl(java.util.Map<String,Object> p) throws Exception;
+	/* 발주내역서 엑셀 (2026-12-10) */
+	java.util.List<java.util.Map<String,Object>> selectPoLineList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoLineDueList(java.util.Map<String,Object> p) throws Exception;
 	/* 입고예정일 (2026-12-08) */
 	java.util.List<java.util.Map<String,Object>> selectPoDueList(java.util.Map<String,Object> p) throws Exception;
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;

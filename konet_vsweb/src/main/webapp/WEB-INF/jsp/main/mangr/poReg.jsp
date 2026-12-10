@@ -199,6 +199,10 @@
       <button class="btn" id="btnLink" onclick="poCopyLink()" disabled>🔗 링크 복사</button>
       <%-- 전송이력 (2026-09-10) — 저장 전에도 열린다(그때는 「전체 이력」 탭만) --%>
       <button class="btn" id="btnHist" onclick="poSendHist()" title="이 발주서를 언제·누구에게·어떤 방법으로 보냈는지 봅니다.&#10;[전체 이력] 탭에서는 기간으로 모든 발주서의 전송을 훑어볼 수 있습니다.">📨 전송이력</button>
+      <%-- 📥 발주내역서 엑셀 (2026-12-10 사용자 캡처 「여기에 발주내역서엑셀출력 조건에 맞게 기간별 거래처 일자에 발주번호에 품목내용그대로 출력하게」)
+           아래 목록의 조건(조회기간 · 거래처 · 매입전환)에 맞는 발주서를 «품목 줄까지» 한 시트로. 발주서를 열지 않아도 된다(위 [📥 엑셀]은 열어 둔 한 장) --%>
+      <span style="width:8px"></span>
+      <button class="btn" id="btnXlsAll" onclick="poExcelAll()" title="아래 목록의 조건(조회기간 · 거래처 · 매입전환)에 맞는 발주서를 품목 줄까지 엑셀 한 시트로 받습니다.&#10;발주서 한 줄(아래 목록과 같은 줄) 밑에 그 발주서의 품목 줄이 묶여 나옵니다. 발주서를 열지 않아도 됩니다.">📥 발주내역서 엑셀</button>
       <span id="cvStat" style="margin-left:auto;font-size:13px"></span>
       <button class="btn blue" id="btnCv" onclick="cvOpen()" disabled>📦 매입전환</button>
     </div>
@@ -1411,6 +1415,57 @@ function poExcel(){ if(!_cur) return; var t=calcAll(), aoa=[];
   try{ if(P && P.ssLoadStyleXlsx){ P.ssLoadStyleXlsx(function(XS){ var LIB=XS||P.XLSX; if(LIB) byLib(LIB); else toast('엑셀 모듈을 못 불러왔습니다.','⚠️'); }); return; } }catch(e){}
   if(P && P.XLSX){ byLib(P.XLSX); return; } toast('엑셀 모듈은 물류관리 메인 안에서만 씁니다.','⚠️'); }
 
+/* ── 📥 발주내역서 엑셀 (2026-12-10 사용자 캡처 「여기에 발주내역서엑셀출력 조건에 맞게 기간별 거래처 일자에 발주번호에 품목내용그대로 출력하게」) ──
+   ★묶음 출력 (같은 날 사용자 캡처 「1번 해당 출력하고 아래 2번 내역 출력으로」 → 「묶음출력으로」) — ① 아래 목록의 발주서 한 줄 → 바로 밑에 ② 그 발주서의 품목 줄(위 표 내용), 발주서마다 되풀이.
+     처음 판은 줄마다 거래처·일자·번호를 되풀이하는 «평평한 표»(필터용)였다 — 다시 그렇게 하자는 얘기가 나오면 이 이력 확인.
+   조건 = 아래 목록 칸 그대로 : 조회기간(발주일자) · 거래처(이름 일부) · 매입전환(전체/미전환만/전환됨만 — 목록과 같은 판정 poCvDone). «품목 발주이력» 칸은 보지 않는다(날짜와 무관한 다른 보기).
+   자료 = ① /mangr/poList.do(목록과 같은 문장 — 차례·금액·입고 현황이 화면 목록 그대로) + ② /mangr/poLineList.do(그 발주서들의 품목 줄 전부, 한 번). 발주서를 한 장씩 묻지 않는다.
+   칸은 한 벌 : 발주일자·번호·거래처·담당(①만) | No·코드·품명·규격·입수(②만) | BOX·EA·합계수량 | 단가·금액·DC | 공급가·부가세·매입금액 | 서비스·비고·입고예정일·입고·남음·입고상태 | 매입전환(①만).
+     ① 줄의 수량·공급가·부가세·매입금액·입고·남음 = 목록 값(발주서 머리) · 금액·DC·서비스 = 그 발주서 줄 합. ①은 굵게+바탕, ②는 엑셀 묶음(윤곽 1단계 — 왼쪽 [−]/[1] 로 접으면 목록만 남는다).
+   입고예정일 = ① 목록과 같은 날(덜 들어온 줄의 가장 빠른 날, 없으면 발주서 예정일) · ② 그 줄에 따로 적은 날, 없으면 발주서 예정일. 남음 = 마감한 줄은 0. 금액은 저장된 값 그대로 */
+function poExcelAll(){
+  var fr=document.getElementById('frDt').value||'', to=document.getElementById('toDt').value||'', vn=(document.getElementById('findNm').value||'').trim(), fv=(document.getElementById('cvFilt')||{}).value||'';
+  var btn=document.getElementById('btnXlsAll'); if(btn) btn.disabled=true;
+  var done=function(){ if(btn) btn.disabled=false; };
+  var body='fromDt='+encodeURIComponent(fr)+'&toDt='+encodeURIComponent(to)+'&findData='+encodeURIComponent(vn);
+  var get=function(u){ return post(u, body).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }); };
+  Promise.all([ get('/mangr/poList.do'), get('/mangr/poLineList.do') ]).then(function(rs){ done();
+    var pos=((rs[0]&&rs[0].data)||[]).filter(function(o){ return !fv || (poCvDone(o)?'Y':'N')===fv; }), by={};
+    ((rs[1]&&rs[1].data)||[]).forEach(function(o){ var k=String(o.poSeq); (by[k]=by[k]||[]).push(o); });
+    if(!pos.length){ toast('조건에 맞는 발주서가 없습니다.<br><span style="font-size:13px;color:#5a6b7a">'+esc(fr)+' ~ '+esc(to)+(vn?' · 거래처 「'+esc(vn)+'」':'')+(fv?' · '+(fv==='N'?'미전환만':'전환됨만'):'')+'</span>','ℹ️'); return; }
+    var HD=['발주일자','번호','거래처','담당','No','코드','품명','규격','입수','BOX','EA','합계수량','단가','금액','DC','공급가','부가세','매입금액','서비스','비고','입고예정일','입고','남음','입고상태','매입전환'];
+    /* 조건 줄 = 한 칸에 한 줄로 (2026-12-10 사용자 캡처 「표시 확인해줘」 — 칸마다 나눠 적었더니 좁은 칸(번호·No)에 걸려 「2026-12」「매입전」처럼 잘렸다). 오른쪽 칸이 비어 있어 글이 넘쳐 다 보인다 */
+    var aoa=[['발주 내역서'],['조회기간 : '+fr+' ~ '+to+'    거래처 : '+(vn||'전체')+'    매입전환 : '+(fv==='N'?'미전환만':(fv==='Y'?'전환됨만':'전체'))+'    출력일 : '+today()],[],HD];
+    var t={ box:0, ea:0, qty:0, amt:0, dc:0, sup:0, vat:0, tot:0, svc:0, inq:0, rem:0 }, ln=0, mstRows=[], dtlRows=[];
+    pos.forEach(function(po){ var ls=by[String(po.poSeq)]||[], a=0, dc=0, sv=0;
+      ls.forEach(function(o){ a+=n(o.amt); dc+=n(o.dcAmt); sv+=n(o.serviceQty); });
+      var lnC=n(po.lineCnt), rem=n(po.remainSum), ins=n(po.inSum), cl=n(po.closeCnt);
+      var st=!lnC?'':((ins<=0&&cl===0)?'미입고':((ins<=0&&cl>0)?'마감 '+cl+'/'+lnC:((rem<=0?'완료':'부분 입고')+(cl?' (마감 '+cl+')':''))));
+      var hd=String(po.dueDt||'').replace(/[^0-9]/g,''), nx=String(po.dueNext||'').replace(/[^0-9]/g,''), due=(nx.length===8)?nx:(hd.length===8?hd:'');
+      var cv=poCvDone(po)?('전환'+(po.purchNo?' '+d8(po.purchDt)+'-'+po.purchNo:'')):'미전환';
+      t.box+=n(po.totBoxQty); t.ea+=n(po.totEaQty); t.qty+=n(po.totQty); t.amt+=a; t.dc+=dc; t.sup+=n(po.supplyAmt); t.vat+=n(po.vatAmt); t.tot+=n(po.totAmt); t.svc+=sv; t.inq+=ins; t.rem+=rem;
+      mstRows.push(aoa.length);
+      aoa.push([d8(po.poDt), po.poNo||'', po.vendorNm||'', po.mgrNm||'', '', '', '품목 '+(n(po.prodCnt)||ls.length)+'종', '', '', n(po.totBoxQty), n(po.totEaQty), n(po.totQty), '', a, dc, n(po.supplyAmt), n(po.vatAmt), n(po.totAmt), sv, po.remark||'', d8(due), ins, rem, st, cv]);
+      var k=0; ls.forEach(function(o){ k++; ln++;
+        var inq=n(o.inQty), lc=(o.closeYn==='Y'), lr=lc?0:Math.max(0, n(o.remainQty));
+        dtlRows.push(aoa.length);
+        aoa.push(['', '', '', '', k, o.prodCd||'', o.prodNm||'', o.spec||'', n(o.packQty), n(o.boxQty), n(o.eaQty), n(o.qty), n(o.unitPrice), n(o.amt), n(o.dcAmt), n(o.supplyAmt), n(o.vatAmt), n(o.totAmt), n(o.serviceQty), o.remark||'', d8(String(o.lineDueDt||o.dueDt||'').trim()), inq, lr, (lc?'마감':(n(o.remainQty)<=0?'완료':(inq>0?'부분 입고':'미입고'))), '']); }); });
+    aoa.push(['합계', '', '발주서 '+pos.length+'건', '', '', '', '품목 '+ln+'줄', '', '', t.box, t.ea, t.qty, '', t.amt, t.dc, t.sup, t.vat, t.tot, t.svc, '', '', t.inq, t.rem, '', '']);
+    var P=window.parent, fnm='발주내역서_'+fr.replace(/-/g,'')+'-'+to.replace(/-/g,'')+(vn?'_'+vn.replace(/[\\\/:*?"<>|]/g,''):'')+'.xlsx';
+    function byLib(LIB){ var ws=LIB.utils.aoa_to_sheet(aoa), last=aoa.length, NC=HD.length, r, c, ad, cell;
+      ws['!cols']=[{wch:11},{wch:6},{wch:18},{wch:8},{wch:5},{wch:12},{wch:36},{wch:18},{wch:6},{wch:8},{wch:8},{wch:10},{wch:10},{wch:12},{wch:8},{wch:12},{wch:10},{wch:12},{wch:8},{wch:20},{wch:11},{wch:8},{wch:8},{wch:12},{wch:20}];
+      for(r=4;r<last;r++) for(c=8;c<NC;c++){ ad=LIB.utils.encode_cell({r:r,c:c}); cell=ws[ad]; if(cell && cell.t==='n') cell.z=(Math.round(cell.v)===cell.v ? '#,##0' : '#,##0.##'); }   /* 정수에 '#,##0.##' 를 주면 「195.」처럼 점이 남는다(같은 날 캡처) — 소수가 있을 때만 소수 자리 */
+      var paint=function(r, st){ for(var c2=0;c2<NC;c2++){ var a2=LIB.utils.encode_cell({r:r,c:c2}); if(!ws[a2]) ws[a2]={ t:'s', v:'' }; ws[a2].s=st; } };
+      paint(3, { font:{bold:true}, fill:{fgColor:{rgb:'D9EDF7'}}, alignment:{horizontal:'center'} });
+      mstRows.forEach(function(r2){ paint(r2, { font:{bold:true}, fill:{fgColor:{rgb:'EAF2FB'}}, border:{ top:{style:'thin', color:{rgb:'7F9CC4'}} } }); });   /* ① 발주서 줄 = 굵게 + 옅은 파랑 + 윗선 */
+      paint(last-1, { font:{bold:true}, fill:{fgColor:{rgb:'FFF3CD'}} });
+      if(ws['A1']) ws['A1'].s={ font:{bold:true, sz:14} };
+      var rw=[]; dtlRows.forEach(function(r3){ rw[r3]={ level:1 }; }); ws['!rows']=rw; ws['!outline']={ above:true };   /* ② 품목 줄 = 묶음(접기) — 요약(①)이 위 */
+      var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb,ws,'발주내역서'); LIB.writeFile(wb,fnm); }
+    try{ if(P && P.ssLoadStyleXlsx){ P.ssLoadStyleXlsx(function(XS){ var LIB=XS||P.XLSX; if(LIB) byLib(LIB); else toast('엑셀 모듈을 못 불러왔습니다.','⚠️'); }); return; } }catch(e){}
+    if(P && P.XLSX){ byLib(P.XLSX); return; } toast('엑셀 모듈은 물류관리 메인 안에서만 씁니다.','⚠️'); })
+   .catch(function(e){ done(); toast('발주내역서를 불러오지 못했습니다 — '+esc(e.message)+'<br><span style="font-size:13px;color:#5a6b7a">서버에 새 기능이 아직 안 올라갔으면(404) WAR 를 올린 뒤 됩니다.</span>','⚠️'); });
+}
 /* ── 매입전환 ── 발주서 → 매입전표(TBL_PURCHASE_*). 서버가 매입 등록과 같은 저장 경로를 타므로 재고 입고·단가 이력도 같이 생긴다 */
 /* ── 매입전환 = 부분 입고 (2026-09-16 P1-b, 설계 docs/설계_발주잔량_부분입고_2026-09-16.md) ──
    줄마다 「발주 · 기입고 · 잔량 · 이번 입고」. 이번 입고는 잔량으로 채워 둔다 — 두 번째 전환은 저절로 나머지만.

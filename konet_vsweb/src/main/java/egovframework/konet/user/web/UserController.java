@@ -3315,6 +3315,32 @@ public class UserController {
 			res.put("items", its);
 			return res;
 		}
+		/* ★발주내역서 엑셀 (2026-12-10 사용자 「발주내역서엑셀출력 조건에 맞게 기간별 거래처 일자에 발주번호에 품목내용그대로 출력하게」)
+		   목록(/mangr/poList.do)과 같은 조건(발주일자 기간 · 거래처)의 발주서 «품목 줄» 전부를 한 번에 준다 — 화면이 엑셀로 만든다(발주서를 한 장씩 N번 묻지 않게).
+		   · dueDt = 머리 입고예정일(poDueFill, 발주서마다 같은 값) · lineDueDt = 그 줄에 따로 적은 예정일. DUE_DT 칸을 보는 문장은 따로 떼어 try — 칸이 없으면 예정일만 빠진다.
+		   · 읽기만 한다. 회사는 세션 것만(로그인이 없으면 빈 목록) */
+		@RequestMapping(value="/mangr/poLineList.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poLineList(@RequestParam(value="fromDt", required=false) String fromDt,
+		                                     @RequestParam(value="toDt", required=false) String toDt,
+		                                     @RequestParam(value="vendorCd", required=false) String vendorCd,
+		                                     @RequestParam(value="findData", required=false) String findData, HttpSession session) throws Exception {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("data", new java.util.ArrayList<Object>()); return res; }
+			Map<String,Object> p = new HashMap<String,Object>();
+			p.put("fromDt", fromDt); p.put("toDt", toDt); p.put("vendorCd", vendorCd); p.put("findData", findData); p.put("compCd", session.getAttribute("s_comp_cd"));
+			java.util.List<Map<String,Object>> rows = svc.selectPoLineList(p);
+			poDueFill(rows, p);   /* 머리 입고예정일 → 줄마다 dueDt */
+			if (rows != null && !rows.isEmpty()) {
+				try {
+					Map<String,String> due = new HashMap<String,String>();
+					for (Map<String,Object> d : svc.selectPoLineDueList(p)) { if (d != null && d.get("poDtlSeq") != null && d.get("dueDt") != null) due.put(String.valueOf(poLongOf(d.get("poDtlSeq"))), String.valueOf(d.get("dueDt")).trim()); }
+					if (!due.isEmpty()) for (Map<String,Object> r : rows) { if (r == null) continue; String v = due.get(String.valueOf(poLongOf(r.get("poDtlSeq")))); if (v != null && !v.isEmpty()) r.put("lineDueDt", v); }
+				} catch (Exception e) { log.error(" poLineList 줄별 예정일 ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
+			}
+			res.put("data", rows);
+			return res;
+		}
 		@RequestMapping(value="/mangr/poNextNo.do", method = RequestMethod.POST)
 		@ResponseBody
 		public Map<String,Object> poNextNo(@RequestParam("poDt") String poDt, HttpSession session) throws Exception {

@@ -9211,6 +9211,44 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     AND ( ISNULL(#{findData,jdbcType=NVARCHAR},'') = '' OR ISNULL(M.VENDOR_NM,'') LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%' )
 	   ORDER BY M.PO_DT DESC, M.PO_NO DESC
 	]]></select>
+	<!-- ★발주내역서 엑셀 (2026-12-10 사용자 「발주내역서엑셀출력 조건에 맞게 기간별 거래처 일자에 발주번호에 품목내용그대로 출력하게」)
+	     · selectPoLineList    = 목록(selectPoList)과 같은 조건(발주일자 기간 · 거래처)의 발주서 품목 줄 전부. 줄 칸·입고·잔량 셈은 selectPoDtl 과 같다(한 장씩 N번 묻지 않게 한 번에)
+	     · selectPoLineDueList = 그 줄들의 줄별 입고예정일. DUE_DT 칸을 보는 문장은 따로 뗀다는 원칙 그대로(컨트롤러가 try 로 감싼다)
+	     ⚠이 주석에 매개변수 표시(샵+중괄호)를 적지 말 것 — 주석이라도 물음표로 바뀐다 -->
+	<select id="selectPoLineList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT M.PO_SEQ AS poSeq, M.PO_DT AS poDt, M.PO_NO AS poNo, M.VENDOR_CD AS vendorCd, M.VENDOR_NM AS vendorNm, M.MGR_NM AS mgrNm,
+	         P.PURCH_NO AS purchNo,
+	         D.PO_DTL_SEQ AS poDtlSeq, D.ROW_NO AS rowNo, D.PROD_CD AS prodCd, D.PROD_NM AS prodNm, D.SPEC AS spec,
+	         D.PACK_QTY AS packQty, D.BOX_QTY AS boxQty, D.EA_QTY AS eaQty, D.QTY AS qty, D.UNIT_PRICE AS unitPrice, D.AMT AS amt,
+	         D.DC_AMT AS dcAmt, D.SUPPLY_AMT AS supplyAmt, D.VAT_AMT AS vatAmt, D.TOT_AMT AS totAmt, D.SERVICE_QTY AS serviceQty,
+	         D.TAX_GB AS taxGb, D.REMARK AS remark,
+	         ISNULL(R.inQty,0) AS inQty, ISNULL(D.QTY,0) - ISNULL(R.inQty,0) AS remainQty, ISNULL(D.CLOSE_YN,'N') AS closeYn
+	    FROM TBL_PO_MST M
+	    JOIN TBL_PO_DTL D ON D.PO_SEQ = M.PO_SEQ AND D.ACTION_YN = 'Y'
+	    LEFT JOIN TBL_PURCHASE_MST P ON P.PURCH_SEQ = M.PURCH_SEQ AND P.ACTION_YN = 'Y'
+	    OUTER APPLY ( SELECT SUM(CASE WHEN X.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(X.QTY,0) ELSE ISNULL(X.QTY,0) END) AS inQty
+	                    FROM TBL_PURCHASE_DTL X
+	                    JOIN TBL_PURCHASE_MST XM ON XM.PURCH_SEQ = X.PURCH_SEQ AND XM.ACTION_YN = 'Y'
+	                   WHERE X.PO_DTL_SEQ = D.PO_DTL_SEQ AND X.ACTION_YN = 'Y' ) R
+	   WHERE M.ACTION_YN = 'Y'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR M.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND M.PO_DT >= REPLACE(ISNULL(NULLIF(#{fromDt,jdbcType=VARCHAR},''),'00000000'),'-','')
+	     AND M.PO_DT <= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99999999'),'-','')
+	     AND ( ISNULL(#{vendorCd,jdbcType=VARCHAR},'') = '' OR M.VENDOR_CD = #{vendorCd,jdbcType=VARCHAR} )
+	     AND ( ISNULL(#{findData,jdbcType=NVARCHAR},'') = '' OR ISNULL(M.VENDOR_NM,'') LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%' )
+	   ORDER BY M.PO_DT, M.PO_NO, M.PO_SEQ, D.ROW_NO, D.PO_DTL_SEQ
+	]]></select>
+	<select id="selectPoLineDueList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT D.PO_DTL_SEQ AS poDtlSeq, D.DUE_DT AS dueDt
+	    FROM TBL_PO_MST M
+	    JOIN TBL_PO_DTL D ON D.PO_SEQ = M.PO_SEQ AND D.ACTION_YN = 'Y' AND ISNULL(D.DUE_DT,'') <> ''
+	   WHERE M.ACTION_YN = 'Y'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR M.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND M.PO_DT >= REPLACE(ISNULL(NULLIF(#{fromDt,jdbcType=VARCHAR},''),'00000000'),'-','')
+	     AND M.PO_DT <= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99999999'),'-','')
+	     AND ( ISNULL(#{vendorCd,jdbcType=VARCHAR},'') = '' OR M.VENDOR_CD = #{vendorCd,jdbcType=VARCHAR} )
+	     AND ( ISNULL(#{findData,jdbcType=NVARCHAR},'') = '' OR ISNULL(M.VENDOR_NM,'') LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%' )
+	]]></select>
 	<!-- 품목마다 가장 최근 발주 한 줄 (2026-09-16 「①재고 파악이 안 돼 중복 발주」) — 발주서 화면이 줄마다 「최근발주」 칸으로 보여 준다.
 	     purchSeq 가 있으면 이미 매입전환된 발주(들어온 것), 없으면 아직 안 들어온 발주 — 14일 안이면 화면이 ⚠ 로 경고한다.
 	     cnt30 = 최근 30일 발주 줄 수(같은 품목을 여러 장에 나눠 발주했는지). 현재고는 /prod/stockQtyMap.do(대시보드와 같은 SQL)를 그대로 쓴다.

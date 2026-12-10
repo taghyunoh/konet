@@ -511,6 +511,9 @@ public interface UserMapper {
 	String selectPoNextNo(java.util.Map<String,Object> p) throws Exception;
 	java.util.Map<String,Object> selectPoMst(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDtl(java.util.Map<String,Object> p) throws Exception;
+	/* 발주내역서 엑셀 (2026-12-10) — 기간·거래처 조건의 발주서 품목 줄 전부 / 그 줄들의 줄별 입고예정일(DUE_DT 칸은 따로 뗀 문장) */
+	java.util.List<java.util.Map<String,Object>> selectPoLineList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoLineDueList(java.util.Map<String,Object> p) throws Exception;
 	/* 입고예정일 (2026-12-08) — TBL_PO_MST.DUE_DT 를 보는 문장은 이 셋뿐(DDL 전에도 다른 발주서 기능이 안 죽게 따로 뗐다) */
 	java.util.List<java.util.Map<String,Object>> selectPoDueList(java.util.Map<String,Object> p) throws Exception;   // 목록 기간 또는 한 장(poSeq)의 예정일
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;                                              // 예정일만 적는다(빈 값 = 지움)
