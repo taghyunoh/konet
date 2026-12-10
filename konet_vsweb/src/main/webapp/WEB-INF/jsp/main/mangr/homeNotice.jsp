@@ -86,7 +86,7 @@
        품목이 여러 개면 품목 칸(.pn.ls)이 품목·수량 두 칸에 걸치고(span 2), 그 안의 격자 「1fr | 110px」·사이 12px 가 바깥 칸과 같아 수량이 머리줄 「수량」 밑에 선다
        ★[같은 날] 「표시 좌측으로 조금이동」 — 품목 칸이 1.2fr 라 남는 폭을 다 가져가 비고가 오른쪽 끝으로 밀렸다 → 품목 최대 400px(긴 이름은 … + 마우스 올리면 전부) · 수량 130→110px. 남는 폭은 비고가 갖는다
        ★[이어서] 「표시 전체 조금 우측으로 이동 그대로」 — 수량~비고 묶음을 모양 그대로 오른쪽으로 : 품목 최대 400 → 470px(묶음이 70px 오른쪽으로). 칸 사이 간격은 그대로 */
-  .pd-i, .pd-hd{ display:grid; grid-template-columns:128px minmax(110px,170px) minmax(220px,470px) 110px 90px 120px minmax(160px,1fr) 64px; gap:12px; align-items:start; padding:7px 8px; border-radius:7px; cursor:pointer; font-size:14.5px; }
+  .pd-i, .pd-hd{ display:grid; grid-template-columns:128px minmax(110px,170px) minmax(220px,470px) 170px 90px 120px minmax(160px,1fr) 64px; gap:12px; align-items:start; padding:7px 8px; border-radius:7px; cursor:pointer; font-size:14.5px; }
   .pd-i:hover{ background:#f2f6fc; }
   /* [같은 날] 「클릭하면 발주관리로 이동하는것 제거 — 상단 버튼 제공하니까」 — 줄은 눌러도 아무 일 없다(손가락 모양도 안 보인다). 이동은 위 [📋 발주서 관리로 →] 하나 */
   .pd-i{ cursor:default; }
@@ -104,22 +104,27 @@
   .pd-i .pn small{ color:#8794a1; }
   /* 품목 전부 (2026-12-09 「두건인데 한건을 표시됨」) — 품목마다 한 줄 : 품목명 · 수량(남은 수량) */
   .pd-i .pn{ grid-column:span 2; min-width:0; }
-  .pd-i .pn.ls{ white-space:normal; display:grid; grid-template-columns:minmax(0,1fr) 110px; column-gap:12px; row-gap:2px; align-items:baseline; }
+  .pd-i .pn.ls{ white-space:normal; display:grid; grid-template-columns:minmax(0,1fr) 170px; column-gap:12px; row-gap:2px; align-items:baseline; }
   .pd-i .pn.ls .it{ display:contents; }
   .pd-i .pn.ls .it .nm{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pd-i .pn.ls .it .q{ font-size:13px; color:#6b7a89; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
-  .pd-i .pn.ls .it .q b{ color:#37475a; } .pd-i .pn.ls .it .q .lf{ color:#a12b2b; } .pd-i .pn.ls .it.fin .nm{ color:#8794a1; }
+  .pd-i .pn.ls .it .q b{ color:#37475a; } .pd-i .pn.ls .it .q .lf{ color:#a12b2b; } .pd-i .pn.ls .it .q .rc{ color:#137a6c; }   /* rc = 이미 들어온 수량(2026-12-10 「130 입고 50 남음 80」 — 그래서 수량 칸 110 → 170px) */
+  .pd-i .tq small.rc{ color:#137a6c; }
+  .pd-i .pn.ls .it .q .lf{ color:#a12b2b; } .pd-i .pn.ls .it.fin .nm{ color:#8794a1; }
   /* 품목코드 — 품목명 앞에 (2026-12-09 「품목앞에 품목코드 표시」) */
   .pd-i .pn.ls .it .nm .cd{ display:inline-block; width:100px; margin-right:8px; vertical-align:baseline; font-variant-numeric:tabular-nums; }
   /* ★[같은 날] 「한개 이상은 각각하고 합계표시」 — 품목이 둘 이상이면 품목 칸이 품목·수량·합계수량·금액 네 칸에 걸치고(span 4, 안쪽 격자 = 바깥 칸 너비·사이 12px 그대로)
        품목 줄마다 「이름 | 수량 | (빈칸) | 그 품목 금액」, 맨 아래 「합계 n종 | | 합계수량 | 합계 금액」 줄. 종전엔 합계가 첫 품목 줄에 붙어 첫 품목 값처럼 읽혔다. 품목 하나면 종전 한 줄 그대로 */
-  .pd-i .pn.ls.mul{ grid-column:span 4; grid-template-columns:minmax(0,1fr) 110px 90px 120px; }
+  .pd-i .pn.ls.mul{ grid-column:span 4; grid-template-columns:minmax(0,1fr) 170px 90px 120px; }
   .pd-i .pn.ls .it .t{ grid-column:3; font-size:13px; color:#37475a; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
   .pd-i .pn.ls .it.fin .t{ color:#8794a1; }
   .pd-i .pn.ls .it .a{ grid-column:4; font-size:13px; color:#6b7a89; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
   .pd-i .pn.ls .sm{ display:contents; }
   .pd-i .pn.ls .sm > span{ border-top:1px dashed #cfd6de; padding-top:3px; margin-top:2px; }
-  .pd-i .pn.ls .sm .sl{ grid-column:1 / span 2; font-size:13px; font-weight:800; color:#48606f; }
+  .pd-i .pn.ls .sm .sl{ grid-column:1; font-size:13px; font-weight:800; color:#48606f; }
+  /* 합계 줄의 수량 칸 — 덜 들어온 발주서면 「입고 n · 남음 m」 한 줄 (2026-12-10 「합계칸에 한줄로」 — 처음엔 합계수량 밑에 두 줄로 쌓았다). 비어도 칸은 둔다(점선이 이어지게) */
+  .pd-i .pn.ls .sm .sr{ grid-column:2; font-size:13px; color:#6b7a89; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
+  .pd-i .pn.ls .sm .sr .rc{ color:#137a6c; } .pd-i .pn.ls .sm .sr .lf{ color:#a12b2b; }
   .pd-i .pn.ls .sm .sl small{ font-weight:600; color:#8794a1; }
   .pd-i .pn.ls .sm .tq, .pd-i .pn.ls .sm .am{ grid-column:auto; }
   .pd-i .tq, .pd-i .am{ font-size:13.5px; color:#37475a; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -295,7 +300,7 @@ function hnPoItems(x, cnt){
   lines.forEach(function(ln){
     var p = ln.split('\t'), nm = p[0] || '', q = Number(p[1]) || 0, lf = Number(p[2]) || 0, cd = p[4] || '';
     h += '<span class="it'+(lf <= 0 ? ' fin' : '')+'"><span class="nm" title="'+esc((cd ? cd+' ' : '')+nm)+'">'+(cd ? '<span class="cd">'+esc(cd)+'</span>' : '')+esc(nm)+'</span>'
-       + '<span class="q"><b>'+num(q)+'</b>'+(lf > 0 && lf < q ? ' · 남음 <span class="lf">'+num(lf)+'</span>' : (lf <= 0 ? ' · 입고 끝' : ''))+'</span>'
+       + '<span class="q"><b>'+num(q)+'</b>'+(lf > 0 && lf < q ? ' · 입고 <span class="rc">'+num(q-lf)+'</span> · 남음 <span class="lf">'+num(lf)+'</span>' : (lf <= 0 ? ' · 입고 끝' : ''))+'</span>'
        /* 여럿일 때만 — 합계수량 칸에도 그 품목 수량(같은 날 「여기도 표시」 — 품목 하나짜리 줄처럼 수량·합계수량 둘 다), 금액 칸에 품목 금액(넷째 칸이 없는 옛 서버면 빈칸) */
        + (mul ? '<span class="t">'+num(q)+'</span>' : '')
        + (mul ? '<span class="a">'+(p.length > 3 && p[3] !== '' ? num(Number(p[3])||0)+'원' : '')+'</span>' : '')
@@ -305,7 +310,8 @@ function hnPoItems(x, cnt){
   /* 합계 줄 — 합계수량 · 금액 칸 아래에 발주서 합계, 덜 들어왔으면 남음 */
   var rem = Number(x.remainSum)||0, inS = Number(x.inSum)||0;
   h += '<span class="sm"><span class="sl">합계 <small>'+lines.length+'종</small></span>'
-     + '<span class="tq"><b>'+num(x.totQty)+'</b>'+(rem > 0 && inS > 0 ? '<small>남음 '+num(rem)+'</small>' : '')+'</span>'
+     + '<span class="sr">'+(rem > 0 && inS > 0 ? '입고 <span class="rc">'+num(inS)+'</span> · 남음 <span class="lf">'+num(rem)+'</span>' : '')+'</span>'
+     + '<span class="tq"><b>'+num(x.totQty)+'</b></span>'
      + '<span class="am"><b>'+num(x.totAmt)+'</b>원</span></span>';
   return '<span class="pn ls mul">'+h+'</span>';
 }
@@ -318,7 +324,7 @@ function hnPoRow(x){
     + (function(){ var it = hnPoItems(x, cnt);
         /* 품목 여럿(.mul)이면 합계수량·금액은 품목 칸 안 합계 줄에 이미 있다 */
         return it.indexOf('pn ls mul') >= 0 ? it
-          : it + '<span class="tq"><b>'+num(x.totQty)+'</b>'+(st==='part' ? '<small>남음 '+num(rem)+'</small>' : '')+'</span>'
+          : it + '<span class="tq"><b>'+num(x.totQty)+'</b></span>'   /* 덜 들어온 것은 같은 줄 수량 칸에 「입고 n · 남음 m」로 이미 보인다 */
                + '<span class="am"><b>'+num(x.totAmt)+'</b>원</span>'; })()
     /* 비고 — 첫 줄 상태 앞(칸은 늘 둔다 — 비어도 상태가 제자리에 오게). 길면 … 으로 줄이고 마우스를 올리면 전부 */
     + '<span class="rm" title="'+esc((x.mgrNm ? '담당 '+x.mgrNm : '')+(x.mgrNm && x.remark ? ' · ' : '')+(x.remark||''))+'">'

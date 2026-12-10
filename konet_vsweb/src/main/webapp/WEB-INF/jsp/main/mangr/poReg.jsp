@@ -710,7 +710,10 @@ function stkPaint(){
              : (inq>0 ? '<span class="low">잔 '+fmtQ(rem)+'</span>' : '<span class="dim">미입고</span>');
       /* [마감] = 입고 칸 안 둘째 줄 (2026-10-14 — 한 줄이면 칸을 넘쳐 「마감」 글자가 옆 BOX 칸 숫자 앞으로 밀려 보였다) */
       var ck = (rem>0) ? '<div style="margin-top:2px;line-height:1"><label title="더 안 들어온다 — 이 줄의 잔량을 미입고에서 뺍니다(다시 누르면 풉니다)" style="font-size:11px;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:3px"><input type="checkbox" style="margin:0"'+(cl?' checked':'')+' onchange="poLineClose('+i+',this.checked)">마감</label></div>' : '';
-      rv.innerHTML='<span style="font-size:12px">'+fmtQ(inq)+'</span> '+st+ck;
+      /* 덜 들어온 줄 = 「입고 50 · 남음 80」 (2026-12-10 사용자 캡처 「입고 남음 표시」 — 공지사항과 같은 말·같은 색. 종전 「50 잔 80」). 그 밖(미입고 · 완료 · 초과 · 마감)은 종전대로 */
+      var part = (!cl && rem>0 && inq>0);
+      rv.innerHTML=(part ? '<span style="font-size:12px;white-space:nowrap">입고 <b style="color:#137a6c">'+fmtQ(inq)+'</b> · 남음 <b style="color:#c0392b">'+fmtQ(rem)+'</b></span>'
+                         : '<span style="font-size:12px">'+fmtQ(inq)+'</span> '+st)+ck;
       rv.title='발주 '+fmtQ(o.qty)+' · 기입고 '+fmtQ(inq)+' · 잔량 '+fmtQ(rem)+(cl?' · 마감(더 안 온다)':''); }
     /* 단가 칸 툴팁 (P2-b) — 이 품목의 거래처별 최근가. 이 발주서 거래처보다 싼 곳이 있으면 노란 바탕(알림뿐, 막지 않는다) */
     var pi=tr.querySelector('input[data-f="unitPrice"]'), l=_vpc[o.prodCd]||[];
@@ -748,7 +751,8 @@ function poRcvLbl(o){ var ln=n(o.lineCnt); if(!ln) return '';
   if(ins<=0 && cl===0) return '<span class="dim">미입고</span>';
   if(ins<=0 && cl>0) return '<span class="dim">마감 '+cl+'/'+ln+'</span>';
   if(rem<=0) return '<span style="color:#137a6c;font-weight:700">✔ 완료</span>'+(cl?' <span class="dim">(마감 '+cl+')</span>':'');
-  return '<span style="color:#c0392b;font-weight:700">부분</span> '+fmtQ(ins)+'/'+fmtQ(tot)+(cl?' <span class="dim">(마감 '+cl+')</span>':''); }
+  /* 덜 들어온 발주서 = 「입고 50 · 남음 140」 (2026-12-10 사용자 캡처 「입고 남음 표시」 — 종전 「부분 50/190」) */
+  return '<span style="white-space:nowrap" title="발주 '+fmtQ(tot)+' 중 '+fmtQ(ins)+' 입고 · '+fmtQ(rem)+' 남음">입고 <b style="color:#137a6c">'+fmtQ(ins)+'</b> · 남음 <b style="color:#c0392b">'+fmtQ(rem)+'</b></span>'+(cl?' <span class="dim">(마감 '+cl+')</span>':''); }
 /* 담을 때 모아 두었다가 render() 끝에서 한 번만 알린다(여러 개 담아도 알림 하나) */
 function poDupNote(cd){ if(cd && _dupQ.indexOf(cd)<0) _dupQ.push(cd); }
 function poDupFlush(){ if(!_dupQ.length) return; var q=_dupQ; _dupQ=[]; var hits=[];
