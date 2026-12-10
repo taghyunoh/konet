@@ -3,6 +3,7 @@
 <%-- 메시지는 프로젝트 공통 컴포넌트를 쓴다 — 로그인 화면(base_login.jsp)과 같은 모양.
      SweetAlert 가 아니라 이 파일이 표준이다(_alertBox / _confirmBox / _toast). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261210"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261117b"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
 <%-- ★날짜 칸에 [◀][▶][오늘] 을 자동으로 붙인다 (2026-08-17 요청) — 화면 수정 0.
      브라우저 기본 달력의 ↑↓ 는 앞/뒤가 안 읽혀 엉뚱한 달로 넘어가는 일이 잦았다.
@@ -309,6 +310,8 @@
       <div class="pu-fld" style="flex:0 0 230px; position:relative"><label title="품목 매입이력 — 코드·상품명을 치고 고르면 아래 목록이 그 품목의 매입 내역(거래처별)로 바뀝니다. 코드는 끝까지 치면 바로 조회">품목</label><input type="text" id="pphQ" placeholder="품목 매입이력 — 코드·상품명" autocomplete="off" oninput="pphSuggest()" onkeydown="pphKey(event)" onblur="setTimeout(pphHide,150)"><div id="pphList"></div></div>
 
       <button class="pu-btn teal" onclick="puLoad()">리스트조회</button>
+      <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 왼쪽 검색기간 · 거래처 칸 그대로. 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
+      <button class="pu-btn" onclick="konetTrxStmt({gb:'P', from:'puFrom', to:'puTo', find:'puFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 왼쪽 검색기간의 매입 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
       <%-- 🕘 수정이력 (2026-11-16 「매입등록도 같이」) — 판매등록과 같은 창(asset/js/trx-hist.js) --%>
       <button class="pu-btn" style="margin-left:auto" onclick="konetTrxHist({kind:'purch', title:'매입', single:true, seq:(_cur&&_cur.purchSeq)||null, open:function(s){ pphOpen(s, null); }})" title="아래 목록에서 고른(위에 불러온) 매입전표의 수정이력 — 누가 언제 등록·수정·삭제했는지, 저장한 판마다 품목·금액 (2026-11-17)">🕘 수정이력</button>
       <%-- 🗑 삭제 전표 (2026-11-25 「여기에 삭제전표 어디서 보나요」) — 검색기간의 지운 매입전표 목록 + 되살리기 --%>
