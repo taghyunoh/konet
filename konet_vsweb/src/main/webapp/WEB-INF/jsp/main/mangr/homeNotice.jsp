@@ -73,6 +73,59 @@
   .pd-d.tdy i, .pd-d.late i{ background:#fde8e8; color:#a12b2b; }
   .pd-d.far i{ background:#eef1f4; color:#5a6b7a; }
   .pd-d.past i{ background:#eef1f4; color:#7d8b9c; }
+  /* ★📅 달력 보기 (2026-12-10 사용자 캡처 「표시부분에 달력보기 누르면 달력에서 보듯이 보이게 (직관적으로) — 달력을 다시 보는 경우가 있음」)
+       날짜 줄마다 꼬리표(D-n) 옆에 단추 → 그 달의 달력 창. 날짜 칸에 그 날 입고 예정 거래처가 상태 색(미입고 빨강 · 부분 입고 주황 · 입고 끝 초록)으로 놓인다.
+       날짜를 누르면 아래에 그 날 발주서가 펼쳐지고, [목록에서 보기 →] 가 창을 닫고 목록의 그 날짜로 데려간다. 자료는 목록에 보이는 것 그대로(다시 묻지 않는다) */
+  .pd-d .pd-cal{ height:24px; padding:0 9px; border:1px solid #b9c7d8; border-radius:12px; background:#fff; color:var(--navy); font-size:12.5px; font-weight:700; font-family:inherit; cursor:pointer; white-space:nowrap; }
+  .pd-d .pd-cal:hover{ background:#eef4fc; border-color:var(--navy); }
+  .pd-d{ scroll-margin-top:46px; }
+  .pd-d.flash{ animation:hnFlash 1.8s ease-out 1; }
+  @keyframes hnFlash{ 0%,45%{ background:#ffe9a8; } 100%{ background:transparent; } }
+  .hn-cal{ display:none; position:fixed; inset:0; z-index:50; background:rgba(22,32,44,.42); align-items:center; justify-content:center; }
+  .hn-cal.on{ display:flex; }
+  .hn-cal .bx{ width:min(1240px,96vw); max-height:94vh; display:flex; flex-direction:column; background:#fff; border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.28); overflow:hidden; }
+  .hn-cal .ch{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 14px; background:#f2f6fc; border-bottom:1px solid var(--bd); }
+  .hn-cal .ch b.t{ font-size:16.5px; color:var(--navy); margin-right:6px; }
+  .hn-cal .ch b.ym{ min-width:112px; text-align:center; font-size:18px; color:#22303c; }
+  .hn-cal .ch .btn.nv{ padding:0 10px; }
+  .hn-cal .ch .ms{ font-size:13.5px; color:#48606f; margin-left:6px; }
+  .hn-cal .ch .ms b{ color:var(--navy); } .hn-cal .ch .ms b.late{ color:var(--red); }
+  .hn-cal .ch .sp{ flex:1; }
+  .hn-cal .ch .lg{ display:inline-flex; gap:5px; align-items:center; font-size:12.5px; }
+  .hn-cal .sc{ overflow:auto; padding:0 14px 12px; }
+  .hn-cal .wk, .hn-cal .gr{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+  .hn-cal .wk{ position:sticky; top:0; z-index:1; background:#fff; padding-top:8px; }
+  .hn-cal .wk span{ padding:5px 0; text-align:center; font-size:13.5px; font-weight:800; color:#48606f; border-bottom:2px solid #4a5563; }
+  .hn-cal .wk .sun, .hn-cal .cd.sun .dn b{ color:#c23a3a; } .hn-cal .wk .sat, .hn-cal .cd.sat .dn b{ color:#2f5fb8; }
+  .hn-cal .gr{ border-left:1px solid #e3e8ee; }
+  .hn-cal .cd{ min-height:92px; padding:4px 5px 5px; border-right:1px solid #e3e8ee; border-bottom:1px solid #e3e8ee; display:flex; flex-direction:column; gap:2px; cursor:pointer; min-width:0; }
+  .hn-cal .cd:hover{ background:#f6f9fd; }
+  .hn-cal .cd.ot{ background:#fafbfc; } .hn-cal .cd.ot .dn b{ opacity:.45; } .hn-cal .cd.ot .c{ opacity:.6; }
+  .hn-cal .cd.tdy{ background:#eef4fc; }
+  .hn-cal .cd.sel{ box-shadow:inset 0 0 0 2px var(--navy); background:#fffbe9; }
+  .hn-cal .cd .dn{ display:flex; align-items:center; gap:5px; font-size:14px; }
+  .hn-cal .cd .dn b{ font-weight:800; color:#22303c; }
+  .hn-cal .cd .dn em{ font-style:normal; padding:0 6px; border-radius:8px; background:var(--navy); color:#fff; font-size:11.5px; font-weight:700; }
+  .hn-cal .cd .dn .n{ margin-left:auto; font-size:12px; font-weight:700; color:#5a6b7a; }
+  .hn-cal .cd.late .dn .n{ color:var(--red); }
+  .hn-cal .c{ display:block; padding:1px 6px; border-radius:5px; font-size:12.5px; font-weight:700; line-height:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hn-cal .c.wait{ background:#fde8e8; color:#a12b2b; }
+  .hn-cal .c.part{ background:#fff1dc; color:#9a4b00; }
+  .hn-cal .c.done{ background:#e3f3ee; color:#137a6c; }
+  .hn-cal .cd .mo{ font-size:12px; color:#5a6b7a; padding-left:4px; }
+  .hn-cal .dt{ margin-top:10px; border:1px solid var(--bd); border-radius:9px; overflow:hidden; }
+  .hn-cal .dt .dh{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:7px 12px; background:#f7f8fa; border-bottom:1px solid #e3e8ee; font-size:14.5px; }
+  .hn-cal .dt .dh b{ color:#22303c; } .hn-cal .dt .dh i{ font-style:normal; padding:0 8px; border-radius:9px; font-size:12.5px; background:#fff1dc; color:#9a4b00; }
+  .hn-cal .dt .dh i.late{ background:#fde8e8; color:#a12b2b; } .hn-cal .dt .dh i.past{ background:#eef1f4; color:#7d8b9c; }
+  .hn-cal .dt .dh .cn{ font-size:13.5px; color:#48606f; } .hn-cal .dt .dh .sp{ flex:1; }
+  .hn-cal .dr{ display:grid; grid-template-columns:128px minmax(110px,190px) minmax(160px,1fr) 80px 170px 120px 76px; gap:10px; align-items:center; padding:6px 12px; border-bottom:1px solid #eef1f4; font-size:14px; }
+  .hn-cal .dr:last-child{ border-bottom:0; }
+  .hn-cal .dr.h{ font-size:13px; font-weight:700; color:#48606f; background:#fff; }
+  .hn-cal .dr > span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hn-cal .dr .vn{ font-weight:700; color:#22303c; } .hn-cal .dr .r{ text-align:right; } .hn-cal .dr .ce{ text-align:center; }
+  .hn-cal .dr .rc{ color:#137a6c; font-weight:700; } .hn-cal .dr .lf{ color:var(--red); font-weight:700; } .hn-cal .dr small{ color:#6b7a89; }
+  .hn-cal .de{ padding:14px; text-align:center; color:#6b7a89; font-size:14px; }
+  .hn-cal .nt2{ margin-top:8px; font-size:12.5px; color:#6b7a89; }
   /* [2026-12-09] 「도래 3일전것부터는 깜박깜박」 — D-3 이내·지났는데 덜 들어온 날 : 날짜 꼬리표(D-n) 와 그 날 덜 들어온 줄의 상태 표시가 1.1초마다 깜박(빨강 바탕 ↔ 옅게).
        눈이 피로하지 않게 꼬리표·상태 알약만(줄 전체는 안 깜박). ⚠「움직임 줄이기」(prefers-reduced-motion) 예외는 두지 않는다 — 윈도 「애니메이션 효과」를 끈 사무실 PC 가 많아 그러면 아예 안 깜박인다(내장 브라우저에서 실제로 그랬다) */
   @keyframes hnBlink{ 0%,55%{ opacity:1; } 70%,90%{ opacity:.18; } 100%{ opacity:1; } }
@@ -222,6 +275,29 @@
   </div>
 </div>
 
+<%-- 📅 입고 예정 달력 (2026-12-10) — 날짜 줄의 [📅 달력 보기]가 연다. 내용은 hnCalPaint() 가 채운다 --%>
+<div class="hn-cal" id="hnCal">
+  <div class="bx" role="dialog" aria-label="입고 예정 달력">
+    <div class="ch">
+      <b class="t">📅 입고 예정 달력</b>
+      <button type="button" class="btn nv" data-calnav="-1" title="이전 달">◀</button>
+      <b class="ym" id="hnCalYm"></b>
+      <button type="button" class="btn nv" data-calnav="1" title="다음 달">▶</button>
+      <button type="button" class="btn" data-calnav="today" title="오늘이 있는 달로">오늘</button>
+      <span class="ms" id="hnCalMs"></span>
+      <span class="sp"></span>
+      <span class="lg"><span class="c wait">미입고</span><span class="c part">부분 입고</span><span class="c done">입고 끝</span></span>
+      <button type="button" class="btn" data-calx="1" title="닫기 (Esc)">✕ 닫기</button>
+    </div>
+    <div class="sc">
+      <div class="wk"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
+      <div class="gr" id="hnCalGr"></div>
+      <div class="dt" id="hnCalDt"></div>
+      <div class="nt2" id="hnCalNote"></div>
+    </div>
+  </div>
+</div>
+
 <script>
 var CTX = '${pageContext.request.contextPath}';
 var WK = ['일','월','화','수','목','금','토'];
@@ -332,6 +408,85 @@ function hnPoRow(x){
     + '<span class="tg '+st+'">'+(st==='done' ? '입고 끝' : (st==='part' ? '부분 입고' : '미입고'))+'</span>'
     + '</div>';
 }
+/* ══ 📅 달력 보기 (2026-12-10 사용자 캡처 「표시부분에 달력보기 누르면 달력에서 보듯이 보이게 (직관적으로) 달력을 다시 보는 경우가 있음」) ══
+   · 날짜 줄(.pd-d)마다 [📅 달력 보기] → 그 날짜가 든 달의 달력 창(#hnCal). 누른 날짜가 골라진 채로 열린다.
+   · 자료 = HN_CAL.rows — hnPoPaint 가 «목록에 실제로 그린 줄»을 그대로 넘긴다(지난 예정일 보기 · 입고 끝난 것 포함 · 거래처 검색이 달력에도 같이 걸린다 → 목록과 달력이 어긋나지 않는다. 서버에 다시 안 묻는다).
+   · 날짜 칸 = 그 날 입고 예정 발주서마다 거래처 이름 한 줄(상태 색 : wait 미입고 · part 부분 입고 · done 입고 끝), 6건 넘으면 「+n건 더」. 오늘 · 고른 날 · 토·일 색.
+   · 날짜를 누르면 아래(#hnCalDt)에 그 날 발주서 표, [목록에서 보기 →] = 창을 닫고 목록의 그 날짜 줄로(잠깐 노랗게).
+   · 창이 열린 채 목록이 다시 그려지면(새로고침·옵션) 달력도 다시 그린다. Esc · 바깥 누르기 · [✕ 닫기] 로 닫는다. 달·고른 날은 저장하지 않는다 */
+var HN_CAL = { rows:[], today:'', note:'' }, HN_CAL_YM = '', HN_CAL_SEL = '', HN_CAL_MAX = 6;
+function hnCalSt(x){ var rem = Number(x.remainSum)||0, inS = Number(x.inSum)||0; return rem <= 0 ? 'done' : (inS > 0 ? 'part' : 'wait'); }
+function hnCalStNm(st){ return st === 'done' ? '입고 끝' : (st === 'part' ? '부분 입고' : '미입고'); }
+function hnCalKey(dt){ return String(dt.getFullYear()) + ('0'+(dt.getMonth()+1)).slice(-2) + ('0'+dt.getDate()).slice(-2); }
+function hnCalIsOpen(){ var el = document.getElementById('hnCal'); return !!(el && el.classList.contains('on')); }
+function hnCalOpen(day){ if(!/^\d{8}$/.test(String(day||''))) return; HN_CAL_SEL = String(day); HN_CAL_YM = HN_CAL_SEL.slice(0,6); hnCalPaint(); document.getElementById('hnCal').classList.add('on'); }
+function hnCalClose(){ document.getElementById('hnCal').classList.remove('on'); }
+function hnCalMove(n){ var d = new Date(+HN_CAL_YM.slice(0,4), +HN_CAL_YM.slice(4,6)-1+n, 1); HN_CAL_YM = hnCalKey(d).slice(0,6); hnCalPaint(); }
+function hnCalToday(){ var a = HN_CAL.today || hnCalKey(new Date()); HN_CAL_SEL = a; HN_CAL_YM = a.slice(0,6); hnCalPaint(); }
+function hnCalDfTag(day){
+  var a = HN_CAL.today; if(!a) return '';
+  var df = Math.round((d8(day) - d8(a)) / 86400000), left = HN_CAL.rows.some(function(x){ return x._d === day && Number(x.remainSum) > 0; });
+  return '<i class="'+(df < 0 ? (left ? 'late' : 'past') : (df === 0 ? 'late' : ''))+'">'+(df < 0 ? Math.abs(df)+'일 지남' : (df === 0 ? '오늘' : 'D-'+df))+'</i>';
+}
+function hnCalPaint(){
+  if(!/^\d{6}$/.test(HN_CAL_YM)) return;
+  var y = +HN_CAL_YM.slice(0,4), m = +HN_CAL_YM.slice(4,6)-1, a = HN_CAL.today;
+  var by = {}, monN = 0, monLeft = 0;
+  HN_CAL.rows.forEach(function(x){ (by[x._d] = by[x._d] || []).push(x); if(x._d.slice(0,6) === HN_CAL_YM){ monN++; if(Number(x.remainSum) > 0) monLeft++; } });
+  document.getElementById('hnCalYm').textContent = y+'년 '+(m+1)+'월';
+  document.getElementById('hnCalMs').innerHTML = monN ? '이 달 입고 예정 <b>'+monN+'</b>건'+(monLeft ? ' · 덜 들어온 것 <b class="late">'+monLeft+'</b>건' : ' · 모두 입고 끝') : '이 달 입고 예정 없음';
+  var first = new Date(y, m, 1), last = new Date(y, m+1, 0), weeks = Math.ceil((first.getDay() + last.getDate()) / 7), h = '';
+  for(var i = 0; i < weeks*7; i++){
+    var dt = new Date(y, m, 1 - first.getDay() + i), k = hnCalKey(dt), list = by[k] || [], wd = dt.getDay();
+    var late = !!(a && k < a && list.some(function(x){ return Number(x.remainSum) > 0; }));
+    h += '<div class="cd'+(dt.getMonth() !== m ? ' ot' : '')+(k === a ? ' tdy' : '')+(k === HN_CAL_SEL ? ' sel' : '')+(wd === 0 ? ' sun' : (wd === 6 ? ' sat' : ''))+(late ? ' late' : '')+'" data-day="'+k+'" title="'+esc(ymdw(k))+(list.length ? ' — 입고 예정 '+list.length+'건 (눌러서 아래에 펼치기)' : '')+'">'
+       + '<div class="dn"><b>'+dt.getDate()+'</b>'+(k === a ? '<em>오늘</em>' : '')+(list.length ? '<span class="n">'+list.length+'건</span>' : '')+'</div>';
+    list.slice(0, HN_CAL_MAX).forEach(function(x){ var st = hnCalSt(x); h += '<span class="c '+st+'">'+esc(x.vendorNm||'(거래처 없음)')+'</span>'; });
+    if(list.length > HN_CAL_MAX) h += '<span class="mo">+'+(list.length - HN_CAL_MAX)+'건 더</span>';
+    h += '</div>';
+  }
+  document.getElementById('hnCalGr').innerHTML = h;
+  /* 고른 날의 발주서 */
+  var sl = by[HN_CAL_SEL] || [], d = '';
+  if(/^\d{8}$/.test(HN_CAL_SEL)){
+    var slLeft = sl.filter(function(x){ return Number(x.remainSum) > 0; }).length;
+    d += '<div class="dh"><b>'+esc(ymdw(HN_CAL_SEL))+' 입고 예정</b>'+hnCalDfTag(HN_CAL_SEL)
+       + '<span class="cn">'+(sl.length ? sl.length+'건'+(slLeft ? ' · 덜 들어온 것 '+slLeft+'건' : ' · 모두 입고 끝') : '')+'</span><span class="sp"></span>'
+       + (sl.length ? '<button type="button" class="btn btn-navy" data-calgo="'+HN_CAL_SEL+'" title="달력을 닫고 목록의 이 날짜로 갑니다">목록에서 보기 →</button>' : '')+'</div>';
+    if(sl.length){
+      d += '<div class="dr h"><span class="ce">발주일 · 번호</span><span class="ce">거래처</span><span class="ce">품목</span><span class="ce">합계수량</span><span class="ce">입고 · 남음</span><span class="ce">금액</span><span class="ce">상태</span></div>';
+      sl.forEach(function(x){
+        var pd = String(x.poDt||''), cnt = Number(x.lineCnt)||0, rem = Number(x.remainSum)||0, inS = Number(x.inSum)||0, st = hnCalSt(x);
+        var nm = String(x.items == null ? '' : x.items).split('\n')[0].split('\t')[0] || String(x.firstNm||'');
+        d += '<div class="dr"><span>'+esc(pd.slice(0,4)+'-'+pd.slice(4,6)+'-'+pd.slice(6,8)+' '+(x.poNo||''))+'</span>'
+           + '<span class="vn" title="'+esc(x.vendorNm)+'">'+esc(x.vendorNm||'(거래처 없음)')+'</span>'
+           + '<span title="'+esc(nm)+'">'+esc(nm)+(cnt > 1 ? ' <small>외 '+(cnt-1)+'종</small>' : '')+'</span>'
+           + '<span class="r"><b>'+num(x.totQty)+'</b></span>'
+           + '<span class="ce">'+(st === 'done' ? '<span class="rc">입고 끝</span>' : (st === 'part' ? '입고 <span class="rc">'+num(inS)+'</span> · 남음 <span class="lf">'+num(rem)+'</span>' : '남음 <span class="lf">'+num(rem)+'</span>'))+'</span>'
+           + '<span class="r"><b>'+num(x.totAmt)+'</b>원</span>'
+           + '<span class="ce"><span class="c '+st+'">'+hnCalStNm(st)+'</span></span></div>';
+      });
+    } else d += '<div class="de">이 날 입고 예정인 발주서가 없습니다.</div>';
+  }
+  document.getElementById('hnCalDt').innerHTML = d;
+  document.getElementById('hnCalNote').textContent = HN_CAL.note ? '※ 목록에 보이는 것과 같습니다 — '+HN_CAL.note : '';
+}
+function hnCalGo(day){
+  hnCalClose();
+  var el = document.querySelector('#hnPoBody .pd-d[data-day="'+day+'"]'); if(!el) return;
+  try { el.scrollIntoView({ block:'start' }); } catch(e){ el.scrollIntoView(); }
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+document.getElementById('hnCal').addEventListener('click', function(e){
+  var t = e.target; if(t === this){ hnCalClose(); return; }
+  if(!t.closest) return;
+  if(t.closest('[data-calx]')){ hnCalClose(); return; }
+  var nv = t.closest('[data-calnav]'); if(nv){ var v = nv.getAttribute('data-calnav'); if(v === 'today') hnCalToday(); else hnCalMove(Number(v)); return; }
+  var go = t.closest('[data-calgo]'); if(go){ hnCalGo(go.getAttribute('data-calgo')); return; }
+  var cd = t.closest('.cd[data-day]'); if(cd){ HN_CAL_SEL = cd.getAttribute('data-day'); if(HN_CAL_SEL.slice(0,6) !== HN_CAL_YM) HN_CAL_YM = HN_CAL_SEL.slice(0,6); hnCalPaint();
+    var dtEl = document.getElementById('hnCalDt'); try { dtEl.scrollIntoView({ block:'nearest' }); } catch(x){}   /* 건수가 많은 날은 아래 표가 창 밖으로 나간다 — 보이는 데까지 내린다 */ }
+});
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && hnCalIsOpen()) hnCalClose(); });
 function hnPoPaint(){
   var j = HN_PO_DATA; if(!j) return;
   var a = /^\d{8}$/.test(String(j.today||'')) ? String(j.today) : '';
@@ -346,6 +501,9 @@ function hnPoPaint(){
   var vEl = document.getElementById('hnVen'), vRaw = String(vEl.value||'').trim(), vq = vRaw.toLowerCase();
   vEl.classList.toggle('on', !!vq);
   if(vq){ var vHit = function(x){ return String(x.vendorNm||'').toLowerCase().indexOf(vq) >= 0; }; fut = fut.filter(vHit); past = past.filter(vHit); }
+  /* 📅 달력 자료 = 목록에 그리는 줄 그대로 (2026-12-10) — 창이 열려 있으면 같이 다시 그린다 */
+  HN_CAL = { rows:(showPast ? past : []).concat(fut), today:a,
+             note:[ showPast ? '' : '지난 예정일은 꺼져 있어 달력에도 나오지 않습니다', done ? '' : '입고 끝난 발주서는 빠져 있습니다', vq ? '거래처 「'+vRaw+'」 만' : '' ].filter(function(t){ return !!t; }).join(' · ') };
   var pastLeft = past.filter(function(x){ return Number(x.remainSum) > 0; }).length;
   var nToday = fut.filter(function(x){ return x._d === a; }).length, nLeft = fut.filter(function(x){ return Number(x.remainSum) > 0; }).length;
   var pastNm = { '7':'최근 7일', '30':'최근 30일', '90':'최근 90일', '365':'최근 1년', 'all':'전체 기간' }[sel.value] || '';
@@ -373,7 +531,8 @@ function hnPoPaint(){
         var cls = isPast ? (left ? 'late' : 'past') : (df === 0 ? 'tdy' : (df > 7 ? 'far' : ''));
         /* [같은 날] 「도래 3일전것부터는 깜박깜박」 → [같은 날] 「언제부터 깜박하는지 설정하게」(⚡ 깜박임 고르기, 기본 3일) — 예정일이 고른 날 안이거나 지났는데 덜 들어온 날은 날짜 꼬리표가 깜박인다 */
         if(bn >= 0 && df <= bn && left) cls += ' soon';
-        h += '<div class="pd-d '+cls+'">'+esc(ymdw(day))+' 입고 예정 <i>'+(df < 0 ? Math.abs(df)+'일 지남' : (df === 0 ? '오늘' : 'D-'+df))+'</i></div>';
+        h += '<div class="pd-d '+cls+'" data-day="'+day+'">'+esc(ymdw(day))+' 입고 예정 <i>'+(df < 0 ? Math.abs(df)+'일 지남' : (df === 0 ? '오늘' : 'D-'+df))+'</i>'
+           + '<button type="button" class="pd-cal" data-cal="'+day+'" title="이 날짜가 든 달을 달력으로 봅니다 — 날짜마다 입고 예정 거래처가 놓입니다">📅 달력 보기</button></div>';
       }
       /* 그 날의 줄 중 덜 들어온 것은 상태 표시(미입고·부분 입고)도 깜박인다 — 다 들어온 줄은 안 깜박 */
       x._soon = (a && bn >= 0) ? (Math.round((d8(x._d) - d8(a)) / 86400000) <= bn && Number(x.remainSum) > 0) : false;
@@ -389,7 +548,9 @@ function hnPoPaint(){
   else if(vq) h += '<div class="hn-e">거래처 「'+esc(vRaw)+'」 의 오늘 이후 입고 예정 발주서가 없습니다.<br><span style="font-size:13.5px">검색어를 지우면 전부 보입니다.</span></div>';
   else h += '<div class="hn-e">오늘 이후 입고 예정인 발주서가 없습니다.<br><span style="font-size:13.5px">발주서 관리에서 발주서를 열어 「입고예정일」을 적으면 여기에 보입니다.</span></div>';
   document.getElementById('hnPoBody').innerHTML = h;
+  if(hnCalIsOpen()) hnCalPaint();
 }
+document.getElementById('hnPoBody').addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-cal]') : null; if(b) hnCalOpen(b.getAttribute('data-cal')); });   /* 📅 달력 보기 */
 function hnPastOn(){ document.getElementById('hnPast').checked = true; hnPoOpt(false); }
 /* 단추·칸 — 화면 글(HTML)에 onclick 을 달지 않고 여기서 한 번에 */
 /* 줄 클릭 → 발주서 관리 이동은 뺐다(같은 날 사용자 「상단 버튼 제공하니까」) — 위 [📋 발주서 관리로 →] 만 */
