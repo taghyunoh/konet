@@ -339,6 +339,8 @@
       <%-- 전송이력 (2026-09-10) — 처음엔 거래명세표 조건 창 안 → 「전송이력 밖으로」로 작업 단추 줄 → 「전송이력을 뒤로」로 삭제하기 뒤(줄 맨 끝).
            저장 전에도 열린다(그때는 「전체 이력」 탭만). 줄마다 [↻ 재전송] · 읽음·열람 표시. --%>
       <button class="sa-btn" id="saBtnHist" onclick="saSendHist()" title="이 명세서를 언제·누구에게·어떤 방법으로 보냈는지, 받는 쪽이 읽었는지 봅니다.&#10;[전체 이력] 탭에서는 기간으로 모든 명세서의 전송을 훑어보고, 줄마다 [↻ 재전송]할 수 있습니다.">📨 전송이력</button>
+      <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 아래 목록의 검색기간 · 거래처 칸 그대로. 자리 = 작업 단추 줄 끝(같은 날 사용자 캡처 「위치 표시로 이동」 — 처음엔 [리스트조회] 옆). 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
+      <button class="sa-btn" onclick="konetTrxStmt({gb:'S', from:'saFrom', to:'saTo', find:'saFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 아래 목록의 검색기간 · 거래처 칸으로 — 판매 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
       <span id="saState" style="margin-left:8px; color:#3d4d5c; font-size:12.5px"></span>
       <%-- 이 전표가 어느 견적에서 나왔는지 (2026-10-06) — 비어 있으면 견적 없는 판매 --%>
       <span id="saQtTag" style="margin-left:8px"></span>
@@ -358,8 +360,6 @@
       <%-- 🔎 품목 판매이력 (2026-11-05 「판매등록도 발주서등록 검색처럼」) — 코드·상품명을 치면 아래 목록이 「거래처 줄 → 그 거래처 전표 줄」로(날짜 무관). 지우고 [리스트조회]면 보통 목록 --%>
       <div class="sa-fld" style="flex:0 0 230px; position:relative"><label title="품목 판매이력 — 코드·상품명을 치고 고르면 아래 목록이 그 품목의 판매 내역(거래처별)로 바뀝니다. 코드는 끝까지 치면 바로 조회">품목</label><input type="text" id="sphQ" placeholder="품목 판매이력 — 코드·상품명" autocomplete="off" oninput="sphSuggest()" onkeydown="sphKey(event)" onblur="setTimeout(sphHide,150)"><div id="sphList"></div></div>
       <button class="sa-btn teal" onclick="saLoad()">리스트조회</button>
-      <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 왼쪽 검색기간 · 거래처 칸 그대로. 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
-      <button class="sa-btn" onclick="konetTrxStmt({gb:'S', from:'saFrom', to:'saTo', find:'saFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 왼쪽 검색기간의 판매 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
       <%-- 🕘 수정이력 (2026-11-16 사용자 「표시 부분에 수정이력 버튼으로 조회 내역」) — 목록과 같은 기간·거래처로 연다. 창은 asset/js/trx-hist.js --%>
       <button class="sa-btn" style="margin-left:auto" onclick="konetTrxHist({kind:'sales', title:'판매', single:true, seq:(_cur&&_cur.saleSeq)||null, open:function(s){ sphOpen(s, null); }})" title="아래 목록에서 고른(위에 불러온) 판매전표의 수정이력 — 누가 언제 등록·수정·삭제했는지, 저장한 판마다 품목·금액 (2026-11-17)">🕘 수정이력</button>
       <%-- 🗑 삭제 전표 (2026-11-25 「판매전표 되살리기도 넣어줘」) — 검색기간의 지운 판매전표 목록 + 되살리기 --%>
