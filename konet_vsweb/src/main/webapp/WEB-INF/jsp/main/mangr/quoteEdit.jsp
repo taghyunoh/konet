@@ -200,6 +200,19 @@
   /* 품목 구분 띠 — No 칸을 품목마다 두 색으로 번갈아 (2026-11-13). .fz 바탕(흰색·연초록)보다 뒤에 와야 이긴다 */
   table.g.x tr.gA > td.fz:first-child{ background:#eaf6f2 !important; color:#0b5246; font-weight:700; }   /* 연하게 (2026-11-13 「연하게」) */
   table.g.x tr.gB > td.fz:first-child{ background:#fff5e0 !important; color:#8a5200; font-weight:700; }
+  /* ★No 칸 표시 두 가지 (2026-12-10 사용자 「어느것을 복사할지 · 신규인지 복사인지 추가인지 구분 맨앞에 표시」)
+       ① 복사 대상 = [⧉ 품목 복사]를 누르면 복사될 품목 — 그 품목 줄들(↳·동판·목형 줄 포함)의 No 칸 왼쪽에 파란 띠 + 품명 줄 번호 앞에 ⧉ (curPaint 가 td.cpT / td.cpM 을 붙인다)
+       ② 꼬리표 = 이번에 만든 줄이 어떻게 생겼나 : 신규(주황) · 추가(초록 = [＋ 품목 추가]) · 복사(파랑 = [⧉ 품목 복사]). 글자는 data-t 를 ::after 로 — 칸 글자(엑셀식 복사)에 섞이지 않게 */
+  table.g.x td.fz.cpT{ box-shadow:inset 4px 0 0 #2f4f9a; }
+  table.g.x td.fz.cpM::before{ content:'⧉'; color:#2f4f9a; font-weight:800; margin-right:2px; }
+  body.qlock table.g.x td.fz.cpT{ box-shadow:none; }
+  body.qlock table.g.x td.fz.cpM::before{ content:none; }
+  table.g.x td.fz .org{ display:block; width:max-content; margin:0 auto; padding:0 3px; border-radius:3px; font-size:10px; line-height:13px; font-weight:800; color:#fff; }
+  table.g.x td.fz .org::after{ content:attr(data-t); }
+  table.g.x td.fz:has(> .org){ line-height:14px; padding-top:1px; padding-bottom:1px; }   /* 꼬리표가 붙어도 줄 높이가 늘지 않게 */
+  table.g.x td.fz .org.orgN{ background:#b06a00; }
+  table.g.x td.fz .org.orgA{ background:#0f6b5e; }
+  table.g.x td.fz .org.orgC{ background:#2f4f9a; }
   #xBtn{ border-color:#0f6b5e; color:#0f6b5e; }
   table.csh{ border-collapse:collapse; font-size:12.5px; background:#fff; }
   table.csh th{ border:1px solid #c9d3dd; padding:4px 6px; text-align:center; font-weight:700; font-size:12px; white-space:nowrap; color:#2b3a49; background:#f3f5f8; }
@@ -223,7 +236,7 @@
   .qhp b{ color:#125a4e; }
   .tot{ font-size:13px; color:#37475a; font-weight:700; } .tot b{ color:var(--teal); }
   .dim{ color:#8a98a8; }
-  .csbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:4px 12px; border-bottom:1px solid #eef1f5; font-size:13px; }   /* 위아래 8 → 4px (2026-11-13 사용자 「위아래 폭 조금만 축소」) */
+  .csbar{ display:flex; gap:7px; align-items:center; flex-wrap:wrap; padding:4px 12px; border-bottom:1px solid #eef1f5; font-size:13px; }   /* 위아래 8 → 4px (2026-11-13 사용자 「위아래 폭 조금만 축소」) · 단추 사이 10 → 7px (2026-12-10 — [⧉ 품목 복사]가 늘어 세로 스크롤바가 생긴 화면에서 두 줄로 넘어갔다) */
   .csbar .opt{ display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:800; border:1px solid var(--bd); border-radius:8px; padding:2px 10px; cursor:pointer; background:#fff; }   /* 갈래 이름 진하게 (2026-09-18 「글자 진하게」) */
   .csbar .opt .dim{ font-weight:600; }
   /* ★갈래 칩이 높았던 까닭 = 아래 「.csbar input{height:30px}」가 라디오 단추에도 걸려 칩이 42px 가 됐다 → 라디오는 제 크기로, 줄의 단추도 34 → 30px (2026-11-13 「위아래 폭 조금만 축소」) */
@@ -292,6 +305,11 @@
       　<b>값을 적으면</b> 갈래대로 견적서(인쇄·엑셀)·견적서 목록에 나갑니다(작성 화면에는 이 줄에 그대로 보이므로 따로 줄을 만들지 않습니다) :<br>
       　· <b>별도 청구</b> = 단가·금액이 찍히고 <b>합계에 더해집니다</b> · <b>원가 포함</b> = <b>견적서에 줄로 안 나옵니다</b>(단가에 이미 녹아 있어 — 근거 숫자는 비고에 자동 기재 · 2026-09-28) · <b>적용 안 함</b> = 줄만(합계·원가 모두 제외).<br>
       · <b>[⛶ 크게 보기]</b>(물류비 줄 오른쪽) — 품목이 많을 때 머리(문서번호·수신·견적일…) 칸을 접고 <b>품목 표를 화면 위까지</b> 넓힙니다. 다시 누르면 원래대로이고, 다음에 들어와도 그 상태로 열립니다.<br>
+      · <b>[⧉ 품목 복사]</b>([＋ 품목 추가] 옆 · 2026-12-10) — 복사할 품목 줄을 한 번 누르고 누르면, 그 품목을 <b>통째로</b>(품명·규격·수량·단가·원가계산·동판·목형·MOQ 줄) 바로 밑에 한 벌 더 넣습니다. 비슷한 품목은 복사한 뒤 다른 곳만 고치세요.<br>
+      · <b>맨 앞 No 칸 표시</b>(2026-12-10) — <b style="color:#2f4f9a">⧉ + 파란 띠</b> = 지금 [⧉ 품목 복사]를 누르면 복사될 품목(다른 품목 줄을 누르면 옮겨 갑니다). 번호 밑 꼬리표 = 이번에 만든 줄 : <b style="color:#b06a00">신규</b>(새로 만든 줄) · <b style="color:#0f6b5e">추가</b>([＋ 품목 추가]) · <b style="color:#2f4f9a">복사</b>([⧉ 품목 복사]). 저장하면 꼬리표는 사라지고, 불러온 줄에는 없습니다.<br>
+      · <b>엑셀처럼 쓰기</b>(2026-12-10) — <b>칸 이동</b> ↑↓ · Enter · Tab · ←→ (F2 = 글자 고치기 · Esc = 고치기 전 값) · <b>수식</b> 숫자 칸에 <b>=25000*2*3/9000</b> 처럼 = 로 시작해 적고 Enter(+ − × ÷ 괄호 % · ROUND·SUM 등 — 왼쪽 위 초록 귀퉁이가 수식 칸, 다시 들어가면 식이 보이고 견적서에 같이 저장됩니다) ·
+      <b>복사</b> 마우스로 끌거나 Shift+누르기·Shift+방향키로 여러 칸을 고르고 Ctrl+C → 엑셀에 붙여넣기 · <b>붙여넣기</b> 엑셀에서 복사한 여러 칸을 Ctrl+V(서 있는 칸부터 오른쪽·아래로 — 계산 칸은 건너뜁니다) ·
+      <b>칸 폭</b> 머리글 오른쪽 가장자리를 잡고 끌기(두 번 누르면 기본 폭) · <b>확대·축소</b> 표 위 [－ 100% ＋] 또는 Ctrl+마우스 휠. 칸 폭·확대는 이 PC 브라우저에 기억됩니다.<br>
       · 계산 내용은 <b>저장할 때 견적서에 근거자료로 함께 저장</b>됩니다 — 견적서관리 목록의 [🧮]로 그때 값(비율·보관 포함) 그대로 다시 봅니다.
     </div>
   </div>
@@ -346,6 +364,8 @@
       <label class="opt"><input type="radio" name="csmode" value="parcel" onchange="csModeSet()"> 직송</label>
       <span id="csFeeWrap" style="display:none;align-items:center;gap:5px">직송비/박스 <input type="text" class="num" id="csFee" style="width:84px" onfocus="this.select()" oninput="_cs.fee=n(this.value); csPaintAll()"> 원</span>
       <span class="dim" id="csNote" style="font-size:12px"></span>
+      <%-- ★[⚡ 자동연계 작성] 자리 = 물류비 갈래 바로 뒤(왼쪽) (2026-12-10 사용자 캡처 「자동연계히든말고 위치이동」 — 같은 날 「히든처리」로 숨겼다가 곧바로 되돌림. 종전 자리(＋ 품목 추가 앞)에는 [⧉ 품목 복사]가 있다) --%>
+      <button class="btn lockable" id="alBtn" style="font-size:15px;font-weight:800;border-color:#b06a00;background:#fff6e5;color:#8a5200" onclick="if(window.alOpen) alOpen(); else _alertBox('자동연계 기능을 불러오지 못했습니다 — 화면을 새로고침(Ctrl+F5)해 주세요.',{icon:'⚠️'})" title="품목 · 배송 MOQ수량 · 배송 단가 · 동판·목형만 정하면 나머지(운송·보관·구단·필요 판매단가·판매적용단가·실 마진율)는 지난 견적·상품에서 끌어와 계산합니다 — 이미 적힌 줄은 그대로 두고 그 밑에 붙습니다">⚡ 자동연계 작성</button>
       <%-- ★[＋ 품목 추가] = 이 줄 오른쪽 (2026-09-20 「1번 줄추가는 표시 위치로 이동 · 품목추가로 이름 변경 · 글자 한 단계 크게 진하게」) — 종전 자리는 품목 카드 제목 줄 오른쪽 끝 --%>
       <%-- ★품목이 많을 때 화면을 위로 넓혀 본다 (2026-09-20 「품목이 많을 경우 화면 위로 확대 기능」) — 머리 카드를 접고 표를 화면 높이까지 --%>
       <%-- 엑셀형 한 표 ↔ 기존 배치 (2026-11-13) — 기본 = 엑셀형. 상태는 localStorage(konetQuoteGrid) --%>
@@ -355,7 +375,8 @@
       <%-- ★⚡ 자동연계 작성 (2026-11-18 사용자 「견적서 작성 내용으로 품목코드·배송 MOQ·배송 단가 등 사용자 선택과 자동계산 내용을 파악해서 자동연계 견적서 작성 구성(동판·목형 포함) — 기존 내용은 그대로 유지하고 자동연계에서 기존 데이터에 안착」)
            창(asset/js/quote-autolink.js)에서 품목을 고르고 배송 MOQ수량·배송 단가·동판·목형·목표 마진율만 넣으면 → 지난 견적·상품마스터 값을 끌어와 계산 → [견적서에 넣기] = 지금 줄 <밑에> 품목 줄(+↳ MOQ 줄)로.
            만들어지는 줄은 손으로 적은 줄과 같은 자료라 저장·인쇄·엑셀·계산조회는 전부 종전 그대로다. 이 화면의 기존 단추·칸·계산식은 하나도 안 바꿨다. --%>
-      <button class="btn lockable" id="alBtn" style="font-size:15px;font-weight:800;border-color:#b06a00;background:#fff6e5;color:#8a5200" onclick="if(window.alOpen) alOpen(); else _alertBox('자동연계 기능을 불러오지 못했습니다 — 화면을 새로고침(Ctrl+F5)해 주세요.',{icon:'⚠️'})" title="품목 · 배송 MOQ수량 · 배송 단가 · 동판·목형만 정하면 나머지(운송·보관·구단·필요 판매단가·판매적용단가·실 마진율)는 지난 견적·상품에서 끌어와 계산합니다 — 이미 적힌 줄은 그대로 두고 그 밑에 붙습니다">⚡ 자동연계 작성</button>
+      <%-- ⧉ 품목 복사 (2026-12-10 사용자 캡처 「품목추가 말고 품목복사기능이고」) — 누른(커서가 있는) 품목을 통째로(값·원가계산·동판·목형·MOQ 줄) 바로 밑에 한 벌 더 · 자리 = 숨긴 [⚡ 자동연계 작성] 자리(같은 날 「그위치에」) --%>
+      <button class="btn lockable" id="copyBtn" style="font-size:15px;font-weight:800;border-color:#2f4f9a;background:#e8eefb;color:#2f4f9a" onclick="copyItem()" title="품목을 통째로 복사해 바로 밑에 넣습니다 — 품명·규격·수량·단가·원가계산·동판·목형·MOQ 줄(↳)까지 그대로.&#10;복사할 품목 줄을 먼저 한 번 누르세요(누른 줄이 없으면 맨 아래 품목). 잘못 넣었으면 그 줄의 ✕">⧉ 품목 복사</button>
       <button class="btn" style="font-size:15px;font-weight:800;border-color:#0f6b5e;background:#e3f2ee;color:#0f6b5e" onclick="addLine()" title="품목 줄 하나 더 — 계산은 그 줄의 [🧮] 로">＋ 품목 추가</button>
       <button class="btn lnk" onclick="cenOpen()" title="센터별 물류비율과 보관 기본값 — 회사 설정에 저장(어느 PC 에서나 같다)">⚙ 센터 비율·보관 기본값</button>
     </div>
@@ -433,7 +454,7 @@ function csCenterSet(v){ _cs.center=v; if(csSplit()) renderLines(); else csPaint
 function csPaintAll(){ _lines.forEach(function(l,i){ if(l.calc) calcPaint(i); }); calc(); }
 /* ★품명 세트 = 품명 + 동판 + 목형 (2026-09-17 「품명, 동판, 목형 세 개 세트 — (동판·목형) 적용 여부만」) —
    자유 추가 「부대비」 목록을 없애고 두 줄 고정. 적용(체크) = 품명 밑 서브 줄(별도 청구·마진 0)로 견적서에 들어간다. */
-function newCalc(){ return { open:true, moqQty:0, buy:0, buyMemo:'', feeOpen:false, box:0, trans:0, store:0, storeManual:false, split:0, pack:0, target:0, tgtAmt:0, lgFee:'',   /* lgFee = 줄 물류비 직접 입력('' = 자동, 2026-11-09) · buyMemo = 배송 단가 메모 · feeOpen = 동판·목형 줄 펼침(저장됨) — 2026-11-05 */
+function newCalc(){ return { open:true, moqQty:0, buy:0, buyMemo:'', feeOpen:false, box:0, trans:0, store:0, storeManual:false, split:0, pack:0, target:0, tgtAmt:0, lgFee:'', fx:{},   /* fx = 칸에 적은 수식(키 → 「=25000*2*3/9000」 — quote-xl.js, 2026-12-10) · lgFee = 줄 물류비 직접 입력('' = 자동, 2026-11-09) · buyMemo = 배송 단가 메모 · feeOpen = 동판·목형 줄 펼침(저장됨) — 2026-11-05 */
   /* ★기본 = 적용 안 함 (2026-09-20 최종 — 같은 날 「원가마진계산 시 적용되게」로 '원가 포함'을 기본으로 했다가 「기본 적용 안 함으로」 되돌렸다.
      쓸 때 골라 쓴다 : 원가 포함 = 개당(금액÷MOQ)으로 구매(계산)에 · 서브 줄로 = 견적서 ↳ 별도 청구 줄) ·
      hide 는 옛 자료 호환으로만 남아 있다(같은 날 「표시 제거」로 체크 자체를 뺐다) */
@@ -593,7 +614,7 @@ function cenSave(){
 }
 
 /* ── 줄 ── */
-function blank(){ return { makerNm:'', prodNm:'', spec:'', boxQty:1, qty:0, unit:'ea', unitPrice:0, unitPrice2:0, remark:'', calc:feeCalc() }; }
+function blank(){ return { makerNm:'', prodNm:'', spec:'', boxQty:1, qty:0, unit:'ea', unitPrice:0, unitPrice2:0, remark:'', calc:feeCalc(), _org:'N' }; }   /* _org = No 칸 꼬리표(N 신규 · A 추가 · C 복사) — 화면 표시뿐, 저장 안 함(payload 는 칸을 골라 보낸다) */
 function feeCalc(){ var c=newCalc(); c.open=false; return c; }   /* 품명비 칸만 있는 자료 — 계산 표는 안 펼친다 */
 function ensureFee(l){ if(l && !l.calc) l.calc=feeCalc(); return l; }   /* 옛 견적서에서 불러온 줄에도 품명비 칸을 달아 준다 */
 /* 품명비 줄 닫기·열기 — 기본은 닫힘(feeOpen 없음). 불러올 때만 값이 있으면 연다(loadDoc) */
@@ -615,7 +636,46 @@ function feeSum(c){ var a=(c&&c.extras||[]).filter(function(x){ return n(x.qty)>
     var u=x.use==='cost'?'원가 포함':(x.use==='sub'?'별도 청구':'적용 안 함');
     return esc(x.nm||'품명비')+' '+(n(x.qty)?fmt(x.qty):'0')+' × '+(n(x.price)?fmt(x.price):'0')+' ('+u+')'; });
   return a.length? a.join(' · ') : '동판비·목형비 — 닫힘 (눌러서 열기)'; }
-function addLine(){ _lines.push(blank()); renderLines(); focusLast(); }
+function addLine(){ var l=blank(); l._org='A'; _lines.push(l); renderLines(); focusLast(); }
+/* ★[⧉ 품목 복사] (2026-12-10 사용자 캡처 「품목추가 말고 품목복사기능이고」) — [＋ 품목 추가]는 빈 줄이라 비슷한 품목을 또 적을 때 처음부터 다시 넣어야 했다.
+   · 복사 단위 = 품목 한 벌 : 품명 줄 + 그 밑 MOQ 변형 줄(↳) 전부. 줄 자료를 통째로(값·calc — 원가계산·동판·목형·배송 단가 메모·수식 fx·상품코드) 깊은 복사해 <그 품목 바로 밑>에 끼운다.
+   · 어느 품목인가 = 마지막으로 누른(커서가 있던) 줄(_curLine — 아래 lbody focusin·mousedown 이 기억). ↳ 줄·동판·목형 줄을 눌렀어도 그 품목 전체. 누른 줄이 없으면 맨 아래 품목.
+   · 되돌리기 = 새 줄의 ✕ (뺀 줄 되살리기와 같은 길). 저장·인쇄에는 손으로 적은 줄과 똑같은 자료다 */
+var _curLine=-1;
+/* ★No 칸 표시 (2026-12-10 사용자 캡처 「어느것을 복사할지 신규인지 복사인지 추가 인 지구분 맨앞에 표시」)
+   ① 복사 대상 — copyTgt() = [⧉ 품목 복사]가 복사할 품목의 품명 줄 번호(누른 줄의 품목 · 누른 줄이 없으면 맨 아래 품목). copyItem 과 표시(curPaint)가 같은 함수를 봐야 «표시한 것»과 «복사되는 것»이 어긋나지 않는다.
+      curPaint() 는 다시 그리지 않고 No 칸의 class 만 바꾼다(td.cpT = 그 품목의 모든 줄 · td.cpM = 품명 줄) — 줄을 누를 때마다(아래 lbody 듣개)·renderLinesX 끝에서 부른다.
+   ② 꼬리표 — 줄의 _org : N 신규(blank() — 새 견적서 첫 줄 · 자동연계가 만든 줄) · A 추가([＋ 품목 추가]) · C 복사([⧉ 품목 복사]). 불러온(저장돼 있던) 줄은 값이 없어 꼬리표도 없다.
+      저장하면 지운다(orgClear) — «아직 저장 안 된, 이번에 만든 줄» 표시다. ↳ 줄에는 안 붙인다(↳ 가 이미 그 자리). */
+var ORG_NM={ N:'신규', A:'추가', C:'복사' };
+function orgChip(l){ var k=l&&l._org; if(!ORG_NM[k]) return '';
+  var tip=(k==='C' ? '[⧉ 품목 복사]로 넣은 줄'+(l._orgFrom?' — 「'+l._orgFrom+'」 복사':'') : k==='A' ? '[＋ 품목 추가]로 넣은 줄' : '새로 만든 줄')+' · 아직 저장 전(저장하면 표시가 사라집니다)';
+  return '<span class="org org'+k+'" data-t="'+ORG_NM[k]+'" title="'+esc(tip)+'"></span>'; }
+function orgClear(){ _lines.forEach(function(l){ delete l._org; delete l._orgFrom; }); var a=document.querySelectorAll('#lbody .org'); for(var i=0;i<a.length;i++) a[i].parentNode.removeChild(a[i]); }
+function copyTgt(){ if(!_lines.length) return -1; var p=(_curLine>=0 && _curLine<_lines.length) ? _curLine : _lines.length-1; while(p>0 && _lines[p].variant) p--; return p; }
+function curPaint(){ var tb=document.getElementById('lbody'); if(!tb) return;
+  var p=copyTgt(), e=p+1; while(p>=0 && e<_lines.length && _lines[e].variant) e++;
+  var li=-1; for(var tr=tb.firstElementChild; tr; tr=tr.nextElementSibling){ var m=tr.classList.contains('mainln'); if(m) li++;
+    var td=tr.cells[0]; if(!td || !td.classList.contains('fz')) continue; var on=(p>=0 && li>=p && li<e);
+    td.classList.toggle('cpT', on); td.classList.toggle('cpM', on && m && li===p);
+    if(m && li===p) td.title='[⧉ 품목 복사]를 누르면 이 품목이 복사됩니다 — 다른 품목을 복사하려면 그 품목 줄을 누르세요'; else if(m && td.title) td.removeAttribute('title'); }
+}
+function copyItem(){
+  if(!_lines.length) return;
+  var p=copyTgt();
+  var e=p+1; while(e<_lines.length && _lines[e].variant) e++;
+  var src=_lines.slice(p,e);
+  if(!src.some(function(l){ return (l.prodNm||'').trim() || n(l.qty) || n(l.unitPrice) || (l.calc && (calcHasVal(l.calc) || calcHasFee(l.calc))); })){
+    _alertBox('복사할 내용이 없습니다.<br>품명이나 값을 적은 품목 줄을 먼저 한 번 누른 뒤 다시 눌러 주세요.',{icon:'⚠️'}); return; }
+  var cp=JSON.parse(JSON.stringify(src)), no=0, k;
+  cp.forEach(function(l){ l._org='C'; l._orgFrom=String(src[0].prodNm||''); });
+  for(k=0;k<=p;k++) if(!_lines[k].variant) no++;
+  Array.prototype.splice.apply(_lines, [e,0].concat(cp));
+  _curLine=e; renderLines();
+  var rows=document.getElementById('lbody').querySelectorAll('tr.mainln'), el=rows[e] && rows[e].querySelector('.nm');
+  if(el){ el.focus(); try{ el.select(); }catch(x){} }
+  if(window._toast) _toast('⧉ '+no+'번 품목'+(src[0].prodNm?' 「'+src[0].prodNm+'」':'')+' 복사 — 바로 밑에 넣었습니다'+(cp.length>1?' (MOQ 줄 '+(cp.length-1)+'개 포함)':'')+'. 품명·수량을 고치세요.','ok');
+}
 /* [원복 2026-09-18] 품목 추가 단추를 품명비 줄 맨 앞으로 옮겼다가(「1번 두 개를 2번 앞으로」) 곧바로 「지금 작업 원복」 — 카드 머리(오른쪽 위)가 자리다. 다시 옮기자는 얘기가 나오면 이 이력 확인 */
 /* ➕ 품목 추가 = 품명 + 마진계산 + 품명비 세트 한 벌 (2026-09-17 「이 내용을 품목 추가 버튼으로 계속 작성」).
    비어 있는 계산 없는 줄이 하나뿐이면(첫 화면) 새 줄을 만들지 않고 그 줄에 세트를 붙인다 — 빈 줄이 위에 남지 않게 */
@@ -643,7 +703,7 @@ function varSync(i){ var p=_lines[i]; if(!p||p.variant) return; for(var j=i+1;j<
    · 기억은 이 화면을 여는 동안만 — 다른 견적서를 불러오거나 새 견적서를 시작하면 비운다(undoReset). 저장에는 아무 영향이 없다. */
 var _delUndo=[];
 function undoBtnPaint(){ var b=document.getElementById('undoBtn'); if(!b) return; b.style.display=_delUndo.length?'':'none'; b.textContent='↩ 뺀 줄 되살리기'+(_delUndo.length>1?' ('+_delUndo.length+')':''); }
-function undoReset(){ _delUndo=[]; undoBtnPaint(); }
+function undoReset(){ _delUndo=[]; _curLine=-1; undoBtnPaint(); }   /* _curLine = [⧉ 품목 복사]가 볼 줄 — 다른 견적서면 비운다 */
 function undoLine(){ var u=_delUndo.pop(); if(!u){ undoBtnPaint(); return; }
   var i=Math.min(u.i, _lines.length);
   if(u.promoted && _lines[i]) _lines[i].variant=true;                       /* 올라갔던 ↳ 줄을 다시 변형 줄로 */
@@ -655,7 +715,7 @@ function undoLine(){ var u=_delUndo.pop(); if(!u){ undoBtnPaint(); return; }
   if(window._toast) _toast('↩ 뺀 줄을 되살렸습니다'+(u.l.prodNm?' — '+u.l.prodNm:''),'ok'); }
 function delLine(i){ var l=_lines[i]; if(!l) return; var promoted=false, wasLast=(_lines.length===1);
   _lines.splice(i,1); if(l&&!l.variant&&_lines[i]&&_lines[i].variant){ _lines[i].variant=false; promoted=true; }
-  _delUndo.push({ i:i, l:l, promoted:promoted, wasLast:wasLast }); if(_delUndo.length>30) _delUndo.shift();
+  _delUndo.push({ i:i, l:l, promoted:promoted, wasLast:wasLast }); if(_delUndo.length>30) _delUndo.shift(); _curLine=-1;
   renderLines(); undoBtnPaint();
   /* (삭제 2026-11-18 사용자 「삭제표시하면 되돌린다는 메세지 제거」) 종전엔 「줄을 뺐습니다 — … · 잘못 뺐으면 위 [↩ 뺀 줄 되살리기]」 알림이 떴다. 알림만 뺐다 — 되살리기 단추·기능은 그대로 */ }
 function focusLast(){ var tb=document.getElementById('lbody'); var last=tb.querySelectorAll('tr.mainln'); var el=last[last.length-1]&&last[last.length-1].querySelector('.nm'); if(el) el.focus(); }
@@ -710,7 +770,7 @@ function xHead(){
   var rz=function(t,k,cls){ return '<th rowspan="2" data-colw="'+k+'" class="rsz'+(cls?' '+cls:'')+'" style="width:'+_colW[k]+'px;min-width:'+_colW[k]+'px">'+t
     +'<span class="colgrip" data-k="'+k+'" title="잡고 끌면 '+t+' 칸 폭을 조절합니다 · 두 번 누르면 기본 폭"></span></th>'; };
   return '<tr>'
-   + rs('No',34,'fz') + rs('',74,'fz','✕ 줄 빼기 · 아랫줄 = 동판·목형 열기/닫기') + rs('제조사',92,'fz','제조사 — 🔍 상품으로 고르면 상품마스터의 제조사가 들어옵니다') + rz('품명','nm','fz') + rz('규격','spec')
+   + rs('No',44,'fz','⧉ = [⧉ 품목 복사]를 누르면 복사될 품목(줄을 누르면 바뀝니다) · 신규·추가·복사 = 이번에 만든 줄(저장하면 사라집니다)') + rs('',74,'fz','✕ 줄 빼기 · 아랫줄 = 동판·목형 열기/닫기') + rs('제조사',92,'fz','제조사 — 🔍 상품으로 고르면 상품마스터의 제조사가 들어옵니다') + rz('품명','nm','fz') + rz('규격','spec')
    + '<th class="g1" colspan="3">배송</th>'
    + '<th class="gq" colspan="'+(h2?7:5)+'">견적서 줄 <span class="dim2" title="수량·단가·금액이 견적서에 찍힙니다'+(h2?' · 둘째 단가 포함':'')+'">— 인쇄되는 칸</span></th>'
    + rs('박스<br>입수량',0,'g2','마진계산 줄은 Box 1 · 견적 수량 = 이 값(자동)')
@@ -738,7 +798,7 @@ function xRow(l,i,no,cs){
   var lock=!!(c&&n(c.box)>0), lockTip=' title="마진계산 연결 줄 — Box 1 · 수량 = 박스 입수량(자동)" readonly';
   var hasC=!!(c&&calcHasVal(c)), hasF=!!(c&&calcHasFee(c));
   var h='<tr class="mainln'+(l.variant?' varln':'')+'">'
-   +'<td class="fz">'+(l.variant?'<span title="위 품명의 MOQ 변형 줄 — 품명은 윗줄과 같고 MOQ수량·단가만 다릅니다" style="color:#0f6b5e;font-weight:800">↳</span>':no)+'</td>'
+   +'<td class="fz">'+(l.variant?'<span title="위 품명의 MOQ 변형 줄 — 품명은 윗줄과 같고 MOQ수량·단가만 다릅니다" style="color:#0f6b5e;font-weight:800">↳</span>':no+orgChip(l))+'</td>'
    /* [삭제 2026-11-13 사용자 「1번은 기존 펼치기 제거」] 줄 앞 🧮(원가·마진 칸 펼치기/접기) 단추 — 엑셀형은 칸이 늘 펼쳐져 있어 쓸 일이 없다. ✕(줄 빼기)만 남긴다 */
    +'<td class="fz"><button class="btn lnk" title="이 줄 빼기" onclick="delLine('+i+')">✕</button></td>'
    +'<td class="fz"><input type="text" value="'+esc(l.makerNm||'')+'" placeholder="제조사" style="text-align:center"'+(l.variant?' readonly class="lock" title="윗줄(품명 줄)과 같습니다"':' oninput="_lines['+i+'].makerNm=this.value; varSync('+i+')" title="제조사 — 비워도 됩니다"')+'></td>'
@@ -851,7 +911,7 @@ function renderLinesX(){
     return (xRow(l,i,no,cs)+xFeeRows(l,i,cs,NCX)).split('<tr class="').join('<tr class="'+(no%2?'gA ':'gB '));   /* 변형 줄(↳)에도 동판·목형 줄 (2026-11-13) */
   }).join('');
   _lines.forEach(function(l,i){ if(xOpen(l)) calcPaint(i); });
-  calc(); feeFoldBtnPaint(); xBtnPaint(); xFit();
+  calc(); feeFoldBtnPaint(); xBtnPaint(); xFit(); curPaint();
 }
 function renderLines(){
   xBtnPaint();
@@ -1416,7 +1476,7 @@ function payload(){
     lines.push({ rowNo:++no, makerNm:l.makerNm||'', prodNm:l.prodNm, spec:l.spec, boxQty:(l.boxQty===''||l.boxQty==null)?null:n(l.boxQty), unit:l.unit, qty:n(l.qty), unitPrice:n(l.unitPrice), amt:Math.round(n(l.qty)*n(l.unitPrice)), unitPrice2:h2?n(l.unitPrice2):null, amt2:h2?Math.round(n(l.qty)*n(l.unitPrice2)):null, remark:l.remark, prodCd:l.prodCd||'' });
     calcs.push(l.calc? { variant:!!l.variant, moqQty:n(l.calc.moqQty), buy:n(l.calc.buy), buyMemo:String(l.calc.buyMemo||''), feeOpen:!!l.calc.feeOpen, box:n(l.calc.box), trans:n(l.calc.trans), store:n(l.calc.store), storeManual:!!l.calc.storeManual,
       storeVal:(l.calc.storeManual? n(l.calc.store) : storeAuto(l.calc)),   /* 조회용 스냅샷 — 보관 기본값 설정이 나중에 바뀌어도 「그때 계산」이 남게 */
-      split:n(l.calc.split), pack:n(l.calc.pack), target:n(l.calc.target), tgtAmt:n(l.calc.tgtAmt), lgFee:((l.calc.lgFee===''||l.calc.lgFee==null)?'':n(l.calc.lgFee)), extras:(l.calc.extras||[]).map(function(x){ return { nm:x.nm, qty:n(x.qty), price:n(x.price), use:x.use, hide:!!x.hide }; }) } : null);
+      split:n(l.calc.split), pack:n(l.calc.pack), target:n(l.calc.target), tgtAmt:n(l.calc.tgtAmt), lgFee:((l.calc.lgFee===''||l.calc.lgFee==null)?'':n(l.calc.lgFee)), fx:(l.calc.fx||{}), extras:(l.calc.extras||[]).map(function(x){ return { nm:x.nm, qty:n(x.qty), price:n(x.price), use:x.use, hide:!!x.hide }; }) } : null);
     subsOut(l).forEach(function(x){ var amt=Math.round(n(x.qty)*n(x.price)); if(!amt) return;   /* subsOut = 변형 줄은 윗줄과 다른 것만 (2026-11-13) */
       /* ★★[확정 2026-09-28 사용자 「견적서 출력 시 동판비·목형비 원가 포함이면 품명에서 제외」] — 원가 포함은 견적서에 <줄 자체를 안 만든다>.
          단가에 이미 녹아 있어(구매(계산)에 더해짐) 단가·금액이 빈 줄로 나가 거래처가 보기에 뜻 없는 줄이었다(사용자 캡처).
@@ -1493,6 +1553,7 @@ function save(){
       }).catch(function(){ _seq=seq||_seq; _savedSeq=seq||_savedSeq; });
     }).then(function(){
       document.getElementById('mode').textContent='수정 — '+d.docNo;
+      orgClear();   /* No 칸 신규·추가·복사 꼬리표 = 저장 전 표시 — 저장됐으니 지운다 (2026-12-10) */
       var wasRev=(_statGb!=='W'&&!copyMode());
       ok('견적서 <b>'+esc(d.docNo)+'</b>를 저장했습니다.'+(wasRev?'<br><span style="font-size:13px;color:#2f4f9a">새 판으로 저장됐습니다 — 앞 판은 견적서 목록 [📜 이력]에서 볼 수 있습니다.</span>':'')+'<br><span style="font-size:13px;color:#3d4d5c">인쇄는 [🖨 출력], 엑셀은 [📥 엑셀] 단추로.</span>');   /* 저장 뒤 자동으로 출력을 묻지 않는다(2026-09-17 「별도 출력하게」) */
       _editMemo=''; _unlocked=false; _revAsked=false; _revDoc=''; _revDt='';
@@ -1529,6 +1590,11 @@ var _urlSeqDone=false;
   var m=/[?&]quoteSeq=(\d+)/.exec(location.search);
   if(m){ _urlSeqDone=true; csBarPaint(); loadNames(); loadDoc(+m[1], /[?&]copy=Y/.test(location.search)); } else newDoc();
 })();
+/* 마지막으로 누른 품목 줄을 기억한다 — [⧉ 품목 복사] 용. 줄 번호 = 그 줄까지의 품목 줄(tr.mainln) 수 − 1 (동판·목형 줄은 제 품목 줄을 따른다) */
+(function(){ var tb=document.getElementById('lbody'); if(!tb) return;
+  var set=function(ev){ var tr=ev.target && ev.target.closest ? ev.target.closest('tr') : null; if(!tr || tr.parentNode!==tb) return;
+    var i=-1; for(var r=tr; r; r=r.previousElementSibling) if(r.classList.contains('mainln')) i++; if(i>=0 && i!==_curLine){ _curLine=i; curPaint(); } };
+  tb.addEventListener('focusin', set); tb.addEventListener('mousedown', set); })();
 document.getElementById('p1').addEventListener('input', renderLines); document.getElementById('p2').addEventListener('input', renderLines);
 if(window.konetPopDrag) konetPopDrag('.pop', '.ph');   /* 팝업(상품 찾기·⚙ 센터 비율) 제목줄을 끌어 옮긴다 (2026-09-18) — 발주서와 같은 뼈대·같은 호출 */
 window.konetShown=function(){ var m=/[?&]quoteSeq=(\d+)/.exec(location.search); if(m && !_urlSeqDone){ _urlSeqDone=true; loadDoc(+m[1], /[?&]copy=Y/.test(location.search)); } loadNames(); takeHandoff();
@@ -1551,5 +1617,6 @@ function takeHandoff(){
 }
 takeHandoff();
 </script>
+<script src="${pageContext.request.contextPath}/asset/js/quote-xl.js?v=20261210b"></script>   <%-- 품목 표를 엑셀 쓰듯 (2026-12-10) — 칸 이동 · 수식 · 여러 칸 복사/붙여넣기 · 칸 폭 · 확대. 화면 모양·계산식은 그대로, 이 화면의 전역(_lines·renderLines·xFit)을 쓴다 · 고치면 ?v= 를 올릴 것 --%>
 </body>
 </html>
