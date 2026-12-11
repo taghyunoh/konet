@@ -39,7 +39,7 @@ const ALL=[
   row(1, d8(-40)),                                   /* 40일 지남 · 미입고 */
   row(2, d8(-3), { inSum:4, remainSum:6 }),           /* 3일 지남 · 부분 */
   row(3, d8(-2), { remainSum:0, inSum:10 }),          /* 2일 지남 · 끝 */
-  row(4, d8(0), { lineCnt:3, firstNm:'오늘품목', mgrNm:'마스터', remark:'꼭', items:'오늘품목\t270.00\t270.00\t500\n<둘째> 품목\t225.00\t100.00\t400\n셋째 품목\t10.00\t0.00\t100' }),
+  row(4, d8(0), { lineCnt:3, firstNm:'오늘품목', mgrNm:'마스터', remark:'꼭', items:'오늘품목\t270.00\t270.00\t500\n<둘째> 품목\t225.00\t100.00\t400\t9904013148\n셋째 품목\t10.00\t0.00\t100' }),
   row(5, d8(2)),
   row(6, d8(30), { items:'단품\t10.00\t10.00\t1000' }),   /* 품목 하나 — 종전 한 줄 모양 */                                    /* 한 달 뒤 — 3일 상한 없이 나와야 */
   row(7, d8(400), { vendorNm:'<b>꺾쇠</b>' }),
@@ -132,7 +132,8 @@ const seqs=w=>$$(w,'#hnPoBody .pd-i').map(e=>+e.getAttribute('data-seq'));
   const its=$$(w,'#hnPoBody .pd-i[data-seq="4"] .pn.ls .it');
   T(its.length===3, '품목 3줄 다 보임 : '+its.length);
   T(its[0].querySelector('.nm').textContent==='오늘품목' && its[0].querySelector('.q').textContent==='270', '1줄 = 품목명 · 수량 : '+its[0].textContent);
-  T(its[1].querySelector('.nm').textContent==='<둘째> 품목' && /225 · 남음 100/.test(its[1].querySelector('.q').textContent), '2줄 = 부분 입고 남음 · 꺾쇠 글자 : '+its[1].textContent);
+  T(its[1].querySelector('.nm').textContent==='9904013148<둘째> 품목' && /^225 · 입고 125 · 남음 100$/.test(its[1].querySelector('.q').textContent), '2줄 = 부분 입고(입고 n · 남음 n) · 꺾쇠 글자 : '+its[1].textContent);
+  T(its[1].querySelector('.nm .cd').textContent==='9904013148' && !its[0].querySelector('.nm .cd') && /^9904013148 /.test(its[1].querySelector('.nm').title), '품목코드 — 품목명 앞에(코드 없는 줄은 이름만) · 툴팁에도');
   T(its[2].classList.contains('fin') && /입고 끝/.test(its[2].textContent), '3줄 = 입고 끝 흐리게');
   T(/품목5/.test($(w,'#hnPoBody .pd-i[data-seq="5"] .pn').textContent) && !$(w,'#hnPoBody .pd-i[data-seq="5"] .pn.ls'), 'items 없으면(옛 서버) 종전 모양');
   T($(w,'#hnPoBody .pd-i[data-seq="7"] .vn').textContent==='<b>꺾쇠</b>', '거래처 꺾쇠는 글자로');
@@ -148,7 +149,8 @@ const seqs=w=>$$(w,'#hnPoBody .pd-i').map(e=>+e.getAttribute('data-seq'));
   const sm=$(w,'#hnPoBody .pd-i[data-seq="4"] .pn .sm');
   T(sm && /합계\s*3종/.test(sm.querySelector('.sl').textContent) && sm.querySelector('.tq').textContent==='10' && sm.querySelector('.am').textContent==='1,000원', '합계 줄 = 3종 · 합계수량 · 금액 : '+(sm&&sm.textContent));
   const hk=[...$(w,'#hnPoBody .pd-hd').children].map(e=>e.className+'='+e.textContent);
-  T(JSON.stringify(hk)==='["no=발주일 · 번호","vn=거래처","pn=품목","iq=수량","tq=합계수량","am=금액","rm=비고","tg=상태"]', '머리줄 8칸(두 개씩 갈라짐) : '+hk);
+  T(JSON.stringify(hk)==='["no=발주일 · 번호","vn=거래처","pn=품목코드품목명","iq=수량","tq=합계수량","am=금액","rm=비고","tg=상태"]', '머리줄 8칸(두 개씩 갈라짐 · 품목 칸은 품목코드 | 품목명) : '+hk);
+  T($(w,'#hnPoBody .pd-hd .pn .hcd').textContent==='품목코드' && $(w,'#hnPoBody .pd-hd .pn .hnm').textContent==='품목명', '머리줄 품목 칸 = 품목코드 | 품목명 두 조각');
   T($(w,'#hnPoBody .pd-i[data-seq="6"] .am').textContent==='1,000원' && $(w,'#hnPoBody .pd-i[data-seq="6"] .tq').textContent==='10', '합계수량 · 금액 따로(품목 하나)');
   T($(w,'#hnPoBody .pd-i[data-seq="4"] .rm').getAttribute('title')==='담당 마스터 · 꼭', '비고 툴팁에 전부');
   T($(w,'#hnPoBody .pd-i[data-seq="5"] .rm') && $(w,'#hnPoBody .pd-i[data-seq="5"] .rm').textContent==='', '비고가 없어도 칸은 있다(상태 제자리)');
