@@ -1625,7 +1625,7 @@ function takeHandoff(){
 }
 takeHandoff();
 </script>
-<script src="${pageContext.request.contextPath}/asset/js/quote-xlio.js?v=20261211"></script>   <%-- ⬇ 작업용 엑셀 · ⬆ 엑셀 올리기 (2026-12-11) --%>
+<script src="${pageContext.request.contextPath}/asset/js/quote-xlio.js?v=20261211b"></script>   <%-- ⬇ 작업용 엑셀 · ⬆ 엑셀 올리기 (2026-12-11) --%>
 <script src="${pageContext.request.contextPath}/asset/js/quote-xl.js?v=20261210b"></script>   <%-- 품목 표를 엑셀 쓰듯 (2026-12-10) — 칸 이동 · 수식 · 여러 칸 복사/붙여넣기 · 칸 폭 · 확대. 화면 모양·계산식은 그대로, 이 화면의 전역(_lines·renderLines·xFit)을 쓴다 · 고치면 ?v= 를 올릴 것 --%>
 </body>
 </html>

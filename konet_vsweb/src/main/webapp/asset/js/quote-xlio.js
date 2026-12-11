@@ -12,7 +12,13 @@
      회색 칸 = 자동 계산(엑셀 수식 — 화면의 calcOf 와 같은 식). 올릴 때 읽지 않는다 — 화면이 다시 계산한다.
      보관 · 물류비 칸 = 수식이 들어 있으면 «자동», 숫자를 직접 적으면 «직접 입력»(화면의 노란 칸)으로 올라간다.
    ■ 올리기 = 지금 품목을 바꾸거나(기본) 밑에 추가 — 물어본다. 빈 화면이면 묻지 않는다. 잠긴 견적서는 못 올린다.
-   ⚠화면 칸에 적어 둔 수식(=25000*2*3/9000 · calc.fx)은 엑셀에 «값»으로 나가고, 올리면 그 줄의 식은 없어진다(값은 그대로).
+   ■ 화면과 «똑같이» (2026-12-11 사용자 캡처 「작업용엑셀 시 동일하게 엑셀올리기도 동일하게」)
+     · 숫자 꼴 = 화면 fmt 규칙 그대로 — 소수 둘째 자리까지·끝의 0 은 뗀다(4,090.91 · 75,900) / 단가류는 늘 둘째 자리(191.40) / 목표 마진율 첫째 자리
+     · 빈 칸 = 화면 calcPaint 와 같은 조건 — 실 판매금액은 판매 계가 있을 때만 · 실 마진금액은 판매 계나 구매 계가 있을 때만 · 마진율은 둘 다 · 필요 판매단가는 구매 계와 목표 마진율이 있을 때만
+       (종전에는 품명만 적은 줄에 -4,500 이 찍혔다 — 직송비만 빠진 값). 그래서 이 네 칸의 수식은 «빈 글자»를 낼 수 있고, 서로를 가리키지 않는다(판매 계·물류비·구매 계에서 바로 계산).
+     · 화면 칸에 적어 둔 수식(=45000/11 · calc.fx)은 엑셀에도 «수식»으로 나가고, 올리면 그 줄의 식으로 다시 들어온다(초록 귀퉁이 그대로).
+       엑셀에서 칸 주소 없이 숫자만으로 적은 식(=25000*2*3/9000)도 올리면 식으로 남는다. 칸 주소가 든 식(=F5*2)은 값만 올라온다.
+       보관·물류비 : 칸 주소가 든 식 = 자동 · 숫자나 숫자만의 식 = 직접 입력.
    ⚠quoteEdit.jsp 의 전역을 쓴다 : _lines · _cs · COST · n · gv · use2 · csSplit · csCents · csRate · blank · newCalc · calcOf · calcHasVal · calcHasFee · calcLineSync
      · storeAuto · lgFeeMan · feeSrcOf · varInh · moqRmkSync · renderLines · calc · undoReset · _alertBox · _confirmBox · _toast.  고치면 quoteEdit.jsp 의 ?v= 를 올릴 것.
    ============================================================================ */
@@ -28,26 +34,27 @@
   function layout() {
     var h2 = use2(), cs = csSplit() ? csCents() : null, p1 = (gv('p1') || '단가1'), p2 = (gv('p2') || '단가2');
     var c = [];
-    var add = function (k, g, t, w0, z, calc) { c.push({ k: k, g: g, t: t, w: w0, z: z || '', calc: !!calc }); };
+    var add = function (k, g, t, w0, z, calc, o) { c.push({ k: k, g: g, t: t, w: w0, z: z || '', calc: !!calc, o: o || null }); };   /* z 'T' = 화면 fmt 꼴(둘째 자리까지·끝 0 뗌) · o = 칸 색 등 */
+    var cQ = { blankable: true, bg: 'FFFBE3' }, cR = { blankable: true, red: true, bg: 'FFFBE3' }, cS = { blankable: true, red: true, bg: 'E7F4EA' }, cN = { blankable: true, fc: '1F5FBF' };   /* 화면 칸 색 — 실 판매·마진 = 옅은 노랑 · 마진율 = 옅은 초록 · 필요 판매단가 = 파랑 */
     add('no', 'No', '', 6); add('makerNm', '제조사', '', 12); add('prodNm', '품명', '', 30); add('spec', '규격', '', 24);
-    add('moqQty', '배송', 'MOQ수량', 11, '#,##0'); add('buy', '배송', '단가', 11, '#,##0.00'); add('buyAmt', '배송', '금액', 13, '#,##0', true);
-    add('boxQty', '견적서 줄', 'Box', 7, '#,##0'); add('qty', '견적서 줄', '수량', 10, '#,##0'); add('unit', '견적서 줄', '단위', 6);
+    add('moqQty', '배송', 'MOQ수량', 11, 'T'); add('buy', '배송', '단가', 11, '#,##0.00'); add('buyAmt', '배송', '금액', 13, 'T', true);
+    add('boxQty', '견적서 줄', 'Box', 7, 'T'); add('qty', '견적서 줄', '수량', 10, 'T'); add('unit', '견적서 줄', '단위', 6);
     add('unitPrice', '견적서 줄', (h2 ? p1 + ' ' : '') + '단가', 11, '#,##0.00'); add('amt', '견적서 줄', '금액', 13, '#,##0', true);
     if (h2) { add('unitPrice2', '견적서 줄', p2 + ' 단가', 11, '#,##0.00'); add('amt2', '견적서 줄', '금액', 13, '#,##0', true); }
-    add('box', '박스 입수량', '', 9, '#,##0');
-    add('H', '구매', '구단(계산)', 11, '#,##0.00', true); add('I', '구매', '계', 12, '#,##0', true);
+    add('box', '박스 입수량', '', 9, 'T');
+    add('H', '구매', '구단(계산)', 11, '#,##0.00', true); add('I', '구매', '계', 12, 'T', true);
     add('trans', '구매', '운송', 9, '#,##0.00'); add('store', '구매', '보관', 9, '#,##0.00'); add('split', '구매', '소분', 9, '#,##0.00'); add('pack', '구매', '박스', 9, '#,##0.00');
-    add('tgtAmt', '타겟 금액', '', 11, '#,##0'); add('target', '목표 마진율(%)', '', 9, '0.0');
-    add('sell', '판매', '판매적용단가', 12, '#,##0.00', true); add('O', '판매', '계', 12, '#,##0', true);
+    add('tgtAmt', '타겟 금액', '', 11, 'T'); add('target', '목표 마진율(%)', '', 9, '#,##0.0');
+    add('sell', '판매', '판매적용단가', 13, '#,##0.00', true); add('O', '판매', '계', 12, 'T', true);
     if (cs) {
-      cs.forEach(function (cc, i) { add('P' + i, '물류비', cc.nm + ' ' + num(cc.rate) + '%', 11, '#,##0', true); });
-      cs.forEach(function (cc, i) { add('Q' + i, '실 판매금액', cc.nm, 12, '#,##0', true); });
-      cs.forEach(function (cc, i) { add('R' + i, '실 마진금액', cc.nm, 12, '#,##0', true); });
-      cs.forEach(function (cc, i) { add('S' + i, '실 마진율', cc.nm, 9, '0.00%', true); });
+      cs.forEach(function (cc, i) { add('P' + i, '물류비', cc.nm + ' ' + num(cc.rate) + '%', 12, 'T', true); });
+      cs.forEach(function (cc, i) { add('Q' + i, '실 판매금액', cc.nm, 13, 'T', true, cQ); });
+      cs.forEach(function (cc, i) { add('R' + i, '실 마진금액', cc.nm, 13, 'T', true, cR); });
+      cs.forEach(function (cc, i) { add('S' + i, '실 마진율', cc.nm, 10, '0.00%', true, cS); });
     } else {
-      add('lgFee', '물류비', '', 11, '#,##0'); add('Q', '실 판매금액', '', 12, '#,##0', true); add('R', '실 마진금액', '', 12, '#,##0', true); add('S', '실 마진율', '', 9, '0.00%', true);
+      add('lgFee', '물류비', '', 12, 'T'); add('Q', '실 판매금액', '', 13, 'T', true, cQ); add('R', '실 마진금액', '', 13, 'T', true, cR); add('S', '실 마진율', '', 10, '0.00%', true, cS);
     }
-    add('need', '필요 판매단가', '', 11, '#,##0.00', true);
+    add('need', '필요 판매단가', '', 14, '#,##0.00', true, cN);
     add('remark', h2 ? '비고 (MOQ)' : '비고', '', 22);
     add('prodCd', '상품코드', '', 13); add('buyMemo', '단가 메모', '', 24);
     var ix = {}; c.forEach(function (x, i) { x.i = i; x.L = col(i); ix[x.k] = x; });
@@ -70,7 +77,39 @@
   /* ★숫자 꼴 = 0 은 안 보이게(셋째 칸을 비운다). 빈 숫자 칸을 글자 ''로 두면 엑셀 수식이 깨진다(''*3 = #VALUE! · ''>0 = 참) —
      그래서 빈 숫자 칸은 «숫자 0»을 적고 꼴로 감춘다. 올릴 때 0 은 빈 칸과 같게 읽는다. */
   function zf(z) { return z ? (z + ';-' + z + ';') : ''; }
-  function sty(base, z, al) { var o = JSON.parse(JSON.stringify(base)); if (z) o.numFmt = zf(z); if (al) o.alignment.horizontal = al; return o; }
+  /* opt : keep0 = 0 도 보인다(직접 넣은 0 · 빈 글자를 낼 수 있는 수식 칸) · red = 음수 빨강(화면 .neg) · bg/fc = 칸 바탕·글자색(화면의 칸 색) */
+  function sty(base, z, al, opt) { var o = JSON.parse(JSON.stringify(base)); opt = opt || {};
+    if (z) o.numFmt = opt.red ? (z + ';[Red]-' + z + (opt.keep0 ? '' : ';')) : (opt.keep0 ? z : zf(z));
+    if (al) o.alignment.horizontal = al;
+    if (opt.bg) o.fill = { fgColor: { rgb: opt.bg } }; if (opt.fc) o.font.color = { rgb: opt.fc };
+    return o; }
+  /* ★화면 fmt(v) 와 같은 꼴 — 둘째 자리까지 반올림하고 끝의 0 은 뗀다(53,329.09 · 7,339.1 · 75,900). 엑셀 꼴로는 «끝 0 떼기»를 못 적어 값마다 고른다.
+     ⚠엑셀에서 값을 고쳐 정수이던 칸에 소수가 생기면 그 칸은 정수로 반올림되어 보인다(값은 그대로 — 올릴 때는 값을 읽는다). */
+  function zt(z, v) { if (z !== 'T') return z; var x = Math.round(Math.abs(num(v)) * 100); return (x % 100 === 0) ? '#,##0' : ((x % 10 === 0) ? '#,##0.0' : '#,##0.00'); }
+  /* 화면 칸의 수식(calc.fx — quote-xl.js) ↔ 엑셀 수식. 화면 식 = 숫자와 + - * / ^ % · 괄호 · ROUND 류 함수(칸 주소 없음) · 함수 밖의 쉼표는 천 단위 */
+  var FXK = { moqQty: 'c.moqQty', buy: 'c.buy', box: 'c.box', trans: 'c.trans', store: 'c.store', split: 'c.split', pack: 'c.pack', tgtAmt: 'c.tgtAmt', target: 'c.target', lgFee: 'lgFee', unitPrice: 'sell', unitPrice2: 'l.unitPrice2', qty: 'l.qty', boxQty: 'l.boxQty' };
+  function fxEv(src) { if (!(w.konetQuoteXl && w.konetQuoteXl.fxEval)) throw new Error('no fx'); return w.konetQuoteXl.fxEval(String(src).replace(/^\s*=/, '')); }
+  function fxToXl(src) {   /* 화면 식 → 엑셀 식(= 없이). 못 바꾸면 '' */
+    var t = String(src == null ? '' : src).replace(/^\s*=/, '').replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/;/g, ',').toUpperCase();
+    if (!t || !/^[0-9A-Z+\-*\/^%().,]+$/.test(t)) return '';
+    var out = '', st = [], fnD = 0;
+    for (var i = 0; i < t.length; i++) { var ch = t.charAt(i);
+      if (ch === '(') { var isFn = /[A-Z]/.test(t.charAt(i - 1) || ''); st.push(isFn); if (isFn) fnD++; }
+      else if (ch === ')') { if (st.pop()) fnD--; }
+      else if (ch === ',' && !fnD) continue;   /* 천 단위 쉼표 */
+      out += ch; }
+    return out; }
+  /* 이 줄 이 칸에 «살아 있는» 화면 수식이 있으면 엑셀 식으로 — 값과 식이 어긋나면(값을 뒤에 고쳤다) 버린다(화면 markOne 과 같은 잣대) */
+  function fxOut(c, key, val) { var fx = c && c.fx && c.fx[key]; if (!fx) return '';
+    try { if (Math.abs(fxEv(fx) - num(val)) > 0.00006) return ''; } catch (e) { return ''; }
+    return fxToXl(fx); }
+  /* 엑셀 칸 → { v, fx } : 칸 주소 없는 식이면 fx(화면 식)로 살린다. ref = 칸 주소가 든 식(자동 계산 칸) */
+  function fxIn(cell) { var o = { v: cell ? num(cell.v) : 0, fx: '', ref: false, has: !!(cell && cell.v != null && str(cell.v) !== '') };
+    if (!cell || !cell.f) return o;
+    var f = String(cell.f).replace(/^=/, '').replace(/\s+/g, '');
+    if (/[A-Za-z$]+\$?[0-9]|[:!\["]/.test(f) || !/^[0-9A-Za-z+\-*\/^%().,]+$/.test(f)) { o.ref = true; return o; }
+    try { o.v = fxEv(f); o.fx = '=' + f; o.has = true; } catch (e) { /* 화면이 못 읽는 식 = 값만 */ }
+    return o; }
 
   /* 한 줄의 계산 칸 수식 — 화면 calcOf 와 같은 식. r = 엑셀 행 번호(1부터), feeRefs = 이 줄이 따르는 품명비 줄의 행 번호들 */
   function formulas(L, r, c, feeRefs) {
@@ -89,22 +128,28 @@
     f.sell = X('unitPrice');
     f.O = X('sell') + '*' + X('box');
     var t = '(1+' + X('target') + '/100)';
+    /* 화면 calcPaint 의 «보이는 조건» — 판매 계가 있나 · 구매 계가 있나 · 필요 판매단가(구매 계 + 목표 마진율) */
+    var hasO = X('O') + '<>0', hasI = X('I') + '<>0', hasN = 'AND(' + X('I') + '<>0,' + X('target') + '<>0)';
     if (L.cs) {
       L.cs.forEach(function (cc, i) {
         f['P' + i] = X('O') + '*' + num(cc.rate) + '/100';
-        f['Q' + i] = X('O') + '-' + X('P' + i);
-        f['R' + i] = X('Q' + i) + '-' + X('I');
-        f['S' + i] = 'IF(' + X('I') + '<>0,' + X('Q' + i) + '/' + X('I') + '-1,0)';
+        var q = '(' + X('O') + '-' + X('P' + i) + ')';
+        f['Q' + i] = 'IF(' + hasO + ',' + q + ',"")';
+        f['R' + i] = 'IF(OR(' + hasO + ',' + hasI + '),' + q + '-' + X('I') + ',"")';
+        f['S' + i] = 'IF(AND(' + hasI + ',' + hasO + '),' + q + '/' + X('I') + '-1,"")';
       });
-      f.need = 'IF(AND(' + X('box') + '>0,' + X('target') + '>0),' + X('I') + '*' + t + '/(' + X('box') + '*(1-' + rate + '/100)),0)';
+      f.need = 'IF(' + hasN + ',' + X('I') + '*' + t + '/(' + X('box') + '*(1-' + rate + '/100)),"")';
     } else {
-      f.lgAuto = (mode === 'parcel') ? String(num(_cs.fee)) : (X('O') + '*' + rate + '/100');
-      f.Q = X('O') + '-' + X('lgFee');
-      f.R = X('Q') + '-' + X('I');
-      f.S = 'IF(' + X('I') + '<>0,' + X('Q') + '/' + X('I') + '-1,0)';
+      /* ★직송 자동값 = 「직송비/박스」 숫자 하나 — 그대로 적으면 «숫자만의 식»이라 올릴 때 직접 입력으로 읽힌다(시뮬이 잡음).
+         N("자동")(= 0)을 붙여 «자동 칸»임을 식에 적어 둔다 — 올릴 때 따옴표가 든 식은 자동으로 본다(fxIn). */
+      f.lgAuto = (mode === 'parcel') ? (String(num(_cs.fee)) + '+N("자동")') : (X('O') + '*' + rate + '/100');
+      var q0 = '(' + X('O') + '-' + X('lgFee') + ')';
+      f.Q = 'IF(' + hasO + ',' + q0 + ',"")';
+      f.R = 'IF(OR(' + hasO + ',' + hasI + '),' + q0 + '-' + X('I') + ',"")';
+      f.S = 'IF(AND(' + hasI + ',' + hasO + '),' + q0 + '/' + X('I') + '-1,"")';
       f.need = (lgFeeMan(c) || mode === 'parcel')
-        ? 'IF(AND(' + X('box') + '>0,' + X('target') + '>0),(' + X('I') + '*' + t + '+' + X('lgFee') + ')/' + X('box') + ',0)'
-        : 'IF(AND(' + X('box') + '>0,' + X('target') + '>0),' + X('I') + '*' + t + '/(' + X('box') + '*(1-' + rate + '/100)),0)';
+        ? 'IF(' + hasN + ',(' + X('I') + '*' + t + '+' + X('lgFee') + ')/' + X('box') + ',"")'
+        : 'IF(' + hasN + ',' + X('I') + '*' + t + '/(' + X('box') + '*(1-' + rate + '/100)),"")';
     }
     return f;
   }
@@ -116,7 +161,7 @@
     /* 1행 안내 */
     put(1, 0, { t: 's', s: ST.info, v: '견적서 품목 작업표 — ' + (gv('docNo') || '새 견적서') + (gv('recvNm') ? ' · ' + gv('recvNm') : '') + ' · ' + (L.h2 ? '단가 두 묶음' : '단가 하나') + ' · 물류비 ' + modeNm
       + '   |   No 칸 : 숫자 = 품목 · ↳ = 윗 품목의 MOQ 변형 줄 · ▸ = 윗줄의 품명비(규격 칸 = 이름 · MOQ수량 = 수량 · 단가 = 단가 · 비고 = 원가 포함/별도 청구/적용 안 함)'
-      + '   |   회색 칸 = 자동 계산(올릴 때 읽지 않음) · 보관·물류비는 숫자를 직접 적으면 «직접 입력» · 4행(숨김)은 지우지 마세요' });
+      + '   |   회색 칸 = 자동 계산(올릴 때 읽지 않음) · 보관·물류비는 숫자를 직접 적으면 «직접 입력» · 숫자만으로 적은 식(=45000/11)은 올려도 식으로 남습니다 · 4행(숨김)은 지우지 마세요' });
     merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: NC - 1 } }); rows[0] = { hpt: 44 };
     /* 2~3행 머리글 */
     for (var i = 0; i < NC; i++) {
@@ -141,7 +186,7 @@
       var own = varInh(l) ? [] : (c.extras || []);
       var show = own.filter(function (x) { return str(x.nm) && (num(x.qty) > 0 || num(x.price) > 0 || (x.use && x.use !== 'off')); });
       if (!show.length && c.feeOpen && !varInh(l)) show = own.filter(function (x) { return str(x.nm); });   /* 화면에서 펼쳐 둔 빈 품명비 줄도 같이 — 엑셀에서 바로 적게 */
-      var p = { l: l, c: c, row: r++, fees: show.map(function (x) { return { x: x, row: r++ }; }), no: l.variant ? '↳' : String(++no) };
+      var p = { l: l, c: c, row: r++, fees: show.map(function (x) { return { x: x, row: r++, j: own.indexOf(x) }; }), no: l.variant ? '↳' : String(++no) };
       plan.push(p);
     });
     var parentPlan = null;
@@ -159,20 +204,29 @@
       };
       var cv = {   /* 계산 칸에 같이 적어 두는 값(엑셀이 다시 계산하기 전에도 보이게) */
         buyAmt: num(res.buyTotal), amt: Math.round(num(l.qty) * num(l.unitPrice)), amt2: Math.round(num(l.qty) * num(l.unitPrice2)),
-        H: num(res.H), I: num(res.I), sell: num(l.unitPrice), O: num(res.O), Q: num(res.Q), R: num(res.R), S: num(res.S), need: (num(c.box) > 0 && num(c.target) > 0) ? num(res.need) : 0
+        H: num(res.H), I: num(res.I), sell: num(l.unitPrice), O: num(res.O)
       };
-      (res.cents || []).forEach(function (cc, i3) { cv['P' + i3] = num(cc.P); cv['Q' + i3] = num(cc.Q); cv['R' + i3] = num(cc.R); cv['S' + i3] = num(cc.S); });
+      /* 빈 글자를 낼 수 있는 칸 — 화면 calcPaint 와 같은 조건(아니면 '') */
+      var hO = !!num(res.O), hI = !!num(res.I);
+      cv.Q = hO ? num(res.Q) : ''; cv.R = (hO || hI) ? num(res.R) : ''; cv.S = (hI && hO) ? num(res.S) : ''; cv.need = (hI && num(c.target)) ? num(res.need) : '';
+      (res.cents || []).forEach(function (cc, i3) { cv['P' + i3] = num(cc.P); cv['Q' + i3] = hO ? num(cc.Q) : ''; cv['R' + i3] = (hO || hI) ? num(cc.R) : ''; cv['S' + i3] = (hI && hO) ? num(cc.S) : ''; });
       L.cols.forEach(function (x, ci) {
         var k = x.k, cell;
+        var ux = FXK[k] ? fxOut(c, FXK[k], k === 'store' ? c.store : (k === 'lgFee' ? c.lgFee : val[k])) : '';   /* 화면 칸에 적어 둔 수식 */
         if (k === 'store') {
           cell = c.storeManual ? { t: 'n', v: num(c.store), s: sty(ST.man, x.z) } : { t: 'n', v: num(res.store), f: f.storeAuto, s: sty(ST.auto, x.z) };
+          if (c.storeManual && ux) cell.f = ux;
         } else if (k === 'lgFee') {
-          cell = lgFeeMan(c) ? { t: 'n', v: num(c.lgFee), s: sty(ST.man, x.z) } : { t: 'n', v: num(res.P), f: f.lgAuto, s: sty(ST.auto, x.z) };
+          cell = lgFeeMan(c) ? { t: 'n', v: num(c.lgFee), s: sty(ST.man, zt(x.z, c.lgFee), '', { keep0: true }) } : { t: 'n', v: num(res.P), f: f.lgAuto, s: sty(ST.auto, zt(x.z, res.P)) };
+          if (lgFeeMan(c) && ux) cell.f = ux;
         } else if (x.calc) {
-          cell = { t: 'n', v: num(cv[k]), f: f[k], s: sty(ST.calc, x.z) };
+          var o = x.o || {}, cvv = cv[k];
+          cell = (o.blankable && cvv === '') ? { t: 's', v: '', f: f[k], s: sty(ST.calc, zt(x.z, 0), 'right', { keep0: true, red: o.red, bg: o.bg, fc: o.fc }) }
+                                            : { t: 'n', v: num(cvv), f: f[k], s: sty(ST.calc, zt(x.z, cvv), '', { keep0: o.blankable, red: o.red, bg: o.bg, fc: o.fc }) };
         } else if (x.z) {
           var v = val[k];
-          cell = { t: 'n', v: num(v), s: sty(ST.cell, x.z) };
+          cell = { t: 'n', v: num(v), s: sty(ST.cell, zt(x.z, v)) };
+          if (ux) cell.f = ux;
         } else {
           cell = { t: 's', v: String(val[k] == null ? '' : val[k]), s: sty(ST.cell, '', (k === 'no' || k === 'unit' || k === 'makerNm') ? 'center' : '') };
         }
@@ -182,13 +236,13 @@
       p.fees.forEach(function (q) {
         var x = q.x, fr = q.row;
         L.cols.forEach(function (cx, ci) {
-          var k = cx.k, cell = cx.z ? { t: 'n', v: 0, s: sty(ST.fee, cx.z) } : { t: 's', v: '', s: sty(ST.fee) };
+          var k = cx.k, cell = cx.z ? { t: 'n', v: 0, s: sty(ST.fee, zt(cx.z, 0)) } : { t: 's', v: '', s: sty(ST.fee) };
           if (k === 'no') cell = { t: 's', v: '▸', s: sty(ST.fee, '', 'center') };
           else if (k === 'prodNm') cell = { t: 's', v: '(품명비)', s: sty(ST.fee) };
           else if (k === 'spec') cell = { t: 's', v: String(x.nm || ''), s: sty(ST.fee) };
-          else if (k === 'moqQty') cell = { t: 'n', v: num(x.qty), s: sty(ST.fee, '#,##0') };
-          else if (k === 'buy') cell = { t: 'n', v: num(x.price), s: sty(ST.fee, '#,##0') };
-          else if (k === 'buyAmt') cell = { t: 'n', v: num(x.qty) * num(x.price), f: L.ix.moqQty.L + fr + '*' + L.ix.buy.L + fr, s: sty(ST.fee, '#,##0') };
+          else if (k === 'moqQty') { cell = { t: 'n', v: num(x.qty), s: sty(ST.fee, zt('T', x.qty)) }; var fq = fxOut(c, 'x' + q.j + '.qty', x.qty); if (fq) cell.f = fq; }
+          else if (k === 'buy') { cell = { t: 'n', v: num(x.price), s: sty(ST.fee, zt('T', x.price)) }; var fp = fxOut(c, 'x' + q.j + '.price', x.price); if (fp) cell.f = fp; }
+          else if (k === 'buyAmt') cell = { t: 'n', v: num(x.qty) * num(x.price), f: L.ix.moqQty.L + fr + '*' + L.ix.buy.L + fr, s: sty(ST.fee, zt('T', num(x.qty) * num(x.price))) };
           else if (k === 'remark') cell = { t: 's', v: USE_NM[x.use] || USE_NM.off, s: sty(ST.fee) };
           put(fr, ci, cell);
         });
@@ -235,7 +289,9 @@
         if (!cur) { warn.push((rr + 1) + '행 : 품명비 줄 위에 품목 줄이 없어 건너뛰었습니다.'); continue; }
         if (!spec) continue;
         if (!cur._feeSeen) { cur.calc.extras = []; cur._feeSeen = true; }
-        cur.calc.extras.push({ nm: spec, qty: num(V(rr, 'moqQty')), price: num(V(rr, 'buy')), use: useOf(V(rr, 'remark')), hide: false });
+        var xq = fxIn(C(rr, 'moqQty')), xp = fxIn(C(rr, 'buy')), xj = cur.calc.extras.length;
+        cur.calc.extras.push({ nm: spec, qty: xq.v, price: xp.v, use: useOf(V(rr, 'remark')), hide: false });
+        if (xq.fx) cur.calc.fx['x' + xj + '.qty'] = xq.fx; if (xp.fx) cur.calc.fx['x' + xj + '.price'] = xp.fx;
         continue;
       }
       var isVar = /^[↳└ㄴ]/.test(no);
@@ -243,18 +299,21 @@
       var l = blank(); delete l._org;
       var c2 = newCalc();
       l.makerNm = str(V(rr, 'makerNm')); l.prodNm = nm; l.spec = spec; l.prodCd = str(V(rr, 'prodCd'));
-      var bq = V(rr, 'boxQty'); l.boxQty = num(bq) ? num(bq) : '';   /* 빈 칸·0 = 비움(화면의 빈 Box 칸과 같다) */
-      l.qty = num(V(rr, 'qty')); l.unit = str(V(rr, 'unit')) || 'ea';
-      l.unitPrice = num(V(rr, 'unitPrice')); l.unitPrice2 = (h2 && sheetH2) ? num(V(rr, 'unitPrice2')) : 0;
+      var fxs = {}, N = function (k) { var o = fxIn(C(rr, k)); if (o.fx && FXK[k]) fxs[FXK[k]] = o.fx; return o.v; };   /* 숫자 칸 읽기 — 숫자만의 식이면 화면 수식으로 남긴다 */
+      var bq = N('boxQty'); l.boxQty = bq ? bq : '';   /* 빈 칸·0 = 비움(화면의 빈 Box 칸과 같다) */
+      l.qty = N('qty'); l.unit = str(V(rr, 'unit')) || 'ea';
+      l.unitPrice = N('unitPrice'); l.unitPrice2 = (h2 && sheetH2) ? N('unitPrice2') : 0;
       l.remark = str(V(rr, 'remark'));
-      c2.moqQty = num(V(rr, 'moqQty')); c2.buy = num(V(rr, 'buy')); c2.box = num(V(rr, 'box'));
-      c2.trans = num(V(rr, 'trans')); c2.split = num(V(rr, 'split')); c2.pack = num(V(rr, 'pack'));
-      c2.tgtAmt = num(V(rr, 'tgtAmt')); c2.target = num(V(rr, 'target')); c2.buyMemo = str(V(rr, 'buyMemo'));
+      c2.moqQty = N('moqQty'); c2.buy = N('buy'); c2.box = N('box');
+      c2.trans = N('trans'); c2.split = N('split'); c2.pack = N('pack');
+      c2.tgtAmt = N('tgtAmt'); c2.target = N('target'); c2.buyMemo = str(V(rr, 'buyMemo'));
       /* 보관 · 물류비 — 수식이 들어 있으면 자동, 숫자를 직접 적었으면 직접 입력 */
-      var sc = C(rr, 'store');
-      if (sc && !sc.f && sc.v != null && str(sc.v) !== '') { c2.storeManual = true; c2.store = num(sc.v); }
-      var lc = C(rr, 'lgFee');
-      if (lc && !lc.f && lc.v != null && str(lc.v) !== '' && _cs.mode !== 'center') c2.lgFee = num(lc.v);
+      /* 칸 주소가 든 식 = 자동 · 숫자 또는 숫자만의 식 = 직접 입력(식은 화면 수식으로) */
+      var so = fxIn(C(rr, 'store'));
+      if (!so.ref && so.has) { c2.storeManual = true; c2.store = so.v; if (so.fx) fxs['c.store'] = so.fx; }
+      var lo = fxIn(C(rr, 'lgFee'));
+      if (!lo.ref && lo.has && _cs.mode !== 'center') { c2.lgFee = lo.v; if (lo.fx) fxs.lgFee = lo.fx; }
+      c2.fx = fxs;
       if (isVar) { l.variant = true; l.makerNm = parent.makerNm || ''; l.prodNm = parent.prodNm; l.prodCd = parent.prodCd || ''; c2.extras = []; }   /* 변형 줄 = 품명·제조사·상품코드는 윗 품목과 같다 · 품명비 줄이 밑에 없으면 윗 품목 것을 따른다 */
       c2.open = true;
       l.calc = c2;

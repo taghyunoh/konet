@@ -13,6 +13,8 @@ const near = (a, b, e) => Math.abs((+a || 0) - (+b || 0)) < (e || 1e-6);
 
 const E = rd('src/main/webapp/WEB-INF/jsp/main/mangr/quoteEdit.jsp');
 const LIB = rd('src/main/webapp/asset/js/quote-xlio.js');
+const QX = rd('src/main/webapp/asset/js/quote-xl.js');
+const FXEVAL = (() => { const i = QX.indexOf('function fxEval(src){'); let d = 0; for (let k = QX.indexOf('{', i); k < QX.length; k++){ if (QX[k] === '{') d++; else if (QX[k] === '}'){ d--; if (!d) return QX.slice(i, k + 1); } } throw new Error('fxEval 없음'); })();
 const XL = fs.readFileSync(path.join(ROOT, 'src/main/webapp/assets/vendor/xlsx-js-style/xlsx.bundle.js'), 'utf8');
 
 function make(opt){
@@ -32,6 +34,7 @@ function make(opt){
     'function renderLines(){ env.renders++; } function calc(){} function undoReset(){ env.undo=(env.undo||0)+1; }',
     'function _alertBox(m,o){ env.alerts.push(String(m)); } function _toast(m){ env.toasts.push(String(m)); } function _confirmBox(o){ env.confirms.push(o); }',
     'function FileReader(){ var me=this; this.readAsArrayBuffer=function(f){ me.result=f._buf; me.onload(); }; }',
+    FXEVAL, 'window.konetQuoteXl={ fxEval:fxEval };',
     LIB
   ].join('\n'), ctx);
   env.ctx = ctx; env.run = (code) => vm.runInContext(code, ctx);
@@ -46,7 +49,7 @@ function evalSheet(ws){
     if (!c.f) return (memo[a] = (c.v == null ? 0 : c.v));
     memo[a] = 0;
     const js = String(c.f).replace(/"[^"]*"|<>|[A-Z]+[0-9]+|=/g, (m) => m[0] === '"' ? m : (m === '<>' ? '!=' : (m === '=' ? '==' : 'C("' + m + '")')));
-    const v = new Function('C', 'IF', 'AND', 'ROUND', 'return (' + js + ');')(cell, (a1, b, c1) => a1 ? b : c1, (...x) => x.every(Boolean), (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; });
+    const v = new Function('C', 'IF', 'AND', 'OR', 'N', 'ROUND', 'return (' + js + ');')(cell, (a1, b, c1) => a1 ? b : c1, (...x) => x.every(Boolean), (...x) => x.some(Boolean), (x) => typeof x === 'number' ? x : 0, (x, d) => { const p = Math.pow(10, d || 0); return Math.round(x * p) / p; });
     return (memo[a] = v);
   };
   return cell;
@@ -87,9 +90,10 @@ const keyCol = (b, k) => b.L.ix[k].L;
     const c = co(i), nm = (i + 1) + '번째 줄(' + r + '행)';
     T(near(C(kc('H') + r), c.H) && near(C(kc('I') + r), c.I), nm + ' 구단·계 수식 = 화면', C(kc('H') + r) + ' / ' + c.H);
     T(near(C(kc('O') + r), c.O) && near(C(kc('buyAmt') + r), c.buyTotal), nm + ' 판매 계·배송 금액');
-    c.cents.forEach((cc, k) => T(near(C(kc('P' + k) + r), cc.P) && near(C(kc('Q' + k) + r), cc.Q) && near(C(kc('R' + k) + r), cc.R) && near(C(kc('S' + k) + r), cc.S), nm + ' ' + cc.nm + ' 물류비·실판매·실마진·마진율'));
+    const hO = !!c.O, hI = !!c.I, same = (got, on, v) => on ? (got !== '' && near(got, v)) : got === '';   /* 화면이 비우는 조건이면 수식도 빈 글자 */
+    c.cents.forEach((cc, k) => T(near(C(kc('P' + k) + r), cc.P) && same(C(kc('Q' + k) + r), hO, cc.Q) && same(C(kc('R' + k) + r), hO || hI, cc.R) && same(C(kc('S' + k) + r), hO && hI, cc.S), nm + ' ' + cc.nm + ' 물류비·실판매·실마진·마진율(빈 칸 조건 포함)', [C(kc('Q' + k) + r), C(kc('R' + k) + r), C(kc('S' + k) + r)].join('/')));
     const tg = env.run('n(_lines[' + i + '].calc.target)'), bx = env.run('n(_lines[' + i + '].calc.box)');
-    T(near(C(kc('need') + r), (tg > 0 && bx > 0) ? c.need : 0), nm + ' 필요 판매단가', C(kc('need') + r) + ' / ' + c.need);
+    T(same(C(kc('need') + r), hI && !!tg, c.need), nm + ' 필요 판매단가(구매 계·목표 마진율이 있을 때만)', C(kc('need') + r) + ' / ' + c.need);
     T(near(ws[kc('H') + r].v, c.H) && near(ws[kc('I') + r].v, c.I), nm + ' 계산 칸에 값도 같이 적혀 있다(엑셀이 계산하기 전에도 보이게)');
   });
   T(near(C(kc('H') + '7'), 18.5 + 25000 * 9 / 100000 + 160000 / 100000), '★↳ 줄 구단 = 단가 + 보관(자동) + 윗 품목의 «원가 포함» 동판비 ÷ 제 MOQ', C(kc('H') + '7'));
@@ -210,10 +214,66 @@ const keyCol = (b, k) => b.L.ix[k].L;
   T(env.alerts.length === a2 + 1 && /둘째 단가는 읽지 않았습니다/.test(env.alerts[a2]) && env.run('_lines[0].unitPrice2') === 0, '엑셀은 단가 둘 · 화면은 단가 하나 — 알리고 둘째 단가는 버린다', env.alerts[a2]);
 }
 
+/* ═══ 4-2. 화면과 «똑같이» (2026-12-11 캡처 「작업용엑셀 시 동일하게 엑셀올리기도 동일하게」) ═══ */
+{
+  const env = make({ use2: false, cs: { mode: 'parcel', center: '', fee: 4500 } });
+  const L = [
+    line({ prodNm: '이벤트박', qty: 300, unitPrice: 191.4, remark: 'MOQ 9,000개' }, { moqQty: 9000, buy: 145, box: 300, store: 8.3, storeManual: true, target: 15.1, lgFee: 45000 / 11, fx: { lgFee: '=45,000/11', 'c.buy': '=290/2', 'c.target': '=99' }, extras: [{ nm: '동판비', qty: 0, price: 0, use: 'off', hide: false }, { nm: '목형비', qty: 1, price: 175000, use: 'sub', hide: false }], feeOpen: true }),
+    line({ prodNm: '봉인해제', qty: 4000, unitPrice: 19.6, remark: 'MOQ 50,000개' }, { moqQty: 50000, buy: 12, box: 4000, target: 15, lgFee: 2500 }),
+    line({ prodNm: '포켓위생', boxQty: '', qty: 0 }, {}),                       /* 품명만 적은 줄 — 화면은 물류비 4,500 만 보이고 나머지는 빈 칸 */
+    line({ prodNm: '구매만', qty: 0 }, { moqQty: 1000, buy: 10, box: 100, target: 10 })   /* 판매 단가가 아직 없는 줄 — 실 마진금액·필요 판매단가는 보인다 */
+  ];
+  L[0].calc.fx['x1.price'] = '=350000/2';
+  env.run('_lines=' + JSON.stringify(L));
+  const b = env.run('quoteXlBuild()'), ws = b.ws, C = evalSheet(ws), kc = (k) => keyCol(b, k), co = (i) => env.run('calcOf(_lines[' + i + '])');
+  const fmtOf = (a) => ws[a].s.numFmt, c0 = co(0), c1 = co(1);
+  /* 숫자 꼴 = 화면 fmt */
+  T(near(ws[kc('lgFee') + '5'].v, 4090.909090909) && fmtOf(kc('lgFee') + '5') === '#,##0.00', '물류비 4,090.91 — 소수가 있으면 둘째 자리까지(종전 4,091)', fmtOf(kc('lgFee') + '5'));
+  T(ws[kc('lgFee') + '7'].v === 2500 && fmtOf(kc('lgFee') + '7') === '#,##0', '물류비 2,500 — 정수면 소수 없이');
+  T(/^#,##0\.00/.test(fmtOf(kc('Q') + '5')) && /^#,##0\.00;\[Red\]-#,##0\.00$/.test(fmtOf(kc('R') + '5')), '실 판매금액 53,329.09 · 실 마진금액(음수 빨강) — 둘째 자리까지', fmtOf(kc('Q') + '5') + ' | ' + fmtOf(kc('R') + '5'));
+  T(near(ws[kc('Q') + '5'].v, c0.Q) && Math.round(c0.Q * 100) % 100 !== 0, '값 = 화면 계산(소수 있음)', c0.Q);
+  T(Number.isInteger(c1.Q) && fmtOf(kc('Q') + '7') === '#,##0' && /^#,##0;/.test(fmtOf(kc('R') + '7')), '실 판매금액 75,900 — 정수면 소수 없이', c1.Q + ' ' + fmtOf(kc('Q') + '7'));
+  T(/^0\.00%;\[Red\]-0\.00%$/.test(fmtOf(kc('S') + '5')) && /^#,##0\.00/.test(fmtOf(kc('need') + '5')) && /^#,##0\.00;/.test(fmtOf(kc('unitPrice') + '5')) && /^#,##0\.0;/.test(fmtOf(kc('target') + '5')), '마진율 15.96% · 필요 판매단가 190.04 · 단가 191.40 · 목표 15.1');
+  T(ws[kc('Q') + '5'].s.fill.fgColor.rgb === 'FFFBE3' && ws[kc('S') + '5'].s.fill.fgColor.rgb === 'E7F4EA' && ws[kc('need') + '5'].s.font.color.rgb === '1F5FBF', '칸 색 — 실 판매·마진 옅은 노랑 · 마진율 옅은 초록 · 필요 판매단가 파랑');
+  T(ws['!cols'][b.L.ix.need.i].wch >= 14 && ws['!cols'][b.L.ix.Q.i].wch >= 13, '칸 폭 — 「필요 판매단가」·「실 판매금액」 머리글이 잘리지 않게');
+  /* 빈 칸 = 화면 calcPaint 조건 (품명만 적은 줄 = 8행) */
+  T(near(C(kc('lgFee') + '8'), 4500), '품명만 적은 줄 — 물류비 4,500(직송비)은 화면처럼 보인다');
+  ['Q', 'R', 'S', 'need'].forEach(k => T(ws[kc(k) + '8'].v === '' && ws[kc(k) + '8'].t === 's' && C(kc(k) + '8') === '', '품명만 적은 줄 — ' + k + ' 는 빈 칸(종전 -4,500)', JSON.stringify(ws[kc(k) + '8'].v) + ' / ' + C(kc(k) + '8')));
+  /* 판매 단가가 없는 줄(9행) — 화면 : 실 판매금액 빈 칸 · 실 마진금액 = −물류비−구매 계 · 마진율 빈 칸 · 필요 판매단가 있음 */
+  const c3 = co(3);
+  T(C(kc('Q') + '9') === '' && near(C(kc('R') + '9'), c3.R) && c3.R < 0 && C(kc('S') + '9') === '' && near(C(kc('need') + '9'), c3.need), '판매 단가 없는 줄 — 실 마진금액·필요 판매단가만', [C(kc('Q') + '9'), C(kc('R') + '9'), C(kc('S') + '9'), C(kc('need') + '9')].join(' / '));
+  /* 화면 칸의 수식 → 엑셀 수식 */
+  T(ws[kc('lgFee') + '5'].f === '45000/11' && ws[kc('buy') + '5'].f === '290/2', '화면 수식 → 엑셀 수식(천 단위 쉼표는 뗀다)', ws[kc('lgFee') + '5'].f + ' | ' + ws[kc('buy') + '5'].f);
+  T(!ws[kc('target') + '5'].f && ws[kc('target') + '5'].v === 15.1, '값과 어긋난 낡은 수식(=99 인데 값 15.1)은 안 내보낸다');
+  T(ws[kc('buy') + '6'].f === '350000/2' && ws[kc('buy') + '6'].v === 175000 && ws[kc('spec') + '6'].v === '목형비', '품명비 줄의 수식도');
+  T(near(C(kc('lgFee') + '5'), 45000 / 11) && near(C(kc('H') + '5'), c0.H), '수식 칸을 풀어도 값이 같다');
+  /* 왕복 — 올리면 식·값·직접 입력이 그대로 */
+  const res = env.run('(function(wb){ return quoteXlParse(wb); })')(book(env, ws));
+  T(res.lines.length === 4 && res.warn.length === 0, '왕복 4줄');
+  T(near(res.lines[0].calc.lgFee, 45000 / 11) && res.lines[0].calc.fx.lgFee === '=45000/11', '왕복 — 물류비 값 4,090.909… · 식 =45000/11', res.lines[0].calc.lgFee + ' ' + JSON.stringify(res.lines[0].calc.fx));
+  T(res.lines[0].calc.buy === 145 && res.lines[0].calc.fx['c.buy'] === '=290/2' && !res.lines[0].calc.fx['c.target'], '왕복 — 배송 단가 식 · 낡은 식은 없음');
+  T(res.lines[0].calc.extras.length === 1 && res.lines[0].calc.extras[0].price === 175000 && res.lines[0].calc.fx['x0.price'] === '=350000/2', '왕복 — 품명비 식은 «새 차례»의 칸에(x1 → x0)', JSON.stringify(res.lines[0].calc.fx));
+  T(res.lines[0].calc.storeManual === true && res.lines[0].calc.store === 8.3 && res.lines[1].calc.lgFee === 2500 && res.lines[2].calc.lgFee === '' && res.lines[2].calc.storeManual === false, '왕복 — 직접 넣은 보관·물류비는 직접 입력, 자동은 자동(★직송 자동값 4,500 이 직접 입력으로 읽히면 안 된다)', JSON.stringify(res.lines.map(l=>[l.calc.storeManual,l.calc.store,l.calc.lgFee])));
+  T(/N\("자동"\)/.test(ws[kc('lgFee') + '8'].f) && !Object.keys(res.lines[2].calc.fx).length, '직송 자동 물류비 식에 «자동» 표시 — 올려도 식·직접 입력이 안 생긴다', ws[kc('lgFee') + '8'].f);
+  T(res.lines[2].prodNm === '포켓위생' && res.lines[2].boxQty === '' && res.lines[2].qty === 0 && res.lines[2].unitPrice === 0, '왕복 — 품명만 적은 줄은 품명만');
+  env.run('_lines=' + JSON.stringify(res.lines));
+  T([0, 1, 2, 3].every(i => { const a = co(i), o = [c0, c1, env.run('null'), c3][i]; return !o || (near(a.H, o.H) && near(a.Q, o.Q) && near(a.R, o.R) && near(a.need, o.need)); }), '올린 뒤 화면 계산 = 올리기 전');
+  /* 엑셀에서 적은 식 */
+  ws[kc('store') + '7'] = { t: 'n', v: 16.6666666667, f: '25000*2*3/9000' };      /* 숫자만의 식 = 직접 입력 + 식 */
+  ws[kc('trans') + '7'] = { t: 'n', v: 3, f: 'ROUND(2.5+0.4,0)' };                  /* 함수 */
+  ws[kc('buy') + '7'] = { t: 'n', v: 24, f: kc('buy') + '5*2' };                    /* 칸 주소가 든 식 = 값만 */
+  ws[kc('lgFee') + '9'] = { t: 'n', v: 3000, f: '6000/2' };
+  const r2 = env.run('(function(wb){ return quoteXlParse(wb); })')(book(env, ws));
+  T(r2.lines[1].calc.storeManual === true && near(r2.lines[1].calc.store, 25000 * 2 * 3 / 9000) && r2.lines[1].calc.fx['c.store'] === '=25000*2*3/9000', '엑셀에서 적은 숫자만의 식 — 보관 직접 입력 + 식', JSON.stringify(r2.lines[1].calc.fx));
+  T(r2.lines[1].calc.trans === 3 && r2.lines[1].calc.fx['c.trans'] === '=ROUND(2.5+0.4,0)', '함수 식(ROUND)도');
+  T(r2.lines[1].calc.buy === 24 && !r2.lines[1].calc.fx['c.buy'], '칸 주소가 든 식 = 값만 올라온다');
+  T(r2.lines[3].calc.lgFee === 3000 && r2.lines[3].calc.fx.lgFee === '=6000/2', '물류비 칸의 숫자만의 식 = 직접 입력 + 식');
+}
+
 /* ═══ 5. 화면에 단추가 있는가 ═══ */
 T(/onclick="if\(window\.quoteXlDown\) quoteXlDown\(\)/.test(E) && /⬇ 작업용 엑셀<\/button>/.test(E), '[⬇ 작업용 엑셀] 단추');
 T(/id="qxlFile"[^>]*onchange="if\(window\.quoteXlUp\) quoteXlUp\(this\)"/.test(E) && /class="btn lockable"[^>]*>⬆ 엑셀 올리기<\/button>/.test(E), '[⬆ 엑셀 올리기] 단추(잠기면 못 누름) + 파일 칸');
-T(/asset\/js\/quote-xlio\.js\?v=/.test(E), 'quote-xlio.js 를 싣는다');
+T(/asset\/js\/quote-xlio\.js\?v=20261211b/.test(E), 'quote-xlio.js 를 싣는다(고친 판)');
 
 console.log((bad ? '✗ ' : '✓ ') + 'sim_quoteXlio : ' + ok + ' 통과' + (bad ? ' · ' + bad + ' 실패' : ''));
 process.exit(bad ? 1 : 0);
