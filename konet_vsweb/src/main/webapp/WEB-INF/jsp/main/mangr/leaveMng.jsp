@@ -46,7 +46,7 @@
   /* 오른쪽(현황·휴가 목록) 넓힘 (2026-11-19 사용자 「달력 조금 작게 · 우측 조금 확대 — 사유가 이렇게(세로로) 보임」) —
      종전 560px 고정. 휴가 목록 표의 고정 칸 합(566px)이 그보다 커서 «사유» 칸이 0 폭이 되고 글자가 한 자씩 세로로 꺾였다.
      ⇒ 화면의 42%(최소 560 · 최대 780px)로 넓히고, 목록 칸 폭도 줄여 사유에 자리를 준다. 달력은 그만큼 좁아진다 */
-  .lv-right{ flex:0 0 clamp(560px, 35%, 680px); min-width:0; }   /* 42% → 38% → 35% (2026-11-19 「달력 조금만 확대」 — 같은 날 넓혔다가 조금 되돌림) */
+  .lv-right{ flex:0 0 clamp(630px, calc(35% + 70px), 750px); min-width:0; }   /* 42% → 38% → 35% (2026-11-19 「달력 조금만 확대」 — 같은 날 넓혔다가 조금 되돌림) → +70px (2026-12-11 「2번을 좌측으로 직원컬럼 만큼 확대」 — 현황 표 직원 칸 폭만큼 오른쪽 칸을 왼쪽으로 넓힘, 달력이 그만큼 좁아짐) */
   /* 달력 */
   .cal{ width:100%; border-collapse:collapse; table-layout:fixed; }
   .cal th{ background:#b9ded4; color:#0b4f43; font-weight:800; padding:6px 0; border:1px solid var(--bd); font-size:13px; }
@@ -55,7 +55,7 @@
   .cal th span{ display:inline-block; width:24px; height:24px; line-height:20px; border:2px solid transparent; border-radius:50%; box-sizing:border-box; }
   .cal th{ padding:3px 0; }
   .cal th.tdy span{ border-color:#0f6b5e; background:#fff; }
-  .cal td{ border:1px solid var(--bd); vertical-align:top; height:91px; padding:3px 4px; cursor:default; background:#fff; user-select:none; }
+  .cal td{ border:1px solid var(--bd); vertical-align:top; height:var(--calRowH,91px); padding:3px 4px; cursor:default; background:#fff; user-select:none; }
   .cal td:hover{ background:#f7fbfa; }
   .cal td.out{ background:#fafbfc; color:#b0bac4; cursor:default; } .cal td.out:hover{ background:#fafbfc; }
   .cal td.wend{ background:#fcfcfd; } .cal td.today{ outline:2px solid var(--teal); outline-offset:-2px; background:#f1f9f7; }
@@ -377,6 +377,7 @@ function calRender(){
   }
   document.getElementById('calBody').innerHTML=h;
   pendRender();
+  calFit();   /* 승인 대기 띠를 그린 뒤 — 띠가 달력을 밀어 내린 만큼 칸을 줄인다 */
 }
 /* 승인 대기 띠 — 총괄관리자만. 그 달에 걸린 「신청」 건(거르기와 무관하게 전부) */
 function pendRender(){
@@ -840,6 +841,16 @@ function xlsUser(){ Promise.resolve(_allRows).then(function(rows){ var years=_ye
     XLSX.writeFile(wb, fnSafe('사원별 휴가 '+tag+(who?' '+who:''))+'.xlsx'); }).catch(function(e){ swErr(e.message); }); }
 
 document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ if(document.getElementById('lvPop').classList.contains('on')) lvClose(); else if(document.getElementById('qtPop').classList.contains('on')) qtClose(); } });
+/* ★달력 칸 높이 = 화면 아래까지 (2026-12-11 사용자 「아래로 조금 늘려줘요」) — 그 달 주 수(4~6줄)가 화면(iframe) 바닥 위 12px 까지 차게 칸 높이를 잰다.
+   최소 91px(종전 값 — 작은 화면에선 종전대로 아래로 스크롤) · 최대 140px · 한 칸에 18px 덜(같은 날 「조금만 줄여」)(아주 큰 화면에서 칸이 텅 비어 보이지 않게). 범례 높이를 빼고 잰다. 창 크기가 바뀌면 다시 */
+function calFit(){
+  var tb=document.getElementById('calBody'); if(!tb || !tb.offsetParent) return;
+  var lg=document.getElementById('legend'), top=tb.getBoundingClientRect().top + (window.pageYOffset||0);
+  var room=window.innerHeight - top - (lg ? lg.offsetHeight + 6 : 0) - 12;
+  var n=tb.rows.length||6, hh=Math.max(91, Math.min(140, Math.floor(room/n) - 18));   /* -18 · 최대 140 (같은 날 「1번 조금만 줄여줘요」 — 바닥까지 꽉 차던 것을 한 칸에 18px 씩 덜) · 그 달 주 수(4~6줄)로 나눈다 */
+  document.documentElement.style.setProperty('--calRowH', hh+'px');
+}
+window.addEventListener('resize', function(){ clearTimeout(window._calFitT); window._calFitT=setTimeout(calFit, 120); });
 window.konetShown=function(){ load(); };   /* 셸이 다시 보여 줄 때 다시 읽는다 — 다른 직원이 올린 휴가가 바로 보이게 */
 init();
 </script>
