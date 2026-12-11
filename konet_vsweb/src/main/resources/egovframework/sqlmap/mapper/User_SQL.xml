@@ -5681,12 +5681,20 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	           ON x.COMP_CD = m.COMP_CD AND x.VENDOR_CD = m.VENDOR_CD AND x.slip = k.slip
 	   WHERE m.ACTION_YN = 'Y'
 	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     /* ★전표 하나만 집는 길 (2026-12-11 사용자 「매입등록만 느림」) — 목록에서 줄을 눌러 위에 올릴 때(selectPurchaseOne)는 전표번호만 온다.
+	        종전에는 이 조건이 없어 «전 기간 전표 전부»(줄마다 품목 수·반품 수·반품 말풍선까지)를 읽은 뒤 자바에서 한 장을 골랐다 — 전표가 쌓일수록 느려졌다.
+	        판매(selectSalesTrxList)는 2026-09-09 에 같은 조건을 넣어 빨랐다. 목록 조회는 전표번호를 안 보내므로(NULL) 종전과 같다. */
+	     AND ( #{purchSeq,jdbcType=BIGINT} IS NULL OR m.PURCH_SEQ = #{purchSeq,jdbcType=BIGINT} )
 	     AND ( ISNULL(#{fromDt,jdbcType=VARCHAR},'') = '' OR m.PURCH_DT >= REPLACE(#{fromDt,jdbcType=VARCHAR},'-','') )
 	     AND ( ISNULL(#{toDt,jdbcType=VARCHAR},'')   = '' OR m.PURCH_DT <= REPLACE(#{toDt,jdbcType=VARCHAR},'-','') )
 	     AND ( ISNULL(#{vendorCd,jdbcType=VARCHAR},'') = '' OR m.VENDOR_CD = #{vendorCd,jdbcType=VARCHAR} )
 	     AND ( ISNULL(#{mgrCd,jdbcType=VARCHAR},'') = '' OR m.MGR_CD = #{mgrCd,jdbcType=VARCHAR} )
 	     AND ( ISNULL(#{findData,jdbcType=NVARCHAR},'') = '' OR ISNULL(m.VENDOR_NM,'') LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%' )
 	   ORDER BY m.PURCH_DT DESC, m.PURCH_NO DESC, m.PURCH_SEQ DESC
+	  /* ★호출마다 실행계획을 새로 짠다 (2026-12-11 「매입등록만 느림」) — 이 문장은 «조건이 비면 건너뛰는» 꼴이라 한 계획을 여러 쓰임(기간 목록 · 거래처 전부 · 전표 한 장)이 나눠 쓴다.
+	     DB 가 처음 들어온 호출(예: 전표 몇 장뿐인 거래처)에 맞춘 계획을 기억했다가 600장짜리 호출에 그대로 쓰면 1.3~3.9초가 걸렸다(DB 기록 sys.dm_exec_query_stats 실측 · 같은 문장이 운영에서는 0.02초).
+	     새로 짜는 비용은 작고(전표 수백 장), 어느 호출이 먼저였는지에 따라 느려지는 일이 없어진다. */
+	  OPTION (RECOMPILE)
 	]]></select>
 
 	<!-- 전표 1건의 명세 -->

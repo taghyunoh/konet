@@ -34,6 +34,7 @@
 <%-- 전송이력 — 발주서를 <누구에게 · 어떤 방법으로> 보냈는지 남기고 보여 준다 (2026-09-10).
      판매등록 거래명세표와 **같은 파일·같은 표**를 쓴다(docGb 로만 갈린다). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/send-hist.js?v=20260910f"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" crossorigin="anonymous"></script>
 <style>
   :root{ --bd:#dbe2ea; --teal:#137a6c; --bg:#f5f7f9; }
@@ -217,6 +218,9 @@
       <label>매입전환</label><select id="cvFilt" onchange="listRender()" title="매입전환 여부로 목록을 거릅니다(화면에서 — 다시 조회하지 않음)"><option value="">전체</option><option value="N">미전환만</option><option value="Y">전환됨만</option></select>
       <button class="btn teal" onclick="poLoad()">🔍 리스트 조회</button>
       <span class="cnt" id="cnt">-</span>
+      <%-- ☑ 상품코드 같이보기 (2026-12-11 사용자 「발주서관리는 1번 체크에」) — 켜면 발주서 줄 밑에 그 발주서의 품목 줄(코드·품명·규격·수량·단가·금액·남음).
+           모양 = asset/js/list-items.js · 줄 자료 = /mangr/poLineList.do(발주내역서 엑셀이 쓰는 조회 — 목록과 같은 조건) --%>
+      <label class="itl-ck" style="margin-left:10px" title="켜면 아래 목록의 발주서 줄 밑에 그 발주서의 상품(코드·품명·수량·단가·금액)이 같이 보입니다 — 발주서를 하나씩 눌러 보지 않아도 됩니다"><input type="checkbox" id="poItl" onchange="poItlToggle()"> 상품코드 같이보기</label>
       <%-- 삭제 이력 · 복구 (2026-10-26 「발주서관리에서 삭제이력 보여주고 복구기능」) — 목록과 같은 조회기간(발주일자)·거래처 조건으로 지운 발주서를 보여 준다 --%>
       <button class="btn" style="margin-left:auto" onclick="delHist()" title="지운 발주서를 봅니다 — 위 조회기간(발주일자)·거래처 조건 그대로.&#10;골라서 [↩ 선택 복구]를 누르면 지울 때 모습(마지막 저장분) 그대로 되살아납니다.">🗂 삭제 이력</button>
     </div>
@@ -1299,13 +1303,35 @@ function poLoad(selSeq){
   phExit();
   var b='fromDt='+encodeURIComponent(document.getElementById('frDt').value)+'&toDt='+encodeURIComponent(document.getElementById('toDt').value)+'&findData='+encodeURIComponent(document.getElementById('findNm').value);
   document.getElementById('lbody').innerHTML='<tr><td colspan="14" class="empty">조회 중…</td></tr>';
-  post('/mangr/poList.do', b).then(function(r){return r.json();}).then(function(j){ _list=(j&&j.data)||[]; listRender(); if(selSeq) markList(selSeq); }).catch(function(e){ document.getElementById('lbody').innerHTML='<tr><td colspan="14" class="empty" style="color:#c0392b">조회 오류: '+esc(e.message)+'</td></tr>'; }); }
+  post('/mangr/poList.do', b).then(function(r){return r.json();}).then(function(j){ _list=(j&&j.data)||[];
+    var draw=function(){ listRender(); markList(selSeq||null); };
+    if(poItlOn()) poItlLoad(b).then(draw); else draw(); })   /* 상품코드 같이보기 — 품목 줄을 받은 뒤 그린다(못 받아도 목록은 그린다) (2026-12-11) */.catch(function(e){ document.getElementById('lbody').innerHTML='<tr><td colspan="14" class="empty" style="color:#c0392b">조회 오류: '+esc(e.message)+'</td></tr>'; }); }
 function listRender(){ if(_ph.mode) return;   /* 품목 발주이력이 목록 자리를 쓰는 동안은 안 덮는다 (2026-11-05) */
   var h='', ts=0, tv=0, tt=0, fv=(document.getElementById('cvFilt')||{}).value||'', shown=0;
   _list.forEach(function(o,i){ if(fv && (poCvDone(o)?'Y':'N')!==fv) return; shown++; ts+=n(o.supplyAmt); tv+=n(o.vatAmt); tt+=n(o.totAmt);
-    h+='<tr data-seq="'+o.poSeq+'" onclick="poOpen('+o.poSeq+')"><td>'+d8(o.poDt)+'</td><td>'+esc(o.poNo)+'</td><td class="l">'+esc(o.vendorNm)+'</td><td>'+esc(o.mgrNm)+'</td><td>'+n(o.prodCnt)+'</td><td class="r">'+fmtQ(o.totQty)+'</td><td class="r">'+fmt(o.supplyAmt)+'</td><td class="r">'+fmt(o.vatAmt)+'</td><td class="r">'+fmt(o.totAmt)+'</td><td>'+(n(o.shareCnt)?('💬 '+n(o.shareCnt)):'')+'</td>'+poCvCell(o)+dueCell(o)+'<td title="'+(o.purchNo?('마지막 매입전표 '+d8(o.purchDt)+'-'+esc(o.purchNo)):'')+'">'+poRcvLbl(o)+'</td><td>'+esc(o.regUser)+'</td></tr>'; });
+    h+='<tr data-seq="'+o.poSeq+'" onclick="poOpen('+o.poSeq+')"><td>'+d8(o.poDt)+'</td><td>'+esc(o.poNo)+'</td><td class="l">'+esc(o.vendorNm)+'</td><td>'+esc(o.mgrNm)+'</td><td>'+n(o.prodCnt)+'</td><td class="r">'+fmtQ(o.totQty)+'</td><td class="r">'+fmt(o.supplyAmt)+'</td><td class="r">'+fmt(o.vatAmt)+'</td><td class="r">'+fmt(o.totAmt)+'</td><td>'+(n(o.shareCnt)?('💬 '+n(o.shareCnt)):'')+'</td>'+poCvCell(o)+dueCell(o)+'<td title="'+(o.purchNo?('마지막 매입전표 '+d8(o.purchDt)+'-'+esc(o.purchNo)):'')+'">'+poRcvLbl(o)+'</td><td>'+esc(o.regUser)+'</td></tr>'+poItlRow(o); });
   document.getElementById('lbody').innerHTML=h||'<tr><td colspan="14" class="empty">발주서가 없습니다.</td></tr>';
   document.getElementById('cnt').innerHTML='<b>'+shown+'</b>건'+(fv?(' / 전체 '+_list.length):'')+' · 공급가 <b>'+fmt(ts)+'</b> · 부가세 <b>'+fmt(tv)+'</b> · 합계 <b>'+fmt(tt)+'</b>'; }
+/* ── ☑ 상품코드 같이보기 (2026-12-11) ── 발주서 줄 밑에 그 발주서의 품목 줄. 줄 자료 = /mangr/poLineList.do(목록과 같은 조건 — 기간 · 거래처명)를 발주서 번호로 묶는다.
+   남은 수량이 있으면 끝에 「남음 n」, 마감한 줄은 「마감」. 품목 줄(tr.itl)에는 data-seq 가 없어 markList 가 칠하지 않는다(발주서 줄만 칠한다). */
+var _itl = { key:'', map:null };
+function poItlOn(){ var c=document.getElementById('poItl'); return !!(c && c.checked && window.konetItl); }
+function poItlBody(){ return 'fromDt='+encodeURIComponent(document.getElementById('frDt').value)+'&toDt='+encodeURIComponent(document.getElementById('toDt').value)+'&findData='+encodeURIComponent(document.getElementById('findNm').value); }
+function poItlLoad(b){ b=b||poItlBody();
+  return post('/mangr/poLineList.do', b).then(function(r){return r.json();}).then(function(j){ _itl={ key:b, map: konetItl.group((j&&j.data)||[], 'poSeq') }; })
+    .catch(function(){ _itl={ key:b, map:null }; }); }   /* 못 받으면 발주서 줄만 */
+function poItlRow(o){
+  if(!poItlOn() || !_itl.map) return '';
+  return konetItl.row(14, _itl.map[String(o.poSeq)], { attr:'onclick="poOpen('+o.poSeq+')"', amt:'totAmt', amtNm:'합계',
+    note:function(x){ if(String(x.closeYn||'N')==='Y') return '마감'; var r=n(x.remainQty); return (r>0 && r<n(x.qty)) ? ('남음 '+fmtQ(r)) : ''; } });
+}
+function poItlToggle(){
+  var on=document.getElementById('poItl').checked; if(window.konetItl) konetItl.save('po', on);
+  if(_ph.mode) return;                                   /* 품목 발주이력이 목록 자리를 쓰는 동안은 그대로 — 다음 [리스트 조회] 때 적용 */
+  var draw=function(){ listRender(); markList(); };
+  if(on && _list.length && (!_itl.map || _itl.key!==poItlBody())) poItlLoad().then(draw); else draw();
+}
+(function(){ var c=document.getElementById('poItl'); if(c && window.konetItl) c.checked = konetItl.on('po'); })();   /* 지난번에 켜 두었으면 켠 채로 */
 function markList(seq){ var s=seq||(_cur&&_cur.poSeq); document.querySelectorAll('#lbody tr').forEach(function(tr){ tr.classList.toggle('on', String(tr.getAttribute('data-seq'))===String(s)); }); }
 
 /* ── 🗂 삭제 이력 · 복구 (2026-10-26 「발주서관리에서 삭제이력 보여주고 복구기능」) ──

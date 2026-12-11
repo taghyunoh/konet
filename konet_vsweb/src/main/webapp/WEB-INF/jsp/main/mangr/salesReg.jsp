@@ -4,6 +4,7 @@
      SweetAlert 가 아니라 이 파일이 표준이다(_alertBox / _confirmBox / _toast). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261210"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261117b"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
 <%-- ★날짜 칸에 [◀][▶][오늘] 을 자동으로 붙인다 (2026-08-17 요청) — 화면 수정 0.
      브라우저 기본 달력의 ↑↓ 는 앞/뒤가 안 읽혀 엉뚱한 달로 넘어가는 일이 잦았다.
@@ -360,6 +361,9 @@
       <%-- 🔎 품목 판매이력 (2026-11-05 「판매등록도 발주서등록 검색처럼」) — 코드·상품명을 치면 아래 목록이 「거래처 줄 → 그 거래처 전표 줄」로(날짜 무관). 지우고 [리스트조회]면 보통 목록 --%>
       <div class="sa-fld" style="flex:0 0 230px; position:relative"><label title="품목 판매이력 — 코드·상품명을 치고 고르면 아래 목록이 그 품목의 판매 내역(거래처별)로 바뀝니다. 코드는 끝까지 치면 바로 조회">품목</label><input type="text" id="sphQ" placeholder="품목 판매이력 — 코드·상품명" autocomplete="off" oninput="sphSuggest()" onkeydown="sphKey(event)" onblur="setTimeout(sphHide,150)"><div id="sphList"></div></div>
       <button class="sa-btn teal" onclick="saLoad()">리스트조회</button>
+      <%-- ☑ 상품코드 같이보기 (2026-12-11 사용자 「하단 클릭하면서 상품코드가 무엇인지 조회하는데 … 체크 상품코드같이보기 로 하단내용에 상단내용 같이보는 조회」)
+           — 켜면 전표 줄 밑에 그 전표의 품목 줄(코드·품명·규격·구분·수량·단가·금액). 모양 = asset/js/list-items.js · 줄 자료 = /mangr/trxStatLines.do(원래 있던 조회) --%>
+      <label class="itl-ck" style="height:32px; flex:0 0 auto" title="켜면 아래 목록의 전표 줄 밑에 그 전표의 상품(코드·품명·수량·단가·금액)이 같이 보입니다 — 전표를 하나씩 눌러 보지 않아도 됩니다"><input type="checkbox" id="saItl" onchange="saItlToggle()"> 상품코드 같이보기</label>
       <%-- 🕘 수정이력 (2026-11-16 사용자 「표시 부분에 수정이력 버튼으로 조회 내역」) — 목록과 같은 기간·거래처로 연다. 창은 asset/js/trx-hist.js --%>
       <button class="sa-btn" style="margin-left:auto" onclick="konetTrxHist({kind:'sales', title:'판매', single:true, seq:(_cur&&_cur.saleSeq)||null, open:function(s){ sphOpen(s, null); }})" title="아래 목록에서 고른(위에 불러온) 판매전표의 수정이력 — 누가 언제 등록·수정·삭제했는지, 저장한 판마다 품목·금액 (2026-11-17)">🕘 수정이력</button>
       <%-- 🗑 삭제 전표 (2026-11-25 「판매전표 되살리기도 넣어줘」) — 검색기간의 지운 판매전표 목록 + 되살리기 --%>
@@ -1196,6 +1200,7 @@ function saClosedAsk(dts, what){
   document.getElementById('saTo').value = today();
   saNew();
   saLoadMasters();
+  (function(){ var c=document.getElementById('saItl'); if(c && window.konetItl) c.checked = konetItl.on('sa'); })();   /* 상품코드 같이보기 — 지난번에 켜 두었으면 켠 채로 첫 조회 (2026-12-11) */
   saLoad();
   /* 거래처 칸 입력검색 — 고르는 동작은 팝업과 같은 saVenPick() 을 그대로 탄다(잔고·원장·담당자 갱신 포함).
      _vendors 는 saLoadMasters() 가 나중에 채우므로 배열이 아니라 '함수'로 넘긴다. */
@@ -1986,7 +1991,8 @@ function saLoad(){
         + '&findData='+encodeURIComponent(nm);
   document.getElementById('saListBody').innerHTML = '<tr><td colspan="10" class="sa-msg">조회 중…</td></tr>';
   post('/mangr/salesTrxList.do', b).then(function(r){return r.json();}).then(function(j){
-    _list = (j&&j.data)||[]; saListRender();
+    _list = (j&&j.data)||[];
+    if(saItlOn()) saItlLoad().then(saListRender); else saListRender();   /* 상품코드 같이보기 — 품목 줄을 받은 뒤 그린다(못 받아도 목록은 그린다) */
   }).catch(function(e){ document.getElementById('saListBody').innerHTML='<tr><td colspan="10" class="sa-msg" style="color:#c0392b">조회 오류 : '+esc(e.message)+'</td></tr>'; });
 }
 /* 하단 목록 — 5행만 보여주고 스크롤이 바닥에 닿으면 다음 5행을 이어붙인다(매출내역과 같은 방식).
@@ -2000,7 +2006,43 @@ function saRowHtml(o, i){
     + '<td style="color:#5a6b7a; font-size:12.5px">'+esc(o.custCd)+'</td>'   /* 거래처 코드 (2026-10-19) */
     + '<td class="txt" style="text-align:left">'+esc(o.custNm)+'</td><td>'+esc(o.mgrNm)+'</td>'
     + '<td>'+n(o.prodCnt)+'</td><td class="num">'+fmt(o.totAmt)+'</td>'
-    + '<td>'+esc(o.whNm)+'</td><td>'+esc(o.regUser)+'</td></tr>';
+    + '<td>'+esc(o.whNm)+'</td><td>'+esc(o.regUser)+'</td></tr>'
+    + saItlRow(o, i);
+}
+/* ── ☑ 상품코드 같이보기 (2026-12-11) ── 전표 줄 밑에 그 전표의 품목 줄. 줄 자료는 기간의 매입·판매 명세 조회(/mangr/trxStatLines.do)에서 판매(gb S)만 골라 전표번호로 묶는다.
+   ⚠그 조회는 3년을 넘는 기간이면 끝에서 3년만 준다 — 그보다 오래된 전표는 품목 줄 없이 전표 줄만 보인다.
+   ⚠품목 줄(tr.itl)이 끼므로 «줄 번호로 고르는» 코드는 tr:not(.itl) 로 센다(saPick). */
+var _itl = { key:'', map:null };
+function saItlOn(){ var c=document.getElementById('saItl'); return !!(c && c.checked && window.konetItl); }
+/* 품목 줄을 물을 기간 = «목록에 실제로 나온 전표»의 가장 이른 날 ~ 가장 늦은 날 (화면 기간 칸이 비어 있어도 목록과 어긋나지 않게) */
+function saItlRange(){
+  var a='', z='';
+  _list.forEach(function(o){ var d=String(o.saleDt||'').replace(/[^0-9]/g,''); if(d.length!==8) return; if(!a||d<a) a=d; if(!z||d>z) z=d; });
+  return a ? [a, z] : null;
+}
+function saItlLoad(){
+  var rg=saItlRange(); if(!rg){ _itl={ key:'', map:{} }; return Promise.resolve(); }
+  var fr=rg[0], to=rg[1], k=fr+'|'+to;
+  return post('/mangr/trxStatLines.do','frDt='+encodeURIComponent(fr)+'&toDt='+encodeURIComponent(to)).then(function(r){return r.json();}).then(function(j){
+    _itl = { key:k, map: konetItl.group((j&&j.data)||[], 'seq', function(x){ return x.gb==='S'; }) };
+  }).catch(function(){ _itl = { key:k, map:null }; });   /* 못 받으면 전표 줄만 */
+}
+function saItlRow(o, i){
+  if(!saItlOn() || !_itl.map) return '';
+  return konetItl.row(10, _itl.map[String(o.saleSeq)], { attr:'onclick="saPick('+i+')"', amt:'totAmt' });
+}
+function saItlToggle(){
+  var on=document.getElementById('saItl').checked; if(window.konetItl) konetItl.save('sa', on);
+  if(_sph.mode) return;                                  /* 품목 판매이력이 목록 자리를 쓰는 동안은 그대로 — 다음 [리스트조회] 때 적용 */
+  var rg=saItlRange(), k=rg?rg.join('|'):'';
+  var draw=function(){ saListRender(); saItlMark(); };
+  if(on && (!_itl.map || _itl.key!==k)) saItlLoad().then(draw); else draw();
+}
+/* 다시 그린 뒤 위에 불러 둔 전표의 줄을 다시 칠한다(보이는 범위 안에 있을 때) */
+function saItlMark(){
+  if(!_cur || !_cur.saleSeq) return;
+  var trs=document.querySelectorAll('#saListBody tr:not(.itl)');
+  for(var i=0;i<_list.length && i<trs.length;i++) if(String(_list[i].saleSeq)===String(_cur.saleSeq)){ trs[i].classList.add('on'); break; }
 }
 function saListRender(){
   if(_sph.mode) return;   /* 품목 판매이력이 목록 자리를 쓰는 동안은 안 덮는다 (2026-11-05) */
@@ -2146,7 +2188,8 @@ function saPick(i){
   post('/mangr/salesTrxDetail.do','saleSeq='+o.saleSeq).then(function(r){return r.json();}).then(function(j){
     var d = j&&j.data; if(!d) return;
     saApply(d);
-    Array.prototype.forEach.call(document.querySelectorAll('#saListBody tr'), function(tr,k){ tr.classList.toggle('on', k===i); });
+    Array.prototype.forEach.call(document.querySelectorAll('#saListBody tr.on'), function(tr){ tr.classList.remove('on'); });
+    Array.prototype.forEach.call(document.querySelectorAll('#saListBody tr:not(.itl)'), function(tr,k){ tr.classList.toggle('on', k===i); });   /* 품목 줄(tr.itl)은 세지 않는다 (2026-12-11) */
   });
 }
 /* 서버에서 읽은 전표 1건을 상단 입력 영역에 그대로 얹는다 (선택·새로고침 공용) */
