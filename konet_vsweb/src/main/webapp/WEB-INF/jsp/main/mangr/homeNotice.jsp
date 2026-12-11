@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>공지사항</title>
+<title>업무 알림판</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창(_alertBox·_toast) --%>
 <script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20261209"></script>   <%-- 회사 설정(DB) — ⚡ 깜박임 기준 poBlinkDays --%>
 <!--
@@ -228,7 +228,7 @@
 <body>
 <div class="wrap">
   <div class="hd">
-    <h2>📢 공지사항</h2><span class="sub">로그인하면 이 화면이 먼저 뜹니다</span>
+    <h2>📋 업무 알림판</h2><span class="sub">로그인하면 이 화면이 먼저 뜹니다</span>
     <button type="button" class="btn rf" id="hnReload" title="다시 읽기">⟳ 새로고침</button>
   </div>
 

@@ -352,7 +352,7 @@
       <div class="fld"><label>로그인 화면 색 <span class="tip" title="로그인 화면의 왼쪽 그림 칸·단추·뒤 배경의 색입니다.&#10;노랑 = 노란 그림 칸 + 청록 단추(처음 값) · 파랑 = 파란 그림 칸 + 파란 단추.&#10;저장하면 어느 PC 에서 열어도 그 색으로 뜹니다(모양·글자는 같고 색만 다릅니다).&#10;[미리보기] 는 저장하지 않고 고른 색의 로그인 화면을 새 창으로 보여 줍니다.">?</span></label>
         <div class="v"><select data-f="loginTheme"><option value="yellow">노랑</option><option value="blue">파랑</option></select>
           <button type="button" class="btn" style="margin-left:6px" onclick="ciLoginPreview()">미리보기</button></div></div>
-      <div class="fld"><label>입고예정 알림 <span class="tip" title="공지사항 ▸ 입고예정 탭에서 입고 예정일 며칠 전부터 날짜 꼬리표·상태 표시(미입고·부분 입고)를 깜박여 알릴지 정합니다.&#10;지났는데 덜 들어온 것은 「끄기」가 아니면 늘 깜박입니다. 다 들어온 것은 깜박이지 않습니다.&#10;회사 설정이라 모든 직원·PC 에 같이 걸립니다(공지사항 화면에는 「⚡ 알림 3일 전부터」처럼 보여 주기만 합니다).">?</span></label>
+      <div class="fld"><label>입고예정 알림 <span class="tip" title="업무 알림판 ▸ 입고예정 탭에서 입고 예정일 며칠 전부터 날짜 꼬리표·상태 표시(미입고·부분 입고)를 깜박여 알릴지 정합니다.&#10;지났는데 덜 들어온 것은 「끄기」가 아니면 늘 깜박입니다. 다 들어온 것은 깜박이지 않습니다.&#10;회사 설정이라 모든 직원·PC 에 같이 걸립니다(공지사항 화면에는 「⚡ 알림 3일 전부터」처럼 보여 주기만 합니다).">?</span></label>
         <div class="v"><select data-f="poBlinkDays"><option value="-1">끄기</option><option value="0">오늘만</option><option value="1">1일 전부터</option><option value="2">2일 전부터</option>
           <option value="3">3일 전부터</option><option value="5">5일 전부터</option><option value="7">7일 전부터</option><option value="14">14일 전부터</option></select></div></div>
     </div>

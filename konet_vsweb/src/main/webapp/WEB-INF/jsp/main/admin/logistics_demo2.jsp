@@ -3627,7 +3627,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/emp-badge.js?v=<%=_ebJsVer%>"></script>
 <%-- 메뉴 검색 (2026-11-19 「상단에 검색 기능 — 메뉴 내용·간단한 설명 보여 주고 클릭하면 들어가게」) — 상단 줄 오른쪽 검색 칸. 마크업·스타일·동작 전부 이 파일 안(JSP 크기 한도 때문). 고치면 v= 를 올린다 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261208d"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261211"></script>
 </head>
 <body>
 <%-- 좌측 메뉴 접힘 상태를 <그리기 전에> 입힌다 (2026-08-05) —
@@ -3726,7 +3726,7 @@
     <%-- ★첫 화면 = 공지사항 (같은 날 사용자 「최초 납기출고현황표에서 공지사항으로 이동하는게 포함 최초 공지사항으로」) — 납기출고현황표가 먼저 그려졌다가 로그인 스크립트가 넘기면서 깜빡였다.
          이제 처음부터 이 메뉴가 켜짐(on) · panel-homeNotice 가 show · iframe src 가 처음부터 박혀 있다. 납기출고현황표는 하단 알림 요약 때문에 종전대로 뒤에서 미리 읽힌다(아래 「알림 데이터 준비」).
          새로고침(F5)도 공지사항으로 뜬다. 되돌리려면 이 on · 아래 두 패널의 show · if-homeNotice 의 src 를 납기출고현황표 쪽으로 되돌린다 --%>
-    <a class="mi on" data-key="homeNotice" data-url="${pageContext.request.contextPath}/mangr/homeNotice.do" onclick="logiFrame('homeNotice','${pageContext.request.contextPath}/mangr/homeNotice.do', this)"><span class="ic">📢</span>공지사항</a>
+    <a class="mi on" data-key="homeNotice" data-url="${pageContext.request.contextPath}/mangr/homeNotice.do" onclick="logiFrame('homeNotice','${pageContext.request.contextPath}/mangr/homeNotice.do', this)"><span class="ic">📋</span>업무 알림판</a>
     <a class="mi core" data-key="shipstatus2" onclick="logiShipView('zone', this)"><span class="ic">🗂️</span>납기출고현황표</a>
      <%-- 출고세부조회: 출고장별 품목·사업장별·품목별을 한 화면 3탭으로 통합(2026-07-24).
           서브메뉴 3개 → 단일 메뉴. 탭 전환은 iframe(logistics_demo1) 상단 뷰버튼(zoneitem/biz/item). --%>
@@ -5728,7 +5728,7 @@
       <iframe id="if-profitVP" src="" title="거래처별 상품별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
     <section id="panel-homeNotice" class="panel show" style="padding:0;">   <%-- 공지사항 (2026-12-09) — 첫 화면 --%>
-      <iframe id="if-homeNotice" src="${pageContext.request.contextPath}/mangr/homeNotice.do" data-loaded="1" title="공지사항" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+      <iframe id="if-homeNotice" src="${pageContext.request.contextPath}/mangr/homeNotice.do" data-loaded="1" title="업무 알림판" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
     <section id="panel-settleGap" class="panel" style="padding:0;">   <%-- 정산서 누락 조회 (2026-11-24) --%>
       <iframe id="if-settleGap" src="" title="정산서 누락 조회" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
