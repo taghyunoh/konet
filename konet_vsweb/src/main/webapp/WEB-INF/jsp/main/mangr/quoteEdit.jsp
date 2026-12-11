@@ -310,6 +310,8 @@
       · <b>엑셀처럼 쓰기</b>(2026-12-10) — <b>칸 이동</b> ↑↓ · Enter · Tab · ←→ (F2 = 글자 고치기 · Esc = 고치기 전 값) · <b>수식</b> 숫자 칸에 <b>=25000*2*3/9000</b> 처럼 = 로 시작해 적고 Enter(+ − × ÷ 괄호 % · ROUND·SUM 등 — 왼쪽 위 초록 귀퉁이가 수식 칸, 다시 들어가면 식이 보이고 견적서에 같이 저장됩니다) ·
       <b>복사</b> 마우스로 끌거나 Shift+누르기·Shift+방향키로 여러 칸을 고르고 Ctrl+C → 엑셀에 붙여넣기 · <b>붙여넣기</b> 엑셀에서 복사한 여러 칸을 Ctrl+V(서 있는 칸부터 오른쪽·아래로 — 계산 칸은 건너뜁니다) ·
       <b>칸 폭</b> 머리글 오른쪽 가장자리를 잡고 끌기(두 번 누르면 기본 폭) · <b>확대·축소</b> 표 위 [－ 100% ＋] 또는 Ctrl+마우스 휠. 칸 폭·확대는 이 PC 브라우저에 기억됩니다.<br>
+      · <b>엑셀로 작업하기</b>(2026-12-11) — 맨 아래 <b>[⬇ 작업용 엑셀]</b> = 이 품목 표를 화면 모양 그대로(원가·마진 칸 포함) 엑셀로 받기 → 엑셀에서 고치기 → <b>[⬆ 엑셀 올리기]</b> = 지금 품목을 바꾸거나 밑에 추가(올린 뒤 [💾 저장]).<br>
+      　No 칸 : 숫자 = 품목 · ↳ = 윗 품목의 MOQ 줄 · ▸ = 윗줄의 동판·목형(규격 칸 = 이름 · MOQ수량 = 수량 · 단가 = 단가 · 비고 = 원가 포함/별도 청구/적용 안 함) · 회색 칸 = 자동 계산(올릴 때 읽지 않음) · 4행(숨김)은 지우지 마세요. [📥 엑셀]은 거래처에 보내는 견적서 양식입니다.<br>
       · 계산 내용은 <b>저장할 때 견적서에 근거자료로 함께 저장</b>됩니다 — 견적서관리 목록의 [🧮]로 그때 값(비율·보관 포함) 그대로 다시 봅니다.
     </div>
   </div>
@@ -384,7 +386,13 @@
     <div class="bar" style="padding:10px 12px">
       <button class="btn btn-teal" id="saveBtn" onclick="save()">💾 저장</button>
       <button class="btn" id="printBtn" onclick="printIt()" title="저장한 견적서를 A4 양식으로">🖨 출력</button>
-      <button class="btn" onclick="excel()">📥 엑셀</button>
+      <button class="btn" onclick="excel()" title="저장한 견적서를 «거래처에 보내는 양식» 그대로 엑셀로 냅니다">📥 엑셀</button>
+      <%-- ⬇ 작업용 엑셀 · ⬆ 엑셀 올리기 (2026-12-11 사용자 「이 형식으로 다운로드해서 작업하는 기능 그리고 업로드 기능」) — 위 품목 표(머리글 두 줄 · 칸 차례 그대로 · 원가·마진 칸 포함)를
+           엑셀로 받아 엑셀에서 고친 뒤 다시 올린다. 옆 [📥 엑셀]은 거래처에 보내는 견적서 양식이라 다르다. 화면에서만 처리(asset/js/quote-xlio.js) — 올린 내용은 [💾 저장]을 눌러야 저장된다. --%>
+      <span style="width:1px;height:22px;background:#d5dde5;margin:0 4px"></span>
+      <button class="btn" onclick="if(window.quoteXlDown) quoteXlDown(); else _alertBox('엑셀 작업 기능을 불러오지 못했습니다 — 화면을 새로고침(Ctrl+F5)해 주세요.',{icon:'⚠️'})" title="위 품목 표를 화면 모양 그대로(원가·마진 칸 포함) 엑셀로 받습니다 — 엑셀에서 고친 뒤 [⬆ 엑셀 올리기]로 올립니다.&#10;저장하지 않은 내용도 지금 화면 그대로 나갑니다.">⬇ 작업용 엑셀</button>
+      <button class="btn lockable" onclick="document.getElementById('qxlFile').click()" title="[⬇ 작업용 엑셀]로 받아 고친 파일을 올립니다 — 지금 품목을 바꾸거나 밑에 추가합니다.&#10;올린 뒤 [💾 저장]을 눌러야 저장됩니다.">⬆ 엑셀 올리기</button>
+      <input type="file" id="qxlFile" accept=".xlsx,.xls" style="display:none" onchange="if(window.quoteXlUp) quoteXlUp(this)">
       <button class="btn" onclick="newDoc()">✨ 새 견적서</button>
       <span class="tot" style="margin-left:auto" id="tot"></span>
     </div>
@@ -1617,6 +1625,7 @@ function takeHandoff(){
 }
 takeHandoff();
 </script>
+<script src="${pageContext.request.contextPath}/asset/js/quote-xlio.js?v=20261211"></script>   <%-- ⬇ 작업용 엑셀 · ⬆ 엑셀 올리기 (2026-12-11) --%>
 <script src="${pageContext.request.contextPath}/asset/js/quote-xl.js?v=20261210b"></script>   <%-- 품목 표를 엑셀 쓰듯 (2026-12-10) — 칸 이동 · 수식 · 여러 칸 복사/붙여넣기 · 칸 폭 · 확대. 화면 모양·계산식은 그대로, 이 화면의 전역(_lines·renderLines·xFit)을 쓴다 · 고치면 ?v= 를 올릴 것 --%>
 </body>
 </html>

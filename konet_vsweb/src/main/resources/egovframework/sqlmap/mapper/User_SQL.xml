@@ -6412,6 +6412,18 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	          거래처코드를 싣거나 매핑표가 필요하다.
 	     일자는 마감·매출내역과 같게 납품일자(DLV_DT) 기준, 없으면 출고일자로 떨어뜨린다. -->
 	<select id="selectCustLedger" parameterType="egovframework.konet.user.model.SettleTrxDTO" resultType="java.util.HashMap"><![CDATA[
+	  /* ★거래처의 출고장코드를 «먼저 한 번» 구한다 (2026-12-11 사용자 「판매 거래처 원장도 빠르게 해줘」)
+	     종전에는 정산서(4만7천 줄)·출고(22만 줄) 가지가 저마다 출고장코드를 속 조회로 찾아, 출고장코드가 없는 거래처(대부분)의 원장을 볼 때도 두 표를 통째로 훑었다
+	     (DB 기록 : 결과가 1줄이어도 40ms, 나쁜 계획이 잡히면 최대 696ms). 이제 코드가 없으면 두 가지를 아예 안 돈다 — 결과는 종전과 같다.
+	     「@CL_DC IS NOT NULL」 은 값 하나만 보는 조건이라 DB 가 그 가지를 돌기 전에 먼저 본다 — 코드가 없으면 표를 읽지 않는다(실측 : 읽은 쪽 38,713 → 160).
+	     OPTION (RECOMPILE) 은 붙이지 않는다 — 붙이면 호출마다 계획 짜는 데 20~30ms 가 더 든다(실측 : 출고장 거래처가 78 → 100ms 로 오히려 늘었다).
+	     ⚠이 조회는 판매등록 · 수금등록 · 지급등록이 같이 쓴다 — 세 화면 잔고가 같아야 하므로 가지의 조건은 바꾸지 않았다. */
+	  SET NOCOUNT ON;
+	  DECLARE @CL_DC NVARCHAR(20);
+	  SELECT @CL_DC = MAX(v.DC_CD) FROM TBL_VENDOR_MST v
+	   WHERE v.VENDOR_CD = #{custCd,jdbcType=VARCHAR}
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND v.ACTION_YN = 'Y' AND ISNULL(v.DC_CD,'') <> '';
 	  SELECT x.dt AS dt,
 	         SUM(x.saleAmt)  AS saleAmt,
 	         SUM(x.dcAmt)    AS dcAmt,
@@ -6424,16 +6436,18 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	               UNION 의 첫 가지가 컬럼명을 정하므로 파생표 컬럼이 dt 가 아니라 ym 이 되어
 	               바깥의 SELECT x.dt / GROUP BY x.dt 가 'Invalid column name dt' 로 죽었다(원장이 안 떴음).
 	               게다가 이 가지만 월(6자리), 나머지는 일자(8자리)라 섞여 있었다. 일자로 통일한다. */
-	          SELECT ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) AS dt, ISNULL(s.SALE_AMT,0) AS saleAmt,
+	          /* ★정산서 줄을 여기서 «날짜별로 먼저» 더한다 (2026-12-11 사용자 「삼성웰스토리 원장도 빠르게 해줘」)
+	               삼성웰스토리 평택은 정산서가 18,847줄 — 줄마다 밖으로 내보내 다른 가지와 함께 정렬하던 것을, 날짜 284줄로 줄여 내보낸다.
+	               더하는 순서만 바뀌므로 결과는 같다(거래처 7곳 결과 대조 — 전부 같음). 색인 IX_SALES_DC 가 이 가지가 쓰는 칸을 모두 담는다(docs/sql/20261211_ledger_dc_index.sql). */
+	          SELECT sg.dt AS dt, sg.saleAmt AS saleAmt,
 	                 0 AS dcAmt, 0 AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt
-	            FROM TBL_SALES_MST s
-	           WHERE s.ACTION_YN = 'Y'
-	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	             AND ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) IS NOT NULL
-	             AND s.DC_CD = ( SELECT MAX(v.DC_CD) FROM TBL_VENDOR_MST v
-	                              WHERE v.VENDOR_CD = #{custCd,jdbcType=VARCHAR}
-	                                AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	                                AND v.ACTION_YN = 'Y' AND ISNULL(v.DC_CD,'') <> '' )
+	            FROM ( SELECT ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) AS dt, SUM(ISNULL(s.SALE_AMT,0)) AS saleAmt
+	                     FROM TBL_SALES_MST s
+	                    WHERE s.ACTION_YN = 'Y'
+	                      AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                      AND ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) IS NOT NULL
+	                      AND @CL_DC IS NOT NULL AND s.DC_CD = @CL_DC
+	                    GROUP BY ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) ) sg
 	          UNION ALL
 	          -- ★토더 발주(2026-09-22 「발주가 곧 매출」) — 정산서와 같은 규칙 : 거래처의 DC_CD 가 토더 줄의 DC_CD('TODER')와 같으면 붙는다.
 	          --   매출 = 수량 × 토더 판매가(부가세 포함). 마감·매출그래프·채권·일계장과 같은 식.
@@ -6442,10 +6456,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	            FROM TBL_SHIPOUT_MST o
 	           WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD' AND ISNULL(o.DLV_DT,'') <> ''
 	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR o.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	             AND o.DC_CD = ( SELECT MAX(v.DC_CD) FROM TBL_VENDOR_MST v
-	                              WHERE v.VENDOR_CD = #{custCd,jdbcType=VARCHAR}
-	                                AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	                                AND v.ACTION_YN = 'Y' AND ISNULL(v.DC_CD,'') <> '' )
+	             AND @CL_DC IS NOT NULL AND o.DC_CD = @CL_DC
 	          UNION ALL
 	          -- 판매전표(정산서 밖에서 직접 판 건) — 거래처코드로 바로 붙는다
 	          SELECT ISNULL(NULLIF(t2.DLV_DT,''), t2.SALE_DT) AS dt, ISNULL(t2.TOT_AMT,0) AS saleAmt,
@@ -6468,6 +6479,9 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	    ) x
 	   GROUP BY x.dt
 	   ORDER BY x.dt
+	  /* HASH GROUP = 날짜별 합계를 «정렬해서»가 아니라 «바구니에 담아» 낸다. DB 는 출고장코드를 미리 몰라 줄 수를 1천 줄쯤으로 어림하고 정렬을 고르는데
+	     평택은 1만9천 줄이라 정렬이 느렸다(실측 왕복 약 70ms → 약 35ms). 줄이 적은 거래처는 차이 없음. 줄 차례는 위 ORDER BY 가 정한다. */
+	  OPTION (HASH GROUP)
 	]]></select>
 
 	<!-- ============================================================
