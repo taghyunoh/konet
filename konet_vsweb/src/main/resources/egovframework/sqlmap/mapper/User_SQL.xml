@@ -6539,15 +6539,38 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	                 MAX(x.rcvDt)      AS lastRcvDt
 	            FROM (
 	                  -- ① 정산서 매출 → 출고장코드(DC_CD)로 거래처에 붙인다
+	                  -- ★정산서 줄을 여기서 «출고장 · 월»로 먼저 묶는다 (2026-12-11 사용자 「미수·미지급 현황 탭도 빠르게 해줘요」)
+	                  --   3만7천 줄을 한 줄씩 밖으로 내보내 출고장 환원(CASE·LIKE)과 거래처 잇기를 줄마다 하던 것을, 80여 줄로 묶은 뒤에 한다.
+	                  --   바깥이 어차피 거래처 · 월로 더하고(SUM) 마지막 날짜(MAX)만 쓰므로 결과는 같다. 묶는 열쇠 = 출고장 환원이 보는 칸 그대로(코드가 있으면 코드만 · 없으면 코드+이름).
 	                  SELECT vm.VENDOR_CD AS custCd, vm.VENDOR_NM AS custNm,
-	                         LEFT(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT),6) AS ym,
-	                         ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) AS dt,
-	                         ISNULL(s.SALE_AMT,0) AS saleAmt, 0 AS saleDcAmt, 0 AS rcvAmt,
+	                         sg.ym AS ym,
+	                         sg.dt AS dt,
+	                         sg.saleAmt AS saleAmt, 0 AS saleDcAmt, 0 AS rcvAmt,
 	                         0 AS purchAmt, 0 AS purchDcAmt, 0 AS payAmt,
-	                         ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) AS saleDt, CAST(NULL AS VARCHAR(8)) AS rcvDt   -- 마지막 매출일·수금일(2026-09-16)
-	                    FROM TBL_SALES_MST s
+	                         sg.dt AS saleDt, CAST(NULL AS VARCHAR(8)) AS rcvDt   -- 마지막 매출일·수금일(2026-09-16)
+	                    FROM ( -- (가) 출고장코드가 있는 줄(거의 전부) — 색인 IX_SALES_DC 만 읽는다(이름 칸 DC_NM 을 안 본다)
+	                           SELECT s.DC_CD AS DC_CD, CAST(NULL AS NVARCHAR(100)) AS DC_NM,
+	                                  LEFT(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT),6) AS ym,
+	                                  MAX(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT)) AS dt,
+	                                  SUM(ISNULL(s.SALE_AMT,0)) AS saleAmt
+	                             FROM TBL_SALES_MST s
+	                            WHERE s.ACTION_YN = 'Y' AND s.DC_CD <> ''
+	                              AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                              AND ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) IS NOT NULL
+	                            GROUP BY s.DC_CD, LEFT(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT),6)
+	                           UNION ALL
+	                           -- (나) 출고장코드가 빈 옛 줄(운영 65줄) — 출고장 «이름»으로 환원해야 해서 이름 칸까지 본다
+	                           SELECT s.DC_CD, s.DC_NM,
+	                                  LEFT(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT),6),
+	                                  MAX(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT)),
+	                                  SUM(ISNULL(s.SALE_AMT,0))
+	                             FROM TBL_SALES_MST s
+	                            WHERE s.ACTION_YN = 'Y' AND ( s.DC_CD IS NULL OR s.DC_CD = '' )
+	                              AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                              AND ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) IS NOT NULL
+	                            GROUP BY s.DC_CD, s.DC_NM, LEFT(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT),6) ) sg
 	                    CROSS APPLY (
-	                          SELECT ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[ AS dcKey
+	                          SELECT ]]><include refid="dcKeyOf"><property name="a" value="sg."/></include><![CDATA[ AS dcKey
 	                    ) dk
 	                    -- 출고장 1곳에 거래처가 둘 이상 잡히면 매출이 두 배가 된다 → DC_CD 로 미리 1행으로 접는다
 	                    JOIN ( SELECT DC_CD, MIN(VENDOR_CD) AS VENDOR_CD, MIN(VENDOR_NM) AS VENDOR_NM
@@ -6555,9 +6578,6 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	                            WHERE ACTION_YN = 'Y' AND ISNULL(DC_CD,'') <> ''
 	                              AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	                            GROUP BY DC_CD ) vm ON vm.DC_CD = dk.dcKey
-	                   WHERE s.ACTION_YN = 'Y'
-	                     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	                     AND ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) IS NOT NULL
 
 	                  UNION ALL
 	                  -- ①-2 토더 발주(2026-09-22 「발주가 곧 매출」) — ①과 같은 규칙(DC_CD 별 MIN(VENDOR_CD) 1곳 = 거래처 「토더」).
