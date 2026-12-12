@@ -142,9 +142,6 @@
           <span class="sv-lbl">담당자</span><input type="text" id="svMgrNm" readonly tabindex="-1" style="width:110px">
           <span class="sv-lbl">현잔고</span><span class="sv-bal" id="svBal">0</span>
           <span class="sv-lbl">수금 후 잔고</span><span class="sv-bal" id="svBalAfter">0</span>
-          <%-- 남은 미수를 그대로 새 수금 전표로 올린다(2026-08-01 요청). 잔고가 있을 때만 보인다. --%>
-          <button class="sv-btn teal" id="svBalBtn" tabindex="-1" style="display:none; margin-left:10px" onclick="svBalTake()"
-                  title="이 거래처의 남은 미수를 새 수금 전표로 올립니다. 금액·일자를 확인한 뒤 [저장]을 누르세요.">잔고 수금</button>
         </td>
       </tr>
       <tr>
@@ -159,7 +156,11 @@
            잔고에서는 수금액과 똑같이 빠지지만 '수금계' 에는 잡히지 않는다. -->
       <tr>
         <th>매출할인(DC)</th>
-        <td><input type="text" class="num" id="svSaleDc" value="0" style="width:150px" oninput="svCalc()" onkeydown="svKey(event)"></td>
+        <td><input type="text" class="num" id="svSaleDc" value="0" style="width:150px" oninput="svCalc()" onkeydown="svKey(event)">
+            <%-- 남은 미수를 그대로 새 수금 전표로 올린다(2026-08-01 요청). 잔고가 있을 때만 보인다. --%>
+            <button class="sv-btn teal" id="svBalBtn" tabindex="-1" style="display:none; margin-left:10px" onclick="svBalTake()"
+                    title="이 거래처의 남은 미수를 새 수금 전표로 올립니다. 금액·일자를 확인한 뒤 [저장]을 누르세요.">잔고 수금</button>
+        </td>
       </tr>
       <tr><th>메모</th><td><input type="text" id="svRemark" style="width:100%" onkeydown="svKey(event)"></td></tr>
     </table>
