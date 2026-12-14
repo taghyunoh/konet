@@ -79,6 +79,18 @@
   table.s th, table.g th{ background:#d9edf7 !important; color:#1f2a37 !important; font-weight:700; border:1px solid #9fb6c3 !important; padding:6px 6px; box-shadow:inset 0 -1px 0 #9fb6c3, inset 0 1px 0 #9fb6c3; }
   table.s td, table.g td{ border:1px solid #c9d3dc !important; }
   table.g tr.tot td{ background:#fcf8e3 !important; color:#1f2a37; font-weight:800; border-top:1px solid #c9d3dc; box-shadow:inset 0 1px 0 #9fb6c3; }
+  /* 조회 진행 상자 — 화면 한가운데 (2026-12-15 사용자 캡처 「1번 3개 내용 2번에 불러오는중 뜨는데 가운데 진행바로 변경」 — 거래처별 · 상품별 · 거래처별 상품별 이익 세 메뉴가 이 화면 하나).
+     종전에는 오른쪽 위 건수 자리에 「불러오는 중…」 글자만 떠서 눈에 안 띄었다. 모양은 월별 출고현황의 진행 상자(.som-ov)와 같다 — 흰 상자 · 제목 · 차오르는 바 · % · 걸린 초. */
+  .ps-ov{ position:fixed; left:0; top:0; right:0; bottom:0; z-index:60; display:flex; align-items:center; justify-content:center; background:rgba(244,247,249,.35); }
+  .ps-ov[hidden]{ display:none; }
+  .ps-ov .bx{ width:460px; max-width:92%; background:#fff; border:1px solid #c9d8d4; border-radius:12px; box-shadow:0 10px 30px rgba(15,60,55,.18); padding:16px 18px 12px; }
+  .ps-ov .tt{ font-weight:800; color:#0f6b5f; font-size:14px; margin-bottom:10px; }
+  .ps-ov .bar{ height:8px; background:#e8efed; border-radius:5px; overflow:hidden; }
+  .ps-ov .bar > i{ display:block; height:100%; width:0; border-radius:5px; background:linear-gradient(90deg,#0f6b5f,#3fbfae); transition:width .25s linear; }
+  .ps-ov .msg{ padding:10px 2px 0; color:#5a6b7a; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ps-ov .pct{ font-weight:800; color:#0f6b5f; margin-left:6px; }
+  .ps-ov .sec{ color:#8a98a8; }
+  .card.ps-dim{ opacity:.5; }
 </style>
 <%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-date8.js?v=20261208"></script>
@@ -96,7 +108,7 @@
     <span class="lab" style="margin-left:8px" id="mkLab" hidden>제조사</span>
     <select id="mkSel" style="min-width:130px" onchange="render()" hidden><option value="">전체</option></select>
     <input type="text" id="q" placeholder="거래처 · 상품 이름으로 거르기" style="width:210px" oninput="render()">
-    <button class="btn btn-teal" onclick="load()">리스트조회</button><%-- 2026-11-01 사용자 「리스트조회를 엑셀 다운로드 앞으로」 — 세 메뉴(거래처별·상품별·거래처별 상품별)가 이 화면 하나 --%>
+    <button class="btn btn-teal" id="loadBtn" onclick="load()">리스트조회</button><%-- 2026-11-01 사용자 「리스트조회를 엑셀 다운로드 앞으로」 — 세 메뉴(거래처별·상품별·거래처별 상품별)가 이 화면 하나 --%>
     <button class="btn" onclick="excel()">📥 엑셀 다운로드</button>
     <button class="btn btn-red" onclick="printIt()">🖨 인쇄</button>
     <span class="cnt" id="cnt">—</span>
@@ -222,14 +234,16 @@ function load(){
   try{ if(window.konetSetReload) konetSetReload(); }catch(e){}   /* ⚙ 에서 센터 비율을 고쳤으면 그것을 쓴다 */
   CEN=cenList();
   var biz=document.getElementById('bizCd').value;
-  document.getElementById('cnt').textContent='불러오는 중…';
-  document.getElementById('body').innerHTML='<tr><td colspan="20" class="empty">불러오는 중…</td></tr>';
+  /* 조회 중 = 화면 가운데 진행 상자(psBusy). 표는 지우지 않고 흐리게만 둔다 — 건수 자리의 「불러오는 중…」 글자는 뺐다 */
+  var my=++_psSeq, t0=Date.now(); psBusy(true);
   var b='frDt='+encodeURIComponent(fr)+'&toDt='+encodeURIComponent(to)+'&bizCd='+encodeURIComponent(biz);
   fetch(CTX+'/mangr/profitStatList.do',{ method:'POST', credentials:'same-origin',
         headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'}, body:b })
    .then(function(r){ return r.json(); })
    .then(function(j){
-      if(j&&j.login==='N'){ _alertBox('로그인이 끊겼습니다 — 다시 로그인한 뒤 조회해 주세요.',{icon:'⚠️'}); return; }
+      if(my!==_psSeq) return;   /* 더 새 조회가 나갔다 — 늦게 온 옛 응답은 버린다 */
+      if(j&&j.login==='N'){ psBusy(false); _alertBox('로그인이 끊겼습니다 — 다시 로그인한 뒤 조회해 주세요.',{icon:'⚠️'}); return; }
+      psProg(95, '표를 그리는 중…');
       _rows=(j&&j.data)||[]; _biz=!!biz;
       _recv={}; ((j&&j.recv)||[]).forEach(function(r2){ _recv[r2.venCd]={ rcvAmt:n(r2.rcvAmt), dcAmt:n(r2.dcAmt) }; });
       logiApply(); logiNotePaint();
@@ -241,9 +255,35 @@ function load(){
                  +'<b>판매전표(직접판매)는 사업장 칸이 없어 거래처에 들어간 그대로 전부 함께 잡힙니다</b>(수금액·할인액도 거래처 기준 전체).'; }
       else nt.hidden=true;
       mkFill(); render();
+      try{ var ms=Date.now()-t0; if(ms>100 && ms<120000){ _psEst=ms; localStorage.setItem('konetProfitMs', String(ms)); } }catch(e2){}   /* 다음 조회의 진행률 어림에 쓴다 */
+      psBusy(false);
    })
-   .catch(function(e){ document.getElementById('cnt').textContent='—';
+   .catch(function(e){ if(my!==_psSeq) return; psBusy(false); document.getElementById('cnt').textContent='—';
       document.getElementById('body').innerHTML='<tr><td colspan="20" class="empty">불러오지 못했습니다 — '+esc(e.message)+'</td></tr>'; });
+}
+/* ── 조회 진행 상자 (2026-12-15) — 화면 가운데. 서버는 진행률을 알려 주지 않으므로 «지난 조회에 걸린 시간»(localStorage konetProfitMs)으로 어림한다 :
+     응답 전 = 그 시간까지 85% · 넘으면 90% 쪽으로 천천히 · 응답 뒤 그리는 중 95% · 끝나면 거둔다. 걸린 초도 함께(월별 출고현황 somBusy 와 같은 규칙). ── */
+var _psSeq=0, _psT=null, _psPh='', _psEst=(function(){ try{ var v=+localStorage.getItem('konetProfitMs'); return (v>200 && v<120000) ? v : 1500; }catch(e){ return 1500; } })();
+function psProg(pct, msg){
+  var b=document.getElementById('psBar'), p=document.getElementById('psPct'), m=document.getElementById('psMsg');
+  if(msg!=null){ _psPh='draw'; if(m) m.textContent=msg; }
+  if(b) b.style.width=pct.toFixed(1)+'%'; if(p) p.textContent=Math.floor(pct)+'%';
+}
+function psBusy(on){
+  if(_psT){ clearInterval(_psT); _psT=null; }
+  var btn=document.getElementById('loadBtn'); if(btn){ btn.disabled=!!on; btn.style.opacity=on?'.6':''; }
+  var cards=document.querySelectorAll('.wrap .card'); for(var i=0;i<cards.length;i++) cards[i].classList.toggle('ps-dim', !!on);
+  var ov=document.getElementById('psOv');
+  if(!on){ if(ov){ ov.hidden=true; ov.innerHTML=''; } return; }
+  if(!ov){ ov=document.createElement('div'); ov.id='psOv'; ov.className='ps-ov'; document.body.appendChild(ov); }
+  ov.innerHTML='<div class="bx"><div class="tt">📊 '+esc(tabTitle())+' 조회 중</div><div class="bar"><i id="psBar"></i></div>'
+    +'<div class="msg"><span id="psMsg">자료를 불러오는 중…</span><span class="pct" id="psPct">0%</span><span class="sec" id="psSec"></span></div></div>';
+  ov.hidden=false;
+  var t0=Date.now(); _psPh='fetch';
+  _psT=setInterval(function(){ if(!document.getElementById('psBar')){ clearInterval(_psT); _psT=null; return; }
+    var el=Date.now()-t0, sc=document.getElementById('psSec');
+    if(_psPh==='fetch') psProg(el<_psEst ? 85*el/_psEst : 85+5*(1-Math.exp(-(el-_psEst)/_psEst)));
+    if(sc) sc.textContent=el>=1000 ? ' · '+Math.floor(el/1000)+'초' : ''; }, 200);
 }
 function mkFill(){
   var s=document.getElementById('mkSel'), cur=s.value, seen={}, l=[];

@@ -7913,6 +7913,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     AND o.DLV_DT BETWEEN REPLACE(#{frDt,jdbcType=VARCHAR},'-','') AND REPLACE(#{toDt,jdbcType=VARCHAR},'-','')
 	  ) x
 	   ORDER BY x.dt DESC, x.src, x.dcNm, x.custNm, x.docNo, TRY_CONVERT(int, x.rowNo), x.rowNo
+	  /* OPTION (RECOMPILE) — 까닭은 selectSalesReturnBase 끝의 주석(2026-12-15 운영 장애). 같은 화면·같은 조건 꼴이라 함께 붙인다 */
+	  OPTION (RECOMPILE)
 	]]></select>
 
 	<!-- 반품율의 분모 — 같은 기간 · 같은 원천의 「반품 전 판매액」 (2026-11-18 사용자 「반품율도 추가해줘」)
@@ -7973,6 +7975,11 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	    ) x
 	    LEFT JOIN RT rt ON rt.cd = x.cd
 	   GROUP BY x.src, x.ym, x.place, CASE WHEN rt.cd IS NULL THEN '' ELSE x.cd END
+	  /* ★OPTION (RECOMPILE) — 부를 때마다 «그 기간»에 맞춰 조회 방법을 새로 잡는다 (2026-12-15 운영 장애 — 사용자 「속도가 너무 느림 확인해줘」)
+	       DB 는 처음 한 번 잡은 방법을 계속 쓴다. 이 조회가 «자료가 한 줄도 안 걸리는 값»(회사 빈 값 · 하루치)으로 먼저 돌아 «1줄짜리» 방법(줄마다 다시 찾기)이 잡혔고,
+	       그 방법으로 6개월치를 돌리니 **30분 넘게 CPU 한 개를 통째로 쓰며 안 끝났다**(읽은 양 10억 쪽) — 제대로 잡으면 0.15~0.4초짜리 조회다.
+	       그 한 개가 CPU 를 붙들자 병렬로 도는 다른 조회(이익현황 등)가 0.6초 → 50초로 늘었다. 새로 잡는 값은 0.1~0.3초 — 통계 화면이라 그 값을 낸다. */
+	  OPTION (RECOMPILE)
 	]]></select>
 
 	<!-- ============================================================
@@ -8012,6 +8019,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     AND ( d.TRX_GB IN (N'반품',N'불량반품') OR ISNULL(d.QTY,0) < 0 )
 	     AND m.PURCH_DT BETWEEN REPLACE(#{frDt,jdbcType=VARCHAR},'-','') AND REPLACE(#{toDt,jdbcType=VARCHAR},'-','')
 	   ORDER BY m.PURCH_DT DESC, m.PURCH_NO DESC, d.ROW_NO
+	  /* OPTION (RECOMPILE) — 까닭은 selectSalesReturnBase 끝의 주석(2026-12-15 운영 장애). 같은 화면·같은 조건 꼴이라 함께 붙인다 */
+	  OPTION (RECOMPILE)
 	]]></select>
 
 	<!-- 매입 반품율의 분모 — 같은 기간의 「반품 아닌 매입 줄」 합계(TOT_AMT, 부가세 포함 — 반품액과 같은 기준). 월 × 매입처 × 품목.
@@ -8040,6 +8049,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	    ) x
 	    LEFT JOIN RT rt ON rt.cd = x.cd
 	   GROUP BY x.ym, x.place, CASE WHEN rt.cd IS NULL THEN '' ELSE x.cd END
+	  /* OPTION (RECOMPILE) — 까닭은 selectSalesReturnBase 끝의 주석(2026-12-15 운영 장애). 같은 화면·같은 조건 꼴이라 함께 붙인다 */
+	  OPTION (RECOMPILE)
 	]]></select>
 
 	<!-- 품목 판매단가 이력 (품명 클릭 팝업) — 거래처 × 상품, 최근순. 매입 쪽과 같은 형태 -->
