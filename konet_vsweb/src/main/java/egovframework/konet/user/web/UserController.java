@@ -5412,6 +5412,95 @@ public class UserController {
 			res.put("result", "OK");
 			return res;
 		}
+		/* ── 출고 일마감 (2026-12-14 사용자 「출고를 바로 반영하지 말고 해당일자 마감을 통해서 적용 · 어제까지는 기존대로 · 마감취소 기능도」) ──
+		     화면 dayClose.jsp · 목록 selectDayCloseList · 처리 dayCloseAct(C 마감 / X 마감취소). 규칙·시작일은 매퍼 조각 dayCloseOk · 서비스 주석 참조.
+		     목록 기간은 trxStatParam 과 같은 다듬기(비면 이번 달) — 다만 끝날짜는 앞날(내일 납기분)도 받는다. */
+		@RequestMapping(value="/mangr/dayClose.do")
+		public String dayClose(HttpSession session) {
+			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";
+			return ".raw/main/mangr/dayClose";
+		}
+		@RequestMapping(value="/mangr/dayCloseList.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> dayCloseList(@RequestParam(value="frDt", required=false) String frDt,
+		                                       @RequestParam(value="toDt", required=false) String toDt,
+		                                       HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
+			try {
+				Map<String,Object> p = trxStatParam(frDt, toDt, session);
+				res.put("data", svc.selectDayCloseList(p));
+				res.put("frDt", p.get("frDt")); res.put("toDt", p.get("toDt"));
+				res.put("fromDt", svc.selectDayCloseFrom());
+				res.put("result", "OK");
+			} catch (Exception e) {
+				log.error(" dayCloseList ERROR : " + e.getMessage());
+				res.put("result", "FAIL"); res.put("msg", e.getMessage());
+			}
+			return res;
+		}
+		/* 날짜 줄 상세 (2026-12-14 「내용 클릭시 정산서와 차이 내용 보여주고 관련내용 보여주고」) — detail = 원천·품목별 출고 + 원장 줄(selectDayCloseDetail) ·
+		     gap = 그 날짜의 발주현황표 ↔ 정산서 짝 안 맞는 줄(정산서 누락 조회와 같은 selectSettleGap). gap 이 실패해도 detail 은 보여 준다 */
+		@RequestMapping(value="/mangr/dayCloseDetail.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> dayCloseDetail(@RequestParam(value="dt", required=false) String dt, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
+			String d = poStr(dt).replaceAll("[^0-9]", "");
+			if (d.length() != 8) { res.put("result", "FAIL"); res.put("msg", "날짜가 올바르지 않습니다."); return res; }
+			try {
+				Map<String,Object> p = new HashMap<String,Object>();
+				p.put("compCd", session.getAttribute("s_comp_cd")); p.put("dt", d); p.put("frDt", d); p.put("toDt", d);
+				res.put("detail", svc.selectDayCloseDetail(p));
+				try { res.put("gap", svc.selectSettleGap(p)); } catch (Exception ge) { log.error(" dayCloseDetail gap WARN : " + ge.getMessage()); res.put("gapErr", "Y"); }
+				res.put("dt", d); res.put("result", "OK");
+			} catch (Exception e) {
+				log.error(" dayCloseDetail ERROR : " + e.getMessage());
+				res.put("result", "FAIL"); res.put("msg", e.getMessage());
+			}
+			return res;
+		}
+		/* 차이 줄의 근거 (2026-12-14 「차이나는것은 이런근거로 보여주고」) — 그 날짜·품목(·센터)의 발주현황표 원본 줄과 정산서 원본 줄(selectDayCloseEvid) */
+		@RequestMapping(value="/mangr/dayCloseEvid.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> dayCloseEvid(@RequestParam(value="dt", required=false) String dt,
+		                                       @RequestParam(value="prodCd", required=false) String prodCd,
+		                                       @RequestParam(value="dcCd", required=false) String dcCd, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
+			String d = poStr(dt).replaceAll("[^0-9]", "");
+			if (d.length() != 8 || poStr(prodCd).isEmpty()) { res.put("result", "FAIL"); res.put("msg", "날짜·품목이 올바르지 않습니다."); return res; }
+			try {
+				Map<String,Object> p = new HashMap<String,Object>();
+				p.put("compCd", session.getAttribute("s_comp_cd")); p.put("dt", d); p.put("prodCd", poStr(prodCd)); p.put("dcCd", poStr(dcCd).toUpperCase());
+				res.put("data", svc.selectDayCloseEvid(p));
+				res.put("result", "OK");
+			} catch (Exception e) {
+				log.error(" dayCloseEvid ERROR : " + e.getMessage());
+				res.put("result", "FAIL"); res.put("msg", e.getMessage());
+			}
+			return res;
+		}
+		@RequestMapping(value="/mangr/dayCloseSave.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> dayCloseSave(@RequestParam(value="closeDt", required=false) String closeDt,
+		                                       @RequestParam(value="act", required=false) String act,
+		                                       @RequestParam(value="remark", required=false) String remark,
+		                                       HttpServletRequest request, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
+			try {
+				String u = session.getAttribute("s_user_id") != null ? String.valueOf(session.getAttribute("s_user_id")) : "";
+				res.putAll(svc.dayCloseAct(closeDt, act, String.valueOf(session.getAttribute("s_comp_cd")), u, request.getRemoteAddr(), remark));
+				res.put("result", "OK");
+			} catch (IllegalStateException e) {
+				res.put("result", "FAIL"); res.put("msg", e.getMessage());
+			} catch (Exception e) {
+				log.error(" dayCloseSave ERROR : " + e.getMessage());
+				res.put("result", "FAIL"); res.put("msg", "처리하지 못했습니다 — " + e.getMessage());
+			}
+			return res;
+		}
 		/* 엑셀·인쇄 「원장」(상품 줄) — 목록과 같은 기간 규칙(trxStatParam). 누를 때만 부른다(화면 목록은 머리만 읽어 가볍게) */
 		@RequestMapping(value="/mangr/trxStatLines.do", method = RequestMethod.POST)
 		@ResponseBody

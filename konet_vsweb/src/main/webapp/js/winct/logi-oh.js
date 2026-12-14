@@ -64,7 +64,11 @@ function ssCtrBg(z){
 /* ★★[2026-11-24 사용자 「라벨수량보다 수량이 크면 수량 쓰는 걸로」] 출고수량 = 라벨수량, 단 수량(curQty)이 더 크면 수량 — 라벨 1장에 여러 개가 실리는 품목(버블티스트로우 등 16품목)이
      실제보다 적게 잡혔다. 라벨수량이 없는 옛 줄은 수량. 서버 SQL(User_SQL.xml 65곳)·대시보드2 d2ShipQty·shipoutHist 와 같은 규칙 — 한쪽만 고치면 화면끼리 어긋난다. */
 function ssShipQty(o){ if(!o) return 0; var hasL=(o.labelQty!=null && o.labelQty!==''), l=hasL?(+o.labelQty||0):null, c=(o.curQty!=null && o.curQty!=='')?(+o.curQty||0):null;
-  if(l==null) return c==null?0:c; if(c!=null && Math.abs(c)>Math.abs(l)) return c; return l; }
+  if(l==null) return c==null?0:c;
+  /* ★[2026-12-14 「라벨수량 합」 → 재고 차감도 라벨수량으로] 출고일자(비면 납기일자) 2026-12-14 부터는 라벨수량 그대로. 「수량이 더 크면 수량」은 그 앞 날짜만 — 서버 SQL 과 같은 날짜(User_SQL.xml dayCloseFrom 머리 주석). 날짜를 모르는 줄은 종전대로 */
+  var d=String(o.shpoutDt||o.dlvDt||'').replace(/[^0-9]/g,'').slice(0,8);
+  if(d.length===8 && d>='20261214') return l;
+  if(c!=null && Math.abs(c)>Math.abs(l)) return c; return l; }
 /* ★★[2026-11-24 원복 — 사용자 「매출내역 정산실적 매출마감도 원래대로 원복해줘(오류수정은 유지하고)」] 같은 날 매출내역의 «출고» 쪽을 발주수량으로 따로 세고 「정산 n」 배지를 달았다가 되돌렸다.
      매출내역의 출고수량은 종전대로 이 ssOutQty 하나 — 정산서가 온 날은 정산수량, 안 온 날은 발주현황표 수량. 발주 ↔ 정산 대사는 「정산서 누락 조회」가 맡는다. 다시 꺼내지 말 것. */
 function ssOutQty(o){

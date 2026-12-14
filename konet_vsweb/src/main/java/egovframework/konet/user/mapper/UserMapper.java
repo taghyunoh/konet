@@ -215,7 +215,18 @@ public interface UserMapper {
 	int recalcStockMstAll(egovframework.konet.user.model.StockLedgerDTO dto) throws Exception;    // 전체 품목 현재고 재집계
 	int zeroOrphanStockMst(egovframework.konet.user.model.StockLedgerDTO dto) throws Exception;  // 원장에서 사라진 품목의 캐시 0으로
 	java.util.List<String> selectShipoutDates() throws Exception;                                 // 활성 SHIPOUT의 출고일자 목록(전체 재집계용)
-	java.util.List<String> selectClosedYmList() throws Exception;                                 // 마감 확정월(YYYYMM) 목록
+	// ===== 출고 일마감 (2026-12-14) — TBL_DAY_CLOSE · 시작일부터는 마감된 날의 출고만 재고 원장에 들어간다 =====
+	int ensureDayCloseTable(java.util.Map<String,Object> p) throws Exception;                     // 표가 없으면 만든다
+	String selectDayCloseFrom() throws Exception;                                                 // 시작일(8자리)
+	int countDayClose(java.util.Map<String,Object> p) throws Exception;                           // 그 날짜가 마감돼 있나
+	int insertDayClose(java.util.Map<String,Object> p) throws Exception;
+	int cancelDayClose(java.util.Map<String,Object> p) throws Exception;
+	int applyDayCloseSaleLedger(java.util.Map<String,Object> p) throws Exception;                 // 판매전표 원장 줄 Y↔P(마감 대기) 맞추기
+	java.util.List<java.util.Map<String,Object>> selectDayCloseList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<String> selectDayCloseDlvDates(java.util.Map<String,Object> p) throws Exception;   // 그 출고일자의 발주 줄이 걸친 납기일자들
+	java.util.List<java.util.Map<String,Object>> selectDayCloseEvid(java.util.Map<String,Object> p) throws Exception;     // 차이 줄의 근거(발주현황표·정산서 원본 줄)
+	java.util.List<java.util.Map<String,Object>> selectDayCloseDetail(java.util.Map<String,Object> p) throws Exception;   // 날짜 줄 상세(원천·품목별 + 원장)
+	java.util.List<String> selectClosedYmList() throws Exception;                               // 마감 확정월(YYYYMM) 목록
 
 	// ===== 마감(매출/매입/마진) 집계 — 출고(TBL_SHIPOUT_MST) × 단가이력/마스터 =====
 	java.util.List<egovframework.konet.user.model.ClosingDTO> selectClosing(egovframework.konet.user.model.ClosingDTO dto) throws Exception;

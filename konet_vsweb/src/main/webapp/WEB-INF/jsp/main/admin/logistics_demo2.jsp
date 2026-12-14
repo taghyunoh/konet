@@ -3737,6 +3737,8 @@
      <%-- 택배출고관리(2026-08-06 신설) — 출고일자의 직송(ZONE='직송')을 택배 발송 엑셀로.
           주소·운임은 사업장(TBL_BIZI_MST)의 택배 정보를 쓰고, 그 화면에서 바로 채워 저장할 수 있다. --%>
      <a class="mi" data-key="parcelout" onclick="logiFrame('parcelout','${pageContext.request.contextPath}/shipout/parcelOut.do', this)"><span class="ic">🚛</span>택배납기관리</a>
+     <%-- 출고 일마감 (2026-12-14 사용자 「출고를 바로 반영하지 말고 해당일자 마감을 통해서 적용 · 어제까지는 기존대로 · 마감취소 기능도」) —
+          시작일부터는 날짜를 [마감]해야 그 날 출고(발주현황표·DC·토더·대상·동원·판매 등록·정산서)가 재고에서 빠진다. iframe 화면(mangr/dayClose.jsp) · 아래 panel-dayClose 가 짝 --%>
 
     <%-- 메뉴 배열 = 홀세일닥터 구조에 맞춤(2026-07-25 요청).
          업무 단위(매출/매입/재고)로 묶고 그 안에 등록·정산·마감을 함께 둔다.
@@ -3821,9 +3823,10 @@
       <%-- 출고재고현황 (2026-09-03 신설) — 년월×품목 출고량 + 현재고. iframe 화면(stockOutMonth.jsp).
            ★메뉴와 아래 panel-stockOutMonth 는 짝이다 — 하나만 넣으면 눌러도 아무 일이 없다. --%>
       <a class="mi" data-key="stockOutMonth" onclick="logiFrame('stockOutMonth','${pageContext.request.contextPath}/prod/stockOutMonth.do', this)"><span class="ic">📦</span>월별 출고현황</a>
+      <%-- 출고 일마감 — 맨 위(납기 묶음)에 있다가 월별 출고현황 밑으로 (2026-12-14 사용자 「출고일마감을 월별출고현황 밑으로」) --%>
+      <a class="mi" data-key="dayClose" onclick="logiFrame('dayClose','${pageContext.request.contextPath}/mangr/dayClose.do', this)"><span class="ic">🔒</span>출고 일마감</a>
       <%-- 재고내용분석 (옛 이름 재고흐름조회 — 같은 날 사용자 「재고흐름조회 --> 재고내용분석 으로」) (2026-11-19 사용자 「재고관리에서 재고흐름이 이상한 것 확인해서 조회할 수 있게 재고흐름조회 메뉴 추가로」) — 현재고 음수·입고 없이 출고·과거 음수·조정 잦음·장기 무출고를 찾는다. 조회 전용. iframe 화면(prod/stockFlow.jsp, panel-stockFlow) --%>
       <a class="mi" data-key="stockFlow" onclick="logiFrame('stockFlow','${pageContext.request.contextPath}/prod/stockFlow.do', this)"><span class="ic">🔎</span>재고내용분석</a>
-      <a class="mi" data-key="closeStock" onclick="logiGo('closeStock', this)"><span class="ic">📒</span>재고마감</a>
       <%-- 비용 등록 (2026-09-16 P2-e) — 달마다 비용(직송 택배 운임 자동 + 수기 항목). 마감현황·이력의 순마진 = 매출총이익 − 비용. iframe 화면(expenseReg.jsp) --%>
       <%-- ★총괄관리자(TBL_USER_MST.MAIN_GU='1', 세션 s_main_gu)만 (2026-09-17 「로그인 정보 총괄 아니면 비용등록·회사/사용자관리 안 보이게」).
            서버도 /mangr/expenseReg.do·expenseSave·expenseDtlSave·expenseItemSave 에서 같은 조건으로 막는다(직접 URL 차단). --%>
@@ -3837,6 +3840,8 @@
       <%-- 품목코드(매핑) — 기준정보에 있다가 재고 관리 맨 아래로 옮김(2026-08-01 요청).
            매핑이 안 되면 그 품목이 재고에서 빠지므로, 재고를 보다가 바로 갈 수 있는 자리가 맞다. --%>
       <a class="mi" data-key="xrefAudit" onclick="logiGo('xrefAudit', this); xaLoad();"><span class="ic">🔗</span>품목코드(매핑)</a>
+      <%-- 재고마감 — 재고 관리 맨 밑으로 (2026-12-14 사용자 「재고마감을 재고관리에서 제일 밑으로」) --%>
+      <a class="mi" data-key="closeStock" onclick="logiGo('closeStock', this)"><span class="ic">📒</span>재고마감</a>
     </div>
 
     <%-- 직원 소통 (2026-09-22 신설) — 직원 공지사항(관리자 작성·전원 읽기) · 직원 메신저(1:1 + 그룹, 글만).
@@ -5622,6 +5627,9 @@
     </section>
     <section id="panel-parcelout" class="panel" style="padding:0;">
       <iframe id="if-parcelout" src="" title="택배납기관리" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+    </section>
+    <section id="panel-dayClose" class="panel" style="padding:0;">   <%-- 출고 일마감 (2026-12-14) --%>
+      <iframe id="if-dayClose" src="" title="출고 일마감" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
 
     <%-- ===== 정산 그래프 (2026-08-02) — 정산서 금액을 일자별/월별로. JS=logi-oh.js sg* ===== --%>

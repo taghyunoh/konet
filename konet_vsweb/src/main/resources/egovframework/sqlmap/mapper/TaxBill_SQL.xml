@@ -71,7 +71,7 @@
 	                 CAST(CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * (q.qty * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) AS DECIMAL(18,0)),
 	                 CAST(NULL AS DECIMAL(18,0)), CAST(NULL AS DECIMAL(18,0)), N'과세'
 	            FROM TBL_SHIPOUT_MST o
-	            CROSS APPLY ( SELECT CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END AS qty ) q
+	            CROSS APPLY ( SELECT CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END AS qty ) q
 	            JOIN VM vm ON vm.DC_CD = o.DC_CD
 	           WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD' AND o.COMP_CD = #{compCd}
 	             AND o.DLV_DT >= #{frDt} AND o.DLV_DT <= #{toDt}

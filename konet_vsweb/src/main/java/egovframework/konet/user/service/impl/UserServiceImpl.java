@@ -521,6 +521,7 @@ public class UserServiceImpl implements UserService {
 			if (salesDts != null) for (String d : salesDts) { String x = d == null ? "" : d.replace("-", "").trim(); if (x.length() >= 8 && !closed.contains(x.substring(0, 6))) { sales.add(x); all.add(x); } }
 			if (shipDts  != null) for (String d : shipDts)  { String x = d == null ? "" : d.replace("-", "").trim(); if (x.length() >= 8 && !closed.contains(x.substring(0, 6))) all.add(x); }
 			if (all.isEmpty()) return;
+			dayCloseEnsure();                      // 출고 일마감 표(2026-12-14)
 			for (java.util.List<String> part : ledgerChunks(all)) { mapper.deleteShipoutLedger(ledgerDts(part, user, ip)); }
 			for (java.util.List<String> part : ledgerChunks(sales)) { egovframework.konet.user.model.StockLedgerDTO d = ledgerDts(part, user, ip); mapper.deleteSalesLedger(d); mapper.insertSalesLedger(d); }
 			if (SHIPOUT_LEDGER_ON) for (java.util.List<String> part : ledgerChunks(all)) { mapper.insertShipoutLedger(ledgerDts(part, user, ip)); }
@@ -578,14 +579,14 @@ public class UserServiceImpl implements UserService {
 		mapper.recalcStockMst(dto);    // 삭제 후에도 현재고 재집계
 		return n;
 	}
-	@Override public java.util.List<egovframework.konet.user.model.StockMstDTO> selectStockMstList(egovframework.konet.user.model.StockMstDTO dto) throws Exception { return mapper.selectStockMstList(dto); }
+	@Override public java.util.List<egovframework.konet.user.model.StockMstDTO> selectStockMstList(egovframework.konet.user.model.StockMstDTO dto) throws Exception { dayCloseEnsure(); return mapper.selectStockMstList(dto); }
 	@Override public java.util.List<egovframework.konet.user.model.StockMstDTO> selectStockQtyMap(egovframework.konet.user.model.StockMstDTO dto) throws Exception { return mapper.selectStockQtyMap(dto); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectSettleNoPoDays(java.util.Map<String,Object> p) throws Exception { return mapper.selectSettleNoPoDays(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectStockInByVendor(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockInByVendor(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectSettleGap(java.util.Map<String,Object> p) throws Exception { return mapper.selectSettleGap(p); }   // 정산서 누락 조회 (2026-11-24)   // 월별 출고현황 알림 (2026-11-24)
-	@Override public java.util.List<java.util.Map<String,Object>> selectStockOutByMonth(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockOutByMonth(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectStockOutByMonth(java.util.Map<String,Object> p) throws Exception { dayCloseEnsure(); return mapper.selectStockOutByMonth(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectStockOutSrcDays(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockOutSrcDays(p); }
-	@Override public java.util.List<java.util.Map<String,Object>> selectStockOutDetail(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockOutDetail(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectStockOutDetail(java.util.Map<String,Object> p) throws Exception { dayCloseEnsure(); return mapper.selectStockOutDetail(p); }
 	@Override public java.util.List<egovframework.konet.user.model.StockLedgerDTO> selectInboundList(egovframework.konet.user.model.StockLedgerDTO dto) throws Exception { return mapper.selectInboundList(dto); }
 	/* ══════════════════════════════════════════════════════════════════════════
 	 *  발주현황표(SHIPOUT) → 재고원장 연동 종료                        2026-08-19
@@ -611,6 +612,7 @@ public class UserServiceImpl implements UserService {
 	@Override public int syncShipoutLedgerDate(String shpoutDt, String regUser, String regIp) throws Exception {
 		if (!SHIPOUT_LEDGER_ON) return 0;          // 연동 종료 — 발주현황표는 재고를 만들지 않는다
 		if (shpoutDt == null || shpoutDt.trim().isEmpty()) return 0;
+		dayCloseEnsure();                          // 출고 일마감 표(2026-12-14) — insertShipoutLedger 가 본다
 		String cym = ym6FromTrx(shpoutDt);
 		if (cym != null && mapper.isClosedYm(cym, null) > 0) return 0;   // 마감 확정월 → 원장 건드리지 않음
 		egovframework.konet.user.model.StockLedgerDTO d = new egovframework.konet.user.model.StockLedgerDTO();
@@ -686,12 +688,90 @@ public class UserServiceImpl implements UserService {
 				}
 				dates += sdone;
 			}
+			/* 출고 일마감(2026-12-14) — 판매전표 원장 줄도 마감 상태에 맞춘다(발주·정산 원장은 위에서 다시 만들 때 SQL 조건이 걸렀다) */
+			try { mapper.applyDayCloseSaleLedger(new java.util.HashMap<String,Object>()); } catch (Exception de) { LOGGER.error(" 일마감 대기 맞추기 WARN : " + de.getMessage()); }
 			egovframework.konet.cmmn.RebuildProgress.set(pk, "현재고 집계 중…", total, total);
 			recalcStockMstAll(regUser, regIp);
 			return dates;
 		} finally {
 			egovframework.konet.cmmn.RebuildProgress.end(pk);
 		}
+	}
+	/* ══════════════════════════════════════════════════════════════════════════
+	 *  출고 일마감                                                    2026-12-14
+	 *  사용자 「출고를 바로 반영하지 말고 해당일자 마감을 통해서 적용(어제까지는 기존대로) · 마감취소 기능도」
+	 *
+	 *  · 발주현황표·DC·토더·대상·동원·정산서 = 원장을 만드는 SQL(insertShipoutLedger · insertSalesLedger)에 조건(dayCloseOk)이 들어 있다 —
+	 *    시작일부터는 TBL_DAY_CLOSE 에 마감된 날만 원장 줄이 생긴다. 그래서 업로드·재집계·매칭코드 재동기화 어느 길로 와도 같은 규칙이다.
+	 *  · 판매전표(직접판매) = 저장이 줄을 하나씩 넣으므로 dayClosePendSale 이 마감 안 된 날의 줄을 P(마감 대기)로 내린다.
+	 *  · 마감/마감취소 = 표에 줄을 넣고/내리고 그 날짜 원장을 다시 만든다(syncSalesLedgerCore 가 발주·정산 둘 다 걷고 다시 넣는다) → 현재고 재집계.
+	 *  ★시작일은 매퍼 조각(dayCloseFrom · dayCloseOk) 한 곳에만 있다. 마감 확정월은 원장 불변이라 마감·취소를 막는다.
+	 * ════════════════════════════════════════════════════════════════════════ */
+	private static volatile boolean DAY_CLOSE_READY = false;
+	/** 표(TBL_DAY_CLOSE)가 없으면 만든다 — 한 번 성공하면 다시 안 부른다. 실패는 기록만(표가 없으면 뒤 SQL 이 사유를 낸다) */
+	private void dayCloseEnsure() {
+		if (DAY_CLOSE_READY) return;
+		try { mapper.ensureDayCloseTable(new java.util.HashMap<String,Object>()); DAY_CLOSE_READY = true; }
+		catch (Exception e) { LOGGER.error(" 일마감 표 준비 WARN : " + e.getMessage()); }
+	}
+	/** 판매전표 원장 줄을 일마감 상태에 맞춘다(마감 안 된 날 = 대기 P · 마감된 날 = Y). 바뀐 줄이 있으면 현재고를 다시 센다.
+	 *  ★실패해도 부른 쪽(전표 저장)을 깨지 않는다 — 기록만 남긴다. */
+	private void dayClosePendSale(String compCd, String user, String ip) {
+		try {
+			dayCloseEnsure();
+			java.util.Map<String,Object> p = new java.util.HashMap<String,Object>();
+			p.put("compCd", compCd);
+			if (mapper.applyDayCloseSaleLedger(p) > 0) recalcStockMstAll(user, ip);
+		} catch (Exception e) { LOGGER.error(" 일마감 판매전표 대기 처리 WARN : " + e.getMessage()); }
+	}
+	@Override public String selectDayCloseFrom() throws Exception { return mapper.selectDayCloseFrom(); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectDayCloseEvid(java.util.Map<String,Object> p) throws Exception { return mapper.selectDayCloseEvid(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectDayCloseDetail(java.util.Map<String,Object> p) throws Exception { return mapper.selectDayCloseDetail(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectDayCloseList(java.util.Map<String,Object> p) throws Exception {
+		dayCloseEnsure();
+		return mapper.selectDayCloseList(p);
+	}
+	/** 마감(C) · 마감취소(X) — ★트랜잭션 : context-transaction.xml 의 trxSaveTx 에 이 메서드를 넣었다(표 줄 + 원장 다시 만들기가 한 묶음) */
+	@Override public java.util.Map<String,Object> dayCloseAct(String closeDt, String act, String compCd, String userId, String ip, String remark) throws Exception {
+		dayCloseEnsure();
+		String dt = closeDt == null ? "" : closeDt.replaceAll("[^0-9]", "");
+		if (dt.length() != 8) throw new IllegalStateException("마감할 날짜가 올바르지 않습니다.");
+		boolean close = "C".equals(act);
+		/* R = 미마감 날 «반영 빼기»(2026-12-14 「오늘 츨고부터인데」) — 일마감을 넣기 전에(또는 옛 코드 서버에서) 이미 원장에 들어간 그 날 출고를 마감 대기로 돌린다. 표 줄은 안 건드리고 원장만 다시 만든다 */
+		boolean redo = "R".equals(act);
+		if (!close && !redo && !"X".equals(act)) throw new IllegalStateException("처리 구분이 올바르지 않습니다.");
+		String from = mapper.selectDayCloseFrom();
+		String d10 = dt.substring(0,4) + "-" + dt.substring(4,6) + "-" + dt.substring(6,8);
+		if (from != null && dt.compareTo(from) < 0)
+			throw new IllegalStateException(d10 + " 은 일마감 시작일(" + from.substring(0,4) + "-" + from.substring(4,6) + "-" + from.substring(6,8) + ") 앞이라 종전대로 바로 반영돼 있습니다 — 마감 대상이 아닙니다.");
+		if (mapper.isClosedYm(dt.substring(0,6), compCd) > 0)
+			throw new IllegalStateException("[" + dt.substring(0,4) + "-" + dt.substring(4,6) + "] 월 마감이 확정된 달입니다. 월 마감 확정을 먼저 해제해야 일마감을 바꿀 수 있습니다.");
+		java.util.Map<String,Object> p = new java.util.HashMap<String,Object>();
+		p.put("compCd", compCd); p.put("closeDt", dt); p.put("userId", userId); p.put("ip", ip);
+		p.put("remark", remark == null || remark.trim().isEmpty() ? null : remark.trim());
+		int cur = mapper.countDayClose(p);
+		if (redo) {
+			if (cur > 0) throw new IllegalStateException(d10 + " 은 마감돼 있습니다 — 재고에서 빼려면 [마감취소] 를 쓰세요.");
+		} else if (close) {
+			if (cur > 0) throw new IllegalStateException(d10 + " 은 이미 마감돼 있습니다.");
+			mapper.insertDayClose(p);
+		} else {
+			if (cur <= 0) throw new IllegalStateException(d10 + " 은 마감돼 있지 않습니다.");
+			mapper.cancelDayClose(p);
+		}
+		/* 그 날짜 원장 다시 만들기 — 발주 원장 걷기 → 정산 원장 걷고 다시 넣기 → 발주 원장 다시 넣기. 넣는 SQL 이 마감 여부를 본다 */
+		syncSalesLedgerCore(dt, compCd, userId, ip);
+		/* 발주현황표는 «출고일자»로 마감한다(2026-12-14) — 그 출고일자 줄의 납기일자가 다른 날이면 그 날 원장도 다시 만든다(원장 날짜 = 납기일자). 월 마감이 확정된 달은 건너뛴다 */
+		for (String od : mapper.selectDayCloseDlvDates(p)) {
+			if (od == null || od.length() != 8 || od.equals(dt)) continue;
+			if (mapper.isClosedYm(od.substring(0,6), compCd) > 0) continue;
+			syncSalesLedgerCore(od, compCd, userId, ip);
+		}
+		mapper.applyDayCloseSaleLedger(p);
+		recalcStockMstAll(userId, ip);
+		java.util.Map<String,Object> res = new java.util.HashMap<String,Object>();
+		res.put("closeDt", dt); res.put("act", act);
+		return res;
 	}
 	@Override public java.util.List<String> selectClosedYmList() throws Exception { return mapper.selectClosedYmList(); }
 	/* 거래일자(YYYY-MM-DD)의 월이 마감 확정되었으면 예외 → 수불 등록/삭제 차단 */
@@ -2563,6 +2643,7 @@ public class UserServiceImpl implements UserService {
 			mapper.recalcStockMst(l);
 		}
 		java.util.Map<String,Object> res = new java.util.HashMap<String,Object>();
+		dayClosePendSale(compCd, user, ip);   // 출고 일마감(2026-12-14) — 마감 안 된 날의 전표면 되살린 원장 줄도 마감 대기로
 		res.put("saleSeq", saleSeq); res.put("saleDt", saleDt); res.put("saleNo", no); res.put("oldNo", oldNo);
 		res.put("partial", pick.isEmpty() ? "N" : "Y");
 		res.put("lines", lines); res.put("ledger", led);
@@ -2908,6 +2989,8 @@ public class UserServiceImpl implements UserService {
 				catch (Exception ignore) { LOGGER.warn("판매단가 이력 적재 건너뜀 : " + d.getProdCd() + " / " + ignore.getMessage()); }
 			}
 		}
+		/* 출고 일마감(2026-12-14) — 판매일자가 아직 마감 안 된 날(시작일부터)이면 방금 넣은 원장 줄을 마감 대기(P)로 내린다 → 마감할 때 재고에서 빠진다 */
+		dayClosePendSale(dto.getCompCd(), dto.getRegUser(), dto.getRegIp());
 		return rowNo;
 	}
 
@@ -3159,6 +3242,7 @@ public class UserServiceImpl implements UserService {
 	/** 날짜 하나의 삭제+재생성만 — 현재고 집계는 부르는 쪽 몸이다(재집계 루프가 쓴다). */
 	private int syncSalesLedgerCore(String dlvDt, String compCd, String regUser, String regIp) throws Exception {
 		if (dlvDt == null || dlvDt.trim().isEmpty()) return 0;
+		dayCloseEnsure();                          // 출고 일마감 표(2026-12-14) — insertSalesLedger · insertShipoutLedger 가 본다
 		String dt = dlvDt.replace("-", "");
 
 		/* 마감 확정월 → 원장 불변이므로 skip (syncShipoutLedgerDate 와 같은 규칙 — throw 하면 재집계 전체가 죽는다) */
@@ -4277,7 +4361,9 @@ public class UserServiceImpl implements UserService {
 			else { p.put("state", act); mapper.upsertStockChk(p); }
 			if (stock && bef != null) {
 				java.util.Map<String,Object> sp = new java.util.HashMap<String,Object>(); sp.put("compCd", compCd); sp.put("prodSeq", null);
-				mapper.syncStockChkLedger(sp);                                                 // 원장 줄 맞추기(빼기 · 되돌리기 · 지운 전표의 줄 되살리기/닫기)
+				mapper.syncStockChkLedger(sp);
+				try { mapper.applyDayCloseSaleLedger(sp); } catch (Exception de) { LOGGER.error(" 일마감 대기 맞추기 WARN : " + de.getMessage()); }   // 제외를 풀어 Y 로 돌아온 판매 줄도 마감 안 된 날이면 대기(P)로 (2026-12-14)
+				                                                 // 원장 줄 맞추기(빼기 · 되돌리기 · 지운 전표의 줄 되살리기/닫기)
 				for (java.util.Map<String,Object> b : bef) {
 					Object ps = b.get("prodSeq"); if (ps == null) continue;
 					egovframework.konet.user.model.StockLedgerDTO led = new egovframework.konet.user.model.StockLedgerDTO();

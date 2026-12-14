@@ -203,7 +203,13 @@ public interface UserService {
 	int syncShipoutLedgerDate(String shpoutDt, String regUser, String regIp) throws Exception; // 출고일자별 O행 재동기화(마감월이면 skip)
 	int recalcStockMstAll(String regUser, String regIp) throws Exception;                       // 전체 현재고 재집계
 	int rebuildShipoutLedgerAll(String regUser, String regIp) throws Exception;                 // 전체 출고→원장 재동기화+재집계(화면 버튼)
-	java.util.List<String> selectClosedYmList() throws Exception;                                // 마감 확정월 목록(재집계 팝업 표시용)
+	/* 출고 일마감 (2026-12-14) — act C = 마감 · X = 마감취소. 목록은 기간(8자리) 안의 날짜별 출고 자료·마감 상태 */
+	String selectDayCloseFrom() throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectDayCloseList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectDayCloseEvid(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectDayCloseDetail(java.util.Map<String,Object> p) throws Exception;
+	java.util.Map<String,Object> dayCloseAct(String closeDt, String act, String compCd, String userId, String ip, String remark) throws Exception;
+	java.util.List<String> selectClosedYmList() throws Exception;                              // 마감 확정월 목록(재집계 팝업 표시용)
 
 	// ===== 마감 집계 =====
 	java.util.List<egovframework.konet.user.model.ClosingDTO> selectClosing(egovframework.konet.user.model.ClosingDTO dto) throws Exception;

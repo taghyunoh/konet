@@ -8,7 +8,7 @@
 	     ⚠화면 쪽 짝 = asset/js/dc-map.js · 씨앗 = TBL_DC_MST(docs/sql/20260916_parcel_print_dc.sql). 센터가 늘면 셋을 같이 고친다. -->
 	<!-- ★★출고수량 규칙 (2026-11-24 사용자 「라벨수량보다 수량이 크면 수량 쓰는 걸로 진행해줘」 — 2026-09-01 「출고수량 = 라벨수량」을 고침)
 	     출고수량 = 라벨수량(LABEL_QTY). 단 **수량(CUR_QTY)이 라벨수량보다 크면 수량**. 라벨수량이 없는 옛 줄은 수량.
-	       (CASE WHEN ABS(x.CUR_QTY) > ABS(x.LABEL_QTY) THEN x.CUR_QTY ELSE ISNULL(x.LABEL_QTY, ISNULL(x.CUR_QTY,0)) END) — 이 파일 65곳이 같은 식이다(한 곳만 다르면 화면끼리 어긋난다).
+	       (CASE WHEN ABS(x.CUR_QTY) > ABS(x.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(x.SHPOUT_DT,''), x.DLV_DT) THEN x.CUR_QTY ELSE ISNULL(x.LABEL_QTY, ISNULL(x.CUR_QTY,0)) END) — 이 파일 65곳이 같은 식이다(한 곳만 다르면 화면끼리 어긋난다).
 	     까닭 : 라벨 1장에 여러 개가 실리는 품목(버블티스트로우 9904013061 · 장작꾼 비닐봉투 · 호호솥밥 스티커류 16품목 439줄 — 라벨 439 / 수량 1,675)은
 	            라벨수량으로 세면 발주·재고·원가가 실제보다 적게 잡혔다(정산서는 실제 개수로 온다 → 「발주 1 · 정산 6」 가짜 차이 79칸).
 	     두 값이 같은 53,053줄은 변화 없음. 라벨이 더 큰 2줄(라벨 1 · 수량 0)은 종전대로 라벨. ABS = 음수 줄이 생겨도 크기로 견준다.
@@ -26,6 +26,72 @@
 	          WHEN ISNULL(${a}DC_NM,'') LIKE N'%김해%' THEN 'E300' WHEN ISNULL(${a}DC_NM,'') LIKE N'%광주%' THEN 'E400'
 	          WHEN ISNULL(${a}DC_NM,'') LIKE N'%평택%' THEN 'E500' WHEN ISNULL(${a}DC_NM,'') LIKE N'%제주%' THEN 'E600'
 	          WHEN ISNULL(${a}DC_NM,'') LIKE N'%오산%' THEN 'E700' ELSE '' END ]]></sql>
+
+	<!-- ★출고 일마감 (2026-12-14 사용자 「출고를 바로 반영하지 말고 해당일자 마감을 통해서 적용 · 어제까지는 기존대로 · 마감취소 기능도」)
+	     출고(발주현황표 · DC · 토더 · 대상 · 동원 · 정산서 · 판매전표)가 재고 원장에 들어가는 조건을 한 곳에 둔다.
+	       · 시작일 앞(어제까지) = 종전대로 바로 반영
+	       · 시작일부터 = 그 날짜(납기일자 · 판매일자)가 TBL_DAY_CLOSE 에 마감돼 있을 때만 원장에 들어간다. 마감취소하면 다시 빠진다.
+	     ⚠시작일은 바로 아래 두 조각에 «같은 값»으로 적혀 있다 — 바꿀 때는 둘 다. 쓰는 곳 = insertShipoutLedger · insertSalesLedger · applyDayCloseSaleLedger · selectDayCloseList.
+	     조각 인자 : c = 회사코드 칸 · d = 날짜(8자리) 식 -->
+	<!-- ★★[2026-12-14 사용자 「라벨수량 합」 → 「재고 차감도 라벨수량으로」 · 「발주현황표 기준으로」] 출고수량 = «라벨수량 그대로»(없는 옛 줄만 수량). 2026-11-24 의 「수량이 더 크면 수량」은 **출고일자 2026-12-13 까지만** 남긴다(지난 재고를 안 바꾸려고 — 「어제까지는 기존대로」).
+	     식 = CASE WHEN ABS(수량) > ABS(라벨) AND '20261214' > 출고일자(비면 납기일자) THEN 수량 ELSE 라벨 END — User_SQL.xml 68곳 · TaxBill_SQL.xml 1곳(찾기 : «'20261214' > ISNULL(NULLIF» — ⚠작다 기호를 쓰지 말 것 : CDATA 밖 자리가 있어 XML 이 깨진다(실제로 깨뜨렸다)). 화면 logi-oh.js ssShipQty 도 같은 날짜로 가른다.
+	     ⚠11-24 에 그 규칙을 넣은 까닭 = 라벨 1장에 여러 개가 실리는 품목(버블티스트로우 등)이 적게 잡혔다 — 12-14 부터는 다시 라벨수량만 센다(올해 그런 줄 465줄 · 차이 1,281개 / 12월 26줄 45개) -->
+	<!-- ★★[2026-12-14 사용자 「14일 출고에는 없는내용, 김해없음」 → 물음에 「네, 바꿔줘」] «미리 출고» 줄 = 출고일자와 납기일자가 다른 발주 줄(김해 — 토요일 출고 · 월요일 납기). 납기일자 2026-12-14 부터 :
+	     · (같은 날 뒤에 고침 — 아래 settleMoves) 정산서가 안 온 센터 : 발주현황표 수량으로 출고일자에(insertShipoutLedger shipDtOf). 정산서가 온 센터 : 정산수량을 출고일자로 옮긴다(insertSalesLedger). REF_NO 는 종전대로 납기일자(지우기·다시 만들기 열쇠).
+	     · 그 납기일자의 정산서는 같은 센터·품목의 미리 출고 수량만큼 덜 뺀다(insertSalesLedger — 0 아래로는 안 내려간다) → 두 번 빠지지 않는다(2026-09-03 에 납기일자로 옮긴 까닭 = 이 이중 차감).
+	     · 월별 출고현황 · 그 내역(selectStockOutByMonth · selectStockOutDetail)도 같은 셈 — OL 의 EARLY=1 줄은 출고일자에 따로 세고 정산서 줄(SL0)에서 그만큼 던다. ⚠selectStockMstList #SEQ(매칭코드별 출고)는 안 고쳤다(정산서 납기일에 센다).
+	     · 토더·대상(TD)과 납기일자 12-13 까지는 종전대로. earlyShip = 그 조건 · shipDtOf = 그 줄이면 출고일자, 아니면 납기일자. ⚠작다 기호 금지(CDATA 밖 자리) -->
+	<!-- ★★[2026-12-14 사용자 「정산서 와도 출고일자로 맞추어줘요 (매칭이 안 되는 것은 어떻게)」 → 물음에 「같은 센터의 출고일자로」 · 「정산수량으로」] 정산서 수량을 «출고일자»로 옮기는 몫(#SLM) — 납기일자 2026-12-14 부터 :
+	     ① 그 납기일자 · 센터 · 품목의 발주현황표 줄 가운데 출고일자가 납기일자와 다른(미리 출고) 줄 — 이른 출고일자부터 그 발주수량만큼(정산수량이 모자라면 정산수량까지) 그 출고일자로.
+	     ② 남은 정산수량 — 그 품목에 «당일 출고» 발주 줄이 없고(짝 없음 · 미리 출고뿐) 그 센터가 그 납기일자분을 다른 날 출고했으면(줄 수가 가장 많은 출고일자) 그 날로. 그 밖엔 납기일자 그대로.
+	     부르는 쪽이 먼저 #SLD(D = 볼 납기일자들)를 만든다. 쓰는 곳 = insertSalesLedger(원장 TRX_DT) · selectStockOutByMonth · selectStockOutDetail. 마감 문(dayCloseOk)은 옮긴 날짜로 본다.
+	     ⚠#SLS = 정산 합(반품 X 줄은 나갔던 발주량) · #SLP = 발주 줄(토더 제외)의 출고일자별 수량 · #SLM(COMP_CD, D, DCK, PROD_CD, X, MQ). 작다 기호 금지 -->
+	<!-- ★★[2026-12-14 사용자 「이 경우 2가 아니고 순수량 -1 이 되어서 정산수량 1」 → 물음 「재고는 납기 12-14분부터 · 대사 화면은 전체 날짜」에 「네, 바꿔줘」] 정산서 반품 줄(DLV_TYPE X) = «돌아온 수량만 −» :
+	     · 대사(selectDayCloseList/Detail/Evid · selectSettleGap) = 전 날짜 : 순수량 = 정산수량 그대로(음수) · 소수 반품 줄은 0.
+	     · 재고(insertSalesLedger #SLG · settleMoves #SLS · selectStockOutByMonth/Detail · selectStockMstList #SEQ · selectShipoutMst · selectSettleNoPoDays) = 납기 12-14 부터 : 반품 줄의 «출고» 0(그 앞은 종전대로 나갔던 발주량) · 반품 입고(R)는 돌아온 수량이 정수일 때만.
+	     근거(운영 9월 이후 X 55줄) : 같은 날 정상 줄 합이 이미 발주현황표 수량과 같다 — 반품 줄은 따로 나간 것이 아니다. 종전 셈은 순 0 이라 재고가 반품만큼 더 빠졌다 -->
+	<sql id="settleMoves"><![CDATA[
+	    IF OBJECT_ID('tempdb..#SLS') IS NOT NULL DROP TABLE #SLS;
+	    IF OBJECT_ID('tempdb..#SLP') IS NOT NULL DROP TABLE #SLP;
+	    IF OBJECT_ID('tempdb..#SLM') IS NOT NULL DROP TABLE #SLM;
+	    SELECT v.COMP_CD, v.DLV_DT AS D, ]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[ AS DCK, v.PROD_CD,
+	           SUM(CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN '20261214' > v.DLV_DT THEN ISNULL(v.ORD_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END) AS S
+	      INTO #SLS FROM TBL_SALES_MST v JOIN #SLD d ON d.D = v.DLV_DT
+	     WHERE v.ACTION_YN = 'Y' AND ISNULL(v.PROD_CD,'') <> ''
+	     GROUP BY v.COMP_CD, v.DLV_DT, ]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[, v.PROD_CD;
+	    SELECT x.COMP_CD, x.DLV_DT AS D, ]]><include refid="dcKeyOf"><property name="a" value="x."/></include><![CDATA[ AS DCK, x.PROD_CD, ISNULL(NULLIF(x.SHPOUT_DT,''), x.DLV_DT) AS X, COUNT(*) AS N, SUM((CASE WHEN ABS(x.CUR_QTY) > ABS(x.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(x.SHPOUT_DT,''), x.DLV_DT) THEN x.CUR_QTY ELSE ISNULL(x.LABEL_QTY, ISNULL(x.CUR_QTY,0)) END) + ISNULL(x.DS_SVC_QTY,0)) AS Q
+	      INTO #SLP FROM TBL_SHIPOUT_MST x JOIN #SLD d ON d.D = x.DLV_DT
+	     WHERE x.ACTION_YN = 'Y' AND ISNULL(x.PROD_CD,'') <> '' AND ISNULL(x.DLV_GB,'') <> 'DSFEE' AND ISNULL(x.DS_TRX_GB,'') <> N'반품' AND ISNULL(x.PROD_KIND,'') <> 'TD'
+	     GROUP BY x.COMP_CD, x.DLV_DT, ]]><include refid="dcKeyOf"><property name="a" value="x."/></include><![CDATA[, x.PROD_CD, ISNULL(NULLIF(x.SHPOUT_DT,''), x.DLV_DT);
+	    SELECT m.COMP_CD, m.D, m.DCK, m.PROD_CD, m.X, SUM(m.MQ) AS MQ INTO #SLM FROM (
+	      SELECT s.COMP_CD, s.D, s.DCK, s.PROD_CD, p.X,
+	             CASE WHEN p.CB >= s.S THEN 0 WHEN s.S - p.CB >= p.Q THEN p.Q ELSE s.S - p.CB END AS MQ
+	        FROM #SLS s
+	        JOIN ( SELECT p0.COMP_CD, p0.D, p0.DCK, p0.PROD_CD, p0.X, p0.Q,
+	                      SUM(p0.Q) OVER (PARTITION BY p0.COMP_CD, p0.D, p0.DCK, p0.PROD_CD ORDER BY p0.X ROWS UNBOUNDED PRECEDING) - p0.Q AS CB
+	                 FROM #SLP p0 WHERE p0.X <> p0.D AND p0.Q > 0 ) p
+	          ON p.COMP_CD = s.COMP_CD AND p.D = s.D AND p.DCK = s.DCK AND p.PROD_CD = s.PROD_CD
+	       WHERE s.S > 0
+	      UNION ALL
+	      SELECT s.COMP_CD, s.D, s.DCK, s.PROD_CD, c.X, s.S - ISNULL(e.EQ,0)
+	        FROM #SLS s
+	        JOIN ( SELECT z.COMP_CD, z.D, z.DCK, z.X
+	                 FROM ( SELECT q.COMP_CD, q.D, q.DCK, q.X, ROW_NUMBER() OVER (PARTITION BY q.COMP_CD, q.D, q.DCK ORDER BY SUM(q.N) DESC, q.X) AS RN
+	                          FROM #SLP q GROUP BY q.COMP_CD, q.D, q.DCK, q.X ) z WHERE z.RN = 1 AND z.X <> z.D ) c
+	          ON c.COMP_CD = s.COMP_CD AND c.D = s.D AND c.DCK = s.DCK
+	        LEFT JOIN ( SELECT COMP_CD, D, DCK, PROD_CD, SUM(Q) AS EQ FROM #SLP WHERE X <> D AND Q > 0 GROUP BY COMP_CD, D, DCK, PROD_CD ) e
+	          ON e.COMP_CD = s.COMP_CD AND e.D = s.D AND e.DCK = s.DCK AND e.PROD_CD = s.PROD_CD
+	       WHERE s.S > ISNULL(e.EQ,0)
+	         AND NOT EXISTS ( SELECT 1 FROM #SLP t WHERE t.COMP_CD = s.COMP_CD AND t.D = s.D AND t.DCK = s.DCK AND t.PROD_CD = s.PROD_CD AND t.X = t.D )
+	    ) m WHERE m.MQ > 0 GROUP BY m.COMP_CD, m.D, m.DCK, m.PROD_CD, m.X;
+	]]></sql>
+	<sql id="earlyShip"><![CDATA[ ( ISNULL(${a}SHPOUT_DT,'') <> '' AND ISNULL(${a}DLV_DT,'') <> '' AND ${a}SHPOUT_DT <> ${a}DLV_DT AND ${a}DLV_DT >= '20261214' AND ISNULL(${a}PROD_KIND,'') <> 'TD' ) ]]></sql>
+	<sql id="shipDtOf"><![CDATA[ CASE WHEN ISNULL(${a}SHPOUT_DT,'') <> '' AND ISNULL(${a}DLV_DT,'') <> '' AND ${a}SHPOUT_DT <> ${a}DLV_DT AND ${a}DLV_DT >= '20261214' AND ISNULL(${a}PROD_KIND,'') <> 'TD' THEN ${a}SHPOUT_DT ELSE ISNULL(NULLIF(${a}DLV_DT,''), ${a}SHPOUT_DT) END ]]></sql>
+	<sql id="dayCloseFrom"><![CDATA['20261214']]></sql>
+	<!-- ★[2026-12-14 사용자 「발주현황표는 출고일자 기준」 — 「마감도 출고일자로」 선택] 발주현황표·DC·토더·대상·동원(TBL_SHIPOUT_MST) 줄의 마감 날짜 = «출고일자»(SHPOUT_DT · 비면 납기일자).
+	     부르는 곳이 d 에 ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) 를 준다. 원장 날짜(TRX_DT)는 여전히 납기일자다 — 12-12 출고 · 12-14 납기 줄은 시작일 앞 출고라 종전대로 바로 반영된다.
+	     정산서(TBL_SALES_MST)는 출고일자 칸(OUT_DT)이 늘 납기일자와 같아(운영 11,135줄 실측 차이 0) 납기일자로 본다. 판매전표는 판매일자 -->
+	<sql id="dayCloseOk"><![CDATA[ ( ${d} < '20261214' OR EXISTS ( SELECT 1 FROM TBL_DAY_CLOSE dcz WHERE dcz.COMP_CD = ${c} AND dcz.CLOSE_DT = ${d} AND dcz.ACTION_YN = 'Y' ) ) ]]></sql>
 
 	<!-- ★주코드 매칭 «하위 코드 → 주코드» 표 (2026-11-24 사용자 「주코드 매칭한 것은 제외된 것 맞나요」 → 「정산서 누락 조회 · 월별 출고현황 둘 다」).
 	     거래처 매칭코드(TBL_EXT_ITEM_MST)의 통보 코드(EXT_ITEM_CD)·추가 코드(ADD_ITEM_CD) → 우리 주코드(PROD_CD). 줄 = COMP_CD · CD · MK.
@@ -681,14 +747,14 @@
 	  /* 정산서 줄(납기일자·발주번호·품목) — 출고수량 VQ · 출고장 */
 	  SELECT COMP_CD, DLV_DT, ISNULL(ORD_NO,'') AS LORD, ISNULL(PROD_CD,'') AS PROD_CD,
 	         MAX(]]><include refid="dcKeyOf"><property name="a" value=""/></include><![CDATA[) AS DC_CD,
-	         SUM(CASE WHEN ISNULL(DLV_TYPE,'')='X' THEN ISNULL(ORD_QTY,0) ELSE ISNULL(OUT_QTY,0) END) AS VQ
+	         SUM(CASE WHEN ISNULL(DLV_TYPE,'') = 'X' THEN CASE WHEN '20261214' > DLV_DT THEN ISNULL(ORD_QTY,0) ELSE 0 END ELSE ISNULL(OUT_QTY,0) END) AS VQ
 	    INTO #SHM_L
 	    FROM TBL_SALES_MST WHERE ACTION_YN = 'Y' AND DLV_DT IN ( SELECT d.DLV_DT FROM #SHM_D d )
 	   GROUP BY COMP_CD, DLV_DT, ISNULL(ORD_NO,''), ISNULL(PROD_CD,'');
 	  /* 발주 줄(SEQ) — 그 납기일자의 살아 있는 줄 전부(조회 범위 밖 출고일자 줄도 같은 묶음이면 몫을 나눠 갖는다 — 종전 GQ 와 같다) */
 	  SELECT SEQ, COMP_CD, DLV_DT, ISNULL(ORD_NO,'') AS ORD_NO, UPPER(LTRIM(RTRIM(ISNULL(DC_CD,'')))) AS DC_CD, ISNULL(PROD_CD,'') AS PROD_CD,
 	         ISNULL(PROD_KIND,'') AS KIND, ISNULL(BIZ_CD,'') AS BIZ_CD,
-	         (CASE WHEN ABS(CUR_QTY) > ABS(LABEL_QTY) THEN CUR_QTY ELSE ISNULL(LABEL_QTY, ISNULL(CUR_QTY,0)) END) AS RQ
+	         (CASE WHEN ABS(CUR_QTY) > ABS(LABEL_QTY) AND '20261214' > ISNULL(NULLIF(SHPOUT_DT,''), DLV_DT) THEN CUR_QTY ELSE ISNULL(LABEL_QTY, ISNULL(CUR_QTY,0)) END) AS RQ
 	    INTO #SHM_R
 	    FROM TBL_SHIPOUT_MST WHERE ACTION_YN = 'Y' AND DLV_DT IN ( SELECT d.DLV_DT FROM #SHM_D d );
 	  /* 사업장 단위 — 발주수량 UQ · 줄 수 N */
@@ -1062,7 +1128,7 @@
 	                            AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	                         UNION ALL
 	                         /* 토더 발주 = 매출(2026-09-22) — 수량 × 토더 판매가. 거래처 「토더」(DC_CD='TODER')에 붙는다 */
-	                         SELECT o.DC_CD, (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
+	                         SELECT o.DC_CD, (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
 	                           FROM TBL_SHIPOUT_MST o
 	                          WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD'
 	                            AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR o.COMP_CD = #{compCd,jdbcType=VARCHAR} ) ) z
@@ -1606,7 +1672,7 @@
 	<select id="selectTdPoList" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT t.DLV_DT AS dlvDt, ISNULL(t.ORD_NO,'') AS ordNo, ISNULL(t.ORD_ITEM_NO,'') AS [lineNo], ISNULL(t.DC_NM,'') AS dcNm,
 	         ISNULL(t.BIZ_CD,'') AS bizCd, ISNULL(t.BIZ_NM,'') AS bizNm, ISNULL(t.ITEM_CD,'') AS itemCd, ISNULL(t.ITEM_NM,'') AS itemNm,
-	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
+	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
 	         t.SALE_PRICE AS salePrice,   /* 판매가(부가세 포함, 2026-09-22) — 매출 = 수량 × 판매가 */
 	         ISNULL(t.SRC_FILE,'') AS srcFile, ISNULL(t.REMARK,'') AS remark,
 	         CONVERT(varchar(19), t.UPLOAD_DTTM, 120) AS uploadDttm, ISNULL(t.REG_USER,'') AS regUser
@@ -1702,7 +1768,7 @@
 	<!-- ★[2026-09-22 「지금까지 반품은 수정으로 처리」] 저장된 토더 한 줄의 수량·판매가를 고친다. 키 = 삭제와 같은 (발주번호, 배송지명, 상품명).
 	     수량은 CUR_QTY·LABEL_QTY 둘 다(재고·매출은 LABEL_QTY 를 읽는다) · 비고 끝에 「수정 옛값 → 새값(일시 사용자)」을 남긴다(비고 490자 안). -->
 	<select id="selectTdPoRow" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
-	  SELECT TOP 1 t.DLV_DT AS dlvDt, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice
+	  SELECT TOP 1 t.DLV_DT AS dlvDt, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice
 	    FROM TBL_SHIPOUT_MST t
 	   WHERE t.PROD_KIND = 'TD' AND t.ACTION_YN = 'Y' AND ISNULL(t.DC_CD,'') NOT IN ('DAESANG','DONGWON')   /* 대상·동원홈푸드 발주 제외 (2026-10-02 · 2026-10-29) */
 	     AND ISNULL(t.ORD_NO,'') = #{ordNo,jdbcType=NVARCHAR} AND ISNULL(t.BIZ_NM,'') = #{bizNm,jdbcType=NVARCHAR} AND ISNULL(t.ITEM_NM,'') = #{itemNm,jdbcType=NVARCHAR}
@@ -1749,7 +1815,7 @@
 	         ISNULL(t.BIZ_CD,'') AS bizCd, ISNULL(t.BIZ_NM,'') AS bizNm, ISNULL(t.ITEM_CD,'') AS itemCd, ISNULL(t.ITEM_NM,'') AS itemNm,
 	         ISNULL(t.RCV_ITEM_CD,'') AS dwItemCd,   /* 동원 상품코드 */
 	         ISNULL(t.RCV_NM,'') AS rcvNm, ISNULL(t.RCV_ADDR,'') AS rcvAddr, ISNULL(t.RCV_TEL,'') AS rcvTel,
-	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
+	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
 	         t.SALE_PRICE AS salePrice,   /* 판매가(부가세 별도) — 매출 = 수량 × 판매가 */
 	         ISNULL(t.SRC_FILE,'') AS srcFile, ISNULL(t.REMARK,'') AS remark,
 	         CONVERT(varchar(19), t.UPLOAD_DTTM, 120) AS uploadDttm, ISNULL(t.REG_USER,'') AS regUser
@@ -1823,7 +1889,7 @@
 	]]></update>
 	<!-- 저장된 한 줄의 수량·판매가 고치기(반품 = 수량 줄이기, 0 = 전량 반품) — 키 = 삭제와 같은 (주문번호, 순번, 상품명). 비고 끝에 「수정 옛값 → 새값」을 남긴다 -->
 	<select id="selectDwPoRow" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
-	  SELECT TOP 1 t.DLV_DT AS dlvDt, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice
+	  SELECT TOP 1 t.DLV_DT AS dlvDt, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice
 	    FROM TBL_SHIPOUT_MST t
 	   WHERE t.PROD_KIND = 'TD' AND t.DC_CD = 'DONGWON' AND t.ACTION_YN = 'Y'
 	     AND ISNULL(t.ORD_NO,'') = #{ordNo,jdbcType=NVARCHAR} AND ISNULL(t.ORD_ITEM_NO,'') = #{lineNo,jdbcType=NVARCHAR} AND ISNULL(t.ITEM_NM,'') = #{itemNm,jdbcType=NVARCHAR}
@@ -1859,7 +1925,7 @@
 	         ISNULL(t.RCV_ITEM_CD,'') AS rcvItemCd, t.RCV_FEE AS rcvFee,   /* 택배비(운임) — 줄마다 한 값, 엑셀 운임 칸 */
 	         ISNULL(t.DS_ROUND,'') AS dsRound,   /* 차수 「10월 1차」 (2026-10-27) — 마감 엑셀의 일자 칸 */
 	         t.DS_DC_AMT AS dsDcAmt, t.DS_SVC_QTY AS dsSvcQty, ISNULL(t.DS_ZERO_YN,'N') AS dsZeroYn, ISNULL(t.DS_TRX_GB,N'판매') AS dsTrxGb, ISNULL(t.DS_MEMO,'') AS dsMemo, t.DS_VAT_AMT AS dsVatAmt,   /* DC·서비스·영세·거래구분·비고 (2026-10-27 판매등록 그리드와 같게) */
-	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
+	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
 	         t.SALE_PRICE AS salePrice,
 	         ISNULL(t.SRC_FILE,'') AS srcFile, ISNULL(t.REMARK,'') AS remark,
 	         CONVERT(varchar(19), t.UPLOAD_DTTM, 120) AS uploadDttm, ISNULL(t.REG_USER,'') AS regUser
@@ -1903,7 +1969,7 @@
 	         ISNULL(t.RCV_ITEM_CD,'') AS rcvItemCd, t.RCV_FEE AS rcvFee,   /* 택배비(운임) — 줄마다 한 값, 엑셀 운임 칸 */
 	         ISNULL(t.DS_ROUND,'') AS dsRound,   /* 차수 「10월 1차」 (2026-10-27) — 마감 엑셀의 일자 칸 */
 	         t.DS_DC_AMT AS dsDcAmt, t.DS_SVC_QTY AS dsSvcQty, ISNULL(t.DS_ZERO_YN,'N') AS dsZeroYn, ISNULL(t.DS_TRX_GB,N'판매') AS dsTrxGb, ISNULL(t.DS_MEMO,'') AS dsMemo, t.DS_VAT_AMT AS dsVatAmt,   /* DC·서비스·영세·거래구분·비고 (2026-10-27 판매등록 그리드와 같게) */
-	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice,
+	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice,
 	         ISNULL(t.SRC_FILE,'') AS srcFile, ISNULL(t.REMARK,'') AS remark
 	    FROM TBL_SHIPOUT_MST t
 	   WHERE t.SEQ = #{seq,jdbcType=BIGINT} AND t.PROD_KIND = 'TD' AND t.DC_CD = 'DAESANG' AND t.ACTION_YN = 'Y'
@@ -1976,7 +2042,7 @@
 	<select id="selectDsPoHist" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT TOP 500 t.SEQ AS seq, t.ACTION_YN AS actionYn, t.DLV_DT AS dlvDt, ISNULL(t.DS_ROUND,'') AS dsRound, ISNULL(t.ORD_NO,'') AS ordNo, ISNULL(t.ORD_ITEM_NO,'') AS [lineNo],
 	         ISNULL(t.RCV_NM,'') AS rcvNm, ISNULL(t.RCV_ADDR,'') AS rcvAddr, ISNULL(t.ITEM_CD,'') AS itemCd, ISNULL(t.ITEM_NM,'') AS itemNm,
-	         (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice, t.RCV_FEE AS rcvFee, ISNULL(t.REMARK,'') AS remark,
+	         (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, t.SALE_PRICE AS salePrice, t.RCV_FEE AS rcvFee, ISNULL(t.REMARK,'') AS remark,
 	         t.DS_DC_AMT AS dsDcAmt, t.DS_SVC_QTY AS dsSvcQty, ISNULL(t.DS_ZERO_YN,'N') AS dsZeroYn, ISNULL(t.DS_TRX_GB,N'판매') AS dsTrxGb, ISNULL(t.DS_MEMO,'') AS dsMemo, t.DS_VAT_AMT AS dsVatAmt,
 	         CONVERT(varchar(16), t.UPD_DTTM, 120) AS updDttm, ISNULL(t.UPD_USER,'') AS updUser, CONVERT(varchar(16), t.UPLOAD_DTTM, 120) AS uploadDttm,
 	         ( SELECT TOP 1 l.SEQ FROM TBL_SHIPOUT_MST l WHERE l.COMP_CD = t.COMP_CD AND l.PROD_KIND = 'TD' AND l.DC_CD = 'DAESANG' AND l.ACTION_YN = 'Y'
@@ -2027,7 +2093,7 @@
 	   WHERE t.PROD_KIND = 'TD' AND t.DC_CD = 'DAESANG' AND t.ACTION_YN = 'Y' AND ISNULL(t.DLV_GB,'') <> 'DSFEE'
 	     AND t.DLV_DT = REPLACE(ISNULL(#{dlvDt,jdbcType=VARCHAR},''),'-','')
 	     AND ISNULL(t.RCV_NM,'') = #{rcvNm,jdbcType=NVARCHAR} AND ISNULL(t.ITEM_NM,'') = #{itemNm,jdbcType=NVARCHAR}
-	     AND (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) = #{qty,jdbcType=INTEGER}
+	     AND (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) = #{qty,jdbcType=INTEGER}
 	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR t.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	]]></select>
 	<update id="markDcPoReplace" parameterType="java.util.Map"><![CDATA[
@@ -2050,7 +2116,7 @@
 	<select id="selectDcPoList" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT t.DLV_DT AS dlvDt, t.SHPOUT_DT AS shpoutDt, t.JOB_SEQ AS jobSeq, t.DC_CD AS dcCd, t.DC_NM AS dcNm,
 	         ISNULL(t.ORD_NO,'') AS ordNo, t.ITEM_CD AS itemCd, t.ITEM_NM AS itemNm,
-	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty,
+	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty,
 	         ISNULL(t.PROD_CD,'') AS prodCd, ISNULL(t.SRC_FILE,'') AS srcFile, ISNULL(t.REMARK,'') AS remark,
 	         CONVERT(varchar(19), t.UPLOAD_DTTM, 120) AS uploadDttm, ISNULL(t.REG_USER,'') AS regUser,
 	         ISNULL(v.SQ, NULL) AS settleQty, CASE WHEN v.SQ IS NULL THEN 'N' ELSE 'Y' END AS settleYn,
@@ -2071,7 +2137,7 @@
 	<!-- 삭제 이력 (2026-10-07 「체크 부분(도구줄)에 삭제이력 — 버튼 실행으로」) — 이 화면에서 지운 줄(ACTION_YN='D') + 다시 올려 대체된 옛 줄('N'). 기간은 목록과 같은 납기일자 -->
 	<select id="selectDcPoDelList" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT TOP 500 t.SEQ AS seq, t.DLV_DT AS dlvDt, t.DC_CD AS dcCd, ISNULL(t.ORD_NO,'') AS ordNo, t.ITEM_CD AS itemCd, t.ITEM_NM AS itemNm,
-	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
+	         ISNULL(t.UNIT,'') AS unit, (CASE WHEN ABS(t.CUR_QTY) > ABS(t.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(t.SHPOUT_DT,''), t.DLV_DT) THEN t.CUR_QTY ELSE ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) END) AS qty, ISNULL(t.PROD_CD,'') AS prodCd,
 	         ISNULL(t.SRC_FILE,'') AS srcFile, ISNULL(t.REMARK,'') AS remark, t.ACTION_YN AS actionYn,
 	         CONVERT(varchar(19), t.UPLOAD_DTTM, 120) AS uploadDttm, ISNULL(t.REG_USER,'') AS regUser,
 	         CONVERT(varchar(19), t.UPD_DTTM, 120) AS updDttm, ISNULL(t.UPD_USER,'') AS updUser
@@ -2286,12 +2352,12 @@
 	                 dk.dcKey AS dcCd, ISNULL(o.DC_NM,'(미지정)') AS dcNm,
 	                 /* ★토더 발주(PROD_KIND='TD', 2026-09-22 「발주가 곧 매출 · 별도 정산서 없음」) = 확정 매출 — 수량 × 토더 판매가(부가세 포함, SALE_PRICE · 비면 0 — 마감·채권과 같은 규칙).
 	                      추정(estAmt)이 아니라 직접판매(trxAmt) 칸에 넣는다(판매전표처럼 우리가 직접 판 것). 출고장 줄은 dcCd 'TODER'(토더)로 따로 선다. */
-	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
-	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS saleAmt,
+	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
+	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS saleAmt,
 	                 0 AS stlAmt,
-	                 CASE WHEN ISNULL(o.PROD_KIND,'') <> 'TD' AND sk.itemCd IS NULL THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS estAmt,
-	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))) ELSE 0 END AS trxAmt,
-	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.inUnit AS costAmt
+	                 CASE WHEN ISNULL(o.PROD_KIND,'') <> 'TD' AND sk.itemCd IS NULL THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS estAmt,
+	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))) ELSE 0 END AS trxAmt,
+	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.inUnit AS costAmt
 	            FROM TBL_SHIPOUT_MST o
 	            CROSS APPLY (
 	                  SELECT ]]><include refid="dcKeyOf"><property name="a" value="o."/></include><![CDATA[ AS dcKey,
@@ -2445,12 +2511,12 @@
 	          SELECT ISNULL(NULLIF(o.DLV_DT,''), o.SHPOUT_DT) AS dt,
 	                 /* ★토더 발주(PROD_KIND='TD', 2026-09-22 「발주가 곧 매출 · 별도 정산서 없음」) = 확정 매출 — 수량 × 토더 판매가(부가세 포함, SALE_PRICE · 비면 0 — 마감·채권과 같은 규칙).
 	                      추정(estAmt)이 아니라 직접판매(trxAmt) 칸에 넣는다(판매전표처럼 우리가 직접 판 것). 출고장 줄은 dcCd 'TODER'(토더)로 따로 선다. */
-	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
-	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS saleAmt,
+	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
+	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS saleAmt,
 	                 0 AS stlAmt,
-	                 CASE WHEN ISNULL(o.PROD_KIND,'') <> 'TD' AND sk.itemCd IS NULL THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS estAmt,
-	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))) ELSE 0 END AS trxAmt,
-	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.inUnit AS costAmt
+	                 CASE WHEN ISNULL(o.PROD_KIND,'') <> 'TD' AND sk.itemCd IS NULL THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit ELSE 0 END AS estAmt,
+	                 CASE WHEN o.PROD_KIND = 'TD'  THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))) ELSE 0 END AS trxAmt,
+	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.inUnit AS costAmt
 	            FROM TBL_SHIPOUT_MST o
 	            CROSS APPLY (
 	                  SELECT ]]><include refid="dcKeyOf"><property name="a" value="o."/></include><![CDATA[ AS dcKey,
@@ -2722,7 +2788,7 @@
 	                                                JOIN ( SELECT s3.COMP_CD, ISNULL(NULLIF(s3.DLV_DT,''), s3.SHPOUT_DT) AS DLV_DT,
 	                                                              ISNULL(s3.ORD_NO,'') AS ORD_NO, s3.PROD_CD,
 	                                                              UPPER(LTRIM(RTRIM(ISNULL(s3.DC_CD,'')))) AS DC_CD, ISNULL(s3.BIZ_CD,'') AS BIZ_CD,
-	                                                              SUM((CASE WHEN ABS(s3.CUR_QTY) > ABS(s3.LABEL_QTY) THEN s3.CUR_QTY ELSE ISNULL(s3.LABEL_QTY, ISNULL(s3.CUR_QTY,0)) END)) AS SQ
+	                                                              SUM((CASE WHEN ABS(s3.CUR_QTY) > ABS(s3.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s3.SHPOUT_DT,''), s3.DLV_DT) THEN s3.CUR_QTY ELSE ISNULL(s3.LABEL_QTY, ISNULL(s3.CUR_QTY,0)) END)) AS SQ
 	                                                         FROM TBL_SHIPOUT_MST s3
 	                                                        WHERE s3.ACTION_YN = 'Y' AND ISNULL(s3.PROD_CD,'') <> ''
 	                                                          AND ISNULL(NULLIF(s3.DLV_DT,''), s3.SHPOUT_DT) >= #{frDt,jdbcType=VARCHAR}
@@ -2752,16 +2818,16 @@
 	          SELECT ISNULL(vm.VENDOR_CD,'(none)'), ISNULL(vm.VENDOR_NM, N'(거래처 미지정)'), ISNULL(vm.MGR_NM,''),
 	                 ISNULL(o.PROD_CD,''), ISNULL(pm2.PROD_NM, ISNULL(o.ITEM_NM,'')),
 	                 ISNULL(pm2.SPEC,''), ISNULL(pm2.MAKER_NM,''), ISNULL(pm2.PACK_QTY,0),
-	                 CASE WHEN o.PROD_KIND = 'TD' OR sk.itemCd IS NULL THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) ELSE 0 END,
-	                 CASE WHEN o.PROD_KIND = 'TD' THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
-	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit
+	                 CASE WHEN o.PROD_KIND = 'TD' OR sk.itemCd IS NULL THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) ELSE 0 END,
+	                 CASE WHEN o.PROD_KIND = 'TD' THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
+	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit
 	                      ELSE 0 END,
 	                 0, 0,
-	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.inUnit,
+	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.inUnit,
 	                 0,
 	                 dk2.dcKey,
-	                 CASE WHEN o.PROD_KIND = 'TD' THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
-	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit
+	                 CASE WHEN o.PROD_KIND = 'TD' THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
+	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit
 	                      ELSE 0 END
 	            FROM TBL_SHIPOUT_MST o
 	            CROSS APPLY ( SELECT ]]><include refid="dcKeyOf"><property name="a" value="o."/></include><![CDATA[ AS dcKey,
@@ -3128,7 +3194,7 @@
 	         --   대시보드1 이 쓰는 기준과 같다 — 두 화면 숫자가 어긋나지 않는다.
 	         -- ★박스 × 입수로 계산하지 말 것: 상품마스터 입수가 미등록(1)이거나 품목명 표기와
 	         --   달라(마스터 48 vs 품목명 100EA/BOX) 줄마다 1·48·100·2000 이 뒤섞여 나왔다.
-	         (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) AS totQty,
+	         (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) AS totQty,
 	         ISNULL(NULLIF(b.PARCEL_ADDR,''), ISNULL(b.ADDR,'')) AS addr,
 	         ISNULL(NULLIF(b.PARCEL_TEL,''),  ISNULL(b.TEL,''))  AS tel,
 	         ISNULL(NULLIF(b.PARCEL_HP,''),   ISNULL(b.HP,''))   AS hp,
@@ -3322,7 +3388,7 @@
 	         ISNULL(SUM(x.qty),0) * ISNULL(#{feeDef,jdbcType=INTEGER},4500) AS amt
 	    FROM (
 	          SELECT s.SHPOUT_DT, s.BIZ_CD, s.ITEM_NM,
-	                 SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)) AS qty
+	                 SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)) AS qty
 	            FROM TBL_SHIPOUT_MST s
 	           WHERE s.ACTION_YN = 'Y' AND ( s.ZONE = N'직송' OR s.DLV_GB = N'직송' )
 	             AND LEFT(s.SHPOUT_DT,6) = #{expYm}
@@ -3740,10 +3806,10 @@
 	                     ISNULL(s.VENDOR_CD,'') AS vendorCd, s.VENDOR_NM AS vendorNm,
 	                     -- ★출고수량 = 라벨수량(LABEL_QTY) (2026-09-01 사용자 확정 「수량은 라벨수량을 출고수량으로」)
 	                     --   없는 옛 행만 CUR_QTY(수량) 폴백. 정산서 대사·안분 분모(keyQty)도 같은 기준이어야 한다.
-	                     (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) AS outQty,
+	                     (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) AS outQty,
 	                     u.saleUnit, u.inUnit, u.saleSrc, u.inSrc, st.stlAmt,
 	                     -- 같은 대사키의 출고수량 합 = 정산금액을 사업장별로 안분할 때의 분모
-	                     SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)) OVER (PARTITION BY s.COMP_CD, dk.dcKey, s.ITEM_CD, dk.dlvKey) AS keyQty,
+	                     SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)) OVER (PARTITION BY s.COMP_CD, dk.dcKey, s.ITEM_CD, dk.dlvKey) AS keyQty,
 	                     COUNT(*)                 OVER (PARTITION BY s.COMP_CD, dk.dcKey, s.ITEM_CD, dk.dlvKey) AS keyRows
 	                FROM TBL_SHIPOUT_MST s
 	                LEFT JOIN (
@@ -4358,7 +4424,7 @@
 	                             WHERE s.ACTION_YN = 'Y' AND s.PROD_CD = l.PROD_CD
 	                               AND s.COMP_CD = l.COMP_CD
 	                               AND ISNULL(NULLIF(s.DLV_DT,''),s.SHPOUT_DT) = l.REF_NO AND ISNULL(s.BIZ_NM,'') <> ''
-	                               AND (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) > 0   -- ★출고수량=라벨수량(2026-09-01)
+	                               AND (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) > 0   -- ★출고수량=라벨수량(2026-09-01)
 	                               FOR XML PATH(''), TYPE).value('.','NVARCHAR(MAX)'), 1, 2, ''), l.BIZ_CD)
 	              ELSE l.BIZ_CD END AS bizCd,
 	         /* ★대체출고 내역 (2026-08-07 요청)
@@ -4380,22 +4446,22 @@
 	                   AND EXISTS (SELECT 1 FROM TBL_SHIPOUT_MST s2
 	                                WHERE s2.ACTION_YN = 'Y' AND s2.PROD_CD = l.PROD_CD
 	                                  AND s2.COMP_CD = l.COMP_CD AND ISNULL(NULLIF(s2.DLV_DT,''),s2.SHPOUT_DT) = l.REF_NO
-	                                  AND (CASE WHEN ABS(s2.CUR_QTY) > ABS(s2.LABEL_QTY) THEN s2.CUR_QTY ELSE ISNULL(s2.LABEL_QTY, ISNULL(s2.CUR_QTY,0)) END) > 0   -- ★출고수량=라벨수량(2026-09-01)
+	                                  AND (CASE WHEN ABS(s2.CUR_QTY) > ABS(s2.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s2.SHPOUT_DT,''), s2.DLV_DT) THEN s2.CUR_QTY ELSE ISNULL(s2.LABEL_QTY, ISNULL(s2.CUR_QTY,0)) END) > 0   -- ★출고수량=라벨수량(2026-09-01)
 	                                  AND ISNULL(s2.ITEM_CD,'') <> ISNULL(s2.PROD_CD,''))
 	              THEN STUFF((SELECT '|' + x.ITEM_CD + '(' + CAST(CAST(x.q AS INT) AS VARCHAR(12)) + ')~' + ISNULL(x.bizs,'')
-	                            FROM (SELECT s.ITEM_CD, SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)) AS q,
+	                            FROM (SELECT s.ITEM_CD, SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)) AS q,
 	                                         /* 그 코드로 나간 사업장 — 대표 줄 사업장 칸과 같은 규칙(중복 제거·콤마) */
 	                                         STUFF((SELECT DISTINCT ', ' + s3.BIZ_NM
 	                                                  FROM TBL_SHIPOUT_MST s3
 	                                                 WHERE s3.ACTION_YN = 'Y' AND s3.PROD_CD = l.PROD_CD
 	                                                   AND s3.COMP_CD = l.COMP_CD AND ISNULL(NULLIF(s3.DLV_DT,''),s3.SHPOUT_DT) = l.REF_NO
 	                                                   AND s3.ITEM_CD = s.ITEM_CD
-	                                                   AND (CASE WHEN ABS(s3.CUR_QTY) > ABS(s3.LABEL_QTY) THEN s3.CUR_QTY ELSE ISNULL(s3.LABEL_QTY, ISNULL(s3.CUR_QTY,0)) END) > 0 AND ISNULL(s3.BIZ_NM,'') <> ''
+	                                                   AND (CASE WHEN ABS(s3.CUR_QTY) > ABS(s3.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s3.SHPOUT_DT,''), s3.DLV_DT) THEN s3.CUR_QTY ELSE ISNULL(s3.LABEL_QTY, ISNULL(s3.CUR_QTY,0)) END) > 0 AND ISNULL(s3.BIZ_NM,'') <> ''
 	                                                 FOR XML PATH(''), TYPE).value('.','NVARCHAR(MAX)'), 1, 2, '') AS bizs
 	                                    FROM TBL_SHIPOUT_MST s
 	                                   WHERE s.ACTION_YN = 'Y' AND s.PROD_CD = l.PROD_CD
 	                                     AND s.COMP_CD = l.COMP_CD AND ISNULL(NULLIF(s.DLV_DT,''),s.SHPOUT_DT) = l.REF_NO
-	                                     AND (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) > 0
+	                                     AND (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) > 0
 	                                   GROUP BY s.ITEM_CD) x
 	                           ORDER BY x.q DESC
 	                           FOR XML PATH(''), TYPE).value('.','NVARCHAR(MAX)'), 1, 1, '')
@@ -4549,6 +4615,8 @@
 	       칸 수량 = 그 납기일자에 정산서가 있으면 정산서 수량(발주 줄의 사업장에 비율로 나눔), 없으면 발주현황표 수량. 「칸 = 발주수량 · 다르면 정산 n」(setQty·setDay) · 반품 뺀 순수량(RQ) ·
 	       추정 짝 상한(SA·SB·SF·SX · #SOM_SMX/#SOM_SF) 은 걷어냈다 — 다시 꺼내지 말 것(되살리려면 git 이력이 아니라 CLAUDE.md 2026-11-24 절을 먼저 본다).
 	       남긴 것 둘 = 출고수량 규칙(라벨수량 · 수량이 더 크면 수량) · 맨 아래 GROUP BY 의 «빈 사업장 코드는 이름으로 가르기». 발주 ↔ 정산 대사는 「정산서 누락 조회」 화면이 맡는다. */
+	  /* ★[2026-12-14 출고 일마감 — 사용자 「마감안 했는데 나오느게 맞나요」「오늘 츨고부터인데」] 시작일부터는 «마감한 날짜»의 출고만 센다 — 원천 셋(정산서 · 발주현황표 · 판매전표)에 조각 dayCloseOk.
+	       재고 원장(insertShipoutLedger · insertSalesLedger)과 같은 문이라 이 표 합계 = 원장 출고. selectStockOutDetail(하단 내역) · selectStockMstList 의 매칭코드별 출고(#SEQ)도 같다 */
 	  /* 출고재고현황 — 년월 × 사업장 × 품목 출고량 (2026-09-03)
 	     ★기간은 <일자> 로 받는다(frDt·toDt yyyymmdd, 2026-09-03 「일자까지 보여주는 형식으로」) — 행은 여전히 년월이라 양 끝 달은 그 범위만 합산된다.
 	     ★규칙(사용자 확정 2026-09-03): <납기일자> 기준으로, 그 날 정산서가 있으면 발주현황표를 읽지 않고 정산서를 읽는다.
@@ -4583,32 +4651,48 @@
     /* 정산서 라인별 출고수량 (+출고장코드 — 코드가 빈 옛 정산서는 출고장 이름으로) */
 	    SELECT v.COMP_CD, v.DLV_DT, ISNULL(v.ORD_NO,'') AS ORD_NO, v.PROD_CD,
 	           MAX(]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[) AS DC_CD,
-	           SUM(CASE WHEN ISNULL(v.DLV_TYPE,'')='X' THEN ISNULL(v.ORD_QTY,0) ELSE ISNULL(v.OUT_QTY,0) END) AS VQ
+	           SUM(CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN '20261214' > v.DLV_DT THEN ISNULL(v.ORD_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END) AS VQ
       INTO #SOM_SL0
       FROM TBL_SALES_MST v
 	     WHERE v.ACTION_YN='Y' AND ISNULL(v.PROD_CD,'')<>''
-	       AND v.DLV_DT >= #{frDt} AND v.DLV_DT <= #{toDt}
+	       AND v.DLV_DT >= #{frDt} AND v.DLV_DT <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="v.COMP_CD"/><property name="d" value="v.DLV_DT"/></include><![CDATA[
 	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
      GROUP BY v.COMP_CD, v.DLV_DT, ISNULL(v.ORD_NO,''), v.PROD_CD;
     /* 정산서가 있는 납기일자 */
     /* (2026-11-24 「물류센터 단위로」) 납기일자 + 물류센터 — 정산서 안 온 센터의 발주현황표 줄은 아래 ①에 그대로 나온다(재고 원장과 같은 갈림) */
     SELECT DISTINCT COMP_CD, DLV_DT, ]]><include refid="dcKeyOf"><property name="a" value=""/></include><![CDATA[ AS DCK INTO #SOM_SD FROM TBL_SALES_MST WHERE ACTION_YN='Y';   /* ⚠여기에 조회 기간 조건을 넣지 말 것 — 넣으면 1년 조회가 1.7 → 2.7초(2026-11-24 실측 · 매개변수 계획). 전체를 훑어도 한 달 조회 0.4초 */
     /* 발주현황표 라인별·출고장별·사업장별 수량 */
-	    SELECT s.COMP_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS DLV_DT, ISNULL(s.ORD_NO,'') AS ORD_NO, s.PROD_CD,
+	    SELECT s.COMP_CD, ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ AS DLV_DT, ISNULL(s.ORD_NO,'') AS ORD_NO, s.PROD_CD,
 	           UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))) AS DC_CD,
-	           ISNULL(s.PROD_KIND,'') AS KIND, ISNULL(s.BIZ_CD,'') AS BIZ_CD, MAX(ISNULL(s.BIZ_NM,'')) AS BIZ_NM,
-	           SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS SQ
+	           ISNULL(s.PROD_KIND,'') AS KIND, CASE WHEN ]]><include refid="earlyShip"><property name="a" value="s."/></include><![CDATA[ THEN 1 ELSE 0 END AS EARLY, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS NDT,   /* EARLY=1 : 미리 출고 줄 — 날짜 칸이 출고일자(2026-12-14) */
+	           ISNULL(s.BIZ_CD,'') AS BIZ_CD, MAX(ISNULL(s.BIZ_NM,'')) AS BIZ_NM,
+	           SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS SQ
       INTO #SOM_OL0
       FROM TBL_SHIPOUT_MST s
 	     WHERE s.ACTION_YN='Y' AND ISNULL(s.PROD_CD,'')<>'' AND ISNULL(s.DLV_GB,'') <> 'DSFEE' AND ISNULL(s.DS_TRX_GB,'') <> N'반품'   /* 대상 택배비(로젠) 줄·반품 줄은 출고 수량이 아니다(2026-10-27) */
-	       AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) >= #{frDt}
-	       AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) <= #{toDt}
+	       AND ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ >= #{frDt}
+	       AND ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="s.COMP_CD"/><property name="d" value="ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)"/></include><![CDATA[
 	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	     GROUP BY s.COMP_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ISNULL(s.ORD_NO,''), s.PROD_CD,
-              UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))), ISNULL(s.PROD_KIND,''), ISNULL(s.BIZ_CD,'');
+	     GROUP BY s.COMP_CD, ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[, ISNULL(s.ORD_NO,''), s.PROD_CD,
+              UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))), ISNULL(s.PROD_KIND,''), CASE WHEN ]]><include refid="earlyShip"><property name="a" value="s."/></include><![CDATA[ THEN 1 ELSE 0 END, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ISNULL(s.BIZ_CD,'');
     /* 주코드(MK) 붙이기 (2026-11-24 — 짝 찾기 SJ 만 MK 로 맞춘다)
 	     ⚠큰 표(TBL_SALES_MST·TBL_SHIPOUT_MST)를 읽는 문장에 매칭 표를 직접 붙이지 않는다 — 정산서 누락 조회에서 한 달 0.19 → 0.8초 · 나쁜 계획이 캐시되면 1년 12.7초였다(2026-11-24 실측). 다 만든 작은 표에서 붙인다 */
     /* LID = 정산서 줄 번호(숫자) — 아래 창 함수·조인이 글자 키 넷(회사·납기일자·발주번호·품목) 대신 이 번호로 묶는다(속도, 2026-11-24). #SOM_SL0 이 그 넷으로 GROUP BY 한 표라 번호 하나 = 줄 하나 */
+    /* ★출고일자로 옮길 몫(#SLM — 조각 settleMoves)만큼 정산서 줄에서 던다 (2026-12-14 「정산서 와도 출고일자로」 — 재고 원장 insertSalesLedger 와 같은 셈 : 센터 · 품목마다, 발주번호 순으로 앞 줄부터). 던 몫은 아래 ⑥ 이 출고일자에 낸다 */
+    IF OBJECT_ID('tempdb..#SOM_E') IS NOT NULL DROP TABLE #SOM_E;
+    IF OBJECT_ID('tempdb..#SLD') IS NOT NULL DROP TABLE #SLD;
+    SELECT DISTINCT v.DLV_DT AS D INTO #SLD FROM TBL_SALES_MST v WHERE v.ACTION_YN = 'Y' AND v.DLV_DT >= '20261214' AND v.DLV_DT >= #{frDt}
+       AND v.DLV_DT <= CONVERT(VARCHAR(8), DATEADD(DAY, 10, CONVERT(DATE, CAST(#{toDt} AS VARCHAR(8)), 112)), 112);   /* 끝 날짜 뒤 납기분이 기간 안 출고일자로 옮겨올 수 있다 */
+]]><include refid="settleMoves"/><![CDATA[
+    SELECT m.COMP_CD, m.D AS DLV_DT, m.DCK, m.PROD_CD, SUM(m.MQ) AS EQ INTO #SOM_E FROM #SLM m GROUP BY m.COMP_CD, m.D, m.DCK, m.PROD_CD;
+    UPDATE l SET VQ = l.VQ - CASE WHEN r.CB >= r.EQ THEN 0 WHEN r.EQ - r.CB >= l.VQ THEN l.VQ ELSE r.EQ - r.CB END
+      FROM #SOM_SL0 l
+      JOIN ( SELECT a.COMP_CD, a.DLV_DT, a.ORD_NO, a.PROD_CD, e.EQ,
+                    SUM(a.VQ) OVER (PARTITION BY a.COMP_CD, a.DLV_DT, a.DC_CD, a.PROD_CD ORDER BY a.ORD_NO ROWS UNBOUNDED PRECEDING) - a.VQ AS CB
+               FROM #SOM_SL0 a JOIN #SOM_E e ON e.COMP_CD = a.COMP_CD AND e.DLV_DT = a.DLV_DT AND e.DCK = a.DC_CD AND e.PROD_CD = a.PROD_CD
+              WHERE a.VQ > 0 ) r ON r.COMP_CD = l.COMP_CD AND r.DLV_DT = l.DLV_DT AND r.ORD_NO = l.ORD_NO AND r.PROD_CD = l.PROD_CD;
+    DELETE l FROM #SOM_SL0 l WHERE l.VQ = 0 AND EXISTS ( SELECT 1 FROM #SOM_E e WHERE e.COMP_CD = l.COMP_CD AND e.DLV_DT = l.DLV_DT AND e.DCK = l.DC_CD AND e.PROD_CD = l.PROD_CD );
+    DROP TABLE #SOM_E;
     SELECT IDENTITY(INT,1,1) AS LID, l.*, ISNULL(m.MK, l.PROD_CD) AS MK INTO #SOM_SL FROM #SOM_SL0 l LEFT JOIN #SOM_M m ON m.COMP_CD = l.COMP_CD AND m.CD = l.PROD_CD;
     SELECT o.*, ISNULL(m.MK, o.PROD_CD) AS MK INTO #SOM_OL FROM #SOM_OL0 o LEFT JOIN #SOM_M m ON m.COMP_CD = o.COMP_CD AND m.CD = o.PROD_CD;
   WITH SL AS ( SELECT * FROM #SOM_SL ), SD AS ( SELECT * FROM #SOM_SD ), OL AS ( SELECT * FROM #SOM_OL
@@ -4618,7 +4702,7 @@
 	                WHEN l.DC_CD <> '' AND o.DC_CD = l.DC_CD AND o.ORD_NO = '' THEN 2
 	                WHEN l.DC_CD <> '' AND o.DC_CD = l.DC_CD THEN 3 ELSE 9 END AS MK
 	      FROM SL l
-	      JOIN OL o ON o.COMP_CD = l.COMP_CD AND o.DLV_DT = l.DLV_DT AND o.MK = l.MK AND o.SQ > 0 AND o.KIND <> 'TD'   /* 토더·대상 줄에는 정산서를 나누지 않는다 · 품목은 주코드(MK)로 맞춘다(2026-11-24 — 발주현황표가 하위 코드로 저장된 줄도 짝) */
+	      JOIN OL o ON o.COMP_CD = l.COMP_CD AND o.DLV_DT = l.DLV_DT AND o.MK = l.MK AND o.SQ > 0 AND o.KIND <> 'TD' AND o.EARLY = 0   /* 토더·대상 줄에는 정산서를 나누지 않는다 · 미리 출고 줄도(2026-12-14) · 품목은 주코드(MK)로 맞춘다(2026-11-24 — 발주현황표가 하위 코드로 저장된 줄도 짝) */
 	  ), SM0 AS (     /* 정산서 줄마다 가장 앞 순서(BM)의 발주행만 남기고, 그 안의 발주수량 합(LT)으로 비율 */
 	    SELECT k.*, SUM(k.SQ) OVER (PARTITION BY k.LID) AS LT
 	      FROM ( SELECT j.*, MIN(j.MK) OVER (PARTITION BY j.LID) AS BM FROM SJ j ) k
@@ -4641,13 +4725,19 @@
 	    /* ① 정산서 없는 날 : 발주현황표 */
 	    SELECT o.COMP_CD, o.DLV_DT, o.BIZ_CD, o.BIZ_NM, o.PROD_CD, CAST(o.SQ AS DECIMAL(18,3)) AS QTY, 0 AS NEW_YN   /* NEW_YN : 0 = 종전 원천, 1 = 토더·대상·판매전표(화면이 그 사업장 열을 맨 뒤에 둔다, 2026-10-26) */
 	      FROM OL o
-	     WHERE o.KIND <> 'TD' AND NOT EXISTS ( SELECT 1 FROM SD WHERE SD.COMP_CD = o.COMP_CD AND SD.DLV_DT = o.DLV_DT AND SD.DCK = o.DC_CD )
+	     WHERE o.KIND <> 'TD' AND NOT EXISTS ( SELECT 1 FROM SD WHERE SD.COMP_CD = o.COMP_CD AND SD.DLV_DT = o.NDT AND SD.DCK = o.DC_CD )   /* 정산서는 «납기일자»(NDT)로 본다 — 미리 출고 줄의 날짜 칸은 출고일자(2026-12-14) */
 	    UNION ALL
 	    /* ② 정산서 있는 날 : 정산수량을 SM 이 고른 발주행의 사업장에 발주수량 비율로 — 정수로 나눈 몫 AQ (못 고르면 '(정산서·발주없음)') */
 	    SELECT l.COMP_CD, l.DLV_DT, ISNULL(m.BIZ_CD,''), ISNULL(m.BIZ_NM, N'(정산서·발주없음)'), l.PROD_CD,
 	           CAST(CASE WHEN m.BIZ_CD IS NULL THEN l.VQ ELSE m.AQ END AS DECIMAL(18,3)), 0
 	      FROM SL l
 	      LEFT JOIN SM m ON m.LID = l.LID
+	    UNION ALL
+	    /* ⑥ 정산서 수량 가운데 «출고일자»로 옮긴 몫(#SLM — 2026-12-14 「정산서 와도 출고일자로」). 사업장 = 그 미리 출고 발주 줄이 한 사업장이면 그 사업장 */
+	    SELECT m.COMP_CD, m.X, ISNULL(a.B,''), ISNULL(a.BN, N'(정산서·미리 출고)'), m.PROD_CD, CAST(m.MQ AS DECIMAL(18,3)), 0
+	      FROM #SLM m OUTER APPLY ( SELECT MIN(o.BIZ_CD) AS B, MAX(o.BIZ_NM) AS BN FROM OL o WHERE o.EARLY = 1 AND o.COMP_CD = m.COMP_CD AND o.NDT = m.D AND o.DLV_DT = m.X AND o.DC_CD = m.DCK AND o.PROD_CD = m.PROD_CD HAVING COUNT(DISTINCT o.BIZ_CD) = 1 ) a
+	     WHERE m.X >= #{frDt} AND m.X <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="m.COMP_CD"/><property name="d" value="m.X"/></include><![CDATA[
+	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	    UNION ALL
 	    /* ③ 토더·대상 발주(TD) : 정산서가 있는 날에도 늘 (2026-10-26) */
 	    SELECT o.COMP_CD, o.DLV_DT, o.BIZ_CD, o.BIZ_NM, o.PROD_CD, CAST(o.SQ AS DECIMAL(18,3)), 1
@@ -4662,7 +4752,7 @@
 	     WHERE m.ACTION_YN = 'Y'
 	       AND NOT EXISTS ( SELECT 1 FROM TBL_STOCK_LEDGER xl WHERE xl.REF_GB = 'SALE' AND xl.REF_NO = REPLACE(ISNULL(m.SALE_DT,''),'-','') + '-' + m.SALE_NO
 	                           AND xl.COMP_CD = m.COMP_CD AND xl.ACTION_YN = 'X' )   /* 재고에서 제외한 판매전표는 출고로 세지 않는다 (2026-11-26 재고 변동 확인 — 원장과 같게) */
-	       AND REPLACE(ISNULL(m.SALE_DT,''),'-','') >= #{frDt} AND REPLACE(ISNULL(m.SALE_DT,''),'-','') <= #{toDt}
+	       AND REPLACE(ISNULL(m.SALE_DT,''),'-','') >= #{frDt} AND REPLACE(ISNULL(m.SALE_DT,''),'-','') <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="m.COMP_CD"/><property name="d" value="REPLACE(ISNULL(m.SALE_DT,''),'-','')"/></include><![CDATA[
 	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	     GROUP BY m.COMP_CD, REPLACE(ISNULL(m.SALE_DT,''),'-',''), ISNULL(m.CUST_CD,''), ISNULL(NULLIF(m.CUST_NM,''), N'(거래처 없음)'), d.PROD_CD
 	    UNION ALL
@@ -4733,7 +4823,7 @@
 	  WITH S AS (
 	    SELECT v.COMP_CD, v.DLV_DT, v.DC_NM, ISNULL(v.ORD_NO,'') AS ORD_NO, v.PROD_CD,
 	           ]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[ AS DC_KEY,
-	           CASE WHEN ISNULL(v.DLV_TYPE,'')='X' THEN ISNULL(v.ORD_QTY,0) ELSE ISNULL(v.OUT_QTY,0) END AS Q
+	           CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN '20261214' > v.DLV_DT THEN ISNULL(v.ORD_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END AS Q
 	      FROM TBL_SALES_MST v
 	     WHERE v.ACTION_YN = 'Y' AND ISNULL(v.PROD_CD,'') <> ''
 	       AND v.DLV_DT >= #{frDt} AND v.DLV_DT <= #{toDt}
@@ -4743,7 +4833,7 @@
 	      FROM TBL_SHIPOUT_MST o
 	     WHERE o.ACTION_YN = 'Y' AND o.DLV_DT >= #{frDt} AND o.DLV_DT <= #{toDt}
 	       AND o.COMP_CD = #{compCd,jdbcType=VARCHAR}
-	       AND (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) > 0
+	       AND (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) > 0
 	     GROUP BY o.COMP_CD, o.DLV_DT, ISNULL(o.PROD_CD,''), ISNULL(o.ORD_NO,''), UPPER(LTRIM(RTRIM(ISNULL(o.DC_CD,''))))
 	  ), D AS (
 	    SELECT DISTINCT COMP_CD, DLV_DT, DCK FROM O
@@ -4787,9 +4877,8 @@
 	         /* ★정산수량 = 반품 뺀 순수량 (2026-11-24 사용자 「두 개 조건 어디가 맞을까요」 — 월별 출고현황과 같은 셈).
 	              반품 줄(납품유형 X)은 나간 수량(발주량)에서 돌아온 |정산수량|을 뺀다 — 규칙은 재고원장 연동(R2·R3)·월별 출고현황과 같다(발주+정산 ≥ 0 이고 정수일 때만).
 	              종전엔 반품 줄을 나간 수량 그대로 세어, 전량반품이 낀 날이 「수량 다름 · 더 나감」으로 잘못 잡혔다(9904013222 실측 7곳). */
-	         SUM(CASE WHEN ISNULL(v.DLV_TYPE,'')='X' THEN ISNULL(v.ORD_QTY,0) ELSE ISNULL(v.OUT_QTY,0) END)
-	         - SUM(CASE WHEN ISNULL(v.DLV_TYPE,'')='X' AND ISNULL(v.OUT_QTY,0) < 0 AND ISNULL(v.ORD_QTY,0) + ISNULL(v.OUT_QTY,0) >= 0
-	                     AND ISNULL(v.ORD_QTY,0) + ISNULL(v.OUT_QTY,0) = FLOOR(ISNULL(v.ORD_QTY,0) + ISNULL(v.OUT_QTY,0)) THEN -ISNULL(v.OUT_QTY,0) ELSE 0 END) AS Q
+	         /* ★[2026-12-14 사용자 「2가 아니고 순수량 -1 이 되어서 정산수량 1」] 반품 줄(X) = 돌아온 수량만 −(정산수량 그대로) — «나간 발주량»은 세지 않는다(정상 줄이 이미 그 출고다). 소수 반품 줄은 0 */
+	         SUM(CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN ISNULL(v.OUT_QTY,0) = FLOOR(ISNULL(v.OUT_QTY,0)) THEN ISNULL(v.OUT_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END) AS Q
 	    INTO #GAP_S0
 	    FROM TBL_SALES_MST v
 	   WHERE v.ACTION_YN = 'Y' AND ISNULL(v.PROD_CD,'') <> '' AND v.COMP_CD = #{compCd,jdbcType=VARCHAR}
@@ -4799,11 +4888,11 @@
 	  SELECT o.DLV_DT, UPPER(LTRIM(RTRIM(ISNULL(o.DC_CD,'')))) AS DCK, MAX(o.DC_NM) AS DC_NM, ISNULL(o.ORD_NO,'') AS ORD_NO,
 	         ISNULL(o.ITEM_CD,'') AS ITEM_CD, ISNULL(o.PROD_CD,'') AS PROD_CD, MAX(o.ITEM_NM) AS ITEM_NM,
 	         MIN(o.BIZ_NM) AS BIZ_NM, COUNT(DISTINCT ISNULL(o.BIZ_CD,'')) AS BIZ_CNT, COUNT(*) AS LN,
-	         SUM((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END)) AS Q
+	         SUM((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END)) AS Q
 	    INTO #GAP_O0
 	    FROM TBL_SHIPOUT_MST o
 	   WHERE o.ACTION_YN = 'Y' AND o.COMP_CD = #{compCd,jdbcType=VARCHAR} AND ISNULL(o.PROD_KIND,'') <> 'TD'
-	     AND o.DLV_DT >= #{frDt,jdbcType=VARCHAR} AND o.DLV_DT <= #{toDt,jdbcType=VARCHAR} AND (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) > 0
+	     AND o.DLV_DT >= #{frDt,jdbcType=VARCHAR} AND o.DLV_DT <= #{toDt,jdbcType=VARCHAR} AND (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) > 0
 	   GROUP BY o.DLV_DT, UPPER(LTRIM(RTRIM(ISNULL(o.DC_CD,'')))), ISNULL(o.ORD_NO,''), ISNULL(o.ITEM_CD,''), ISNULL(o.PROD_CD,'');
 	  /* 주코드(MK) 붙이기 — 다 만든 작은 표끼리(수천 줄)라 계획이 어떻게 나와도 빠르다.
 	     ⚠큰 표(TBL_SALES_MST·TBL_SHIPOUT_MST)를 읽는 문장에 #GAP_M 을 직접 붙이면 한 달 0.19 → 0.8초, 한 번 나쁜 계획이 캐시되자 1년이 매번 12.7초였다(2026-11-24 실측) — 그래서 나눴다 */
@@ -4894,43 +4983,60 @@
     SELECT v.COMP_CD, v.DLV_DT, ISNULL(v.ORD_NO,'') AS ORD_NO, v.PROD_CD, MAX(ISNULL(v.DC_NM,'')) AS DC_NM,
 	           MAX(]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[) AS DC_CD,
 	           MAX(ISNULL(v.ITEM_CD,'')) AS ITEM_CD, MAX(ISNULL(v.ITEM_NM,'')) AS ITEM_NM,
-           SUM(CASE WHEN ISNULL(v.DLV_TYPE,'')='X' THEN ISNULL(v.ORD_QTY,0) ELSE ISNULL(v.OUT_QTY,0) END) AS VQ,
+           SUM(CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN '20261214' > v.DLV_DT THEN ISNULL(v.ORD_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END) AS VQ,
            SUM(ISNULL(v.ORD_QTY,0)) AS LOQ   /* 정산서에 적힌 발주량 — 부분출고 설명(「8개 중 2개 출고」)에만 쓴다(2026-11-24) */
       INTO #SOD_SL0
       FROM TBL_SALES_MST v
 	     WHERE v.ACTION_YN='Y' AND v.PROD_CD = #{prodCd}
-	       AND v.DLV_DT >= #{frDt} AND v.DLV_DT <= #{toDt}
+	       AND v.DLV_DT >= #{frDt} AND v.DLV_DT <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="v.COMP_CD"/><property name="d" value="v.DLV_DT"/></include><![CDATA[
 	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
      GROUP BY v.COMP_CD, v.DLV_DT, ISNULL(v.ORD_NO,''), v.PROD_CD;
-    SELECT s.COMP_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS DLV_DT, ISNULL(s.ORD_NO,'') AS ORD_NO, s.PROD_CD,
+    SELECT s.COMP_CD, ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ AS DLV_DT, ISNULL(s.ORD_NO,'') AS ORD_NO, s.PROD_CD,
            UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))) AS DC_CD,
-           ISNULL(s.PROD_KIND,'') AS KIND, ISNULL(s.BIZ_CD,'') AS BIZ_CD, MAX(ISNULL(s.BIZ_NM,'')) AS BIZ_NM, MAX(ISNULL(s.DC_NM,'')) AS DC_NM,
+           ISNULL(s.PROD_KIND,'') AS KIND, CASE WHEN ]]><include refid="earlyShip"><property name="a" value="s."/></include><![CDATA[ THEN 1 ELSE 0 END AS EARLY, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS NDT,   /* EARLY=1 : 미리 출고 줄 — 날짜 칸이 출고일자(2026-12-14) */
+	           ISNULL(s.BIZ_CD,'') AS BIZ_CD, MAX(ISNULL(s.BIZ_NM,'')) AS BIZ_NM, MAX(ISNULL(s.DC_NM,'')) AS DC_NM,
            ISNULL(s.ITEM_CD,'') AS ITEM_CD, MAX(ISNULL(s.ITEM_NM,'')) AS ITEM_NM,   /* 출고 때 쓴 거래처 코드(매칭코드) — 재고현황 ↳ 줄과 같은 것 */
-           SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS SQ
+           SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS SQ
       INTO #SOD_OL0
       FROM TBL_SHIPOUT_MST s
      WHERE s.ACTION_YN='Y' AND s.PROD_CD = #{prodCd} AND ISNULL(s.DLV_GB,'') <> 'DSFEE' AND ISNULL(s.DS_TRX_GB,'') <> N'반품'   /* 대상 택배비·반품 줄 제외(2026-10-27) */
-       AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) >= #{frDt}
-       AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) <= #{toDt}
+       AND ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ >= #{frDt}
+       AND ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="s.COMP_CD"/><property name="d" value="ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)"/></include><![CDATA[
        AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-     GROUP BY s.COMP_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ISNULL(s.ORD_NO,''), s.PROD_CD,
-              UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))), ISNULL(s.PROD_KIND,''), ISNULL(s.BIZ_CD,''), ISNULL(s.ITEM_CD,'');
+     GROUP BY s.COMP_CD, ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[, ISNULL(s.ORD_NO,''), s.PROD_CD,
+              UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))), ISNULL(s.PROD_KIND,''), CASE WHEN ]]><include refid="earlyShip"><property name="a" value="s."/></include><![CDATA[ THEN 1 ELSE 0 END, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ISNULL(s.BIZ_CD,''), ISNULL(s.ITEM_CD,'');
     /* 그 품목(주코드)에 매칭된 하위 코드로 저장된 발주현황표 줄 — 짝 찾기 전용(SUB=1, 2026-11-24). 매칭이 없으면 읽을 것이 없다 */
-    SELECT s.COMP_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS DLV_DT, ISNULL(s.ORD_NO,'') AS ORD_NO, s.PROD_CD,
+    SELECT s.COMP_CD, ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ AS DLV_DT, ISNULL(s.ORD_NO,'') AS ORD_NO, s.PROD_CD,
            UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))) AS DC_CD,
-           ISNULL(s.PROD_KIND,'') AS KIND, ISNULL(s.BIZ_CD,'') AS BIZ_CD, MAX(ISNULL(s.BIZ_NM,'')) AS BIZ_NM, MAX(ISNULL(s.DC_NM,'')) AS DC_NM,
+           ISNULL(s.PROD_KIND,'') AS KIND, CASE WHEN ]]><include refid="earlyShip"><property name="a" value="s."/></include><![CDATA[ THEN 1 ELSE 0 END AS EARLY, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS NDT,   /* EARLY=1 : 미리 출고 줄 — 날짜 칸이 출고일자(2026-12-14) */
+	           ISNULL(s.BIZ_CD,'') AS BIZ_CD, MAX(ISNULL(s.BIZ_NM,'')) AS BIZ_NM, MAX(ISNULL(s.DC_NM,'')) AS DC_NM,
            ISNULL(s.ITEM_CD,'') AS ITEM_CD, MAX(ISNULL(s.ITEM_NM,'')) AS ITEM_NM,   /* 출고 때 쓴 거래처 코드(매칭코드) — 재고현황 ↳ 줄과 같은 것 */
-           SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS SQ
+           SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS SQ
       INTO #SOD_OL1
       FROM TBL_SHIPOUT_MST s
      WHERE s.ACTION_YN='Y' AND s.PROD_CD IN ( SELECT m.CD FROM #SOD_M m WHERE m.MK = #{prodCd} ) AND ISNULL(s.DLV_GB,'') <> 'DSFEE' AND ISNULL(s.DS_TRX_GB,'') <> N'반품'   /* 대상 택배비·반품 줄 제외(2026-10-27) */
-       AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) >= #{frDt}
-       AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) <= #{toDt}
+       AND ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ >= #{frDt}
+       AND ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[ <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="s.COMP_CD"/><property name="d" value="ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)"/></include><![CDATA[
        AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-     GROUP BY s.COMP_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ISNULL(s.ORD_NO,''), s.PROD_CD,
-              UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))), ISNULL(s.PROD_KIND,''), ISNULL(s.BIZ_CD,''), ISNULL(s.ITEM_CD,'');
+     GROUP BY s.COMP_CD, ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[, ISNULL(s.ORD_NO,''), s.PROD_CD,
+              UPPER(LTRIM(RTRIM(ISNULL(s.DC_CD,'')))), ISNULL(s.PROD_KIND,''), CASE WHEN ]]><include refid="earlyShip"><property name="a" value="s."/></include><![CDATA[ THEN 1 ELSE 0 END, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ISNULL(s.BIZ_CD,''), ISNULL(s.ITEM_CD,'');
     /* 주코드(MK) 붙이기 (2026-11-24 — 짝 찾기 SJ 만 MK 로 맞춘다, 표 selectStockOutByMonth 와 같다)
 	     ⚠큰 표(TBL_SALES_MST·TBL_SHIPOUT_MST)를 읽는 문장에 매칭 표를 직접 붙이지 않는다 — 정산서 누락 조회에서 한 달 0.19 → 0.8초 · 나쁜 계획이 캐시되면 1년 12.7초였다(2026-11-24 실측). 다 만든 작은 표에서 붙인다 */
+    /* ★출고일자로 옮길 몫(#SLM — 조각 settleMoves)만큼 정산서 줄에서 던다 (2026-12-14 「정산서 와도 출고일자로」 — 재고 원장 insertSalesLedger 와 같은 셈 : 센터 · 품목마다, 발주번호 순으로 앞 줄부터). 던 몫은 아래 ⑥ 이 출고일자에 낸다 */
+    IF OBJECT_ID('tempdb..#SOD_E') IS NOT NULL DROP TABLE #SOD_E;
+    IF OBJECT_ID('tempdb..#SLD') IS NOT NULL DROP TABLE #SLD;
+    SELECT DISTINCT v.DLV_DT AS D INTO #SLD FROM TBL_SALES_MST v WHERE v.ACTION_YN = 'Y' AND v.DLV_DT >= '20261214' AND v.DLV_DT >= #{frDt}
+       AND v.DLV_DT <= CONVERT(VARCHAR(8), DATEADD(DAY, 10, CONVERT(DATE, CAST(#{toDt} AS VARCHAR(8)), 112)), 112);   /* 끝 날짜 뒤 납기분이 기간 안 출고일자로 옮겨올 수 있다 */
+]]><include refid="settleMoves"/><![CDATA[
+    SELECT m.COMP_CD, m.D AS DLV_DT, m.DCK, m.PROD_CD, SUM(m.MQ) AS EQ INTO #SOD_E FROM #SLM m WHERE m.PROD_CD = #{prodCd} GROUP BY m.COMP_CD, m.D, m.DCK, m.PROD_CD;
+    UPDATE l SET VQ = l.VQ - CASE WHEN r.CB >= r.EQ THEN 0 WHEN r.EQ - r.CB >= l.VQ THEN l.VQ ELSE r.EQ - r.CB END
+      FROM #SOD_SL0 l
+      JOIN ( SELECT a.COMP_CD, a.DLV_DT, a.ORD_NO, a.PROD_CD, e.EQ,
+                    SUM(a.VQ) OVER (PARTITION BY a.COMP_CD, a.DLV_DT, a.DC_CD, a.PROD_CD ORDER BY a.ORD_NO ROWS UNBOUNDED PRECEDING) - a.VQ AS CB
+               FROM #SOD_SL0 a JOIN #SOD_E e ON e.COMP_CD = a.COMP_CD AND e.DLV_DT = a.DLV_DT AND e.DCK = a.DC_CD AND e.PROD_CD = a.PROD_CD
+              WHERE a.VQ > 0 ) r ON r.COMP_CD = l.COMP_CD AND r.DLV_DT = l.DLV_DT AND r.ORD_NO = l.ORD_NO AND r.PROD_CD = l.PROD_CD;
+    DELETE l FROM #SOD_SL0 l WHERE l.VQ = 0 AND EXISTS ( SELECT 1 FROM #SOD_E e WHERE e.COMP_CD = l.COMP_CD AND e.DLV_DT = l.DLV_DT AND e.DCK = l.DC_CD AND e.PROD_CD = l.PROD_CD );
+    DROP TABLE #SOD_E;
     SELECT l.*, ISNULL(m.MK, l.PROD_CD) AS MK INTO #SOD_SL FROM #SOD_SL0 l LEFT JOIN #SOD_M m ON m.COMP_CD = l.COMP_CD AND m.CD = l.PROD_CD;
     SELECT x.*, ISNULL(m.MK, x.PROD_CD) AS MK INTO #SOD_OL
       FROM ( SELECT o.*, 0 AS SUB FROM #SOD_OL0 o UNION ALL SELECT o.*, 1 FROM #SOD_OL1 o ) x
@@ -4949,11 +5055,11 @@
       FROM ( SELECT s.COMP_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS D, CONVERT(VARCHAR(19), s.REG_DTTM, 120) AS M, s.REG_USER AS U
                FROM TBL_SHIPOUT_MST s
               WHERE s.PROD_CD = #{prodCd}
-                AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) >= #{frDt} AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) <= #{toDt}
+                AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) >= #{frDt} AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="s.COMP_CD"/><property name="d" value="ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)"/></include><![CDATA[
              UNION ALL
              SELECT v.COMP_CD, v.DLV_DT, CONVERT(VARCHAR(19), v.REG_DTTM), v.REG_USER
                FROM TBL_SALES_MST v
-              WHERE v.PROD_CD = #{prodCd} AND v.DLV_DT >= #{frDt} AND v.DLV_DT <= #{toDt} ) x
+              WHERE v.PROD_CD = #{prodCd} AND v.DLV_DT >= #{frDt} AND v.DLV_DT <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="v.COMP_CD"/><property name="d" value="v.DLV_DT"/></include><![CDATA[ ) x
      GROUP BY x.COMP_CD, x.D ) y ) z;
   /* ★납기일자마다 그 품목의 «재고 줄(원장 출고)이 다시 만들어진 때» (2026-11-22 사용자 「월별재고현황에도」 — 품목별재고현황 수불 내역 등록일시 칸의 「↻ 09-21 11:13」과 같은 값).
      원장 출고 줄은 정산서가 오거나 [출고반영 재집계]를 돌리면 새로 만들어져 REG_DTTM 이 그때로 찍힌다 — 화면이 처음 올린 시간 뒤에 작게 붙인다 */
@@ -4974,7 +5080,7 @@
 	     정산수량이 소수인 줄(운영 61줄)은 종전대로 비율. 음수는 크기로 나누고 부호를 되붙인다.
 	     ⚠같은 식·같은 차례(ORDER BY)가 세 곳 — selectStockOutByMonth · selectStockOutDetail · selectShipoutMst(#SHM_*) — 이어야 화면끼리 사업장별 수량이 맞는다.
 	     ★임시 표로 푼 까닭(속도 · SQL Server 2012) : 창 집계(SUM/MIN OVER)는 스풀을 써서 느리다 — 합(LT·FS)은 GROUP BY 조인으로, ROW_NUMBER 만 창 함수 · 차례 끝의 ITEM_CD = 표는 품목코드로 안 가른다(같은 발주 묶음에 품목코드가 둘인 경우는 운영 53,781묶음 중 0 — 2026-11-24 실측) */
-    SELECT o.* INTO #SOD_C FROM #SOD_OL o WHERE o.SQ > 0 AND o.KIND <> 'TD';   /* 후보 발주 줄 — 토더·대상 줄에는 정산서를 나누지 않는다 · 품목은 주코드(MK)로 맞춘다 */
+    SELECT o.* INTO #SOD_C FROM #SOD_OL o WHERE o.SQ > 0 AND o.KIND <> 'TD' AND o.EARLY = 0;   /* 후보 발주 줄 — 토더·대상 줄에는 정산서를 나누지 않는다 · 품목은 주코드(MK)로 맞춘다 */
     SELECT l.COMP_CD, l.DLV_DT, l.ORD_NO, l.PROD_CD, l.VQ, o.BIZ_CD, o.BIZ_NM, o.DC_NM, o.ITEM_CD, o.ITEM_NM, o.SQ, o.ORD_NO AS OORD, o.PROD_CD AS OPROD, o.DC_CD AS ODC, o.KIND AS OKIND
       INTO #SOD_J
       FROM #SOD_SL l
@@ -5002,13 +5108,20 @@
 	    SELECT o.COMP_CD, o.DLV_DT, o.BIZ_CD, o.BIZ_NM, o.DC_NM, o.ORD_NO, o.ITEM_CD, o.ITEM_NM, CAST(o.SQ AS DECIMAL(18,3)) AS QTY,
 	           CASE WHEN o.KIND = 'DC' THEN N'DC 발주' ELSE N'발주현황표' END AS SRC,
 	           CAST(NULL AS DECIMAL(18,3)) AS OQ, CAST(NULL AS DECIMAL(18,3)) AS LQ, CAST(NULL AS DECIMAL(18,3)) AS LV   /* 정산서 줄만 채운다 — 부분출고 설명(2026-11-24) */
-	      FROM OL o WHERE o.KIND <> 'TD' AND o.SUB = 0 AND NOT EXISTS ( SELECT 1 FROM SD WHERE SD.COMP_CD = o.COMP_CD AND SD.DLV_DT = o.DLV_DT AND SD.DCK = o.DC_CD )   /* SUB=1(하위 코드 줄)은 짝 찾기 전용 — 표에서도 그 하위 코드 칸에 있다 */
+	      FROM OL o WHERE o.KIND <> 'TD' AND o.SUB = 0 AND NOT EXISTS ( SELECT 1 FROM SD WHERE SD.COMP_CD = o.COMP_CD AND SD.DLV_DT = o.NDT AND SD.DCK = o.DC_CD )   /* SUB=1(하위 코드 줄)은 짝 찾기 전용 — 표에서도 그 하위 코드 칸에 있다 */
 	    UNION ALL
 	    SELECT l.COMP_CD, l.DLV_DT, ISNULL(m.BIZ_CD,''), ISNULL(m.BIZ_NM, N'(정산서·발주없음)'), ISNULL(m.DC_NM, l.DC_NM), l.ORD_NO, ISNULL(m.ITEM_CD, l.ITEM_CD), ISNULL(m.ITEM_NM, l.ITEM_NM),
 	           CAST(CASE WHEN m.BIZ_CD IS NULL THEN l.VQ ELSE m.AQ END AS DECIMAL(18,3)), N'정산서',   /* AQ = 정수로 나눈 몫(2026-11-24) */
 	           CAST(m.SQ AS DECIMAL(18,3)), CAST(l.LOQ AS DECIMAL(18,3)), CAST(l.VQ AS DECIMAL(18,3))   /* 이 사업장 발주현황표 수량 · 정산서 발주량 · 정산서 출고수량 */
 	      FROM SL l
 	      LEFT JOIN #SOD_SM m ON m.COMP_CD = l.COMP_CD AND m.DLV_DT = l.DLV_DT AND m.ORD_NO = l.ORD_NO AND m.PROD_CD = l.PROD_CD
+	    UNION ALL
+	    /* ⑥ 정산서 수량 가운데 «출고일자»로 옮긴 몫 — selectStockOutByMonth ⑥ 과 같다 (2026-12-14) */
+	    SELECT m.COMP_CD, m.X, ISNULL(a.B,''), ISNULL(a.BN, N'(정산서·미리 출고)'), ISNULL(a.DN,''), N'납기 ' + m.D, ISNULL(a.IC, m.PROD_CD), ISNULL(a.INM,''), CAST(m.MQ AS DECIMAL(18,3)), N'정산서',
+	           CAST(NULL AS DECIMAL(18,3)), CAST(NULL AS DECIMAL(18,3)), CAST(NULL AS DECIMAL(18,3))
+	      FROM #SLM m OUTER APPLY ( SELECT MIN(o.BIZ_CD) AS B, MAX(o.BIZ_NM) AS BN, MAX(o.DC_NM) AS DN, MAX(o.ITEM_CD) AS IC, MAX(o.ITEM_NM) AS INM FROM OL o WHERE o.EARLY = 1 AND o.COMP_CD = m.COMP_CD AND o.NDT = m.D AND o.DLV_DT = m.X AND o.DC_CD = m.DCK AND o.PROD_CD = m.PROD_CD HAVING COUNT(DISTINCT o.BIZ_CD) = 1 ) a
+	     WHERE m.PROD_CD = #{prodCd} AND m.X >= #{frDt} AND m.X <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="m.COMP_CD"/><property name="d" value="m.X"/></include><![CDATA[
+	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	    UNION ALL
 	    /* ③ 토더·대상 발주(TD) : 정산서가 있는 날에도 늘 — selectStockOutByMonth 와 같다 (2026-10-26) */
 	    SELECT o.COMP_CD, o.DLV_DT, o.BIZ_CD, o.BIZ_NM, o.DC_NM, o.ORD_NO, o.ITEM_CD, o.ITEM_NM, CAST(o.SQ AS DECIMAL(18,3)),
@@ -5030,7 +5143,7 @@
 	     WHERE m.ACTION_YN = 'Y'
 	       AND NOT EXISTS ( SELECT 1 FROM TBL_STOCK_LEDGER xl WHERE xl.REF_GB = 'SALE' AND xl.REF_NO = REPLACE(ISNULL(m.SALE_DT,''),'-','') + '-' + m.SALE_NO
 	                           AND xl.COMP_CD = m.COMP_CD AND xl.ACTION_YN = 'X' )   /* 재고에서 제외한 판매전표는 출고로 세지 않는다 (2026-11-26 재고 변동 확인 — 원장과 같게) */
-	       AND REPLACE(ISNULL(m.SALE_DT,''),'-','') >= #{frDt} AND REPLACE(ISNULL(m.SALE_DT,''),'-','') <= #{toDt}
+	       AND REPLACE(ISNULL(m.SALE_DT,''),'-','') >= #{frDt} AND REPLACE(ISNULL(m.SALE_DT,''),'-','') <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="m.COMP_CD"/><property name="d" value="REPLACE(ISNULL(m.SALE_DT,''),'-','')"/></include><![CDATA[
 	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	    UNION ALL
 	    /* ⑤ 지운 판매전표인데 «재고 미적용»한 출고 — 표 selectStockOutByMonth ⑤ 와 같다 (2026-11-26) */
@@ -5140,21 +5253,23 @@
 	    SELECT u.COMP_CD, u.PROD_CD, u.ITEM_CD, SUM(u.q) AS q
       INTO #SEQ
 	      FROM ( SELECT v.COMP_CD, v.PROD_CD, ISNULL(v.ITEM_CD,'') AS ITEM_CD,
-	                    CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN ISNULL(v.ORD_QTY,0) ELSE ISNULL(v.OUT_QTY,0) END AS q
+	                    CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN '20261214' > v.DLV_DT THEN ISNULL(v.ORD_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END AS q
 	               FROM TBL_SALES_MST v
 	              WHERE v.ACTION_YN = 'Y' AND ISNULL(v.PROD_CD,'') != ''
 	                AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	  <if test="asOfDt != null and asOfDt != ''">
 	                <![CDATA[ AND v.DLV_DT <= REPLACE(#{asOfDt},'-','') ]]>
 	  </if>
+	                AND <include refid="dayCloseOk"><property name="c" value="v.COMP_CD"/><property name="d" value="v.DLV_DT"/></include>   /* 일마감(2026-12-14) — 마감한 날짜만 */
 	             UNION ALL
-	             SELECT s.COMP_CD, s.PROD_CD, ISNULL(s.ITEM_CD,''), (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)
+	             SELECT s.COMP_CD, s.PROD_CD, ISNULL(s.ITEM_CD,''), (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)
 	               FROM TBL_SHIPOUT_MST s
 	              WHERE s.ACTION_YN = 'Y' AND ISNULL(s.PROD_CD,'') != ''
 	                AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	  <if test="asOfDt != null and asOfDt != ''">
 	                <![CDATA[ AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) <= REPLACE(#{asOfDt},'-','') ]]>
 	  </if>
+	                AND <include refid="dayCloseOk"><property name="c" value="s.COMP_CD"/><property name="d" value="ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)"/></include>
 	                AND NOT EXISTS ( SELECT 1 FROM SD WHERE SD.COMP_CD = s.COMP_CD AND SD.DLV_DT = ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AND SD.DCK = <include refid="dcKeyOf"><property name="a" value="s."/></include> ) ) u
 	     GROUP BY u.COMP_CD, u.PROD_CD, u.ITEM_CD
 	    HAVING SUM(u.q) > 0;
@@ -5279,7 +5394,7 @@
 	       정산서 원장행(insertSalesLedger)도 납기일자 키라 두 원천이 같은 날짜 칸을 쓴다 → 정산서가 오면 그 날 발주행을
 	       걷고(deleteShipoutLedger) 정산서로 갈아끼우는 일이 1:1 이 됐다. 김해처럼 하루 먼저 나가(출고 D-1·납품 D)
 	       원장이 D-1 에 붙어 이중 차감되던 어긋남이 사라진다. 납기일자가 빈 옛 행만 출고일자로 대신한다. */
-	  SELECT s.COMP_CD, pm.PROD_SEQ, s.PROD_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), 'O', SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS QTY,   /* 대상 서비스(무상) 수량도 재고에서 빠진다 (2026-10-27) */
+	  SELECT s.COMP_CD, pm.PROD_SEQ, s.PROD_CD, ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[, 'O', SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) AS QTY,   /* 대상 서비스(무상) 수량도 재고에서 빠진다 (2026-10-27) */
 	         NULL, NULL, NULL, 'SHIPOUT', ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), N'출고 자동연동(SHIPOUT)',
 	         /* 창고 = 출고장 매핑(TBL_DC_MST.WH_CD, 2단계 2026-09-16) → 없으면 기본창고(1단계) */
 	         ISNULL(dcw.WH_CD, ISNULL((SELECT TOP 1 w.WH_CD FROM TBL_WH_MST w WHERE w.COMP_CD = s.COMP_CD AND w.DEFAULT_YN='Y' AND w.USE_YN='Y' ORDER BY w.SORT_ORD),'WH1')), 'Y',
@@ -5293,7 +5408,8 @@
 	   WHERE s.ACTION_YN = 'Y' AND ISNULL(s.PROD_CD,'') <> '' AND ISNULL(s.DLV_GB,'') <> 'DSFEE'   /* 대상 발주는 다시 재고 주인(2026-10-27 「대상 발주 등록을 매출 주인으로」) — 택배비(로젠) 줄만 뺀다(서비스 품목, 재고 없음) */
 	     AND ISNULL(s.DS_TRX_GB,'') <> N'반품'   /* 대상 반품 줄은 아래 두 번째 INSERT 에서 입고(R)로 (2026-10-27) */
 	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	     ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) IN <foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
+	     AND ]]><include refid="dayCloseOk"><property name="c" value="s.COMP_CD"/><property name="d" value="ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)"/></include><![CDATA[   /* 출고 일마감(2026-12-14) — 시작일부터는 마감된 날만 원장에 들어간다 */
+     ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) IN<foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
 	     /* 그 납기일자에 정산서가 있으면 발주현황표는 읽지 않는다 — 정산서가 출고의 주인이다
 	        ★토더 발주(PROD_KIND='TD', 2026-09-21 「토더도 재고 맞추어 주고, 정산서는 협의 후」)는 예외 — 그 정산서(삼성웰스토리)에는 토더 출고가 없으므로
 	          정산서가 있는 날에도 토더 줄은 늘 재고에서 뺀다. 토더의 정산서 처리는 아직 정하지 않았다. */
@@ -5304,11 +5420,11 @@
 	                         AND v.DLV_DT    = ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT)
 	                         /* ★같은 물류센터의 정산서일 때만 (2026-11-24 「물류센터 단위로」) — 정산서가 안 온 센터의 발주현황표 줄은 계속 재고에서 뺀다 */
 	                         AND ]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[ = ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[ ) )
-	   GROUP BY s.COMP_CD, pm.PROD_SEQ, s.PROD_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), dcw.WH_CD   /* 창고가 다르면 줄이 갈린다(2단계) */
-	  HAVING SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) > 0;
+	   GROUP BY s.COMP_CD, pm.PROD_SEQ, s.PROD_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ]]><include refid="shipDtOf"><property name="a" value="s."/></include><![CDATA[, dcw.WH_CD   /* 창고가 다르면 줄이 갈린다(2단계) · 미리 출고 줄은 날짜(출고일자)가 달라 따로 */
+	  HAVING SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) > 0;
 	  /* ★대상 반품(DS_TRX_GB '반품', 2026-10-27 판매등록 그리드의 거래구분) — 돌아온 수량(라벨 + 서비스)은 입고(R)로. 같은 REF_GB/REF_NO 라 deleteShipoutLedger 가 함께 걷는다 */
 	  INSERT INTO TBL_STOCK_LEDGER (COMP_CD, PROD_SEQ, PROD_CD, TRX_DT, IO_GB, QTY, UNIT_PRICE, AMT, BIZ_CD, REF_GB, REF_NO, REMARK, WH_CD, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
-	  SELECT s.COMP_CD, pm.PROD_SEQ, s.PROD_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), 'R', SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)),
+	  SELECT s.COMP_CD, pm.PROD_SEQ, s.PROD_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), 'R', SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)),
 	         NULL, NULL, NULL, 'SHIPOUT', ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), N'대상 반품 자동연동(SHIPOUT)',
 	         ISNULL(dcw.WH_CD, ISNULL((SELECT TOP 1 w.WH_CD FROM TBL_WH_MST w WHERE w.COMP_CD = s.COMP_CD AND w.DEFAULT_YN='Y' AND w.USE_YN='Y' ORDER BY w.SORT_ORD),'WH1')), 'Y',
 	         ISNULL(CONVERT(VARCHAR(19), MAX(s.REG_DTTM), 120), CONVERT(VARCHAR(19),GETDATE(),120)), ISNULL(NULLIF(MAX(s.REG_USER),''), #{regUser,jdbcType=NVARCHAR}), #{regIp,jdbcType=NVARCHAR}   /* 등록자·등록일시 = 발주현황표를 올린 사람·때 (2026-11-05) */
@@ -5320,9 +5436,10 @@
 	   WHERE s.ACTION_YN = 'Y' AND ISNULL(s.PROD_CD,'') <> '' AND s.PROD_KIND = 'TD' AND s.DC_CD = 'DAESANG' AND ISNULL(s.DLV_GB,'') <> 'DSFEE'
 	     AND ISNULL(s.DS_TRX_GB,'') = N'반품'
 	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	     ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) IN <foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
+	     AND ]]><include refid="dayCloseOk"><property name="c" value="s.COMP_CD"/><property name="d" value="ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)"/></include><![CDATA[   /* 출고 일마감(2026-12-14) — 시작일부터는 마감된 날만 원장에 들어간다 */
+     ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) IN<foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
 	   GROUP BY s.COMP_CD, pm.PROD_SEQ, s.PROD_CD, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), dcw.WH_CD
-	  HAVING SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) > 0
+	  HAVING SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0)) > 0
 	]]></insert>
 
 	<!-- 납품일자 D 의 발주행이 실제로 나간 <출고일자> 들 (2026-09-03).
@@ -5357,6 +5474,310 @@
 	       원장을 소수로 바꾸는 건 별건(D2).
 	     ========================================================================================== -->
 
+	<!-- ==========================================================================================
+	     출고 일마감                                                              2026-12-14
+	     ==========================================================================================
+	     사용자 「출고를 바로 반영하지 말고 해당일자 마감을 통해서 적용 (어제까지는 기존대로) · 마감취소 기능도」.
+	     · 마감 = TBL_DAY_CLOSE 에 그 날짜 줄(ACTION_YN 'Y')을 넣는다 → 원장 생성 조건(조각 dayCloseOk)이 열려 그 날 출고가 재고에서 빠진다.
+	     · 마감취소 = 그 줄을 'N' 으로 → 다시 만들면 그 날 출고 줄이 원장에서 빠진다(이력은 줄로 남는다).
+	     · 날짜 = 발주현황표·DC·토더·대상·동원·정산서는 납기일자 · 판매전표(직접판매)는 판매일자 — 원장 TRX_DT 와 같은 날짜.
+	     · 판매전표 원장 줄은 전표 저장이 한 줄씩 넣으므로, 마감 전에는 ACTION_YN 'P'(마감 대기)로 두었다가 마감하면 'Y' 로 올린다(applyDayCloseSaleLedger).
+	       재고 집계는 모두 ACTION_YN 'Y' 만 세므로 P 줄은 재고에 안 잡힌다.
+	     ========================================================================================== -->
+	<!-- 표가 없으면 만든다(재실행 안전) — docs/sql/20261214_day_close.sql 과 같은 정의. 서비스가 처음 한 번 부른다 -->
+	<update id="ensureDayCloseTable" parameterType="java.util.HashMap"><![CDATA[
+	  IF OBJECT_ID('dbo.TBL_DAY_CLOSE', 'U') IS NULL
+	  BEGIN
+	    CREATE TABLE dbo.TBL_DAY_CLOSE (
+	      CLOSE_SEQ  BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+	      COMP_CD    VARCHAR(10)   NOT NULL DEFAULT 'W1234567',
+	      CLOSE_DT   VARCHAR(8)    NOT NULL,
+	      ACTION_YN  CHAR(1)       NOT NULL DEFAULT 'Y',
+	      REMARK     NVARCHAR(200) NULL,
+	      REG_DTTM   VARCHAR(19)   NULL, REG_USER NVARCHAR(50) NULL, REG_IP VARCHAR(50) NULL,
+	      UPD_DTTM   VARCHAR(19)   NULL, UPD_USER NVARCHAR(50) NULL, UPD_IP VARCHAR(50) NULL
+	    );
+	    CREATE INDEX IX_DAY_CLOSE_DT ON dbo.TBL_DAY_CLOSE (COMP_CD, CLOSE_DT, ACTION_YN);
+	  END
+	]]></update>
+
+	<!-- 일마감 시작일(8자리) — 화면·서비스가 이 값으로 「마감 대상 날짜」를 가른다 -->
+	<select id="selectDayCloseFrom" resultType="string">SELECT <include refid="dayCloseFrom"/> AS D</select>
+
+	<select id="countDayClose" parameterType="java.util.HashMap" resultType="int"><![CDATA[
+	  SELECT COUNT(*) FROM TBL_DAY_CLOSE
+	   WHERE CLOSE_DT = #{closeDt,jdbcType=VARCHAR} AND ACTION_YN = 'Y'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	]]></select>
+
+	<insert id="insertDayClose" parameterType="java.util.HashMap"><![CDATA[
+	  INSERT INTO TBL_DAY_CLOSE (COMP_CD, CLOSE_DT, ACTION_YN, REMARK, REG_DTTM, REG_USER, REG_IP)
+	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{closeDt,jdbcType=VARCHAR}, 'Y', #{remark,jdbcType=NVARCHAR},
+	          CONVERT(VARCHAR(19), GETDATE(), 120), #{userId,jdbcType=NVARCHAR}, #{ip,jdbcType=VARCHAR})
+	]]></insert>
+
+	<update id="cancelDayClose" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_DAY_CLOSE SET ACTION_YN = 'N',
+	         UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{userId,jdbcType=NVARCHAR}, UPD_IP = #{ip,jdbcType=VARCHAR}
+	   WHERE CLOSE_DT = #{closeDt,jdbcType=VARCHAR} AND ACTION_YN = 'Y'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	]]></update>
+
+	<!-- 판매전표 원장 줄을 일마감 상태에 맞춘다 — 시작일부터의 REF_GB 'SALE' 줄만 : 마감 안 된 날의 Y → P(대기) · 마감된 날의 P → Y.
+	     몇 번 불러도 같은 결과(멱등). 재고 제외(X)·삭제(N) 줄과 마감 확정월은 건드리지 않는다. 바뀐 줄 수를 돌려준다(0 이면 현재고를 다시 셀 일 없음) -->
+	<update id="applyDayCloseSaleLedger" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE l SET l.ACTION_YN = CASE WHEN c.CLOSE_DT IS NULL THEN 'P' ELSE 'Y' END
+	    FROM TBL_STOCK_LEDGER l
+	    LEFT JOIN ( SELECT DISTINCT COMP_CD, CLOSE_DT FROM TBL_DAY_CLOSE WHERE ACTION_YN = 'Y' ) c
+	      ON c.COMP_CD = l.COMP_CD AND c.CLOSE_DT = l.TRX_DT
+	   WHERE l.REF_GB = 'SALE' AND l.ACTION_YN IN ('Y','P')
+	     AND l.TRX_DT >= ]]><include refid="dayCloseFrom"/><![CDATA[
+	     AND l.ACTION_YN <> CASE WHEN c.CLOSE_DT IS NULL THEN 'P' ELSE 'Y' END
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND LEFT(l.TRX_DT,6) NOT IN ( SELECT CLOSE_YM FROM TBL_CLOSING_MST WHERE STATUS = 'C' AND ACTION_YN = 'Y'
+	                                      AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} ) )
+	]]></update>
+
+	<!-- 일마감 화면 목록 — 기간 안에서 출고 자료가 있거나 마감한 날짜마다 한 줄.
+	     원천별 건수·수량 : PO 발주현황표 · DC DC 발주 · TD 토더 · DS 대상 · DW 동원 · ST 판매전표(직접판매) · SM 정산서.
+	     수량은 원장과 같은 셈(발주 = 라벨수량(없으면 수량) + 서비스 · 판매전표 = 합계수량 − 출고차감 · 반품은 −). 택배비(DSFEE) 줄·불량반품은 뺀다.
+	     ledQty = 지금 원장에 들어가 있는 그 날 출고 순수량(O − R) · pendQty = 판매전표 마감 대기(P) 수량 · oldYn = 시작일 앞(종전대로 바로 반영) -->
+	<select id="selectDayCloseList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  ;WITH U AS (
+	    SELECT s.COMP_CD, ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) AS DT,   /* 출고일자 기준(2026-12-14) */
+	           CASE WHEN ISNULL(s.PROD_KIND,'') = 'DC' THEN 'DC'
+	                WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DAESANG' THEN 'DS'
+	                WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DONGWON' THEN 'DW'
+	                WHEN ISNULL(s.PROD_KIND,'') = 'TD' THEN 'TD' ELSE 'PO' END AS K,
+	           COUNT(*) AS CNT,
+	           SUM( ( (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0) )
+	                * CASE WHEN ISNULL(s.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END ) AS QTY
+	      FROM TBL_SHIPOUT_MST s
+	     WHERE s.ACTION_YN = 'Y' AND ISNULL(s.DLV_GB,'') <> 'DSFEE'
+	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	       AND ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) >= #{frDt,jdbcType=VARCHAR} AND ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) <= #{toDt,jdbcType=VARCHAR}
+	     GROUP BY s.COMP_CD, ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT),
+	           CASE WHEN ISNULL(s.PROD_KIND,'') = 'DC' THEN 'DC'
+	                WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DAESANG' THEN 'DS'
+	                WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DONGWON' THEN 'DW'
+	                WHEN ISNULL(s.PROD_KIND,'') = 'TD' THEN 'TD' ELSE 'PO' END
+	    UNION ALL
+	    SELECT m.COMP_CD, REPLACE(ISNULL(m.SALE_DT,''),'-',''), 'ST', COUNT(DISTINCT m.SALE_SEQ),
+	           SUM( ROUND(ABS(ISNULL(d.QTY,0)) - CASE WHEN ISNULL(d.STOCK_CUT_QTY,0) > ABS(ISNULL(d.QTY,0)) THEN ABS(ISNULL(d.QTY,0)) ELSE ISNULL(d.STOCK_CUT_QTY,0) END, 0)
+	                * CASE WHEN ISNULL(d.TRX_GB, N'판매') = N'반품' THEN -1 ELSE 1 END )
+	      FROM TBL_SALES_TRX_MST m
+	      JOIN TBL_SALES_TRX_DTL d ON d.SALE_SEQ = m.SALE_SEQ AND d.ACTION_YN = 'Y' AND ISNULL(d.PROD_CD,'') <> ''
+	       AND ISNULL(d.TRX_GB, N'판매') <> N'불량반품'
+	     WHERE m.ACTION_YN = 'Y'
+	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	       AND REPLACE(ISNULL(m.SALE_DT,''),'-','') >= #{frDt,jdbcType=VARCHAR} AND REPLACE(ISNULL(m.SALE_DT,''),'-','') <= #{toDt,jdbcType=VARCHAR}
+	     GROUP BY m.COMP_CD, REPLACE(ISNULL(m.SALE_DT,''),'-','')
+	    UNION ALL
+	    SELECT v.COMP_CD, v.DLV_DT, 'SM', COUNT(*), SUM( CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN ISNULL(v.OUT_QTY,0) = FLOOR(ISNULL(v.OUT_QTY,0)) THEN ISNULL(v.OUT_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END )   /* 반품 줄(X) = 나간 발주량 + 돌아온 수량(음수) */
+	      FROM TBL_SALES_MST v
+	     WHERE v.ACTION_YN = 'Y'
+	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	       AND v.DLV_DT >= #{frDt,jdbcType=VARCHAR} AND v.DLV_DT <= #{toDt,jdbcType=VARCHAR}
+	     GROUP BY v.COMP_CD, v.DLV_DT
+	    UNION ALL
+	    SELECT c.COMP_CD, c.CLOSE_DT, 'CL', 0, 0
+	      FROM TBL_DAY_CLOSE c
+	     WHERE c.ACTION_YN = 'Y'
+	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR c.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	       AND c.CLOSE_DT >= #{frDt,jdbcType=VARCHAR} AND c.CLOSE_DT <= #{toDt,jdbcType=VARCHAR}
+	  ), G AS (
+	    SELECT u.COMP_CD, u.DT,
+	           SUM(CASE WHEN u.K = 'PO' THEN u.CNT ELSE 0 END) AS poCnt, SUM(CASE WHEN u.K = 'PO' THEN u.QTY ELSE 0 END) AS poQty,
+	           SUM(CASE WHEN u.K = 'DC' THEN u.CNT ELSE 0 END) AS dcCnt, SUM(CASE WHEN u.K = 'DC' THEN u.QTY ELSE 0 END) AS dcQty,
+	           SUM(CASE WHEN u.K = 'TD' THEN u.CNT ELSE 0 END) AS tdCnt, SUM(CASE WHEN u.K = 'TD' THEN u.QTY ELSE 0 END) AS tdQty,
+	           SUM(CASE WHEN u.K = 'DS' THEN u.CNT ELSE 0 END) AS dsCnt, SUM(CASE WHEN u.K = 'DS' THEN u.QTY ELSE 0 END) AS dsQty,
+	           SUM(CASE WHEN u.K = 'DW' THEN u.CNT ELSE 0 END) AS dwCnt, SUM(CASE WHEN u.K = 'DW' THEN u.QTY ELSE 0 END) AS dwQty,
+	           SUM(CASE WHEN u.K = 'ST' THEN u.CNT ELSE 0 END) AS stCnt, SUM(CASE WHEN u.K = 'ST' THEN u.QTY ELSE 0 END) AS stQty,
+	           SUM(CASE WHEN u.K = 'SM' THEN u.CNT ELSE 0 END) AS smCnt, SUM(CASE WHEN u.K = 'SM' THEN u.QTY ELSE 0 END) AS smQty
+	      FROM U u
+	     WHERE ISNULL(u.DT,'') <> ''
+	     GROUP BY u.COMP_CD, u.DT
+	  )
+	  SELECT g.DT AS dt, g.poCnt, g.poQty, g.dcCnt, g.dcQty, g.tdCnt, g.tdQty, g.dsCnt, g.dsQty, g.dwCnt, g.dwQty, g.stCnt, g.stQty, g.smCnt, g.smQty,
+	         CASE WHEN g.DT < ]]><include refid="dayCloseFrom"/><![CDATA[ THEN 'Y' ELSE 'N' END AS oldYn,
+	         CASE WHEN cl.CLOSE_DT IS NULL THEN 'N' ELSE 'Y' END AS closeYn,
+	         ISNULL(cl.REG_USER,'') AS closeUser, ISNULL(cl.REG_DTTM,'') AS closeDttm, ISNULL(cl.REMARK,'') AS remark,
+	         CASE WHEN EXISTS ( SELECT 1 FROM TBL_CLOSING_MST mc WHERE mc.COMP_CD = g.COMP_CD AND mc.CLOSE_YM = LEFT(g.DT,6) AND mc.STATUS = 'C' AND mc.ACTION_YN = 'Y' ) THEN 'Y' ELSE 'N' END AS monthClosed,
+	         ISNULL(lq.ledQty,0) AS ledQty, ISNULL(lq.pendQty,0) AS pendQty
+	    FROM G g
+	    OUTER APPLY ( SELECT TOP 1 c.CLOSE_DT, c.REG_USER, c.REG_DTTM, c.REMARK FROM TBL_DAY_CLOSE c
+	                   WHERE c.COMP_CD = g.COMP_CD AND c.CLOSE_DT = g.DT AND c.ACTION_YN = 'Y' ORDER BY c.CLOSE_SEQ DESC ) cl
+	    OUTER APPLY ( SELECT SUM(CASE WHEN l.ACTION_YN = 'Y' THEN (CASE WHEN l.IO_GB = 'O' THEN l.QTY ELSE -l.QTY END) ELSE 0 END) AS ledQty,
+	                         SUM(CASE WHEN l.ACTION_YN = 'P' THEN (CASE WHEN l.IO_GB = 'O' THEN l.QTY ELSE -l.QTY END) ELSE 0 END) AS pendQty
+	                    FROM TBL_STOCK_LEDGER l
+	                   WHERE l.COMP_CD = g.COMP_CD AND l.TRX_DT = g.DT AND l.ACTION_YN IN ('Y','P')
+	                     AND l.REF_GB IN ('SHIPOUT','SALES','SALE') AND l.IO_GB IN ('O','R') ) lq
+	   ORDER BY g.DT DESC
+	]]></select>
+
+	<!-- 일마감 화면 — 날짜 줄을 눌렀을 때의 상세 (2026-12-14 사용자 「내용 클릭시 정산서와 차이 내용 보여주고 관련내용 보여주고」).
+	     그 날짜의 출고를 원천·출고장(거래처)·품목으로 묶은 줄 + 지금 원장에 든 줄. 화면이 품목별로 가로로 편다. 정산서 차이 줄은 selectSettleGap 을 같은 날짜로 따로 부른다.
+	     k : PO 발주현황표 · DC · TD 토더 · DS 대상 · DW 동원 · ST 판매전표(docNo = 전표번호 · lbl = 거래처) · SM 정산서 · LY 원장 반영(lbl = REF_GB) · LP 원장 마감 대기.
+	     수량 셈은 목록(selectDayCloseList)과 같다 -->
+	<select id="selectDayCloseDetail" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT x.K AS k, x.LBL AS lbl, x.BIZ AS bizNm, x.DOC AS docNo, x.PROD_CD AS prodCd, ISNULL(NULLIF(pm.PROD_NM,''), x.NM) AS prodNm, x.CNT AS cnt, x.QTY AS qty,
+	         sk.Q AS stk   /* 그 품목의 현재고(TBL_STOCK_MST 합) — 화면이 수량 뒤에 「현재고 · 마감 후 재고」로 보인다 (2026-12-14 「현재 재고, 적용일자 재고 표시」) */
+	    FROM (
+	      SELECT s.COMP_CD,
+	             CASE WHEN ISNULL(s.PROD_KIND,'') = 'DC' THEN 'DC'
+	                  WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DAESANG' THEN 'DS'
+	                  WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DONGWON' THEN 'DW'
+	                  WHEN ISNULL(s.PROD_KIND,'') = 'TD' THEN 'TD' ELSE 'PO' END AS K,
+	             ISNULL(NULLIF(s.DC_NM,''), ISNULL(s.DC_CD,'')) AS LBL, ISNULL(s.BIZ_NM,'') AS BIZ, ISNULL(s.SHPOUT_DT,'') + '|' + ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS DOC,   /* 출고일자|납기일자 (2026-12-14 「발주현황표 출고일자 납기일자 보여줘」) */
+	             ISNULL(NULLIF(s.PROD_CD,''), s.ITEM_CD) AS PROD_CD, MAX(s.ITEM_NM) AS NM, COUNT(*) AS CNT,
+	             SUM( ( (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0) )
+	                  * CASE WHEN ISNULL(s.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END ) AS QTY
+	        FROM TBL_SHIPOUT_MST s
+	       WHERE s.ACTION_YN = 'Y' AND ISNULL(s.DLV_GB,'') <> 'DSFEE'
+	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	         AND ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) = #{dt,jdbcType=VARCHAR}   /* 출고일자 기준(2026-12-14) */
+	       GROUP BY s.COMP_CD,
+	             CASE WHEN ISNULL(s.PROD_KIND,'') = 'DC' THEN 'DC'
+	                  WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DAESANG' THEN 'DS'
+	                  WHEN ISNULL(s.PROD_KIND,'') = 'TD' AND ISNULL(s.DC_CD,'') = 'DONGWON' THEN 'DW'
+	                  WHEN ISNULL(s.PROD_KIND,'') = 'TD' THEN 'TD' ELSE 'PO' END,
+	             ISNULL(NULLIF(s.DC_NM,''), ISNULL(s.DC_CD,'')), ISNULL(s.BIZ_NM,''), ISNULL(s.SHPOUT_DT,'') + '|' + ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT), ISNULL(NULLIF(s.PROD_CD,''), s.ITEM_CD)
+	      UNION ALL
+	      /* PX = 정산서와 견줄 발주(발주현황표 + DC 발주) — 정산서가 납기일자라 이쪽만 «납기일자»로 읽는다(화면 품목별 탭의 「정산 − 발주」) */
+	      SELECT s.COMP_CD, 'PX', ISNULL(NULLIF(s.DC_NM,''), ISNULL(s.DC_CD,'')), '', '', ISNULL(NULLIF(s.PROD_CD,''), s.ITEM_CD), MAX(s.ITEM_NM), COUNT(*),
+	             SUM( (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0) )
+	        FROM TBL_SHIPOUT_MST s
+	       WHERE s.ACTION_YN = 'Y' AND ISNULL(s.DLV_GB,'') <> 'DSFEE' AND ISNULL(s.PROD_KIND,'') <> 'TD'
+	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	         AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) = #{dt,jdbcType=VARCHAR}
+	       GROUP BY s.COMP_CD, ISNULL(NULLIF(s.DC_NM,''), ISNULL(s.DC_CD,'')), ISNULL(NULLIF(s.PROD_CD,''), s.ITEM_CD)
+	      UNION ALL
+	      /* PE·PL = 출고일자와 납기일자가 다른 발주 줄 (2026-12-14 사용자 「그럼 정산서 차이 있지 않나요」 — 목록의 발주현황표(출고일자) 179 와 정산서(납기일자) 186 이 왜 다른지 보여 준다)
+	           PE = 납기는 이 날인데 출고는 다른 날(미리 출고 — 정산서엔 이 날로 들어온다) · PL = 출고는 이 날인데 납기는 다른 날. DOC 자리에 그 «다른 날짜» */
+	      /* ⚠바깥 묶음(GROUP BY)에 파라미터가 든 식을 쓰지 않는다 — 준비된 문장에서는 SELECT 의 ? 와 GROUP BY 의 ? 가 서로 다른 값으로 취급돼 「집계 함수나 GROUP BY 절에 없으므로」 오류가 난다(2026-12-14 실제 발생). 안쪽에서 먼저 K·날짜를 정한다 */
+	      SELECT e.COMP_CD, e.K, e.LBL, e.BIZ, e.OD, e.PROD_CD, MAX(e.NM), COUNT(*), SUM(e.Q)
+	        FROM ( SELECT s.COMP_CD, CASE WHEN s.DLV_DT = #{dt,jdbcType=VARCHAR} THEN 'PE' ELSE 'PL' END AS K,
+	                      ISNULL(NULLIF(s.DC_NM,''), ISNULL(s.DC_CD,'')) AS LBL, ISNULL(s.BIZ_NM,'') AS BIZ,
+	                      CASE WHEN s.DLV_DT = #{dt,jdbcType=VARCHAR} THEN s.SHPOUT_DT ELSE s.DLV_DT END AS OD,
+	                      ISNULL(NULLIF(s.PROD_CD,''), s.ITEM_CD) AS PROD_CD, s.ITEM_NM AS NM,
+	                      (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0) AS Q
+	                 FROM TBL_SHIPOUT_MST s
+	                WHERE s.ACTION_YN = 'Y' AND ISNULL(s.DLV_GB,'') <> 'DSFEE' AND ISNULL(s.PROD_KIND,'') <> 'TD'
+	                  AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                  AND ISNULL(s.SHPOUT_DT,'') <> '' AND ISNULL(s.DLV_DT,'') <> '' AND s.SHPOUT_DT <> s.DLV_DT
+	                  AND ( s.DLV_DT = #{dt,jdbcType=VARCHAR} OR s.SHPOUT_DT = #{dt,jdbcType=VARCHAR} ) ) e
+	       GROUP BY e.COMP_CD, e.K, e.LBL, e.BIZ, e.OD, e.PROD_CD
+	      UNION ALL
+	      SELECT m.COMP_CD, 'ST', ISNULL(NULLIF(m.CUST_NM,''), N'(거래처 없음)'), '', ISNULL(m.SALE_NO,''), d.PROD_CD, MAX(d.PROD_NM), COUNT(*),
+	             SUM( ROUND(ABS(ISNULL(d.QTY,0)) - CASE WHEN ISNULL(d.STOCK_CUT_QTY,0) > ABS(ISNULL(d.QTY,0)) THEN ABS(ISNULL(d.QTY,0)) ELSE ISNULL(d.STOCK_CUT_QTY,0) END, 0)
+	                  * CASE WHEN ISNULL(d.TRX_GB, N'판매') = N'반품' THEN -1 ELSE 1 END )
+	        FROM TBL_SALES_TRX_MST m
+	        JOIN TBL_SALES_TRX_DTL d ON d.SALE_SEQ = m.SALE_SEQ AND d.ACTION_YN = 'Y' AND ISNULL(d.PROD_CD,'') <> ''
+	         AND ISNULL(d.TRX_GB, N'판매') <> N'불량반품'
+	       WHERE m.ACTION_YN = 'Y'
+	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	         AND REPLACE(ISNULL(m.SALE_DT,''),'-','') = #{dt,jdbcType=VARCHAR}
+	       GROUP BY m.COMP_CD, ISNULL(NULLIF(m.CUST_NM,''), N'(거래처 없음)'), ISNULL(m.SALE_NO,''), d.PROD_CD
+	      UNION ALL
+	      SELECT v.COMP_CD, 'SM', ISNULL(NULLIF(v.DC_NM,''), ISNULL(v.DC_CD,'')), '', '', ISNULL(NULLIF(v.PROD_CD,''), v.ITEM_CD), MAX(v.ITEM_NM), COUNT(*),
+	             SUM( CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN ISNULL(v.OUT_QTY,0) = FLOOR(ISNULL(v.OUT_QTY,0)) THEN ISNULL(v.OUT_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END )
+	        FROM TBL_SALES_MST v
+	       WHERE v.ACTION_YN = 'Y'
+	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	         AND v.DLV_DT = #{dt,jdbcType=VARCHAR}
+	       GROUP BY v.COMP_CD, ISNULL(NULLIF(v.DC_NM,''), ISNULL(v.DC_CD,'')), ISNULL(NULLIF(v.PROD_CD,''), v.ITEM_CD)
+	      UNION ALL
+	      SELECT l.COMP_CD, CASE WHEN l.ACTION_YN = 'Y' THEN 'LY' ELSE 'LP' END, ISNULL(l.REF_GB,''), '', '', l.PROD_CD, NULL, COUNT(*),
+	             SUM(CASE WHEN l.IO_GB = 'O' THEN l.QTY ELSE -l.QTY END)
+	        FROM TBL_STOCK_LEDGER l
+	       WHERE l.ACTION_YN IN ('Y','P') AND l.REF_GB IN ('SHIPOUT','SALES','SALE') AND l.IO_GB IN ('O','R')
+	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	         AND l.TRX_DT = #{dt,jdbcType=VARCHAR}
+	       GROUP BY l.COMP_CD, CASE WHEN l.ACTION_YN = 'Y' THEN 'LY' ELSE 'LP' END, ISNULL(l.REF_GB,''), l.PROD_CD
+	      UNION ALL
+	      /* PV = 이 날보다 «앞선 미마감 날짜»(시작일 ~ 전날)에 아직 재고에서 안 빠진 출고 — 품목마다. 화면의 「마감 후 재고」가 이것까지 뺀다 (2026-12-14 사용자 「15일자로 볼 때 마감 후 재고는 14일도 포함인가요」 → 「어떻게 좋을까요」에 누적을 권함).
+	         날짜 · 품목마다 (정산서가 있으면 정산 순수량, 없으면 발주현황표·DC) + 토더·대상·동원 + 판매 등록 − 이미 원장에 든 수량, 0 아래는 0 — 화면 dtPivot 의 src − LY 와 같은 어림 */
+	      SELECT z.COMP_CD, 'PV', '', '', '', z.PROD_CD, NULL, COUNT(*), SUM(z.R)
+	        FROM ( SELECT y.COMP_CD, y.D, y.PROD_CD,
+	                      CASE WHEN SUM(y.HS) > 0 THEN SUM(y.SM) ELSE SUM(y.PO) END + SUM(y.TD) + SUM(y.ST) - SUM(y.LY) AS R
+	                 FROM (
+	                   SELECT s.COMP_CD, ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) AS D, ISNULL(NULLIF(s.PROD_CD,''), s.ITEM_CD) AS PROD_CD,
+	                          CASE WHEN ISNULL(s.PROD_KIND,'') = 'TD' THEN 0 ELSE 1 END * ( ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) + ISNULL(s.DS_SVC_QTY,0) ) AS PO,
+	                          CASE WHEN ISNULL(s.PROD_KIND,'') = 'TD' THEN 1 ELSE 0 END * ( ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) + ISNULL(s.DS_SVC_QTY,0) ) * CASE WHEN ISNULL(s.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END AS TD,
+	                          0 AS SM, 0 AS HS, 0 AS ST, 0 AS LY
+	                     FROM TBL_SHIPOUT_MST s
+	                    WHERE s.ACTION_YN = 'Y' AND ISNULL(s.DLV_GB,'') <> 'DSFEE' AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                      AND ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) >= '20261214' AND #{dt,jdbcType=VARCHAR} > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT)
+	                   UNION ALL
+	                   SELECT v.COMP_CD, v.DLV_DT, ISNULL(NULLIF(v.PROD_CD,''), v.ITEM_CD), 0, 0,
+	                          CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN ISNULL(v.OUT_QTY,0) = FLOOR(ISNULL(v.OUT_QTY,0)) THEN ISNULL(v.OUT_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END, 1, 0, 0
+	                     FROM TBL_SALES_MST v
+	                    WHERE v.ACTION_YN = 'Y' AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                      AND v.DLV_DT >= '20261214' AND #{dt,jdbcType=VARCHAR} > v.DLV_DT
+	                   UNION ALL
+	                   SELECT m.COMP_CD, REPLACE(ISNULL(m.SALE_DT,''),'-',''), d.PROD_CD, 0, 0, 0, 0,
+	                          ROUND(ABS(ISNULL(d.QTY,0)) - CASE WHEN ISNULL(d.STOCK_CUT_QTY,0) > ABS(ISNULL(d.QTY,0)) THEN ABS(ISNULL(d.QTY,0)) ELSE ISNULL(d.STOCK_CUT_QTY,0) END, 0)
+	                            * CASE WHEN ISNULL(d.TRX_GB, N'판매') = N'반품' THEN -1 ELSE 1 END, 0
+	                     FROM TBL_SALES_TRX_MST m
+	                     JOIN TBL_SALES_TRX_DTL d ON d.SALE_SEQ = m.SALE_SEQ AND d.ACTION_YN = 'Y' AND ISNULL(d.PROD_CD,'') <> '' AND ISNULL(d.TRX_GB, N'판매') <> N'불량반품'
+	                    WHERE m.ACTION_YN = 'Y' AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                      AND REPLACE(ISNULL(m.SALE_DT,''),'-','') >= '20261214' AND #{dt,jdbcType=VARCHAR} > REPLACE(ISNULL(m.SALE_DT,''),'-','')
+	                   UNION ALL
+	                   SELECT l.COMP_CD, l.TRX_DT, l.PROD_CD, 0, 0, 0, 0, 0, CASE WHEN l.IO_GB = 'O' THEN l.QTY ELSE -l.QTY END
+	                     FROM TBL_STOCK_LEDGER l
+	                    WHERE l.ACTION_YN = 'Y' AND l.REF_GB IN ('SHIPOUT','SALES','SALE') AND l.IO_GB IN ('O','R') AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	                      AND l.TRX_DT >= '20261214' AND #{dt,jdbcType=VARCHAR} > l.TRX_DT
+	                 ) y
+	                WHERE NOT EXISTS ( SELECT 1 FROM TBL_DAY_CLOSE dcz WHERE dcz.COMP_CD = y.COMP_CD AND dcz.CLOSE_DT = y.D AND dcz.ACTION_YN = 'Y' )
+	                GROUP BY y.COMP_CD, y.D, y.PROD_CD ) z
+	       WHERE z.R > 0
+	       GROUP BY z.COMP_CD, z.PROD_CD
+	    ) x
+	    LEFT JOIN ( SELECT COMP_CD, PROD_CD, MAX(PROD_NM) AS PROD_NM FROM TBL_PROD_MST WHERE ACTION_YN = 'Y' GROUP BY COMP_CD, PROD_CD ) pm
+	      ON pm.COMP_CD = x.COMP_CD AND pm.PROD_CD = x.PROD_CD
+	    LEFT JOIN ( SELECT COMP_CD, PROD_CD, SUM(ISNULL(CUR_QTY,0)) AS Q FROM TBL_STOCK_MST WHERE ACTION_YN = 'Y' GROUP BY COMP_CD, PROD_CD ) sk
+	      ON sk.COMP_CD = x.COMP_CD AND sk.PROD_CD = x.PROD_CD
+	   ORDER BY x.PROD_CD, x.K, x.LBL
+	]]></select>
+
+	<!-- 일마감 상세 — 차이 줄의 «근거» (2026-12-14 사용자 「차이나는것은 이런근거로 보여주고」) : 그 날짜 · 그 품목(· 그 센터)의 발주현황표 원본 줄과 정산서 원본 줄.
+	     src PO = 발주현황표·DC 발주 줄(토더·대상·동원 제외 — 정산서와 견주는 삼성 몫만) · SM = 정산서 줄(net = 반품 줄(X)은 발주량 + 돌아온 수량).
+	     품목은 우리 상품코드(PROD_CD) 또는 삼성 품목코드(ITEM_CD)로 찾는다. dcCd 가 비면 전 센터 -->
+	<!-- 그 «출고일자»의 발주 줄이 걸친 납기일자들 (2026-12-14 출고일자 기준) — 마감·취소 때 원장을 그 납기일자마다 다시 만든다(원장 날짜는 납기일자라서) -->
+	<select id="selectDayCloseDlvDates" parameterType="java.util.HashMap" resultType="string"><![CDATA[
+	  SELECT DISTINCT ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT)
+	    FROM TBL_SHIPOUT_MST s
+	   WHERE s.ACTION_YN = 'Y' AND s.SHPOUT_DT = #{closeDt,jdbcType=VARCHAR}
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) <> #{closeDt,jdbcType=VARCHAR}
+	]]></select>
+	<select id="selectDayCloseEvid" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT 'PO' AS src, ISNULL(NULLIF(s.DC_NM,''), ISNULL(s.DC_CD,'')) AS dcNm, ISNULL(s.BIZ_NM,'') AS bizNm, ISNULL(s.ORD_NO,'') AS ordNo,
+	         ISNULL(s.ITEM_CD,'') AS itemCd, ISNULL(s.PROD_CD,'') AS prodCd, ISNULL(s.PROD_KIND,'') AS kind,
+	         CAST(NULL AS DECIMAL(18,3)) AS ordQty, CAST(NULL AS DECIMAL(18,3)) AS outQty, '' AS dlvType,
+	         CAST((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) + ISNULL(s.DS_SVC_QTY,0) AS DECIMAL(18,3)) AS qty,
+	         CONVERT(VARCHAR(16), s.REG_DTTM, 120) AS regDttm, ISNULL(s.SHPOUT_DT,'') AS shpoutDt, ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) AS dlvDt   /* 출고일자 · 납기일자 둘 다(2026-12-14 「관련 일자 둘다 보여줘」) */
+	    FROM TBL_SHIPOUT_MST s
+	   WHERE s.ACTION_YN = 'Y' AND ISNULL(s.PROD_KIND,'') <> 'TD' AND ISNULL(s.DLV_GB,'') <> 'DSFEE'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND ISNULL(NULLIF(s.DLV_DT,''), s.SHPOUT_DT) = #{dt,jdbcType=VARCHAR}
+	     AND ( s.PROD_CD = #{prodCd,jdbcType=VARCHAR} OR s.ITEM_CD = #{prodCd,jdbcType=VARCHAR} )
+	     AND ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = '' OR ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[ = #{dcCd,jdbcType=VARCHAR} )
+	  UNION ALL
+	  SELECT 'SM', ISNULL(NULLIF(v.DC_NM,''), ISNULL(v.DC_CD,'')), '', ISNULL(v.ORD_NO,''),
+	         ISNULL(v.ITEM_CD,''), ISNULL(v.PROD_CD,''), '',
+	         CAST(ISNULL(v.ORD_QTY,0) AS DECIMAL(18,3)), CAST(ISNULL(v.OUT_QTY,0) AS DECIMAL(18,3)), ISNULL(v.DLV_TYPE,''),
+	         CAST(CASE WHEN ISNULL(v.DLV_TYPE,'') = 'X' THEN CASE WHEN ISNULL(v.OUT_QTY,0) = FLOOR(ISNULL(v.OUT_QTY,0)) THEN ISNULL(v.OUT_QTY,0) ELSE 0 END ELSE ISNULL(v.OUT_QTY,0) END AS DECIMAL(18,3)),
+	         CONVERT(VARCHAR(16), v.REG_DTTM, 120), ISNULL(v.OUT_DT,''), ISNULL(v.DLV_DT,'')
+	    FROM TBL_SALES_MST v
+	   WHERE v.ACTION_YN = 'Y'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR v.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND v.DLV_DT = #{dt,jdbcType=VARCHAR}
+	     AND ( v.PROD_CD = #{prodCd,jdbcType=VARCHAR} OR v.ITEM_CD = #{prodCd,jdbcType=VARCHAR} )
+	     AND ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = '' OR ]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[ = #{dcCd,jdbcType=VARCHAR} )
+	   ORDER BY 1, 2, 4
+	]]></select>
+
 	<!-- (B) 전체 재집계용 : 활성 정산서의 서로 다른 납품일자 목록 -->
 	<select id="selectSalesDates" resultType="string"><![CDATA[
 	  SELECT DISTINCT DLV_DT FROM TBL_SALES_MST
@@ -5374,35 +5795,58 @@
 
 	<!-- (B) 정산서→원장 : 특정 납품일자의 활성 정산서를 품목별로 합산해 출고(O)·반품(R) 행 생성 -->
 	<insert id="insertSalesLedger" parameterType="egovframework.konet.user.model.StockLedgerDTO"><![CDATA[
+	  /* ★[2026-12-14 「정산서 와도 출고일자로」] 원장 날짜(TRX_DT) = 조각 settleMoves 가 정한 출고일자(옮길 몫 #SLM) · 나머지는 납기일자. REF_NO 는 늘 납기일자(지우기 열쇠 — deleteSalesLedger).
+	     마감 문(dayCloseOk)은 TRX_DT 로 본다. ⚠NOCOUNT 를 INSERT 앞에서 끈다 — 돌려주는 건수 = 넣은 줄 수 · INSERT 오류가 그대로 올라온다 */
+	  SET NOCOUNT ON;
+	  IF OBJECT_ID('tempdb..#SLD') IS NOT NULL DROP TABLE #SLD;
+	  IF OBJECT_ID('tempdb..#SLG') IS NOT NULL DROP TABLE #SLG;
+	  SELECT DISTINCT s.DLV_DT AS D INTO #SLD FROM TBL_SALES_MST s WHERE s.ACTION_YN = 'Y' AND s.DLV_DT >= '20261214'
+	     ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND s.DLV_DT IN<foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND s.DLV_DT = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[;
+]]><include refid="settleMoves"/><![CDATA[
+	  /* 정산서 출고 — 센터 · 품목마다 (정상은 정산수량, 반품행은 '나갔던' 발주량) */
+	  SELECT s.COMP_CD, s.PROD_SEQ, ISNULL(s.PROD_CD,'') AS PROD_CD, s.DLV_DT, ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[ AS DCK, dcw.WH_CD AS WH_CD,
+	         SUM( CASE WHEN ISNULL(s.DLV_TYPE,'') = 'X' THEN CASE WHEN '20261214' > s.DLV_DT THEN ISNULL(s.ORD_QTY,0) ELSE 0 END ELSE ISNULL(s.OUT_QTY,0) END ) AS QTY,
+	         CONVERT(VARCHAR(19), MAX(s.REG_DTTM), 120) AS REG_DTTM, MAX(s.REG_USER) AS REG_USER
+	    INTO #SLG
+	    FROM TBL_SALES_MST s
+	    LEFT JOIN TBL_DC_MST dcw ON dcw.COMP_CD = s.COMP_CD AND dcw.USE_YN = 'Y' AND ISNULL(dcw.WH_CD,'') <> ''
+	     AND dcw.DC_CD = ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[
+	   WHERE s.ACTION_YN = 'Y' AND s.PROD_SEQ IS NOT NULL
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND s.DLV_DT IN<foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND s.DLV_DT = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
+	   GROUP BY s.COMP_CD, s.PROD_SEQ, ISNULL(s.PROD_CD,''), s.DLV_DT, ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[, dcw.WH_CD;
+	  SET NOCOUNT OFF;
 	  INSERT INTO TBL_STOCK_LEDGER (COMP_CD, PROD_SEQ, PROD_CD, TRX_DT, IO_GB, QTY, UNIT_PRICE, AMT, BIZ_CD, REF_GB, REF_NO, REMARK, WH_CD, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
-	  SELECT d.COMP_CD, d.PROD_SEQ, d.PROD_CD, d.DLV_DT, d.IO_GB, d.QTY,
+	  SELECT d.COMP_CD, d.PROD_SEQ, d.PROD_CD, d.TDT, d.IO_GB, d.QTY,
 	         NULL, NULL, NULL, 'SALES', d.DLV_DT, d.REMARK,
 	         /* 창고 = 출고장 매핑(TBL_DC_MST.WH_CD, 2단계 2026-09-16) → 없으면 기본창고 */
 	         ISNULL(d.WH_CD, ISNULL((SELECT TOP 1 w.WH_CD FROM TBL_WH_MST w WHERE w.COMP_CD = d.COMP_CD AND w.DEFAULT_YN='Y' AND w.USE_YN='Y' ORDER BY w.SORT_ORD),'WH1')), 'Y',
 	         ISNULL(d.REG_DTTM, CONVERT(VARCHAR(19),GETDATE(),120)), ISNULL(NULLIF(d.REG_USER,''), #{regUser,jdbcType=NVARCHAR}), #{regIp,jdbcType=NVARCHAR}   /* 등록자·등록일시 = 정산서를 올린 사람·때 (2026-11-05) */
 	    FROM (
-	      /* ── 출고행 : 정상은 정산수량, 반품행은 '나갔던' 발주량 ── */
-	      SELECT s.COMP_CD, s.PROD_SEQ, MAX(s.PROD_CD) AS PROD_CD, s.DLV_DT,
-	             'O' AS IO_GB,
-	             SUM( CASE WHEN ISNULL(s.DLV_TYPE,'') = 'X'
-	                       THEN ISNULL(s.ORD_QTY,0)
-	                       ELSE ISNULL(s.OUT_QTY,0) END ) AS QTY,
-	             N'출고 자동연동(정산서)' AS REMARK, dcw.WH_CD AS WH_CD, CONVERT(VARCHAR(19), MAX(s.REG_DTTM), 120) AS REG_DTTM, MAX(s.REG_USER) AS REG_USER
-	        FROM TBL_SALES_MST s
-	    /* 창고 2단계(2026-09-16) : 출고장 → 창고 매핑(TBL_DC_MST.WH_CD). 매핑이 비면 아래 ISNULL 이 기본창고로 */
-	    LEFT JOIN TBL_DC_MST dcw ON dcw.COMP_CD = s.COMP_CD AND dcw.USE_YN = 'Y' AND ISNULL(dcw.WH_CD,'') <> ''
-	     AND dcw.DC_CD = ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[
-	       WHERE s.ACTION_YN = 'Y' AND s.PROD_SEQ IS NOT NULL
-	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	         ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND s.DLV_DT IN <foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND s.DLV_DT = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
-	       GROUP BY s.COMP_CD, s.PROD_SEQ, s.DLV_DT, dcw.WH_CD
-
+	      /* ── 출고행 ① 납기일자에 남는 몫 = 정산수량 − 출고일자로 옮긴 몫 ── */
+	      SELECT g.COMP_CD, g.PROD_SEQ, MAX(g.PROD_CD) AS PROD_CD, g.DLV_DT, g.DLV_DT AS TDT, 'O' AS IO_GB,
+	             SUM( CASE WHEN g.QTY > ISNULL(m.MQ,0) THEN g.QTY - ISNULL(m.MQ,0) ELSE 0 END ) AS QTY,
+	             N'출고 자동연동(정산서)' AS REMARK, g.WH_CD, MAX(g.REG_DTTM) AS REG_DTTM, MAX(g.REG_USER) AS REG_USER
+	        FROM #SLG g
+	        LEFT JOIN ( SELECT COMP_CD, D, DCK, PROD_CD, SUM(MQ) AS MQ FROM #SLM GROUP BY COMP_CD, D, DCK, PROD_CD ) m
+	          ON m.COMP_CD = g.COMP_CD AND m.D = g.DLV_DT AND m.DCK = g.DCK AND m.PROD_CD = g.PROD_CD
+	       GROUP BY g.COMP_CD, g.PROD_SEQ, g.DLV_DT, g.WH_CD
 	      UNION ALL
-
-	      /* ── 반품행 : 되돌려 받은 수량. 잔량이 소수로 남는 건(R4)은 잡지 않는다 ── */
-	      SELECT s.COMP_CD, s.PROD_SEQ, MAX(s.PROD_CD) AS PROD_CD, s.DLV_DT,
+	      /* ── 출고행 ② 출고일자로 옮긴 몫 (날짜 = 출고일자 · REF_NO = 납기일자) ── */
+	      SELECT g.COMP_CD, g.PROD_SEQ, MAX(g.PROD_CD), g.DLV_DT, m.X, 'O',
+	             SUM( CASE WHEN m.MQ > g.QTY THEN g.QTY ELSE m.MQ END ),
+	             N'출고 자동연동(정산서 · 출고일자)', g.WH_CD, MAX(g.REG_DTTM), MAX(g.REG_USER)
+	        FROM #SLG g
+	        JOIN #SLM m ON m.COMP_CD = g.COMP_CD AND m.D = g.DLV_DT AND m.DCK = g.DCK AND m.PROD_CD = g.PROD_CD
+	       GROUP BY g.COMP_CD, g.PROD_SEQ, g.DLV_DT, m.X, g.WH_CD
+	      UNION ALL
+	      /* ── 반품행 : 되돌려 받은 수량(납기일자). 잔량이 소수로 남는 건(R4)은 잡지 않는다 ── */
+	      SELECT s.COMP_CD, s.PROD_SEQ, MAX(s.PROD_CD) AS PROD_CD, s.DLV_DT, s.DLV_DT,
 	             'R' AS IO_GB,
-	             SUM( CASE WHEN ISNULL(s.DLV_TYPE,'') = 'X'
+	             /* ★[2026-12-14 「순수량 -1」] 납기 12-14 부터 : 반품 줄은 출고(위 #SLG)에 안 넣고 돌아온 수량(정수일 때)만 입고 — 그 앞 날짜는 종전 R2·R3 */
+	             SUM( CASE WHEN ISNULL(s.DLV_TYPE,'') = 'X' AND s.DLV_DT >= '20261214'
+	                       THEN CASE WHEN ISNULL(s.OUT_QTY,0) = FLOOR(ISNULL(s.OUT_QTY,0)) THEN ABS(ISNULL(s.OUT_QTY,0)) ELSE 0 END
+	                       WHEN ISNULL(s.DLV_TYPE,'') = 'X'
 	                        AND ( ISNULL(s.ORD_QTY,0) + ISNULL(s.OUT_QTY,0) = 0                       /* R2 */
 	                              OR ( ISNULL(s.ORD_QTY,0) + ISNULL(s.OUT_QTY,0) > 0                  /* R3 */
 	                                   AND ISNULL(s.ORD_QTY,0) + ISNULL(s.OUT_QTY,0)
@@ -5411,16 +5855,16 @@
 	                       ELSE 0 END ) AS QTY,
 	             N'반품 자동연동(정산서)' AS REMARK, dcw.WH_CD AS WH_CD, CONVERT(VARCHAR(19), MAX(s.REG_DTTM), 120) AS REG_DTTM, MAX(s.REG_USER) AS REG_USER
 	        FROM TBL_SALES_MST s
-	    /* 창고 2단계(2026-09-16) : 출고장 → 창고 매핑(TBL_DC_MST.WH_CD). 매핑이 비면 아래 ISNULL 이 기본창고로 */
 	    LEFT JOIN TBL_DC_MST dcw ON dcw.COMP_CD = s.COMP_CD AND dcw.USE_YN = 'Y' AND ISNULL(dcw.WH_CD,'') <> ''
 	     AND dcw.DC_CD = ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[
 	       WHERE s.ACTION_YN = 'Y' AND s.PROD_SEQ IS NOT NULL
 	         AND ISNULL(s.DLV_TYPE,'') = 'X'
 	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	         ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND s.DLV_DT IN <foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND s.DLV_DT = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
+	         ]]><choose><when test="trxDts != null and trxDts.size() > 0"> AND s.DLV_DT IN<foreach collection="trxDts" item="d" open="(" separator="," close=")">#{d}</foreach></when><otherwise> AND s.DLV_DT = REPLACE(ISNULL(#{trxDt},''),'-','')</otherwise></choose><![CDATA[
 	       GROUP BY s.COMP_CD, s.PROD_SEQ, s.DLV_DT, dcw.WH_CD
 	    ) d
 	   WHERE d.QTY > 0
+	     AND ]]><include refid="dayCloseOk"><property name="c" value="d.COMP_CD"/><property name="d" value="d.TDT"/></include><![CDATA[   /* 출고 일마감(2026-12-14) — 시작일부터는 «원장 날짜»가 마감된 줄만 */
 	]]></insert>
 
 	<!-- ★재고 변동 확인 — «재고에서 제외»한 전표(품목)의 원장 줄 지키기 (2026-11-26 사용자 「재고담당자가 입고·판매 내용을 보고 재고에 반영할지 관리」 → 「반영 후 확인 방식으로」
@@ -6451,7 +6895,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	          UNION ALL
 	          -- ★토더 발주(2026-09-22 「발주가 곧 매출」) — 정산서와 같은 규칙 : 거래처의 DC_CD 가 토더 줄의 DC_CD('TODER')와 같으면 붙는다.
 	          --   매출 = 수량 × 토더 판매가(부가세 포함). 마감·매출그래프·채권·일계장과 같은 식.
-	          SELECT o.DLV_DT AS dt, (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))) AS saleAmt,
+	          SELECT o.DLV_DT AS dt, (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))) AS saleAmt,
 	                 0 AS dcAmt, 0 AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt
 	            FROM TBL_SHIPOUT_MST o
 	           WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD' AND ISNULL(o.DLV_DT,'') <> ''
@@ -6584,7 +7028,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	                  --      매출 = 수량 × 토더 판매가(부가세 포함). 반품은 저장된 줄의 수량 수정으로 들어온다(사용자 확정).
 	                  SELECT vm.VENDOR_CD, vm.VENDOR_NM,
 	                         LEFT(o.DLV_DT,6), o.DLV_DT,
-	                         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))), 0, 0,
+	                         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))), 0, 0,
 	                         0, 0, 0,
 	                         o.DLV_DT, CAST(NULL AS VARCHAR(8))
 	                    FROM TBL_SHIPOUT_MST o
@@ -6691,8 +7135,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	                   + CASE WHEN ISNULL(o.ORD_ITEM_NO,'') <> '' THEN '-' + LTRIM(RTRIM(o.ORD_ITEM_NO)) ELSE '' END,
 	                 ISNULL(o.BIZ_NM,''),
 	                 ISNULL(o.ITEM_CD,''), ISNULL(o.ITEM_NM,''),
-	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END), ISNULL(o.SALE_PRICE,0),
-	                 (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))),
+	                 (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END), ISNULL(o.SALE_PRICE,0),
+	                 (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))),
 	                 ISNULL(o.UNIT,''), ''
 	            FROM TBL_SHIPOUT_MST o
 	           WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD'
@@ -6788,7 +7232,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	        UNION ALL
 	        -- ①-2 토더 발주(2026-09-22 「발주가 곧 매출」) — selectCustBalance 와 같은 규칙(거래처 DC_CD = 'TODER'). 매출 = 수량 × 토더 판매가
 	        SELECT vm.VENDOR_CD, vm.VENDOR_NM, o.DLV_DT,
-	               (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))), 0, 0, 0, 0, 0
+	               (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))), 0, 0, 0, 0, 0
 	          FROM TBL_SHIPOUT_MST o
 	          JOIN ( SELECT DC_CD, MIN(VENDOR_CD) AS VENDOR_CD, MIN(VENDOR_NM) AS VENDOR_NM
 	                   FROM TBL_VENDOR_MST
@@ -6899,7 +7343,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	        -- ①-2 토더 발주(발주가 곧 매출) — 일자 1줄. 매출 = 수량 × 토더 판매가 − DC, 반품은 음수
 	        SELECT 'SALE', o.DLV_DT, vm.VENDOR_CD, vm.VENDOR_NM, vm.MGR_CD, vm.MGR_NM,
 	               N'토더', '',
-	               SUM(CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))),
+	               SUM(CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0))),
 	               0, 0, 0, 0, 0, 'TD'
 	          FROM TBL_SHIPOUT_MST o
 	          JOIN VM vm ON vm.DC_CD = o.DC_CD
@@ -7271,7 +7715,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	<update id="deleteSalesTrxLedger" parameterType="egovframework.konet.user.model.SalesTrxDTO"><![CDATA[
 	  UPDATE TBL_STOCK_LEDGER SET ACTION_YN='N',
 	         UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{updUser,jdbcType=NVARCHAR}, UPD_IP = #{updIp,jdbcType=VARCHAR}
-	   WHERE ACTION_YN IN ('Y','X') AND REF_GB='SALE'   /* X = 재고에서 제외한 줄(2026-11-26 재고 변동 확인) — 같이 걷는다 */
+	   WHERE ACTION_YN IN ('Y','X','P') AND REF_GB='SALE'   /* X = 재고에서 제외한 줄(2026-11-26 재고 변동 확인) · P = 일마감 대기 줄(2026-12-14) — 같이 걷는다 */
 	     AND REF_NO = ISNULL( ( SELECT TOP 1 REPLACE(ISNULL(m.SALE_DT,''),'-','') + '-' + m.SALE_NO
 	                              FROM TBL_SALES_TRX_MST m
 	                             WHERE m.SALE_SEQ = #{saleSeq,jdbcType=BIGINT}
@@ -7351,9 +7795,9 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	         ISNULL(o.BIZ_CD,'') AS custCd, ISNULL(NULLIF(o.RCV_NM,''), ISNULL(o.BIZ_NM,'')) AS custNm,
 	         ISNULL(o.ORD_NO,'') AS ordNo, ISNULL(o.ORD_ITEM_NO,'') AS ordItemNo,
 	         ISNULL(o.PROD_CD, o.ITEM_CD) AS itemCd, o.ITEM_NM AS itemNm, '' AS spec,
-	         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END) * (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) AS outQty,
-	         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END) * (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) AS settleQty,
-	         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END) * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) AS saleAmt,
+	         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END) * (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) AS outQty,
+	         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END) * (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) AS settleQty,
+	         (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END) * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) AS saleAmt,
 	         ISNULL(o.SALE_PRICE,0) AS salePrice,
 	         'Y' AS trxYn, ISNULL(o.DS_TRX_GB,'') AS trxGb
 	    FROM TBL_SHIPOUT_MST o
@@ -7449,9 +7893,9 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	         ISNULL(o.ORD_NO,'') AS docNo, ISNULL(o.ORD_ITEM_NO,'') AS rowNo,
 	         ISNULL(o.ITEM_CD,'') AS itemCd, ISNULL(o.PROD_CD, ISNULL(o.ITEM_CD,'')) AS prodCd, ISNULL(o.ITEM_NM,'') AS itemNm,
 	         '' AS spec, ISNULL(o.UNIT,'') AS unit,
-	         ABS((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END)) AS qty, ISNULL(o.SALE_PRICE,0) AS price,
-	         ABS((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) AS supplyAmt,
-	         ABS((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) AS amt,
+	         ABS((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END)) AS qty, ISNULL(o.SALE_PRICE,0) AS price,
+	         ABS((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) AS supplyAmt,
+	         ABS((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) AS amt,
 	         ISNULL(o.DS_TRX_GB,'') AS gb, ISNULL(o.DS_MEMO,'') AS remark
 	    FROM TBL_SHIPOUT_MST o
 	   WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD'
@@ -7512,7 +7956,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	      UNION ALL
 	      SELECT 'PO', LEFT(o.DLV_DT,6), ISNULL(NULLIF(o.BIZ_NM,''), ISNULL(NULLIF(o.DC_NM,''), ISNULL(o.DC_CD,''))),
 	             ISNULL(NULLIF(o.PROD_CD,''), ISNULL(o.ITEM_CD,'')),
-	             (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)
+	             (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)
 	        FROM TBL_SHIPOUT_MST o
 	       WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD' AND o.COMP_CD = #{compCd,jdbcType=VARCHAR}
 	         AND ISNULL(o.DS_TRX_GB,'') NOT IN (N'반품',N'불량반품')
