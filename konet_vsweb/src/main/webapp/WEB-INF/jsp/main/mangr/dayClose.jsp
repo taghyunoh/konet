@@ -111,11 +111,7 @@
     <span class="lab">일자</span>
     <input type="date" id="frDt"> <span class="dim">~</span> <input type="date" id="toDt">
     <button class="btn btn-teal" id="btnLoad" onclick="load()">리스트조회</button>
-    <span class="sep"></span>
-    <span class="lab">날짜 지정</span>
-    <input type="date" id="oneDt" title="목록에 없는 날짜(아직 자료가 없는 날)도 마감·마감취소할 수 있습니다">
-    <button class="btn" onclick="actOne('C')">🔒 마감</button>
-    <button class="btn btn-red" onclick="actOne('X')">마감취소</button>
+    <%-- 「날짜 지정 · 마감 · 마감취소」는 뺐다 (2026-12-14 「표시 제거하고 하단 선택해서 마감 적용하게」) — 아래 상세 머리의 단추(#dtAct)가 고른 날짜를 마감/취소한다 --%>
     <span class="cnt" id="cnt">—</span>
   </div>
   <div class="help" id="help"></div>
@@ -132,6 +128,7 @@
     <div class="split" id="split" title="끌어서 위 목록 크기를 조절 · 두 번 누르면 처음 크기"><i></i></div>
     <div class="hd">
       <span class="ttl" id="dtTtl"></span>
+      <span id="dtAct" style="display:inline-flex;gap:4px"></span>
       <span id="dtTabs" style="display:inline-flex;gap:5px;flex-wrap:wrap"></span>
       <label id="dtDiffLab" style="margin-left:8px"><input type="checkbox" id="dtDiff" checked onchange="dtRender()"> 차이 있는 품목만</label>
       <input type="text" id="dtQ" placeholder="품목코드 · 품목명 · 센터" oninput="dtRender()">
@@ -234,7 +231,10 @@ function act(dt, a){
       .catch(function(e){ _busy=false; _alertBox('처리 오류 — '+esc(e.message),{icon:'⚠️'}); });
   }});
 }
-function actOne(a){ act(gv('oneDt'), a); }
+/* 고른 날짜(DT_SEL)의 마감 · 마감취소 단추 — 상세 머리(#dtAct). 상태에 맞는 것 하나만 : 미마감 → [마감] · 마감 → [마감취소] · 기존 방식 → 없음 */
+function dtActRender(){ var el=document.getElementById('dtAct'); if(!el) return; var r=DT_SEL?rowOf(DT_SEL):null;
+  if(!r || r.oldYn==='Y'){ el.innerHTML=(r?'<span class="dim" style="font-size:12.5px">기존 방식 — 마감 대상 아님</span>':''); return; }
+  el.innerHTML=(r.closeYn==='Y') ? '<button class="btn sm btn-red" onclick="act(DT_SEL,\'X\')">마감취소</button>' : '<button class="btn sm btn-teal" onclick="act(DT_SEL,\'C\')">🔒 이 날짜 마감</button>'; }
 
 /* ── 날짜 상세 (2026-12-14 「내용 클릭시 정산서와 차이 내용 보여주고 관련내용 보여주고」) ── */
 var DT_SEL='', DT_TAB='G', DT_D=[], DT_G=[], DT_GERR=false, _dtSeq=0;
@@ -287,7 +287,7 @@ function srcRows(k){ return DT_D.filter(function(r){ return r.k===k; }); }
 function dtPivot(){
   var m={}, l=[], anySM=DT_D.some(function(r){ return r.k==='SM'; });   /* 그 날 정산서가 한 줄도 없으면 「정산 − 발주」를 차이로 치지 않는다(아직 안 온 날) */
   DT_D.forEach(function(r){
-    var c=r.prodCd||'(코드 없음)', o=m[c]; if(!o){ o=m[c]={ cd:c, nm:'', PO:0, DC:0, PX:0, TD:0, DS:0, DW:0, ST:0, SM:0, LY:0, LP:0, PV:0, hasSM:false, hasPO:false, lbl:{}, stk:null }; l.push(o); }
+    var c=r.prodCd||'(코드 없음)', o=m[c]; if(!o){ o=m[c]={ cd:c, nm:'', PO:0, DC:0, PX:0, TD:0, DS:0, DW:0, ST:0, SM:0, LY:0, LP:0, PV:0, PE:0, PL:0, hasSM:false, hasPO:false, lbl:{}, stk:null }; l.push(o); }
     if(o.stk==null && r.stk!=null && r.stk!=='') o.stk=n(r.stk);
     if(!o.nm && r.prodNm) o.nm=r.prodNm;
     if(o[r.k]!=null) o[r.k]+=n(r.qty);
@@ -298,7 +298,7 @@ function dtPivot(){
     o.ord=o.PX;                                   /* 정산서와 견주는 발주 = 발주현황표 + DC 발주(둘 다 삼성 정산서 몫) */
     o.gapOn=anySM && (o.hasSM || o.hasPO);
     o.gap=o.gapOn ? Math.round((o.SM-o.ord)*100)/100 : 0;
-    o.src=(o.hasSM ? o.SM : (o.PO+o.DC))+o.TD+o.DS+o.DW+o.ST;   /* 마감하면 재고에서 빠질 수량(정산서가 있으면 정산서 수량으로) */
+    o.src=(o.hasSM ? Math.max(0, o.SM-o.PE)+o.PL : (o.PO+o.DC))+o.TD+o.DS+o.DW+o.ST;   /* PE = 미리 출고(출고일자에 이미 빠짐 → 뺀다) · PL = 이 날 출고·납기 다른 날(이 날 빠짐 → 더한다) — 2026-12-14 「647개 같은데」 */   /* 마감하면 재고에서 빠질 수량(정산서가 있으면 정산서 수량으로) */
     o.centers=Object.keys(o.lbl).join(', ');
     /* 마감 후 재고 = 현재고 − (이 날 마감으로 더 빠질 수량). 이미 마감했거나 기존 방식 날짜면 더 빠질 것이 없다 → 현재고 그대로 (2026-12-14) */
     var rw=rowOf(DT_SEL), open=!!rw && rw.oldYn!=='Y' && rw.closeYn!=='Y';
@@ -309,6 +309,7 @@ function dtPivot(){
 }
 function dtRender(){
   if(!DT_SEL) return;
+  dtActRender();
   DT_OPEN=true;   /* 늘 보인다 — 「미마감 날짜에만」(같은 날 「마감 안된 내용만 적용」)은 바로 뒤 「지금내용무시」로 거뒀다. 미마감에만 보이게 하려면 rowOf(DT_SEL) 의 oldYn·closeYn 으로 정한다 */
   var q=gv('dtQ').trim().toLowerCase(), head=document.getElementById('dtHead'), body=document.getElementById('dtBody'), h='';
   var piv=dtPivot().filter(function(o){ return o.PO||o.DC||o.TD||o.DS||o.DW||o.ST||o.SM||o.PX||o.LY||o.LP; })   /* PV 만 있는 품목(이 날 출고 없음)은 뺀다 */,
@@ -483,7 +484,7 @@ function goGap(){
 /* 처음 기간 = 이번 달 1일 ~ 사흘 뒤(내일·모레 납기분이 미리 올라와 있다). 시작일이 이번 달 안이면 서버 응답 뒤에도 그대로 둔다 — 앞 날짜는 「기존 방식」으로 보인다 */
 (function(){
   var t=new Date(), f=new Date(t.getFullYear(), t.getMonth(), 1), e=new Date(t.getFullYear(), t.getMonth(), t.getDate()+3);
-  document.getElementById('frDt').value=ymd(f); document.getElementById('toDt').value=ymd(e); document.getElementById('oneDt').value=ymd(t);
+  document.getElementById('frDt').value=ymd(f); document.getElementById('toDt').value=ymd(e);
 })();
 window.konetShown=function(){ if(Date.now()-_shownAt<3000) return; _shownAt=Date.now(); load(); };
 _shownAt=Date.now(); load();
