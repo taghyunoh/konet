@@ -237,7 +237,8 @@ function dtActRender(){ var el=document.getElementById('dtAct'); if(!el) return;
   el.innerHTML=(r.closeYn==='Y') ? '<button class="btn sm btn-red" onclick="act(DT_SEL,\'X\')">마감취소</button>' : '<button class="btn sm btn-teal" onclick="act(DT_SEL,\'C\')">🔒 이 날짜 마감</button>'; }
 
 /* ── 날짜 상세 (2026-12-14 「내용 클릭시 정산서와 차이 내용 보여주고 관련내용 보여주고」) ── */
-var DT_SEL='', DT_TAB='G', DT_D=[], DT_G=[], DT_GERR=false, _dtSeq=0;
+var DT_SEL='', DT_TAB='PO',   /* 기본 탭 = 발주현황표 (2026-12-14 「기본은 아래 발주현황표 선택되게」) */
+     DT_D=[], DT_G=[], DT_GERR=false, _dtSeq=0;
 var GB_NM={ Q:'수량 다름', O:'발주현황표만 (정산서 누락)', S:'정산서만', N:'정산서 안 온 센터' };
 var RS_NM={ DAY:'발주현황표 미업로드', CODE:'상품코드 다름', ITEM:'발주현황표에 없는 발주', NOSETTLE:'정산서 안 옴', QTY:'수량 다름' };
 function rsNm(r){ return (r.reason==='ITEM' && r.gb==='O') ? '정산서에 없는 발주' : (RS_NM[r.reason]||r.reason||''); }
@@ -247,6 +248,7 @@ function rowClick(e, tr){
   dtOpen(tr.getAttribute('data-dt'));
 }
 function dtOpen(dt){
+  if(d8(dt)!==DT_SEL) DT_TAB='PO';   /* 다른 날짜를 고르면 발주현황표부터 — 같은 날짜를 새로 읽을 때(마감 뒤)는 보던 탭 그대로 */
   DT_SEL=d8(dt); var my=++_dtSeq;
   Array.prototype.forEach.call(document.querySelectorAll('#body tr.pick'), function(tr){ tr.classList.toggle('sel', tr.getAttribute('data-dt')===DT_SEL); });
   document.getElementById('dt').classList.add('on'); splitApply(splitSaved());
@@ -258,7 +260,6 @@ function dtOpen(dt){
       if(!j || j.result!=='OK'){ DT_D=[]; DT_G=[]; document.getElementById('dtBody').innerHTML='<tr><td class="empty">'+esc((j&&j.login==='N')?'로그인이 끊겼습니다. 다시 로그인해 주세요.':('상세를 불러오지 못했습니다. '+((j&&j.msg)||'')))+'</td></tr>'; return; }
       DT_D=j.detail||[]; DT_G=j.gap||[]; DT_GERR=(j.gapErr==='Y');
       /* 차이 줄이 없으면 품목별부터 보여 준다 */
-      if(DT_TAB==='G' && !DT_G.length) DT_TAB='P';
       dtTab(DT_TAB);
     })
     .catch(function(e){ if(my!==_dtSeq) return; document.getElementById('dtBody').innerHTML='<tr><td class="empty">조회 오류 — '+esc(e.message)+'</td></tr>'; });
