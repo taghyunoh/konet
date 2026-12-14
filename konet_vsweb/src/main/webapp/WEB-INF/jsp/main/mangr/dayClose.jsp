@@ -120,7 +120,7 @@
       <th style="width:120px">일자</th><th style="width:96px">상태</th>
       <th>발주현황표</th><th>DC 발주</th><th>토더</th><th>대상</th><th>동원홈푸드</th><th>판매 등록<br>(직접판매)</th><th>정산서</th>
       <th style="width:96px" title="지금 재고 원장에 들어가 있는 그 날 출고 순수량(출고 − 반품)">재고 반영</th>
-      <th style="width:190px">마감한 사람 · 때</th><th style="width:110px">처리</th>
+      <th style="width:190px">마감생성자 · 일시</th><th style="width:110px">처리</th>
     </tr></thead>
     <tbody id="body"><tr><td colspan="12" class="empty">불러오는 중…</td></tr></tbody>
   </table></div>
