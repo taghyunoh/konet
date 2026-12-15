@@ -5412,6 +5412,28 @@ public class UserController {
 			res.put("result", "OK");
 			return res;
 		}
+		/* 정산서 누락 조회 — 윗줄을 누르면 아래에 그 납기일자 × 물류센터 × 품목의 발주현황표 줄·정산서 줄 (2026-12-15 사용자 「상단 클릭하면 하단에 보여주게」). 조회만 */
+		@RequestMapping(value="/mangr/settleGapDetail.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> settleGapDetail(@RequestParam(value="dlvDt", required=false) String dlvDt,
+		                                          @RequestParam(value="dcCd", required=false) String dcCd,
+		                                          @RequestParam(value="prodCd", required=false) String prodCd,
+		                                          @RequestParam(value="itemCd", required=false) String itemCd,
+		                                          HttpSession session) throws Exception {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
+			String d = dlvDt == null ? "" : dlvDt.replaceAll("[^0-9]", "");
+			if (d.length() != 8) { res.put("result", "FAIL"); res.put("msg", "납기일자가 없습니다."); return res; }
+			Map<String,Object> p = new HashMap<String,Object>();
+			p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
+			p.put("dlvDt", d);
+			p.put("dcCd", dcCd == null ? "" : dcCd.trim().toUpperCase());
+			p.put("prodCd", prodCd == null ? "" : prodCd.trim());
+			p.put("itemCd", itemCd == null ? "" : itemCd.trim());
+			try { res.put("data", svc.selectSettleGapDetail(p)); res.put("result", "OK"); }
+			catch (Exception e) { log.error(" settleGapDetail ERR : " + e.getMessage()); res.put("result", "FAIL"); res.put("msg", "상세를 불러오지 못했습니다."); }
+			return res;
+		}
 		/* ── 출고 일마감 (2026-12-14 사용자 「출고를 바로 반영하지 말고 해당일자 마감을 통해서 적용 · 어제까지는 기존대로 · 마감취소 기능도」) ──
 		     화면 dayClose.jsp · 목록 selectDayCloseList · 처리 dayCloseAct(C 마감 / X 마감취소). 규칙·시작일은 매퍼 조각 dayCloseOk · 서비스 주석 참조.
 		     목록 기간은 trxStatParam 과 같은 다듬기(비면 이번 달) — 다만 끝날짜는 앞날(내일 납기분)도 받는다. */

@@ -4938,7 +4938,10 @@
 	  SELECT o.DLV_DT, UPPER(LTRIM(RTRIM(ISNULL(o.DC_CD,'')))) AS DCK, MAX(o.DC_NM) AS DC_NM, ISNULL(o.ORD_NO,'') AS ORD_NO,
 	         ISNULL(o.ITEM_CD,'') AS ITEM_CD, ISNULL(o.PROD_CD,'') AS PROD_CD, MAX(o.ITEM_NM) AS ITEM_NM,
 	         MIN(o.BIZ_NM) AS BIZ_NM, COUNT(DISTINCT ISNULL(o.BIZ_CD,'')) AS BIZ_CNT, COUNT(*) AS LN,
-	         SUM((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END)) AS Q
+	         SUM((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END)) AS Q,
+	         /* ★QC = 발주현황표 «수량»(CUR_QTY) 합 — 「수량 다름」(gb Q) 비교 전용 (2026-12-15 사용자 「수량 다름 탭만 수량으로 비교하게」).
+	              정산서는 라벨수량이 아니라 수량을 따른다(올해 수량≠라벨 411묶음 중 407 이 정산 = 수량 · 라벨과 같은 것 0). 다른 탭·다른 화면·재고 규칙(Q = 라벨수량)은 그대로 */
+	         SUM(ISNULL(o.CUR_QTY, ISNULL(o.LABEL_QTY,0))) AS QC
 	    INTO #GAP_O0
 	    FROM TBL_SHIPOUT_MST o
 	   WHERE o.ACTION_YN = 'Y' AND o.COMP_CD = #{compCd,jdbcType=VARCHAR} AND ISNULL(o.PROD_KIND,'') <> 'TD'
@@ -4988,11 +4991,11 @@
 	  UNION ALL
 	  /* ★Q = 수량 다름 (2026-11-24) — 그날 그 센터 그 품목(주코드)이 양쪽에 다 있고 짝도 맞는데, 발주수량 합 ≠ 정산수량 합(0 포함 — 결품·덜 나감·더 나감).
 	       묶음 = 납기일자 × 물류센터 × 주코드(월별 출고현황 칸의 「정산 n」 을 줄로 본 것). 짝이 안 맞는 줄(SX·OX)이 하나라도 있는 묶음은 뺀다 — 그건 앞 두 탭이 맡는다.
-	       qty = 정산 − 발주(+ 더 나감 · − 덜 나감) · 발주수량 = 라벨수량(없으면 수량) · 정산수량 = 출고수량(취소 X 줄은 주문수량) — 위 #GAP_O0·#GAP_S0 와 같은 셈 */
+	       qty = 정산 − 발주(+ 더 나감 · − 덜 나감) · ★발주수량 = 발주현황표 «수량»(QC — 2026-12-15, 종전 라벨수량 Q) · 정산수량 = #GAP_S0 와 같은 셈 */
 	  SELECT 'Q', 'QTY', g.DLV_DT, g.DCK, g.DC_NM, '', g.ITEM_CD, g.MK, g.ITEM_NM, g.BIZ_NM, g.BIZ_CNT,
 	         CAST(g.SQ - g.OQ AS DECIMAL(18,3)), g.LN, NULL, CAST(g.OQ AS DECIMAL(18,3)), CAST(g.SQ AS DECIMAL(18,3))
 	    FROM ( SELECT o.DLV_DT, o.DCK, o.MK, MAX(o.DC_NM) AS DC_NM, MIN(o.ITEM_CD) AS ITEM_CD, MAX(o.ITEM_NM) AS ITEM_NM,
-	                  MIN(o.BIZ_NM) AS BIZ_NM, SUM(o.BIZ_CNT) AS BIZ_CNT, SUM(o.LN) AS LN, SUM(o.Q) AS OQ,
+	                  MIN(o.BIZ_NM) AS BIZ_NM, SUM(o.BIZ_CNT) AS BIZ_CNT, SUM(o.LN) AS LN, SUM(o.QC) AS OQ,
 	                  ( SELECT SUM(s.Q) FROM #GAP_S s WHERE s.DLV_DT = o.DLV_DT AND s.DCK = o.DCK AND s.MK = o.MK ) AS SQ
 	             FROM #GAP_O o
 	            GROUP BY o.DLV_DT, o.DCK, o.MK ) g
@@ -5004,6 +5007,44 @@
 	  DROP TABLE #GAP_SX; DROP TABLE #GAP_OX;
 	  DROP TABLE #GAP_S; DROP TABLE #GAP_O; DROP TABLE #GAP_M; DROP TABLE #GAP_S0; DROP TABLE #GAP_O0;
 	  
+	]]></select>
+	<!-- 정산서 누락 조회 — 윗줄을 누르면 아래에 보이는 «원본 줄» (2026-12-15 사용자 「이내용을 상단 클릭하면 하단에 보여주게」 — 정산실적 화면의 납품·반품 줄을 그 자리에서)
+	     그 납기일자 × 물류센터 × 품목(주코드로 묶음 — selectSettleGap 과 같은 extMainMap)의 발주현황표 줄(PO)과 정산서 줄(SM)을 그대로.
+	     prodCd·itemCd 가 둘 다 비면(「정산서 안 온 날」 줄) 그날 그 센터 줄 전부(위 500줄씩). 수량은 가공하지 않는다 — PO : 수량(CUR_QTY)·라벨수량 / SM : 발주량·입고량·정산수량 -->
+	<select id="selectSettleGapDetail" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT * FROM (
+	  SELECT TOP 500 'PO' AS src, ISNULL(o.SHPOUT_DT,'') AS outDt, ISNULL(o.DLV_DT,'') AS dlvDt, ISNULL(NULLIF(o.DC_NM,''), ISNULL(o.DC_CD,'')) AS dcNm,
+	         ISNULL(o.ORD_NO,'') AS ordNo, ISNULL(o.ITEM_CD,'') AS itemCd, ISNULL(o.PROD_CD,'') AS prodCd, ISNULL(o.ITEM_NM,'') AS itemNm, '' AS spec, ISNULL(o.UNIT,'') AS unit,
+	         ISNULL(o.BIZ_NM,'') AS bizNm, '' AS dlvType,
+	         CAST(ISNULL(o.CUR_QTY,0) AS DECIMAL(18,3)) AS qty1, CAST(ISNULL(o.LABEL_QTY,0) AS DECIMAL(18,3)) AS qty2, CAST(NULL AS DECIMAL(18,3)) AS qty3,
+	         CAST(NULL AS DECIMAL(18,2)) AS price, CAST(NULL AS DECIMAL(18,2)) AS amt, CAST(NULL AS DECIMAL(18,2)) AS amt2
+	    FROM TBL_SHIPOUT_MST o
+	    LEFT JOIN ( ]]><include refid="extMainMap"/><![CDATA[ ) m ON m.COMP_CD = o.COMP_CD AND m.CD = o.PROD_CD
+	   WHERE o.ACTION_YN = 'Y' AND o.COMP_CD = #{compCd,jdbcType=VARCHAR} AND ISNULL(o.PROD_KIND,'') <> 'TD'
+	     AND o.DLV_DT = #{dlvDt,jdbcType=VARCHAR}
+	     AND ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = '' OR UPPER(LTRIM(RTRIM(ISNULL(o.DC_CD,'')))) = #{dcCd,jdbcType=VARCHAR} )
+	     AND ( ( ISNULL(#{prodCd,jdbcType=VARCHAR},'') = '' AND ISNULL(#{itemCd,jdbcType=VARCHAR},'') = '' )
+	           OR ( ISNULL(#{prodCd,jdbcType=VARCHAR},'') <> '' AND ISNULL(m.MK, o.PROD_CD) = ISNULL(( SELECT TOP 1 k.MK FROM ( ]]><include refid="extMainMap"/><![CDATA[ ) k WHERE k.CD = #{prodCd,jdbcType=VARCHAR} ), #{prodCd,jdbcType=VARCHAR}) )
+	           OR ( ISNULL(#{itemCd,jdbcType=VARCHAR},'') <> '' AND o.ITEM_CD = #{itemCd,jdbcType=VARCHAR} ) )
+	   ORDER BY o.ORD_NO, o.BIZ_NM ) a
+	  UNION ALL
+	  SELECT * FROM (
+	  SELECT TOP 500 'SM' AS src, ISNULL(v.OUT_DT,'') AS outDt, ISNULL(v.DLV_DT,'') AS dlvDt, ISNULL(NULLIF(v.DC_NM,''), ISNULL(v.DC_CD,'')) AS dcNm,
+	         ISNULL(v.ORD_NO,'') AS ordNo, ISNULL(v.ITEM_CD,'') AS itemCd, ISNULL(v.PROD_CD,'') AS prodCd, ISNULL(v.ITEM_NM,'') AS itemNm, ISNULL(v.SPEC,'') AS spec, ISNULL(v.UNIT,'') AS unit,
+	         '' AS bizNm, ISNULL(v.DLV_TYPE,'') AS dlvType,
+	         CAST(ISNULL(v.ORD_QTY,0) AS DECIMAL(18,3)) AS qty1, CAST(ISNULL(v.OUT_QTY,0) AS DECIMAL(18,3)) AS qty2, CAST(ISNULL(v.SETTLE_QTY,0) AS DECIMAL(18,3)) AS qty3,
+	         CAST(ISNULL(v.SALE_PRICE,0) AS DECIMAL(18,2)) AS price, CAST(ISNULL(v.SALE_AMT,0) AS DECIMAL(18,2)) AS amt, CAST(ISNULL(v.SETTLE_AMT,0) AS DECIMAL(18,2)) AS amt2
+	    FROM TBL_SALES_MST v
+	    LEFT JOIN ( ]]><include refid="extMainMap"/><![CDATA[ ) m ON m.COMP_CD = v.COMP_CD AND m.CD = v.PROD_CD
+	   WHERE v.ACTION_YN = 'Y' AND v.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	     AND v.DLV_DT = #{dlvDt,jdbcType=VARCHAR}
+	     AND ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = '' OR ]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[ = #{dcCd,jdbcType=VARCHAR} )
+	     AND ( ( ISNULL(#{prodCd,jdbcType=VARCHAR},'') = '' AND ISNULL(#{itemCd,jdbcType=VARCHAR},'') = '' )
+	           OR ( ISNULL(#{prodCd,jdbcType=VARCHAR},'') <> '' AND ISNULL(m.MK, v.PROD_CD) = ISNULL(( SELECT TOP 1 k.MK FROM ( ]]><include refid="extMainMap"/><![CDATA[ ) k WHERE k.CD = #{prodCd,jdbcType=VARCHAR} ), #{prodCd,jdbcType=VARCHAR}) )
+	           OR ( ISNULL(#{itemCd,jdbcType=VARCHAR},'') <> '' AND v.ITEM_CD = #{itemCd,jdbcType=VARCHAR} ) )
+	   ORDER BY v.ORD_NO, v.DLV_TYPE ) b
+	  ORDER BY 1, 5, 12
+	  OPTION (RECOMPILE)
 	]]></select>
 
 	<select id="selectStockOutDetail" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[

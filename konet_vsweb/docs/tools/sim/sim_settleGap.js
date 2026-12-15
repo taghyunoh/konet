@@ -92,6 +92,43 @@ async function boot(parentRange){
   T(d.querySelector('#body .qprog') && /맞춰 보는 중/.test(d.getElementById('body').textContent) && d.getElementById('btnLoad').disabled && d.getElementById('sumbox').classList.contains('busy'), '조회 중 = 진행바 · [리스트조회] 잠김 · 요약 흐림');
   rel(); await new Promise(r=>setTimeout(r,30));
   T(!d.querySelector('#body .qprog') && !d.getElementById('btnLoad').disabled && !d.getElementById('sumbox').classList.contains('busy') && d.querySelectorAll('#body tr').length>1, '응답 뒤 = 진행바 사라지고 목록 · 단추 풀림');
+  // 윗줄 클릭 → 아래 원본 줄 (2026-12-15 사용자 「이내용을 상단 클릭하면 하단에 보여주게」)
+  { const DT=[
+      { src:'PO', outDt:'20261203', dlvDt:'20261204', dcNm:'김해물류센터', ordNo:'', itemCd:'1000745690', prodCd:'9904013438', itemNm:'HD비닐포장봉투', spec:'', unit:'BOX', bizNm:'샤브연리지 김해진영점(HL)', dlvType:'', qty1:1, qty2:1, qty3:null, price:null, amt:null, amt2:null },
+      { src:'SM', outDt:'20261204', dlvDt:'20261204', dcNm:'김해', ordNo:'5060980420', itemCd:'1000745690', prodCd:'9904013438', itemNm:'HD비닐포장봉투', spec:'30㎛', unit:'BOX', bizNm:'', dlvType:'', qty1:1, qty2:1, qty3:0, price:62000, amt:62000, amt2:0 },
+      { src:'SM', outDt:'20261204', dlvDt:'20261204', dcNm:'김해', ordNo:'5061002306', itemCd:'1000745690', prodCd:'9904013438', itemNm:'HD비닐포장봉투', spec:'30㎛', unit:'BOX', bizNm:'', dlvType:'X', qty1:1, qty2:-1, qty3:0, price:62000, amt:-62000, amt2:0 } ];
+    let dtBody='', dtFail=false;
+    w.fetch=(u,o)=>{ if(/settleGapDetail/.test(u)){ dtBody=o.body; return Promise.resolve({ json:()=>Promise.resolve(dtFail?{ result:'FAIL', msg:'상세를 불러오지 못했습니다.' }:{ result:'OK', data:DT }) }); }
+      return Promise.resolve({ json:()=>Promise.resolve({ result:'OK', data:JSON.parse(JSON.stringify(DATA)), frDt:'20260101', toDt:'20261124' }) }); };
+    w.__t.tabGo('Q'); const dt=d.getElementById('dt');
+    T(dt.style.display==='none' && d.querySelectorAll('#body tr[data-i]').length===2 && /줄을 누르면/.test(d.getElementById('help').textContent), '처음엔 아래 칸 닫힘 · 줄마다 data-i · 안내 글');
+    const tr0=d.querySelector('#body tr[data-i="0"]'); tr0.cells[3].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await new Promise(r=>setTimeout(r,20));
+    T(/settleGapDetail/.test('settleGapDetail') && /dlvDt=20261123/.test(dtBody) && /dcCd=E500/.test(dtBody) && /prodCd=1000813464/.test(dtBody) && /itemCd=1000813464/.test(dtBody), '줄 클릭 → 그 납기일자·센터·품목으로 조회 : '+dtBody);
+    T(dt.style.display!=='none' && tr0.classList.contains('sel') && dt.querySelectorAll('.dpo tbody tr').length===2 && dt.querySelectorAll('.dsm tbody tr').length===3, '아래 칸 = 발주현황표 1줄+합계 · 정산서 2줄+합계 · 고른 줄 표시');
+    const smr=[...dt.querySelectorAll('.dsm tbody tr')];
+    T(/반품/.test(smr[1].textContent) && smr[1].classList.contains('ret') && /납품/.test(smr[0].textContent) && /5061002306/.test(smr[1].textContent), '정산서 줄 = 납품 · 반품(빨강) · 발주번호');
+    { const tc=[...smr[2].cells].map(c=>c.textContent); T(/합계 2줄/.test(tc[0]) && /정산 전 2줄/.test(tc[0]) && tc[1]==='2' && tc[2]==='0' && tc[3]==='0' && tc[5]==='0', '정산서 합계 = 발주량 2 · 입고량 0 · 정산수량 0 · 금액 0 (정산 전 표시) : '+tc.join('|')); }
+    T(smr[0].cells[9].classList.contains('est') && smr[0].cells[9].textContent==='1' && smr[0].cells[11].textContent==='62,000', '정산 전 줄 = 입고량·금액을 흐리게 대신');
+    T(/반품 1줄 -1/.test(dt.querySelector('.dsm .cap').textContent) && /순수량 0/.test(dt.querySelector('.dsm .cap').textContent) && /수량 1 · 라벨수량 1/.test(dt.querySelector('.dpo .cap').textContent), '머리 글 = 납품·반품·순수량 / 수량·라벨수량');
+    T(/윗줄 계산/.test(dt.querySelector('.note').textContent), '수량 다름 줄 = 계산 풀이 한 줄');
+    tr0.cells[3].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); T(dt.style.display==='none' && !tr0.classList.contains('sel'), '같은 줄 다시 누르면 닫힘');
+    d.querySelector('#body tr[data-i="1"]').cells[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await new Promise(r=>setTimeout(r,20));
+    T(dt.style.display!=='none' && /dlvDt=20261124/.test(dtBody), '다른 줄 누르면 그 줄로');
+    w.__t.render(); T(dt.style.display!=='none' && d.querySelector('#body tr.sel'), '다시 그려도 그 줄이 있으면 그대로');
+    w.__t.tabGo('S'); T(dt.style.display==='none', '탭을 바꿔 그 줄이 사라지면 닫힘');
+    w.__t.tabGo('N'); d.querySelector('#body tr[data-i="0"]').cells[0].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await new Promise(r=>setTimeout(r,20));
+    T(/prodCd=&itemCd=$/.test(dtBody) && /그날 발주 줄 전체/.test(dt.textContent), '정산서 안 온 날 줄 = 품목 없이 그날 그 센터 전체 : '+dtBody);
+    T(/dtClose\(\)/.test(dt.querySelector('.dth .x').getAttribute('onclick')), '[✕ 닫기] 단추가 dtClose 를 부른다'); w.eval('dtClose()'); T(dt.style.display==='none', '[✕ 닫기] = 닫힘');   /* jsdom(outside-only)은 인라인 onclick 을 안 돌린다 — 함수를 직접 부른다 */
+    // 가름 막대 (2026-12-15 「표시 막대로 조정할수있게」) — 아래 칸이 열릴 때만 보이고, 기억한 높이로 열리며, 두 번 누르면 처음 크기
+    { const sp=d.getElementById('split'); T(sp && sp.style.display==='none', '닫혀 있으면 막대도 숨김');
+      w.localStorage.setItem('konet.settleGap.dtH','300');
+      d.querySelector('#body tr[data-i="0"]').cells[0].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await new Promise(r=>setTimeout(r,20));
+      T(sp.style.display!=='none' && /px$/.test(dt.style.height) && dt.style.maxHeight==='none', '열리면 막대 보임 · 기억한 높이로 : '+dt.style.height);
+      w.eval('splitSet(200)'); T(/px$/.test(dt.style.height) && w.localStorage.getItem('konet.settleGap.dtH'), '높이를 정하면 기억');
+      sp.dispatchEvent(new w.MouseEvent('dblclick',{ bubbles:true })); T(dt.style.height==='' && dt.style.maxHeight==='' && !w.localStorage.getItem('konet.settleGap.dtH'), '두 번 누르면 처음 크기 · 기억 지움');
+      w.eval('dtClose()'); T(sp.style.display==='none', '닫으면 막대 숨김'); }
+    dtFail=true; d.querySelector('#body tr[data-i="0"]').cells[0].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await new Promise(r=>setTimeout(r,20));
+    T(/불러오지 못했습니다/.test(dt.textContent) && !w.__alert2, '실패 = 아래 칸에 글로(알림창 없음)'); }
   console.log((bad?'✗':'✓')+' sim_settleGap : 통과 '+ok+' · 실패 '+bad);
   process.exit(bad?1:0);
 })();

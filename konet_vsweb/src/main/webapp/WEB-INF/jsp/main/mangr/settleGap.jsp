@@ -75,6 +75,28 @@
   @keyframes qslide{ 0%{ margin-left:-34%; } 100%{ margin-left:100%; } }
   .qmsg{ padding:10px 2px 0; color:#5a6b7a; font-size:12.5px; text-align:center; }
   .sumbox.busy, #tabs.busy{ opacity:.45; pointer-events:none; transition:opacity .15s; }
+  /* 윗줄을 누르면 아래에 원본 줄 (2026-12-15 사용자 「이내용을 상단 클릭하면 하단에 보여주게」) — 그 납기일자 × 물류센터 × 품목의 발주현황표 줄 · 정산서 줄(납품·반품) */
+  table.g tbody tr[data-i]{ cursor:pointer; }
+  table.g tbody tr.sel td{ background:#fff6d8; }
+  /* 가름 막대 (2026-12-15 사용자 「표시 막대로 조정할수있게」) — 끌면 아래 칸 높이 · 두 번 누르면 처음 크기 · 높이는 이 브라우저에 기억(konet.settleGap.dtH). 출고 일마감 화면의 막대와 같은 모양 */
+  .split{ flex:0 0 auto; height:14px; margin:2px 0 -6px; cursor:row-resize; display:flex; align-items:center; justify-content:center; touch-action:none; user-select:none; }
+  .split i{ display:block; width:64px; height:4px; border-radius:2px; background:#b9c6d2; }
+  .split:hover i, .split.drag i{ background:var(--teal); width:110px; }
+  .dt{ flex:0 0 auto; max-height:44vh; overflow:auto; margin-top:8px; background:#fff; border:1px solid var(--bd); border-radius:10px; padding:8px 10px 10px; }
+  .dt .dth{ display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:13.5px; font-weight:800; }
+  .dt .dth .x{ margin-left:auto; }
+  .dt .two{ display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .dt .two > div{ flex:1 1 420px; min-width:0; }
+  .dt .two > div.dsm{ flex:1.5 1 560px; }
+  .dt .cap{ font-size:12.5px; font-weight:800; color:#37475a; margin:0 0 4px; }
+  .dt .cap span{ font-weight:400; color:#5b6b7a; }
+  .dt table.g thead{ position:static; }
+  .dt table.g tr.tot td{ position:static; }
+  .dt tr.ret td{ color:#c0392b; }
+  .dt .tg{ display:inline-block; padding:0 7px; border-radius:8px; font-size:12px; font-weight:800; background:#eceff1; color:#4a5866; }
+  .dt .tg.ret{ background:#fdecea; color:#b03a2e; }
+  .dt .est{ color:#9aa7b3; }
+  .dt .note{ font-size:12.5px; color:#37475a; margin-top:7px; }
   @media (max-width:900px){ .sumbox, .sumbox.n3, .sumbox.n5{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
 </style>
 <%-- 날짜 칸 숫자 8자리 이어 치기 (2026-12-08) — 우리 달력(ui-datenav.js)을 안 싣는 화면이라 이 파일이 맡는다 --%>
@@ -107,6 +129,8 @@
   </div>
   <div class="help" id="help"></div>
   <div class="card"><table class="g"><thead id="head"></thead><tbody id="body"><tr><td class="empty">불러오는 중…</td></tr></tbody></table></div>
+  <div class="split" id="split" style="display:none" title="끌어서 아래 칸 크기를 조절 · 두 번 누르면 처음 크기"><i></i></div>
+  <div class="dt" id="dt" style="display:none"></div>
 </div>
 
 <script>
@@ -124,7 +148,7 @@ var HELP={
    +'<span class="rs CODE">상품코드 다름</span> 정산서엔 같은 삼성 품목이 다른 상품코드로 들어와 있습니다(옆 칸 코드) · '
    +'<span class="rs ITEM">정산서에 없는 발주</span> 정산서에 그 발주 품목이 없습니다 — 실제로 안 나갔거나(결품·취소) 정산서가 덜 왔을 수 있습니다.',
   Q:'발주현황표와 정산서가 <b>짝은 맞는데 수량이 다른</b> 품목입니다(그날 · 그 센터 · 그 품목 합계로 비교) — 납기현황표·월별 출고현황의 「정산 n」 을 줄로 본 것입니다. '
-   +'<b>차이 = 정산 − 발주</b> : <span style="color:#c0392b;font-weight:700">−</span> 덜 나감(결품·부분 출고) · <span style="color:#1b6fb0;font-weight:700">+</span> 더 나감. 화면 숫자는 발주수량, 재고는 정산서 수량으로 셉니다.',
+   +'<b>차이 = 정산 − 발주</b> : <span style="color:#c0392b;font-weight:700">−</span> 덜 나감(결품·부분 출고) · <span style="color:#1b6fb0;font-weight:700">+</span> 더 나감. 발주수량은 발주현황표의 「수량」(라벨수량 아님)이고, 재고는 정산서 수량으로 셉니다.',
   N:'발주현황표는 있는데 <b>그날 그 센터 정산서가 아직 한 줄도 없는</b> 날입니다 — 정산서가 아직 안 왔거나 올리지 않았습니다. 정산서를 올리면 이 목록에서 빠집니다.'
 };
 function esc(s){ return (''+(s==null?'':s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -197,7 +221,8 @@ function sum(a,k){ return a.reduce(function(t,r){ return t+n(r[k]); },0); }
 function q3(r){ var o=n(r.ordQty), s0=n(r.setQty), d=Math.round((s0-o)*100)/100; return '<td>'+fmtq(o)+'</td><td>'+fmtq(s0)+'</td><td class="dq'+(d>0?' up':(d<0?' dn':''))+'">'+(d>0?'+':'')+fmtq(d)+'</td>'; }
 function q3sum(list){ var o=sum(list,'ordQty'), s0=sum(list,'setQty'), d=Math.round((s0-o)*100)/100; return '<td>'+fmtq(o)+'</td><td>'+fmtq(s0)+'</td><td class="dq'+(d>0?' up':(d<0?' dn':''))+'">'+(d>0?'+':'')+fmtq(d)+'</td>'; }
 var Q3H='<th style="width:78px">발주수량</th><th style="width:78px">정산수량</th><th style="width:70px">차이</th>';
-function render(){
+function render(){ render0(); dtSync(); }
+function render0(){
   var oi=document.querySelector('#rs option[value="ITEM"]'); if(oi) oi.textContent=rsNm('ITEM', VIEW);   /* 탭마다 이름이 다르다(2026-11-24) */
   var S=picked('S'), O=picked('O'), N=picked('N'), Q=picked('Q');
   var cS=function(r){ return S.filter(function(x){ return x.reason===r; }).length; }, cO=function(r){ return O.filter(function(x){ return x.reason===r; }).length; };
@@ -211,14 +236,15 @@ function render(){
     + ((cS('CODE')+cO('CODE')) ? kp('','S','상품코드 다름 (양쪽)', (cS('CODE')+cO('CODE')).toLocaleString()+'건', '같은 삼성 품목인데 매칭코드로 안 묶인 다른 상품코드 — 매칭코드에 묶으면 짝이 맞습니다') : '');
   document.getElementById('sumbox').classList.remove('n3'); document.getElementById('sumbox').classList.toggle('n5', !!(cS('CODE')+cO('CODE')));   /* 기본 네 칸(정산서만·발주현황표만·수량 다름·안 온 날) · 상품코드 다름이 있으면 다섯 (2026-11-24) */
   document.getElementById('cnt').innerHTML=d10(gv('frDt'))+' ~ '+d10(gv('toDt'));
-  document.getElementById('help').innerHTML=HELP[VIEW];
+  document.getElementById('help').innerHTML=HELP[VIEW]+' <span style="color:#137a6c;font-weight:700">줄을 누르면 아래에 발주현황표·정산서 원본 줄이 나옵니다.</span>';
   document.getElementById('rs').disabled=(VIEW==='N' || VIEW==='Q');
   var head=document.getElementById('head'), body=document.getElementById('body');
   var list=VIEW==='S'?S:(VIEW==='O'?O:(VIEW==='Q'?Q:N)), h='';
+  _list=list;
   if(VIEW==='N'){
     head.innerHTML='<tr><th style="width:110px">납기일자</th><th style="width:110px">물류센터</th><th style="width:100px">발주번호 수</th><th style="width:90px">발주 줄</th>'+Q3H+'<th>안내</th></tr>';
     if(!list.length){ body.innerHTML='<tr><td colspan="8" class="empty">정산서가 안 온 날이 없습니다.</td></tr>'; return; }
-    list.forEach(function(r){ h+='<tr><td class="c">'+d10(r.dlvDt)+'</td><td class="c">'+esc(dcLbl(r))+'</td><td>'+n(r.bizCnt).toLocaleString()+'</td><td>'+n(r.lineCnt).toLocaleString()+'</td>'+q3(r)
+    list.forEach(function(r,i){ h+='<tr data-i="'+i+'"><td class="c">'+d10(r.dlvDt)+'</td><td class="c">'+esc(dcLbl(r))+'</td><td>'+n(r.bizCnt).toLocaleString()+'</td><td>'+n(r.lineCnt).toLocaleString()+'</td>'+q3(r)
       +'<td class="l dim">그날 '+esc(dcLbl(r))+' 정산서가 아직 없습니다</td></tr>'; });
     h+='<tr class="tot"><td class="c" colspan="2">합계 '+list.length+'곳</td><td></td><td>'+sum(list,'lineCnt').toLocaleString()+'</td>'+q3sum(list)+'<td></td></tr>';
     body.innerHTML=h; return;
@@ -229,15 +255,97 @@ function render(){
     +'<th style="width:110px">'+mine+'</th><th style="width:120px">'+other+'</th><th style="min-width:220px">품목명</th>'+(hasBiz?'<th style="min-width:160px">사업장</th>':'')+Q3H+'</tr>';
   var cols=(hasBiz?9:8)+3;
   if(!list.length){ body.innerHTML='<tr><td colspan="'+cols+'" class="empty">'+(VIEW==='Q'?'수량이 다른 품목이 없습니다.':'짝이 안 맞는 줄이 없습니다.')+'</td></tr>'; return; }
-  list.forEach(function(r){
+  list.forEach(function(r,i){
     var oth=r.gb==='Q' ? '<span class="dim">—</span>' : r.reason==='CODE' ? '<span class="cd diff" title="같은 삼성 품목('+esc(r.itemCd)+')이 반대쪽에는 이 상품코드로 저장돼 있습니다">'+esc(r.otherProdCd)+'</span>' : (r.reason==='DAY'?'<span class="dim">발주현황표 없음</span>':'<span class="dim">—</span>');
-    h+='<tr><td class="c"><span class="rs '+r.reason+'">'+rsNm(r.reason, r.gb)+'</span></td><td class="c">'+d10(r.dlvDt)+'</td><td class="c">'+esc(dcLbl(r))+'</td><td class="c cd">'+esc(r.ordNo||'')+'</td>'
+    h+='<tr data-i="'+i+'"><td class="c"><span class="rs '+r.reason+'">'+rsNm(r.reason, r.gb)+'</span></td><td class="c">'+d10(r.dlvDt)+'</td><td class="c">'+esc(dcLbl(r))+'</td><td class="c cd">'+esc(r.ordNo||'')+'</td>'
       +'<td class="c cd">'+esc(r.itemCd||'')+'</td><td class="c cd'+(r.reason==='CODE'?' diff':'')+'">'+esc(r.prodCd||'')+'</td><td class="c">'+oth+'</td><td class="l">'+esc(r.itemNm||'')+'</td>'
       +(hasBiz?'<td class="l">'+esc(r.bizNm||'')+(n(r.bizCnt)>1?' <span class="dim">외 '+(n(r.bizCnt)-1)+'곳</span>':'')+'</td>':'')
       +q3(r)+'</tr>';
   });
   h+='<tr class="tot"><td class="c" colspan="'+(cols-3)+'">합계 '+list.length.toLocaleString()+'줄</td>'+q3sum(list)+'</tr>';
   body.innerHTML=h;
+}
+/* ── 윗줄 클릭 → 아래 원본 줄 (2026-12-15 「상단 클릭하면 하단에 보여주게」) ──
+     /mangr/settleGapDetail.do(dlvDt · dcCd · prodCd · itemCd) → 발주현황표 줄(PO : 수량 qty1 · 라벨수량 qty2) + 정산서 줄(SM : 발주량 qty1 · 입고량 qty2 · 정산수량 qty3 · 단가 · 금액 amt · 정산금액 amt2 · 납품유형 X=반품).
+     정산서는 «정산 전»이면 정산수량·정산금액이 0 이라 입고량·금액을 흐리게 대신 보여 준다(정산실적 화면과 같은 규칙). 거르기·탭이 바뀌어 그 줄이 표에서 사라지면 닫는다. */
+var _list=[], _dtSeq=0, _selKey='';
+function rowKey(r){ return [r.gb, r.dlvDt, r.dcCd, r.ordNo, r.itemCd, r.prodCd].join('|'); }
+function dtClose(){ _dtSeq++; _selKey=''; var d=document.getElementById('dt'); if(d){ d.style.display='none'; d.innerHTML=''; } var sp=document.getElementById('split'); if(sp) sp.style.display='none';
+  Array.prototype.forEach.call(document.querySelectorAll('#body tr.sel'), function(t){ t.classList.remove('sel'); }); }
+function dtSync(){
+  if(!_selKey) return;
+  var hit=-1; _list.forEach(function(r,i){ if(hit<0 && rowKey(r)===_selKey) hit=i; });
+  if(hit<0){ dtClose(); return; }
+  var tr=document.querySelector('#body tr[data-i="'+hit+'"]'); if(tr) tr.classList.add('sel');
+}
+function dtOpen(i){
+  var r=_list[i]; if(!r) return;
+  if(_selKey===rowKey(r)){ dtClose(); return; }   /* 같은 줄을 다시 누르면 닫는다 */
+  _selKey=rowKey(r);
+  Array.prototype.forEach.call(document.querySelectorAll('#body tr.sel'), function(t){ t.classList.remove('sel'); });
+  var tr=document.querySelector('#body tr[data-i="'+i+'"]'); if(tr) tr.classList.add('sel');
+  var my=++_dtSeq, d=document.getElementById('dt');
+  var ttl='🔎 '+d10(r.dlvDt)+' · '+esc(dcLbl(r))+(r.itemCd||r.prodCd ? ' · <span class="cd">'+esc(r.itemCd||r.prodCd)+'</span> '+esc(r.itemNm||'') : ' · 그날 발주 줄 전체');
+  var head='<div class="dth"><span>'+ttl+'</span><button class="btn sm x" onclick="dtClose()">✕ 닫기</button></div>';
+  d.style.display=''; document.getElementById('split').style.display=''; splitApply(splitSaved()); d.innerHTML=head+'<div class="qwrap"><div class="qprog"><i></i></div><div class="qmsg">원본 줄을 불러오는 중…</div></div>';
+  fetch(CTX+'/mangr/settleGapDetail.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin',
+      body:'dlvDt='+encodeURIComponent(r.dlvDt||'')+'&dcCd='+encodeURIComponent(r.dcCd||'')+'&prodCd='+encodeURIComponent(r.gb==='N'?'':(r.prodCd||''))+'&itemCd='+encodeURIComponent(r.gb==='N'?'':(r.itemCd||'')) })
+    .then(function(x){ return x.json(); })
+    .then(function(j){
+      if(my!==_dtSeq) return;
+      if(!j || j.result!=='OK'){ d.innerHTML=head+'<div class="empty">'+esc((j&&j.login==='N')?'로그인이 끊겼습니다. 다시 로그인해 주세요.':((j&&j.msg)||'원본 줄을 불러오지 못했습니다.'))+'</div>'; return; }
+      d.innerHTML=head+dtHtml(r, j.data||[]);
+    })
+    .catch(function(e){ if(my!==_dtSeq) return; d.innerHTML=head+'<div class="empty">원본 줄을 불러오지 못했습니다 — '+esc(e.message)+'</div>'; });
+}
+/* 가름 막대 — 아래 칸 높이(px). 0 = 처음 크기(내용만큼 · 최대 44vh). 위 목록이 150px 아래로 눌리지 않게 막는다 */
+var SPLIT_KEY='konet.settleGap.dtH';
+function splitSaved(){ try{ return parseInt(localStorage.getItem(SPLIT_KEY)||'0',10)||0; }catch(e){ return 0; } }
+function splitMax(){ var w=document.querySelector('.wrap'), c=document.querySelector('.card'), d=document.getElementById('dt'); if(!w||!c||!d) return 600;
+  return Math.max(120, c.offsetHeight + d.offsetHeight - 150); }
+function splitApply(h){
+  var d=document.getElementById('dt'); if(!d) return 0;
+  if(!h){ d.style.height=''; d.style.maxHeight=''; return 0; }
+  h=Math.max(90, Math.min(Math.round(h), splitMax()));
+  d.style.maxHeight='none'; d.style.height=h+'px'; return h;
+}
+function splitSet(h){ var v=splitApply(h); try{ if(v) localStorage.setItem(SPLIT_KEY, String(v)); else localStorage.removeItem(SPLIT_KEY); }catch(e){} }
+(function(){
+  var bar=document.getElementById('split'), y0=0, h0=0, on=false; if(!bar) return;
+  bar.addEventListener('pointerdown', function(e){ on=true; y0=e.clientY; h0=document.getElementById('dt').offsetHeight; bar.classList.add('drag'); try{ bar.setPointerCapture(e.pointerId); }catch(x){} e.preventDefault(); });
+  bar.addEventListener('pointermove', function(e){ if(on) splitApply(h0-(e.clientY-y0)); });   /* 위로 끌면 아래 칸이 커진다 */
+  var end=function(){ if(!on) return; on=false; bar.classList.remove('drag'); splitSet(document.getElementById('dt').offsetHeight); };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  bar.addEventListener('dblclick', function(){ splitSet(0); });
+})();
+function dtHtml(r, rows){
+  var po=rows.filter(function(x){ return x.src==='PO'; }), sm=rows.filter(function(x){ return x.src==='SM'; });
+  var many={}; rows.forEach(function(x){ many[x.itemCd]=1; }); var showNm=Object.keys(many).length>1;   /* 품목이 여럿일 때만 품목명 칸 */
+  var h='<div class="two"><div class="dpo"><div class="cap">📋 발주현황표 '+po.length.toLocaleString()+'줄 <span>— 수량 '+fmtq(sum(po,'qty1'))+' · 라벨수량 '+fmtq(sum(po,'qty2'))+'</span></div>';
+  h+='<table class="g"><thead><tr><th>출고일자</th><th>납기일자</th><th>사업장</th><th>삼성 품목코드</th><th>상품코드</th>'+(showNm?'<th>품목명</th>':'')+'<th>단위</th><th>수량</th><th>라벨수량</th></tr></thead><tbody>';
+  if(!po.length) h+='<tr><td colspan="'+(showNm?9:8)+'" class="empty">발주현황표에 이 품목 줄이 없습니다.</td></tr>';
+  po.forEach(function(x){ h+='<tr><td class="c">'+d10(x.outDt)+'</td><td class="c">'+d10(x.dlvDt)+'</td><td class="l">'+esc(x.bizNm)+'</td><td class="c cd">'+esc(x.itemCd)+'</td><td class="c cd">'+esc(x.prodCd)+'</td>'
+    +(showNm?'<td class="l">'+esc(x.itemNm)+'</td>':'')+'<td class="c">'+esc(x.unit)+'</td><td>'+fmtq(x.qty1)+'</td><td>'+fmtq(x.qty2)+'</td></tr>'; });
+  if(po.length) h+='<tr class="tot"><td class="c" colspan="'+(showNm?7:6)+'">합계 '+po.length.toLocaleString()+'줄</td><td>'+fmtq(sum(po,'qty1'))+'</td><td>'+fmtq(sum(po,'qty2'))+'</td></tr>';
+  h+='</tbody></table></div>';
+  var del=sm.filter(function(x){ return x.dlvType!=='X'; }), ret=sm.filter(function(x){ return x.dlvType==='X'; });
+  h+='<div class="dsm"><div class="cap">🧾 정산서 '+sm.length.toLocaleString()+'줄 <span>— 납품 '+del.length+'줄 '+fmtq(sum(del,'qty2'))+(ret.length?' · <b style="color:#c0392b">반품 '+ret.length+'줄 '+fmtq(sum(ret,'qty2'))+'</b>':'')+' · 순수량 '+fmtq(sum(sm,'qty2'))+'</span></div>';
+  h+='<table class="g"><thead><tr><th>납품일자</th><th>입고일자</th><th>발주번호</th><th>삼성 품목코드</th><th>상품코드</th>'+(showNm?'<th>품목명</th>':'<th>규격</th>')+'<th>단위</th><th>발주량</th><th>입고량</th><th>정산수량</th><th>단가</th><th>정산금액</th><th>납품유형</th></tr></thead><tbody>';
+  if(!sm.length) h+='<tr><td colspan="13" class="empty">정산서에 이 품목 줄이 없습니다.</td></tr>';
+  var nEst=0, tQ=0, tA=0;
+  sm.forEach(function(x){
+    var est=(n(x.qty3)===0 && n(x.amt2)===0), sq=est?n(x.qty2):n(x.qty3), sa=est?n(x.amt):n(x.amt2); if(est) nEst++; tQ+=sq; tA+=sa;
+    h+='<tr'+(x.dlvType==='X'?' class="ret"':'')+'><td class="c">'+d10(x.dlvDt)+'</td><td class="c">'+d10(x.outDt)+'</td><td class="c cd">'+esc(x.ordNo)+'</td><td class="c cd">'+esc(x.itemCd)+'</td><td class="c cd">'+esc(x.prodCd)+'</td>'
+      +'<td class="l">'+esc(showNm?x.itemNm:x.spec)+'</td><td class="c">'+esc(x.unit)+'</td><td>'+fmtq(x.qty1)+'</td><td>'+fmtq(x.qty2)+'</td>'
+      +'<td'+(est?' class="est" title="정산서에 정산수량이 아직 없어 입고량으로 대신 보여 줍니다(정산 전)"':'')+'>'+fmtq(sq)+'</td><td>'+Math.round(n(x.price)).toLocaleString()+'</td>'
+      +'<td'+(est?' class="est" title="정산금액이 아직 없어 입고금액으로 대신 보여 줍니다(정산 전)"':'')+'>'+Math.round(sa).toLocaleString()+'</td>'
+      +'<td class="c"><span class="tg'+(x.dlvType==='X'?' ret':'')+'">'+(x.dlvType==='X'?'반품':'납품')+'</span></td></tr>';
+  });
+  if(sm.length) h+='<tr class="tot"><td class="c" colspan="7">합계 '+sm.length.toLocaleString()+'줄'+(nEst?' <span class="est" style="font-weight:400">(정산 전 '+nEst+'줄 포함)</span>':'')+'</td><td>'+fmtq(sum(sm,'qty1'))+'</td><td>'+fmtq(sum(sm,'qty2'))+'</td><td>'+fmtq(tQ)+'</td><td></td><td>'+Math.round(tA).toLocaleString()+'</td><td></td></tr>';
+  h+='</tbody></table></div></div>';
+  if(r.gb==='Q'){ var o=n(r.ordQty), q=n(r.setQty), dq=Math.round((q-o)*100)/100;
+    h+='<div class="note">윗줄 계산 : 발주현황표 수량 <b>'+fmtq(o)+'</b> ↔ 정산서 순수량 <b>'+fmtq(q)+'</b>'+(ret.length?' (납품 '+fmtq(sum(del,'qty2'))+' − 반품 '+fmtq(-sum(ret,'qty2'))+')':'')+' → 차이 <b style="color:'+(dq<0?'#c0392b':'#1b6fb0')+'">'+(dq>0?'+':'')+fmtq(dq)+'</b></div>'; }
+  return h;
 }
 /* 엑셀 — 지금 탭·지금 거르기 그대로. 제목·조회기간·하늘색 머리·노란 합계(매입/판매 등록현황과 같은 꾸밈) */
 function excel(){
@@ -280,6 +388,7 @@ function takeRange(){
 }
 window.konetShown=function(){ if(takeRange()) return; if(Date.now()-_shownAt<3000) return; _shownAt=Date.now(); load(); };
 document.getElementById('q').addEventListener('keydown', function(e){ if(e.key==='Escape'){ this.value=''; render(); } });
+document.getElementById('body').addEventListener('click', function(e){ var tr=e.target.closest ? e.target.closest('tr[data-i]') : null; if(tr) dtOpen(+tr.getAttribute('data-i')); });
 if(!takeRange()) setRange('m0');
 </script>
 </body>
