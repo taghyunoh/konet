@@ -505,6 +505,7 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectTrxStat(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectTrxStatLine(java.util.Map<String,Object> p) throws Exception;   // 매입/판매 등록현황 (2026-11-24)
 	java.util.List<java.util.Map<String,Object>> selectProfitRecv(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectProfitNoProd(java.util.Map<String,Object> p) throws Exception;
 
 	/* 견적서 카톡 공유 (2026-09-28) */
 	String shareQuote(long quoteSeq, String compCd) throws Exception;

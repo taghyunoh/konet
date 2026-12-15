@@ -3627,7 +3627,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/emp-badge.js?v=<%=_ebJsVer%>"></script>
 <%-- 메뉴 검색 (2026-11-19 「상단에 검색 기능 — 메뉴 내용·간단한 설명 보여 주고 클릭하면 들어가게」) — 상단 줄 오른쪽 검색 칸. 마크업·스타일·동작 전부 이 파일 안(JSP 크기 한도 때문). 고치면 v= 를 올린다 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261211"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261215d"></script>
 </head>
 <body>
 <%-- 좌측 메뉴 접힘 상태를 <그리기 전에> 입힌다 (2026-08-05) —
@@ -3894,9 +3894,25 @@
       <%-- 이익현황 (2026-09-28 고객 요청) — ★탭이 아니라 <메뉴 3개>(사용자 「탭으로 하지 말고 메뉴로 추가」).
            화면은 profitStat.jsp 하나이고 gb 로 어느 표인지 정한다(셈이 한 곳에 있어야 세 화면 합계가 어긋나지 않는다).
            ⚠logiFrame 은 이미 뜬 iframe 의 src 를 유지하므로 <메뉴마다 제 패널>이 있어야 한다(키를 공유하면 처음 연 표만 계속 보인다). --%>
-      <a class="mi" data-key="profitVen"  onclick="logiFrame('profitVen','${pageContext.request.contextPath}/mangr/profitStat.do?gb=1', this)"><span class="ic">💹</span>거래처별 이익</a>
-      <a class="mi" data-key="profitProd" onclick="logiFrame('profitProd','${pageContext.request.contextPath}/mangr/profitStat.do?gb=2', this)"><span class="ic">📦</span>상품별 이익</a>
-      <a class="mi" data-key="profitVP"   onclick="logiFrame('profitVP','${pageContext.request.contextPath}/mangr/profitStat.do?gb=3', this)"><span class="ic">🧾</span>거래처별 상품별 이익</a>
+      <%-- ★주메뉴 3 · 서브메뉴 2씩 (2026-12-15 사용자 「거래처별 이익(기간별이익, 월별이익) · 상품별 이익(기간별이익, 월별이익) · 거래처별 상품별 이익(기간별이익, 월별이익) 주메뉴, 서브메뉴로」)
+           — 같은 날 월별 메뉴 셋이 생겨 한 줄로 늘어놓으니 여섯 줄이 됐다. 2단 묶음은 「거래처 발주 등록」과 같은 방식(.sub-menu 안의 .sub-menu).
+           ★서브 이름(기간별이익·월별이익)이 셋 다 같으므로 **data-favnm 에 종전의 긴 이름**을 둔다 — 자주 쓰는 메뉴 칩·사용 횟수·메뉴 검색 설명(DESC)이 이 값으로 가른다(favLabel · menu-search.js).
+           키(profitVen·VM·Prod·PM·VP·VPM)·패널·gb(1·4·2·5·3·6)는 그대로. --%>
+      <a class="mi has-sub" data-sub="pfVen" onclick="logiToggleSub('pfVen', this)"><span class="ic">💹</span>거래처별 이익<span class="caret">▶</span></a>
+      <div class="sub-menu" id="sub-pfVen">
+        <a class="mi" data-key="profitVen" data-favnm="거래처별 기간이익" onclick="logiFrame('profitVen','${pageContext.request.contextPath}/mangr/profitStat.do?gb=1', this)"><span class="ic">📆</span>기간별이익</a>
+        <a class="mi" data-key="profitVM" data-favnm="거래처별 월별 이익" onclick="logiFrame('profitVM','${pageContext.request.contextPath}/mangr/profitStat.do?gb=4', this)"><span class="ic">🗓️</span>월별이익</a>
+      </div><%-- /sub-pfVen --%>
+      <a class="mi has-sub" data-sub="pfProd" onclick="logiToggleSub('pfProd', this)"><span class="ic">📦</span>상품별 이익<span class="caret">▶</span></a>
+      <div class="sub-menu" id="sub-pfProd">
+        <a class="mi" data-key="profitProd" data-favnm="상품별 이익" onclick="logiFrame('profitProd','${pageContext.request.contextPath}/mangr/profitStat.do?gb=2', this)"><span class="ic">📆</span>기간별이익</a>
+        <a class="mi" data-key="profitPM" data-favnm="상품별 월별 이익" onclick="logiFrame('profitPM','${pageContext.request.contextPath}/mangr/profitStat.do?gb=5', this)"><span class="ic">🗓️</span>월별이익</a>
+      </div><%-- /sub-pfProd --%>
+      <a class="mi has-sub" data-sub="pfVP" onclick="logiToggleSub('pfVP', this)"><span class="ic">🧾</span>거래처별 상품별 이익<span class="caret">▶</span></a>
+      <div class="sub-menu" id="sub-pfVP">
+        <a class="mi" data-key="profitVP" data-favnm="거래처별 상품별 이익" onclick="logiFrame('profitVP','${pageContext.request.contextPath}/mangr/profitStat.do?gb=3', this)"><span class="ic">📆</span>기간별이익</a>
+        <a class="mi" data-key="profitVPM" data-favnm="거래처별 상품별 월별 이익" onclick="logiFrame('profitVPM','${pageContext.request.contextPath}/mangr/profitStat.do?gb=6', this)"><span class="ic">🗓️</span>월별이익</a>
+      </div><%-- /sub-pfVP --%>
       <%-- 사진함 (2026-11-26 사용자 「모바일에서 찍은 사진을 한꺼번에 PC 에서」 → 같은 날 「정보현황 제일 밑에」 — 처음엔 직원관리) — 모바일 앱(📷 사진)이 올린 사진을 날짜별로 · iframe 화면(mangr/photoBox.jsp) · 아래 panel-photoBox 와 짝. 표 = docs/sql/20261126_photo.sql · 1개월 보관 --%>
       <a class="mi" data-key="photoBox" onclick="logiFrame('photoBox','${pageContext.request.contextPath}/photo/photoBox.do', this)" title="모바일 앱 📷 사진에서 올린 사진 — 날짜별 모음 · 크게 보기 · 여러 장 ZIP (1개월 보관)"><span class="ic">🖼</span>사진함</a>
     </div>
@@ -4639,7 +4655,7 @@
           <tr><td class="m">마감현황(월계표)</td><td>고른 달의 <b>매출·매입·매출총이익·비용·순마진</b> 요약 + <b>🔒 확정 / 🔓 해제</b>. 확정하면 그 달 재고가 굳고 수불이 잠깁니다.<details class="gx"><summary></summary><div class="gxb">탭줄 <b>🔎 검색</b>(세 탭 공통 — 품목코드·품목명 늘, 출고장별 탭은 출고장 이름, 사업장별 탭은 사업장 이름으로도 · 합계·건수는 거른 것만 · 위 KPI 카드는 월 전체 · Esc = 해제). 선택 월 매출·매입·매출총이익·비용·순마진 요약(KPI) + <b>🔒 확정 / 🔓 해제</b>. 확정 = 3종 통합 저장 + 기말재고 스냅샷 + 그 달 수불 잠금. 검색칸 옆 <b>[🏬 출고장 ▾]</b> 콤보(매출마감과 같은 것)로 출고장을 전체·하나·여러 곳 골라 볼 수 있다 — 아래 세 탭만 거르고 위 KPI 카드는 그 달 전체 그대로(2026-11-18).</div></details></td></tr>
           <tr><td class="m">매입/판매 등록현황</td><td><b>매입등록·판매등록</b>으로 넣은 전표를 <b>거래처별 · 일자별 · 거래처×일자 · 전표별</b>로 봅니다(조회 전용 · 엑셀 · 인쇄). 거래처·날짜 줄을 누르면 그 전표들, 전표를 누르면 매입등록/판매등록에 그 전표가 열립니다. 금액은 전표의 공급가·부가세·합계(반품을 뺀 순액) — 정산서·발주현황표 출고는 넣지 않습니다(회사 전체 매출은 마감현황·이익현황).</td></tr>
           <tr><td class="m">월별 마감이력</td><td>확정한 달들의 매출·원가·마진·매입·기말재고금액. 행 클릭 → 그 달 마감현황.</td></tr>
-          <tr><td class="m">거래처별 이익<br>상품별 이익<br>거래처별 상품별 이익</td><td>거래처별 · 상품별 · 거래처×상품별 <b>이익</b>(조회 전용 · 인쇄 · 엑셀). 세 화면은 같은 자료라 합계가 늘 같습니다.<details class="gx"><summary></summary><div class="gxb">세 화면 모두 위에 <b>[회사전체이익]</b> 요약 + <b>🖨 인쇄</b>(새 창)·<b>📥 엑셀</b>·머리글 정렬·이름 거르기·<b>사업장 고르기</b>. <b>실판매액 = 판매−반품 · 이익금 = 실판매−입고 · 이익율 = 이익÷실판매.</b> 금액 기준은 <b>마감현황·매출 그래프와 같고</b>, 세 화면은 같은 자료를 접은 것이라 합계가 늘 같습니다. 사업장을 고르면 판매전표(사업장 칸 없음)는 빠집니다. <b>조회 전용.</b></div></details></td></tr>
+          <tr><td class="m">거래처별 이익<br>상품별 이익<br>거래처별 상품별 이익<br><span style="font-weight:400">(각각 기간별이익 · 월별이익)</span></td><td>거래처별 · 상품별 · 거래처×상품별 <b>이익</b>(조회 전용 · 인쇄 · 엑셀). 여섯 화면은 같은 자료라 합계가 늘 같습니다. <b>거래처별 월별 이익 · 상품별 월별 이익 · 거래처별 상품별 월별 이익</b>은 거래처(상품)마다 달별 이익금을 옆으로 늘어놓습니다(202612 · 202611 … 기본 최근 6개월 · 최대 24개월).<details class="gx"><summary></summary><div class="gxb">세 화면 모두 위에 <b>[회사전체이익]</b> 요약 + <b>🖨 인쇄</b>(새 창)·<b>📥 엑셀</b>·머리글 정렬·이름 거르기·<b>사업장 고르기</b>. <b>실판매액 = 판매−반품 · 이익금 = 실판매−입고 · 이익율 = 이익÷실판매.</b> 금액 기준은 <b>마감현황·매출 그래프와 같고</b>, 세 화면은 같은 자료를 접은 것이라 합계가 늘 같습니다. 사업장을 고르면 판매전표(사업장 칸 없음)는 빠집니다. <b>조회 전용.</b></div></details></td></tr>
           <tr><td class="m">거래처별 채권·채무</td><td>거래처마다 <b>받을금액 · 지급할금액</b>(전 기간 누계 — <b>기준월</b>로 봅니다). 줄을 누르면 월별 이력과 건별 내역.<details class="gx"><summary></summary><div class="gxb">거래처마다 <b>받을금액</b>[(매출−할인)−수금]과 <b>지급할금액</b>[(매입−할인)−지급]. <b>이월 + 당월매출 − 당월수금 = 남은금액</b>, 오른쪽 끝에 <b>특정일자 발생</b> 4칸(그 하루의 매출·수금·매입·지급). 줄 클릭 → 월별 이력 + 아래 <b>건별 내역</b> 4탭.
             <div style="margin-top:4px;color:#5a6b7a">잔액은 <b>전 기간 누계</b>라 기간이 아니라 <b>기준월</b>로 봅니다. <b>특정일자</b>는 발생 4칸과 아래 건별 내역 전용이라 위 잔액을 바꾸지 않습니다 — 누계와 하루를 나란히 두는 것이라 숫자가 다른 게 정상. <b>구분(매입·매출)은 실제 거래로 판정</b>해 등록값과 다르면 별표가 붙습니다(수정은 거래처관리에서). <b>조회 전용.</b></div></div></details></td></tr>
           <tr><td class="m">일계장</td><td>고른 <b>하루</b>의 매출·매입·수금·지급을 거래처별로. <b>전일잔액 + 당일매출 − 당일수금 = 잔액</b>. 기본은 그날 움직인 곳만. 인쇄는 화면의 <b>🖨 인쇄</b> 버튼(A4 세로).</td></tr>
@@ -5727,10 +5743,19 @@
     <%-- ★2026-08-03: 이 패널만 위로 끌어올리던 margin-top:-14px 해제 — 화면 시작 위치를 전 화면 공통(36px)으로
            맞추기 위해서다(위 .panel 주석 참고). 대신 custBalance.jsp 의 .cb-wrap padding-top 을 14px 로 통일. --%>
     <section id="panel-profitVen" class="panel" style="padding:0;">
-      <iframe id="if-profitVen" src="" title="거래처별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+      <iframe id="if-profitVen" src="" title="거래처별 기간이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+    </section>
+    <section id="panel-profitVM" class="panel" style="padding:0;">
+      <iframe id="if-profitVM" src="" title="거래처별 월별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
     <section id="panel-profitProd" class="panel" style="padding:0;">
       <iframe id="if-profitProd" src="" title="상품별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+    </section>
+    <section id="panel-profitPM" class="panel" style="padding:0;">
+      <iframe id="if-profitPM" src="" title="상품별 월별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+    </section>
+    <section id="panel-profitVPM" class="panel" style="padding:0;">
+      <iframe id="if-profitVPM" src="" title="거래처별 상품별 월별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
     <section id="panel-profitVP" class="panel" style="padding:0;">
       <iframe id="if-profitVP" src="" title="거래처별 상품별 이익" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>

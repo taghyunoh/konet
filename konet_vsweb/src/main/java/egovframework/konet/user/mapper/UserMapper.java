@@ -612,6 +612,7 @@ public interface UserMapper {
 	java.util.List<java.util.Map<String,Object>> selectTrxStat(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectTrxStatLine(java.util.Map<String,Object> p) throws Exception;        // 같은 화면 엑셀·인쇄 원장(상품 줄)            // 매입/판매 등록현황 (2026-11-24)
 	java.util.List<java.util.Map<String,Object>> selectProfitRecv(java.util.Map<String,Object> p) throws Exception;          // 거래처별 수금액·할인액
+	java.util.List<java.util.Map<String,Object>> selectProfitNoProd(java.util.Map<String,Object> p) throws Exception;        // 상품코드 없는 줄의 근거(품목코드별) — 2026-12-15
 
 	/* 견적서 카톡 공유 (2026-09-28) — 발주서·거래명세서와 같은 방식(공개 링크 /pub/quote.do?t=토큰) */
 	int updateQuoteShare(java.util.Map<String,Object> p) throws Exception;

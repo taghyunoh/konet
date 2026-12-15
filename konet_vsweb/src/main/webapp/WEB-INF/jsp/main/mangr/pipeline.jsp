@@ -160,6 +160,18 @@
   .tag.W{ background:#eef2f5; color:#5b6b7b; } .tag.S{ background:#e8eefb; color:#2f4f9a; } .tag.A{ background:#e3f7df; color:#1f7a34; }
   .tag.R{ background:#fdecec; color:#c0392b; } .tag.H{ background:#fff3c4; color:#8a5a00; } .tag.SALE{ background:#e3f4ef; color:#0e6657; }
   .empty{ padding:36px; text-align:center; color:#8a98a8; line-height:1.7; }
+  /* 조회 진행 상자 — 화면 한가운데 (2026-12-15 사용자 「진행 현황 화면도 가운데 진행바로 바꿔줘요」 — 이익현황(profitStat .ps-ov)과 같은 모양).
+     종전에는 그래프·업무 칸마다 「불러오는 중…」 글자가 따로 떴다. 조회 넷(업무 · 출고 · 그래프 · 단계 집계)이 다 올 때까지 한 상자로 보여 준다.
+     ★눌림은 막지 않는다(pointer-events:none) — 먼저 온 칸은 먼저 그려지고, 그 칸은 기다리지 않고 누를 수 있다. */
+  .pl-ov{ position:fixed; left:0; top:0; right:0; bottom:0; z-index:60; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .pl-ov[hidden]{ display:none; }
+  .pl-ov .bx{ width:460px; max-width:92%; background:#fff; border:1px solid #c9d8d4; border-radius:12px; box-shadow:0 10px 30px rgba(15,60,55,.18); padding:16px 18px 12px; }
+  .pl-ov .tt{ font-weight:800; color:#0f6b5f; font-size:14px; margin-bottom:10px; }
+  .pl-ov .bar{ height:8px; background:#e8efed; border-radius:5px; overflow:hidden; }
+  .pl-ov .bar > i{ display:block; height:100%; width:0; border-radius:5px; background:linear-gradient(90deg,#0f6b5f,#3fbfae); transition:width .25s linear; }
+  .pl-ov .msg{ padding:10px 2px 0; color:#5a6b7a; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pl-ov .pct{ font-weight:800; color:#0f6b5f; margin-left:6px; }
+  .pl-ov .sec{ color:#8a98a8; }
 </style>
 </head>
 <body>
@@ -181,11 +193,11 @@
         <span class="lg"><span><i style="background:#137a6c"></i>매출</span><span><i style="background:#f0a63a"></i>매입</span></span>
         <span class="more" onclick="openMenu('salesChartTab')" title="매출 관리 ▸ 실적그래프 ▸ 매출실적 화면으로">자세히 ▸</span></div>
       <div class="unit">단위: 만원 · 금액 기준은 매출실적 그래프·마감현황과 같습니다</div>
-      <div id="mBars"><div class="cmsg">불러오는 중…</div></div>
+      <div id="mBars"><div class="cmsg"></div></div>
     </div>
     <div class="pn">
       <div class="ph"><b>출고장별 매출</b><span class="note">최근 6개월</span></div>
-      <div id="dcDonut"><div class="cmsg">불러오는 중…</div></div>
+      <div id="dcDonut"><div class="cmsg"></div></div>
     </div>
   </div>
 
@@ -219,7 +231,7 @@
     <%-- 오늘 처리할 업무 (종전 「업무 진행 상황」 2026-10-14) — 자료 /mangr/pipelineWork.do · pipelineWorkShip.do (서비스 selectPipelineWork) --%>
     <div class="pn" id="work">
       <div class="ph"><b>📌 오늘 처리할 업무</b><span class="note">줄을 누르면 그 내용이 아래 목록에</span></div>
-      <div class="wgrid" id="wGrid"><div class="wgrp"><div class="gt">불러오는 중…</div></div></div>
+      <div class="wgrid" id="wGrid"><div class="wgrp"><div class="gt">&nbsp;</div></div></div>
     </div>
   </div>
 </div>
@@ -256,14 +268,16 @@ var QT_SIDE=[ { key:'R', nm:'거절' }, { key:'H', nm:'보류' } ];
 var _work=null, _workShip=null, _workSeq=0;
 /* 두 요청을 «동시에» 보낸다 (같은 날 「속도가 너무 느립니다」) — 출고 칸(대시보드 조회, 약 1초)은 /mangr/pipelineWorkShip.do 로 따로.
    먼저 온 쪽부터 그린다. 늦게 온 옛 응답(그사이 다시 조회)은 버린다. */
-function workLoad(){
-  var my=++_workSeq; _work=null; _workShip=null; workRender();
+/* ★다시 조회할 때 옛 숫자를 비우지 않는다 (2026-12-15 가운데 진행 상자) — 종전에는 _work 를 비워 칸이 「불러오는 중…」으로 깜박였다. 새 응답이 오면 그 칸만 바뀐다.
+   done = 한 요청이 끝날 때마다(성공·실패 모두) 부른다 — 진행 상자가 센다. */
+function workLoad(done){
+  var my=++_workSeq; done=done||function(){}; if(!_work && !_workShip) workRender();
   post('/mangr/pipelineWork.do','').then(function(r){ return r.json(); })
-    .then(function(j){ if(my!==_workSeq) return; _work=j||{}; workRender(); })
-    .catch(function(e){ if(my!==_workSeq) return; _work={ error:'조회 오류 — '+e.message }; workRender(); });
+    .then(function(j){ if(my!==_workSeq) return; _work=j||{}; workRender(); done(); })
+    .catch(function(e){ if(my!==_workSeq) return; _work={ error:'조회 오류 — '+e.message }; workRender(); done(); });
   post('/mangr/pipelineWorkShip.do','').then(function(r){ return r.json(); })
-    .then(function(j){ if(my!==_workSeq) return; _workShip=j||{}; workRender(); })
-    .catch(function(e){ if(my!==_workSeq) return; _workShip={ shipErr:e.message }; workRender(); });
+    .then(function(j){ if(my!==_workSeq) return; _workShip=j||{}; workRender(); done(); })
+    .catch(function(e){ if(my!==_workSeq) return; _workShip={ shipErr:e.message }; workRender(); done(); });
 }
 function ymLbl(ym, base){ ym=String(ym||''); if(ym.length<6) return ym; return (base && ym.slice(0,4)===String(base).slice(0,4)) ? (+ym.slice(4,6))+'월' : ym.slice(0,4)+'-'+ym.slice(4,6); }
 /* 이어진 달은 「2~9월」처럼 묶는다 */
@@ -285,7 +299,7 @@ function wErr(lb, go){ return wt({ lv:'err', lb:lb, v:'읽지 못했습니다', 
 function workRender(){
   kpiRender();   /* 요약 카드도 같은 자료로 */
   var g=document.getElementById('wGrid'), W=_work||{}, WS=_workShip;
-  if(!_work && !WS){ g.innerHTML='<div class="wgrp"><div class="gt">불러오는 중…</div></div>'; return; }
+  if(!_work && !WS){ g.innerHTML='<div class="wgrp"><div class="gt">&nbsp;</div></div>'; return; }   /* 조회 중 글자는 가운데 진행 상자(plBusy)가 맡는다 (2026-12-15) */
   if(W.error){ g.innerHTML='<div class="wgrp"><div class="gt" style="color:var(--red)">'+esc(W.error)+'</div></div>'; return; }
   var today=String(W.today||(WS&&WS.today)||''), lastYm=String(W.lastYm||''), thisYm=String(W.thisYm||'');
   document.getElementById('wNote').textContent='오늘 '+d10(today)+' 기준 · 업무 진행 상황과 오늘 처리할 일을 한눈에 봅니다';
@@ -295,7 +309,7 @@ function workRender(){
        (같은 날 사용자 「택배 미출력 표시 제외하고 출고 줄이 아닌 대시보드에 있는 납기수량으로」 — 종전 「n줄 · 사업장 · 박스」와 택배 칸을 바꿨다) */
   /* 이름 (같은 날 사용자 「오늘 출고를 이전 출고로, 내일을 당일로」 · 「당일 출고」) — 대시보드가 내일 출고일자를 «당일»로 연다 */
   _wic='🚚'; h+='<div class="wgrp"><div class="gt">출고</div>';
-  if(!WS) h+=wt({ lv:'off', lb:'이전 출고 · 당일 출고', v:'불러오는 중…', go:'shipstatus2' });
+  if(!WS) h+=wt({ lv:'off', lb:'이전 출고 · 당일 출고', v:'…', go:'shipstatus2' });
   else if(WS.shipErr || WS.error) h+=wErr('이전·당일 출고','shipstatus2');
   /* 이전 출고 = 당일 전 마지막으로 출고가 있는 날(같은 날 「당일 이전 중 출고일자 있는 것 기준으로」) — 서버 prevDt. 주말·공휴일 뒤면 오늘이 아니다 */
   else [['이전 출고', String(WS.prevDt||WS.today||'')], ['당일 출고', String(WS.tomorrow||'')]].forEach(function(a){
@@ -303,7 +317,7 @@ function workRender(){
     h+=wt({ lv:q?'info':'off', lb:a[0]+' ('+d10(a[1]).slice(5)+')', v:q?qFmt(q):'없음', unit:q?'BOX':'', go:'shipstatus2', wk:'SH|'+a[1], on:"workList('SH','"+a[1]+"')",
             sb:q?'품목 '+fmt(r.items)+' · 출고장 '+fmt(r.zones):'', tip:'눌러서 아래 목록에서 바로 봅니다 — '+(a[0]==='이전 출고'?'당일 전 마지막으로 출고가 있는 날 · ':'납기출고현황표가 «당일»로 여는 내일 출고일자 · ')+'납기출고현황표의 「납기수량(BOX)」과 같은 셈(라벨수량)' }); });
   h+='</div>';
-  if(!_work){ h+='<div class="wgrp"><div class="gt">불러오는 중…</div></div>'; g.innerHTML=h; return; }
+  if(!_work){ g.innerHTML=h; return; }
   /* 🧾 매출·정산 */
   _wic='🧾'; h+='<div class="wgrp"><div class="gt">매출 · 정산</div>';
   if(W.unmatchedErr) h+=wErr('출고미상','closeSales');
@@ -386,19 +400,20 @@ function kpiRender(){
      캔버스(Chart.js)를 쓰지 않고 div·SVG 로 그린다 — 가볍고 글자가 또렷하다. 견적 기간과 무관하게 늘 오늘 기준 6개월. */
 var _chart=null, _chartSeq=0, DN_COL=['#137a6c','#2f6fed','#f0a63a','#8b5cf6','#06b6d4','#ef4444','#94a3b8'];
 function ym6(){ var t=new Date(), out=[]; for(var k=5;k>=0;k--){ var d=new Date(t.getFullYear(), t.getMonth()-k, 1); out.push(d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)); } return out; }
-function chartLoad(){
+function chartLoad(done){
+  done=done||function(){};
   var my=++_chartSeq, ms=ym6(), f=ms[0].slice(0,4)+'-'+ms[0].slice(4), t=ms[5].slice(0,4)+'-'+ms[5].slice(4);
   post('/shipout/selectSalesChart.do','fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t))
     .then(function(r){ return r.json(); })
-    .then(function(j){ if(my!==_chartSeq) return; _chart={ rows:(j&&j.data)||[] }; chartRender(); })
-    .catch(function(e){ if(my!==_chartSeq) return; _chart={ err:e.message }; chartRender(); });
+    .then(function(j){ if(my!==_chartSeq) return; _chart={ rows:(j&&j.data)||[] }; chartRender(); done(); })
+    .catch(function(e){ if(my!==_chartSeq) return; _chart={ err:e.message }; chartRender(); done(); });
 }
 function manTxt(v){ v=n(v); return Math.abs(v)>=100000000 ? (Math.round(v/10000000)/10).toLocaleString()+'억' : fmt(v/10000)+'만'; }
 /* 세로축 맨 위 값 — 1·2·2.5·5 × 10ⁿ 가운데 최댓값을 넘는 가장 작은 것(눈금 4칸이 딱 떨어지게) */
 function niceTop(v){ if(!(v>0)) return 4; var p=Math.pow(10, Math.floor(Math.log(v)/Math.LN10)), c=[1,2,2.5,5,10]; for(var i=0;i<c.length;i++) if(c[i]*p>=v) return c[i]*p; return 10*p; }
 function chartRender(){
   var bx=document.getElementById('mBars'), dx=document.getElementById('dcDonut'); if(!bx||!dx) return;
-  if(!_chart){ bx.innerHTML=dx.innerHTML='<div class="cmsg">불러오는 중…</div>'; return; }
+  if(!_chart){ bx.innerHTML=dx.innerHTML='<div class="cmsg"></div>'; return; }
   if(_chart.err){ bx.innerHTML=dx.innerHTML='<div class="cmsg">그래프 자료를 읽지 못했습니다 — 잠시 뒤 [🔍 조회]를 다시 눌러 보세요</div>'; return; }
   var ms=ym6(), by={}, dc={}, tot=0; ms.forEach(function(k){ by[k]={ s:0, c:0 }; });
   _chart.rows.forEach(function(r){ var k=String(r.ym||''), s=n(r.saleAmt), c=n(r.costAmt); if(!by[k]) return;
@@ -427,15 +442,38 @@ function chartRender(){
     +'<div class="dl">'+lg+'</div></div>';
 }
 
+/* ── 조회 진행 상자 (2026-12-15 「진행 현황 화면도 가운데 진행바로」) — 조회 넷(업무 · 출고 · 그래프 · 단계 집계)을 한 상자로.
+     % = «지난 조회에 걸린 시간»(localStorage konetPipeMs) 어림과 «끝난 조회 수 ÷ 4» 가운데 큰 쪽(응답 전 최대 90%) · 넷이 다 오면 거둔다. 걸린 초도 함께.
+     늦게 온 옛 조회의 끝남은 세지 않는다(_plSeq). ── */
+var _plSeq=0, _plT=null, _plDone=0, PL_N=4, _plEst=(function(){ try{ var v=+localStorage.getItem('konetPipeMs'); return (v>200 && v<120000) ? v : 1500; }catch(e){ return 1500; } })();
+function plBusy(on){
+  if(_plT){ clearInterval(_plT); _plT=null; }
+  var ov=document.getElementById('plOv');
+  if(!on){ if(ov){ ov.hidden=true; ov.innerHTML=''; } return; }
+  if(!ov){ ov=document.createElement('div'); ov.id='plOv'; ov.className='pl-ov'; document.body.appendChild(ov); }
+  ov.innerHTML='<div class="bx"><div class="tt">📊 진행 현황 조회 중</div><div class="bar"><i id="plBar"></i></div>'
+    +'<div class="msg"><span id="plMsg">자료를 불러오는 중…</span><span class="pct" id="plPct">0%</span><span class="sec" id="plSec"></span></div></div>';
+  ov.hidden=false;
+  var t0=Date.now();
+  _plT=setInterval(function(){ var b=document.getElementById('plBar'); if(!b){ clearInterval(_plT); _plT=null; return; }
+    var el=Date.now()-t0, pct=Math.max(el<_plEst ? 85*el/_plEst : 85+5*(1-Math.exp(-(el-_plEst)/_plEst)), 90*_plDone/PL_N);
+    b.style.width=pct.toFixed(1)+'%'; document.getElementById('plPct').textContent=Math.floor(pct)+'%';
+    document.getElementById('plMsg').textContent='자료를 불러오는 중… ('+_plDone+'/'+PL_N+')';
+    document.getElementById('plSec').textContent=el>=1000 ? ' · '+Math.floor(el/1000)+'초' : ''; }, 200);
+}
 function load(){
-  workLoad();   /* 오늘 처리할 업무·요약 카드도 같이 — 기간과 무관하게 오늘 기준 */
-  chartLoad();  /* 그래프(최근 6개월) */
+  var my=++_plSeq, t0=Date.now(); _plDone=0; plBusy(true);
+  function done(){ if(my!==_plSeq) return; _plDone++; if(_plDone<PL_N) return;
+    try{ var ms=Date.now()-t0; if(ms>100 && ms<120000){ _plEst=ms; localStorage.setItem('konetPipeMs', String(ms)); } }catch(e){}
+    plBusy(false); }
+  workLoad(done);   /* 오늘 처리할 업무·요약 카드도 같이 — 기간과 무관하게 오늘 기준 (요청 둘) */
+  chartLoad(done);  /* 그래프(최근 6개월) */
   var fr=document.getElementById('fr').value, to=document.getElementById('to').value;
   post('/mangr/pipelineStat.do','frDt='+encodeURIComponent(fr)+'&toDt='+encodeURIComponent(to))
     .then(function(r){ return r.json(); })
-    .then(function(j){ _stat=j||{}; render(); if(_wk) workList(_wk.kind, _wk.arg, true); else if(_stage) list(_stage); adoptLoad();
+    .then(function(j){ done(); _stat=j||{}; render(); if(_wk) workList(_wk.kind, _wk.arg, true); else if(_stage) list(_stage); adoptLoad();
       var d=new Date(); document.getElementById('stamp').textContent='집계 '+ymd(d)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); })
-    .catch(function(e){ document.getElementById('poErr').textContent='조회 오류 — '+e.message; });
+    .catch(function(e){ done(); document.getElementById('poErr').textContent='조회 오류 — '+e.message; });
 }
 function qtMap(){ var m={}; ((_stat&&_stat.quote)||[]).forEach(function(r){ m[r.statGb]=r; }); return m; }
 /* ── 제출 → 채택 걸린 기간 (2026-10-13 「채택한 경우 제출해서 채택까지 걸리는 기간 체크 그리고 평균」) ──

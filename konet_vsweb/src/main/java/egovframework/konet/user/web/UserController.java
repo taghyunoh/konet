@@ -5666,6 +5666,7 @@ public class UserController {
 		public Map<String,Object> profitStatList(@RequestParam(value="frDt", required=false) String frDt,
 		                                         @RequestParam(value="toDt", required=false) String toDt,
 		                                         @RequestParam(value="bizCd", required=false) String bizCd,
+		                                         @RequestParam(value="byYm", required=false) String byYm,
 		                                         HttpSession session) throws Exception {
 			Map<String,Object> res = new HashMap<String,Object>();
 			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
@@ -5674,11 +5675,35 @@ public class UserController {
 			p.put("frDt", poStr(frDt).replace("-", ""));    // 화면은 'YYYY-MM-DD' 로 보낸다 — DB 는 'YYYYMMDD'
 			p.put("toDt", poStr(toDt).replace("-", ""));
 			p.put("bizCd", poStr(bizCd));
+			/* 달별 묶음 (2026-12-15 「한 번에 조회하도록」) — 월별 이익 세 화면이 byYm=Y 로 부른다. 줄마다 ym(YYYYMM)이 붙어 온다(매퍼 selectProfitStat 머리말).
+			   ★응답에 byYm:"Y" 를 실어 준다 — 화면이 옛 서버(이 값을 모르는 WAR)와 가려서, 옛 서버면 달마다 따로 부르는 종전 길로 간다.
+			   월별 화면은 수금액·할인액을 안 쓰므로 그 조회는 건너뛴다. */
+			boolean ym = "Y".equals(poStr(byYm));
+			if (ym) { p.put("byYm", "Y"); res.put("byYm", "Y"); }
 			res.put("data", svc.selectProfitStat(p));
+			if (ym) { res.put("recv", new java.util.ArrayList<Object>()); res.put("result", "OK"); return res; }
 			/* 수금액·할인액은 상품 축이 없어 따로 읽어 화면이 거래처에 갖다 붙인다.
 			   ★판매전표와 같은 성격(거래처 단위·사업장 칸 없음)이라 사업장을 골라도 그대로 보낸다
 			     (2026-09-28 사용자 확정 「사업장 골라도 빼지 말 것」). */
 			res.put("recv", svc.selectProfitRecv(p));
+			res.put("result", "OK");
+			return res;
+		}
+
+		/* 이익현황 — 상품코드가 없는 줄의 근거 (2026-12-15 「해당 근거 팁으로 보여줘요」) : {frDt, toDt} → {data:[{src(S 정산서·O 출고·T 판매전표), itemCd, itemNm, cnt, amt, frDt, toDt}]}
+		   화면(profitStat.jsp)이 «상품코드 빈 줄이 있을 때만» 부른다 — 빈 코드 칸의 툴팁에 쓴다. */
+		@RequestMapping(value="/mangr/profitNoProd.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> profitNoProd(@RequestParam(value="frDt", required=false) String frDt,
+		                                       @RequestParam(value="toDt", required=false) String toDt,
+		                                       HttpSession session) throws Exception {
+			Map<String,Object> res = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { res.put("result", "FAIL"); res.put("login", "N"); return res; }
+			Map<String,Object> p = new HashMap<String,Object>();
+			p.put("compCd", session.getAttribute("s_comp_cd"));
+			p.put("frDt", poStr(frDt).replace("-", ""));
+			p.put("toDt", poStr(toDt).replace("-", ""));
+			res.put("data", svc.selectProfitNoProd(p));
 			res.put("result", "OK");
 			return res;
 		}

@@ -2710,6 +2710,10 @@
 	       다시 훑었다 — 실측 10/01~10/07 13.7초(SKY 1,146번 반복), 사업장 고르고 1~10월 2분 49초.
 	       ⇒ HASH 로 고정 후 0.6초 · 1.5초. 결과는 6가지 기간·사업장 조합에서 줄 하나하나까지 같았다(읽기 전용 대조).
 	       ⚠결합 힌트는 이 구문의 결합 차례를 쓴 그대로 고정한다 — 갈래 ①②의 FROM 차례(정산서·출고 표가 먼저)를 바꾸지 말 것. */
+	  /* ★달별 묶음 byYm (2026-12-15 사용자 「한 번에 조회하도록 진행해줘요」) — 월별 이익 세 화면(거래처별·상품별·거래처별 상품별)이 달마다 한 번씩 부르던 것을 한 번으로.
+	       조회마다 OKY·SKY(정산서·출고 표 전체의 키 목록)를 다시 만드는 고정비 약 0.5초가 달 수만큼 들었다 — 6개월 3.5~4초 → 1.5초 · 12개월 7초 → 2.3초(운영 실측).
+	       byYm 이 오면 세 갈래 끝에 «그 줄의 달»(ym = 날짜 앞 6자리 — 각 갈래의 기간 조건과 같은 날짜)을 달고 GROUP BY 에 ym 을 더한다. 다른 계산은 그대로라 달 하나만 떼면 그 달만 조회한 것과 같다(md5 대조).
+	       ★byYm 을 안 주면 문장은 종전과 한 글자도 다르지 않다(조각이 안 붙는다) — 기간별 이익 세 화면 무영향. */
 	  WITH VM AS (   /* 출고장 → 거래처 1곳. 둘 이상 잡히면 매출이 두 배가 되므로 미리 접는다(채권·채무와 같은 규칙) */
 	    SELECT DC_CD, MIN(VENDOR_CD) AS VENDOR_CD, MIN(VENDOR_NM) AS VENDOR_NM, MIN(ISNULL(MGR_NM,'')) AS MGR_NM
 	      FROM TBL_VENDOR_MST
@@ -2740,7 +2744,7 @@
 	         /* ★센터별 물류비 (2026-09-28) — 비율은 회사 설정(konetSet.cost.centers)에 있고 SQL 은 그 JSON 을 못 읽는다(2012, JSON_VALUE 없음).
 	            ⇒ 여기서는 <어느 출고장인가(dcCd)> 와 <비율을 곱할 밑금액(logiBase = 정산·출고 매출액)> 만 준다. 곱하기는 화면이 한다.
 	            판매전표(③)는 출고장이 없어 dcCd 빈 값 · logiBase 0 → 물류비 0 (사용자 확정 2026-09-28). */
-	         MAX(g.dcCd)    AS dcCd,    SUM(g.logiBase) AS logiBase
+	         MAX(g.dcCd)    AS dcCd,    SUM(g.logiBase) AS logiBase]]><if test="byYm != null and byYm != ''"><![CDATA[, g.ym AS ym]]></if><![CDATA[
 	    FROM (
 	          /* ① 정산서 — 매출 전부. 매입액은 출고에 짝이 없는 건만. 수량이 음수인 줄 = 반품 */
 	          SELECT ISNULL(vm.VENDOR_CD,'(none)') AS venCd, ISNULL(vm.VENDOR_NM, N'(거래처 미지정)') AS venNm,
@@ -2753,7 +2757,7 @@
 	                 CASE WHEN ISNULL(s.OUT_QTY,0) <  0 THEN -ISNULL(s.SALE_AMT,0) * sh.shr ELSE 0 END AS rtnAmt,
 	                 CASE WHEN ok.itemCd IS NULL THEN ISNULL(s.OUT_QTY,0) * ISNULL(ih.IN_PRICE, ISNULL(pm1.IN_PRICE,0)) * sh.shr ELSE 0 END AS costAmt,
 	                 0 AS dcAmt,
-	                 dk.dcKey AS dcCd, ISNULL(s.SALE_AMT,0) * sh.shr AS logiBase
+	                 dk.dcKey AS dcCd, ISNULL(s.SALE_AMT,0) * sh.shr AS logiBase]]><if test="byYm != null and byYm != ''"><![CDATA[, LEFT(REPLACE(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT),'-',''),6) AS ym]]></if><![CDATA[
 	            FROM TBL_SALES_MST s
 	            CROSS APPLY ( SELECT ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[ AS dcKey,
 	                                 REPLACE(ISNULL(s.DLV_DT,''),'-','') AS dlvKey ) dk
@@ -2828,7 +2832,7 @@
 	                 dk2.dcKey,
 	                 CASE WHEN o.PROD_KIND = 'TD' THEN (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)))
 	                      WHEN sk.itemCd IS NULL  THEN (CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * u.saleUnit
-	                      ELSE 0 END
+	                      ELSE 0 END]]><if test="byYm != null and byYm != ''"><![CDATA[, LEFT(REPLACE(ISNULL(NULLIF(o.DLV_DT,''), o.SHPOUT_DT),'-',''),6)]]></if><![CDATA[
 	            FROM TBL_SHIPOUT_MST o
 	            CROSS APPLY ( SELECT ]]><include refid="dcKeyOf"><property name="a" value="o."/></include><![CDATA[ AS dcKey,
 	                                 REPLACE(ISNULL(o.DLV_DT,''),'-','') AS dlvKey ) dk2
@@ -2873,7 +2877,7 @@
 	                 CASE WHEN d.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(d.QTY,0) ELSE ISNULL(d.QTY,0) END
 	                   * ISNULL(ih3.IN_PRICE, ISNULL(pm3.IN_PRICE,0)),
 	                 dcx.dcShare,
-	                 CAST('' AS VARCHAR(10)), 0   /* 판매전표엔 출고장이 없다 → 물류비 0 */
+	                 CAST('' AS VARCHAR(10)), 0   /* 판매전표엔 출고장이 없다 → 물류비 0 */]]><if test="byYm != null and byYm != ''"><![CDATA[, LEFT(REPLACE(ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT),'-',''),6)]]></if><![CDATA[
 	            FROM TBL_SALES_TRX_DTL d
 	            JOIN TBL_SALES_TRX_MST m ON m.SALE_SEQ = d.SALE_SEQ AND m.ACTION_YN = 'Y' AND m.COMP_CD = d.COMP_CD
 	            LEFT JOIN PM pm3 ON pm3.PROD_CD = d.PROD_CD AND pm3.COMP_CD = d.COMP_CD
@@ -2890,8 +2894,8 @@
 	             AND ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT) >= #{frDt,jdbcType=VARCHAR}
 	             AND ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT) <= #{toDt,jdbcType=VARCHAR}
 	    ) g
-	   GROUP BY g.venCd, g.prodCd
-	   ORDER BY g.venCd, g.prodCd
+	   GROUP BY g.venCd, g.prodCd]]><if test="byYm != null and byYm != ''"><![CDATA[, g.ym]]></if><![CDATA[
+	   ORDER BY g.venCd, g.prodCd]]><if test="byYm != null and byYm != ''"><![CDATA[, g.ym]]></if><![CDATA[
 	]]>
 	</select>
 
@@ -2920,6 +2924,42 @@
 	   GROUP BY x.venCd
 	]]></select>
 
+	<!-- 이익현황 — «상품코드가 없는 줄»의 근거 (2026-12-15 사용자 캡처 「해당 근거 팁으로 보여줘요」 — 상품별 월별 이익 맨 아래 상품코드 빈 줄)
+	     이익 조회(selectProfitStat)는 상품코드로 묶는데, 정산서·출고에 **삼성 품목코드(ITEM_CD)는 있고 우리 상품코드(PROD_CD)가 안 붙은 줄**이 있으면 코드가 빈 채 품목명으로 나온다.
+	     이 조회는 그 기간의 그런 줄을 원천(S 정산서 · O 출고 · T 판매전표) × 품목코드로 묶어 준다 — 화면이 빈 코드 칸의 툴팁에 쓴다(빈 줄이 있을 때만 부른다).
+	     기간 조건·회사 조건은 selectProfitStat 의 세 갈래와 같다. 판매전표는 품목코드가 없어 품명으로 묶는다. -->
+	<select id="selectProfitNoProd" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT x.src AS src, x.itemCd AS itemCd, MAX(x.itemNm) AS itemNm, COUNT(*) AS cnt, SUM(x.amt) AS amt, MIN(x.dt) AS frDt, MAX(x.dt) AS toDt
+	    FROM (
+	          SELECT 'S' AS src, ISNULL(s.ITEM_CD,'') AS itemCd, ISNULL(s.ITEM_NM,'') AS itemNm, ISNULL(s.SALE_AMT,0) AS amt,
+	                 REPLACE(ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT),'-','') AS dt
+	            FROM TBL_SALES_MST s
+	           WHERE s.ACTION_YN = 'Y' AND ISNULL(s.PROD_CD,'') = ''
+	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR s.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	             AND ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) >= #{frDt,jdbcType=VARCHAR}
+	             AND ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) <= #{toDt,jdbcType=VARCHAR}
+	          UNION ALL
+	          SELECT 'O', ISNULL(o.ITEM_CD,''), ISNULL(o.ITEM_NM,''), 0,
+	                 REPLACE(ISNULL(NULLIF(o.DLV_DT,''), o.SHPOUT_DT),'-','')
+	            FROM TBL_SHIPOUT_MST o
+	           WHERE o.ACTION_YN = 'Y' AND ISNULL(o.PROD_CD,'') = ''
+	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR o.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	             AND ISNULL(NULLIF(o.DLV_DT,''), o.SHPOUT_DT) >= #{frDt,jdbcType=VARCHAR}
+	             AND ISNULL(NULLIF(o.DLV_DT,''), o.SHPOUT_DT) <= #{toDt,jdbcType=VARCHAR}
+	          UNION ALL
+	          SELECT 'T', '', ISNULL(d.PROD_NM,''), ISNULL(d.TOT_AMT,0),
+	                 REPLACE(ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT),'-','')
+	            FROM TBL_SALES_TRX_DTL d
+	            JOIN TBL_SALES_TRX_MST m ON m.SALE_SEQ = d.SALE_SEQ AND m.ACTION_YN = 'Y' AND m.COMP_CD = d.COMP_CD
+	           WHERE d.ACTION_YN = 'Y' AND ISNULL(d.PROD_CD,'') = ''
+	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR d.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	             AND ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT) >= #{frDt,jdbcType=VARCHAR}
+	             AND ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT) <= #{toDt,jdbcType=VARCHAR}
+	    ) x
+	   GROUP BY x.src, x.itemCd, CASE WHEN x.itemCd = '' THEN x.itemNm ELSE '' END
+	   ORDER BY x.itemCd, x.src
+	]]></select>
+
 	<!-- ============================================================
 	     발주현황표 업로드 이력 — 출고현황이력조회 화면 (2026-07-25 신설)
 	     · 대시보드에서 엑셀을 올릴 때마다 한 '배치'가 생긴다.
@@ -2930,37 +2970,47 @@
 	     · ACTION_YN='D' 는 삭제분이라 제외한다(기존 조회들과 같은 규칙).
 	     ============================================================ -->
 	<select id="selectShipoutUploadHist" parameterType="egovframework.konet.user.model.ShipoutDTO" resultType="java.util.HashMap"><![CDATA[
-	  SELECT t.SHPOUT_DT                                   AS shpoutDt,
-	         ISNULL(t.DLV_DT,'')                           AS dlvDt,
-	         ISNULL(t.DC_CD,'')                            AS dcCd,
-	         MAX(ISNULL(t.DC_NM,''))                       AS dcNm,
-	         t.JOB_SEQ                                     AS jobSeq,
-	         MAX(t.ACTION_YN)                              AS actionYn,
-	         MAX(t.SRC_FILE)                               AS srcFile,
-	         CONVERT(varchar(19), MAX(t.UPLOAD_DTTM), 120) AS uploadDttm,
-	         MAX(ISNULL(t.REG_USER,''))                    AS regUser,
+	  /* ★속도 (2026-12-15 사용자 「속도 한번 더 점검해줘」) — 사업장 수·품목 수를 COUNT(DISTINCT …) 두 개로 세면 DB 가 묶음마다 줄을 다시 훑는다(±120일 23만 줄 : 1.84초 중 1.5초가 이 둘).
+	       ⇒ 한 번 읽으며 «묶음 안 차례 번호»(DENSE_RANK)를 달고 그 최댓값을 센다 — 같은 값은 같은 번호라 최댓값 = 서로 다른 값의 수. 0.87초 · 결과는 한 줄도 다르지 않다(md5 대조).
+	       발주 업로드 창(왼쪽 아래 「서버 업로드 이력」)이 열 때·저장 뒤마다 ±120일로 부른다(운영 1시간 39번). 칸·차례·조건은 그대로. */
+	  SELECT z.SHPOUT_DT                                   AS shpoutDt,
+	         z.DLV_DT                                      AS dlvDt,
+	         z.DC_CD                                       AS dcCd,
+	         MAX(z.DC_NM)                                  AS dcNm,
+	         z.JOB_SEQ                                     AS jobSeq,
+	         MAX(z.ACTION_YN)                              AS actionYn,
+	         MAX(z.SRC_FILE)                               AS srcFile,
+	         CONVERT(varchar(19), MAX(z.UPLOAD_DTTM), 120) AS uploadDttm,
+	         MAX(z.REG_USER)                               AS regUser,
 	         COUNT(*)                                      AS rowCnt,
-	         COUNT(DISTINCT ISNULL(t.BIZ_CD,''))           AS bizCnt,
-	         COUNT(DISTINCT ISNULL(t.ITEM_CD,''))          AS itemCnt,
+	         MAX(z.rb)                                     AS bizCnt,
+	         MAX(z.ri)                                     AS itemCnt,
 	         -- ★출고수량 = 라벨수량(LABEL_QTY) (2026-09-01 사용자 확정) — 없는 옛 행만 CUR_QTY(수량) 폴백
-	         -- ★[2026-11-24 저녁 사용자 「출고현황이력조회도 라벨수량 그대로 바꿔줘」] 이 화면은 올린 엑셀과 대조하는 화면이라 «라벨수량 그대로» — 납기현황표(d2ShipQty)와 같다.
+	         -- ★[2026-11-24 저녁 사용자 「출고현황이력조회도 라벨수량 그대로 바꿔줘」] 이 화면은 올린 엑셀과 대조하는 화면이라 «라벨수량 그대로» — 납기현황표(d2ShipQty)와
 	         --   낮의 「수량이 더 크면 수량」 은 여기서는 쓰지 않는다(재고·월별 출고현황·매출내역 SQL 에는 그대로 — 일부러 다르다)
-	         SUM(ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0))) AS qtySum
-	    FROM TBL_SHIPOUT_MST t
-	   WHERE ISNULL(t.ACTION_YN,'') <> 'D'
-	     AND ISNULL(t.PROD_KIND,'') NOT IN ('DC','TD')   /* DC 발주는 DC 발주 등록 화면의 목록에서 본다(2026-09-17) */
-	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR t.COMP_CD = #{compCd,jdbcType=VARCHAR} )
-	     AND (
-	           ( ISNULL(#{shpoutDtFrom,jdbcType=VARCHAR},'') <> '' AND ISNULL(#{shpoutDtTo,jdbcType=VARCHAR},'') <> ''
-	             AND t.SHPOUT_DT BETWEEN REPLACE(#{shpoutDtFrom,jdbcType=VARCHAR},'-','') AND REPLACE(#{shpoutDtTo,jdbcType=VARCHAR},'-','') )
-	        OR ( ISNULL(#{shpoutDtFrom,jdbcType=VARCHAR},'') = '' AND ISNULL(#{shpoutDtTo,jdbcType=VARCHAR},'') = '' )
-	         )
-	     AND ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = '' OR ISNULL(t.DC_CD,'') = #{dcCd,jdbcType=VARCHAR} )
-	     AND ( ISNULL(#{findData,jdbcType=NVARCHAR},'') = ''
-	           OR ISNULL(t.DC_NM,'')   LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%'
-	           OR ISNULL(t.SRC_FILE,'') LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%' )
-	   GROUP BY t.SHPOUT_DT, ISNULL(t.DLV_DT,''), ISNULL(t.DC_CD,''), t.JOB_SEQ
-	   ORDER BY t.SHPOUT_DT DESC, ISNULL(t.DC_CD,''), ISNULL(t.DLV_DT,''), t.JOB_SEQ DESC
+	         SUM(z.QTY)                                    AS qtySum
+	    FROM (
+	      SELECT t.SHPOUT_DT, ISNULL(t.DLV_DT,'') AS DLV_DT, ISNULL(t.DC_CD,'') AS DC_CD, t.JOB_SEQ,
+	             ISNULL(t.DC_NM,'') AS DC_NM, t.ACTION_YN, t.SRC_FILE, t.UPLOAD_DTTM, ISNULL(t.REG_USER,'') AS REG_USER,
+	             ISNULL(t.LABEL_QTY, ISNULL(t.CUR_QTY,0)) AS QTY,
+	             DENSE_RANK() OVER (PARTITION BY t.SHPOUT_DT, ISNULL(t.DLV_DT,''), ISNULL(t.DC_CD,''), t.JOB_SEQ ORDER BY ISNULL(t.BIZ_CD,''))  AS rb,
+	             DENSE_RANK() OVER (PARTITION BY t.SHPOUT_DT, ISNULL(t.DLV_DT,''), ISNULL(t.DC_CD,''), t.JOB_SEQ ORDER BY ISNULL(t.ITEM_CD,'')) AS ri
+	        FROM TBL_SHIPOUT_MST t
+	     WHERE ISNULL(t.ACTION_YN,'') <> 'D'
+	       AND ISNULL(t.PROD_KIND,'') NOT IN ('DC','TD')   /* DC 발주는 DC 발주 등록 화면의 목록에서 본다(2026-09-17) */
+	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR t.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	       AND (
+	             ( ISNULL(#{shpoutDtFrom,jdbcType=VARCHAR},'') <> '' AND ISNULL(#{shpoutDtTo,jdbcType=VARCHAR},'') <> ''
+	               AND t.SHPOUT_DT BETWEEN REPLACE(#{shpoutDtFrom,jdbcType=VARCHAR},'-','') AND REPLACE(#{shpoutDtTo,jdbcType=VARCHAR},'-','') )
+	          OR ( ISNULL(#{shpoutDtFrom,jdbcType=VARCHAR},'') = '' AND ISNULL(#{shpoutDtTo,jdbcType=VARCHAR},'') = '' )
+	           )
+	       AND ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = '' OR ISNULL(t.DC_CD,'') = #{dcCd,jdbcType=VARCHAR} )
+	       AND ( ISNULL(#{findData,jdbcType=NVARCHAR},'') = ''
+	             OR ISNULL(t.DC_NM,'')   LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%'
+	             OR ISNULL(t.SRC_FILE,'') LIKE '%' + #{findData,jdbcType=NVARCHAR} + '%' )
+	    ) z
+	   GROUP BY z.SHPOUT_DT, z.DLV_DT, z.DC_CD, z.JOB_SEQ
+	   ORDER BY z.SHPOUT_DT DESC, z.DC_CD, z.DLV_DT, z.JOB_SEQ DESC
 	]]></select>
 
 	<!-- 배치 1건의 명세 — 위 목록에서 줄을 누르면 그 배치가 실제로 무엇을 담았는지 펼친다 -->
