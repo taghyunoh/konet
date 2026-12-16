@@ -45,7 +45,8 @@
   .pu-fld label{ font-size:12px; font-weight:700; color:#1f2a37; white-space:nowrap; }
   .pu-fld input, .pu-fld select{ height:32px; border:1px solid var(--pu-bd); border-radius:6px; padding:0 8px; font-size:13.5px; }
   /* 입고 창고 띠 (2026-12-16) — 노란 바탕 4px + 테두리 2px 를 box-shadow 로(자리 안 바꿈). 옆 칸과 안 붙게 좌우 여백만 */
-  .pu-fld.pu-whfld{ background:#fff7d6; border-radius:5px; box-shadow:0 0 0 4px #fff7d6, 0 0 0 6px #e0b93a; margin:0 7px; }
+  /* 위 글자(「🏬 입고 창고 · 본사」)는 뺐다(2026-12-16 사용자 「표시위에 텍스트 제거」) — 띠는 고르는 칸만 감싸고 옆 입력칸과 바닥을 맞춘다 */
+  .pu-fld.pu-whfld{ align-self:flex-end; background:#fff7d6; border-radius:5px; box-shadow:0 0 0 4px #fff7d6, 0 0 0 6px #e0b93a; margin:0 7px; }
   .pu-fld.pu-whfld label{ color:#7a5200; font-weight:800; }
   .pu-fld.pu-whfld select{ font-weight:800; font-size:14px; color:#1b4f86; border-color:#c79a1e; background:#fff; }
   .pu-btn{ height:32px; border:1px solid var(--pu-bd); background:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; }
@@ -247,7 +248,7 @@
       <div class="pu-fld" style="flex:0 0 120px"><label>담당자</label><input type="text" id="puMgrNm" readonly style="background:#f5f7f9"></div>
       <%-- ★입고 창고를 눈에 띄게 (2026-12-16 사용자 「매입등록 화면 창고 칸도 구분되게 해줘요」) — 발주서 매입전환 창과 같은 모양 : 노란 띠 + 굵은 파란 글 · 사업장별 묶음 · 기본창고 ★.
            라벨 옆에 고른 창고의 사업장(본사 = 초록 · 지사 = 주황)이 붙는다(puWhMark). 띠는 box-shadow 라 줄 높이·옆 칸 자리를 안 바꾼다. --%>
-      <div class="pu-fld pu-whfld" id="puWhFld" style="flex:0 0 150px"><label>🏬 입고 창고 <span id="puWhSite" style="font-weight:800"></span></label><select id="puWhNm" title="이 전표의 창고 — 재고가 여기로 들어옵니다(2026-09-16)" onchange="puWhMark(); puLwSync()"></select></div>
+      <div class="pu-fld pu-whfld" id="puWhFld" style="flex:0 0 150px"><select id="puWhNm" title="이 전표의 창고 — 재고가 여기로 들어옵니다(2026-09-16)" onchange="puWhMark(); puLwSync()"></select></div>
       <%-- 일괄등록 (2026-08-06 요청) — 거래처는 그대로 두고 일자만 바꿔 여러 상품을 한 번에 전표로 저장 --%>
       <button class="pu-btn teal" onclick="puBatchOpen()" title="거래처가 선택된 상태에서 일자만 바꿔 여러 상품을 한 번에 전표로 저장합니다">일괄등록</button>
       <%-- 발주서 (2026-10-30 사용자 「매입등록에서 해당 자료에 대하여 발주서 정보 보여줘요, 일괄등록 옆에」) — 이 전표의 줄이 들고 있는 발주 연결(poSeq)로 발주서를 읽어 보여 준다.

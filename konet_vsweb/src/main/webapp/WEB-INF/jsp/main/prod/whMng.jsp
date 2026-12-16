@@ -70,7 +70,7 @@
   <div class="card">
     <div class="hd">🏬 창고 목록 <small>— 코드는 한 번 만들면 못 바꿉니다(원장이 코드에 매달립니다). 안 쓰는 창고는 「사용」을 끕니다(재고가 남아 있으면 못 끕니다)</small></div>
     <table class="g" id="whGrid">
-      <thead><tr><th style="width:120px">코드</th><th style="min-width:200px">이름</th><th class="scol" style="width:150px">사업장</th><th class="scol" style="width:80px">본사</th><th style="width:90px">기본창고</th><th style="width:80px">차례</th><th style="width:70px">사용</th><th style="width:110px">현재고 합계</th><th style="width:130px"></th></tr></thead>
+      <thead><tr><th style="width:120px">코드</th><th style="min-width:200px">이름</th><th class="scol" style="width:150px">사업장</th><th class="scol" style="width:80px">본사</th><th style="width:90px">기본창고</th><th style="width:80px">순서</th><th style="width:70px">사용</th><th style="width:110px">현재고 합계</th><th style="width:130px"></th></tr></thead>
       <tbody id="whBody"><tr><td colspan="9" class="empty">조회 중…</td></tr></tbody>
     </table>
     <datalist id="siteList"></datalist>
