@@ -3289,8 +3289,10 @@
       <%-- 회사 정보 수정 (2026-09-11) = <모든 회사>가 자기 회사 정보·도장·기능·거래명세서 인쇄 옵션을 고친다.
            관리자 전용 「회사/사용자 관리」와 별개 — 서버는 세션 회사코드로만 읽고 쓴다. --%>
       <a class="mi" data-key="compinfo" onclick="logiFrame('compinfo','${pageContext.request.contextPath}/mangr/compInfo.do', this)"><span class="ic">🏷</span>회사 정보 수정</a>
-      <%-- 창고 관리 — 2026-09-16 사용자 지시로 이 묶음에서 빼 「부가·예정관리 ▸ 물품동선관리」로 옮겼다(창고에 관한 것은 아직 그 묶음에서만).
-           화면(prod/whMng.jsp)·패널(panel-whMng)·자료는 그대로다. 되살리려면 물품동선관리 쪽 줄을 여기로 도로 옮기면 된다. --%>
+      <%-- 창고 관리 — 창고 마스터(TBL_WH_MST: 이름·기본창고·차례·사용) + 창고 이동 + 출고장 → 창고 매핑(2단계). ★매핑을 저장하는 자리라 이 줄이 없으면 2단계를 손볼 길이 없다.
+           iframe 화면(prod/whMng.jsp · panel-whMng). 2026-09-16 에 이 묶음에서 빼 물품동선관리에 두었다가
+           2026-12-16 사용자 「창고관리는 기준 정보로 이동」으로 되돌렸다 — data-key·주소·패널은 그대로, 자리만 --%>
+      <a class="mi" data-key="whMng" onclick="logiFrame('whMng','${pageContext.request.contextPath}/prod/whMng.do', this)"><span class="ic">🏬</span>창고 관리</a>
       <%-- 회사/사용자 관리 + 공통코드 관리 = 관리자 회사(TBL_COMP_MST.COMMST_YN='Y')만 노출 (2026-07-31).
            서버측도 /mangr/compcd.do · /base/commcd.do 에서 s_admin_yn 가드로 직접 URL 접근 차단. --%>
       <% if ("Y".equals(session.getAttribute("s_admin_yn"))) { %>
@@ -3304,9 +3306,7 @@
     <div class="sub-menu" id="sub-goods">
       <a class="mi" data-key="base"     onclick="logiGo('base', this)"><span class="ic">🏬</span>창고 / 로케이션</a>
       <a class="mi" data-key="inbound"  onclick="logiGo('inbound', this)"><span class="ic">📥</span>입고등록 (창고선정)</a>
-      <%-- 창고 관리 (2026-09-16 P3 1단계 · 저녁에 기준정보관리에서 옮겨 옴) — 창고 마스터(TBL_WH_MST: 이름·기본창고·차례·사용) + 창고 이동
-           + 출고장 → 창고 매핑(2단계). ★매핑을 저장하는 자리라 이 줄이 없으면 2단계를 손볼 길이 없다. iframe 화면(prod/whMng.jsp) --%>
-      <a class="mi" data-key="whMng" onclick="logiFrame('whMng','${pageContext.request.contextPath}/prod/whMng.do', this)"><span class="ic">🏬</span>창고 관리</a>
+      <%-- 창고 관리는 「기준정보관리」 묶음으로 옮겼다 (2026-12-16 사용자 「창고관리는 기준 정보로 이동」) — 여기 있던 자리 --%>
       <%-- 2026-09-16 : 데모(제1·2·3창고 숫자 박아 둔 panel-stock)가 아니라 진짜 화면(whStock)으로 — 재고 관리 메뉴와 같은 곳 --%>
       <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a>
       <a class="mi" data-key="locate"   onclick="logiGo('locate', this)"><span class="ic">🔎</span>재고 / 위치 조회</a>
