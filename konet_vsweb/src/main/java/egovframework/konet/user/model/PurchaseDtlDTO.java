@@ -41,10 +41,13 @@ public class PurchaseDtlDTO {
        ★매입등록 화면이 줄에 실어 나른다(전표를 고쳐 저장해도 연결이 안 끊기게) — 저장이 명세를 지우고 다시 넣는 방식이라서. */
     private Long    poSeq;
     private Long    poDtlSeq;
+    private String  whCd;          // 줄 창고(2026-12-16) — 비면 전표 머리의 창고. 전표 창고와 다른 줄만 값이 있다
     public Long getPoSeq() { return poSeq; }
     public void setPoSeq(Long poSeq) { this.poSeq = poSeq; }
     public Long getPoDtlSeq() { return poDtlSeq; }
     public void setPoDtlSeq(Long poDtlSeq) { this.poDtlSeq = poDtlSeq; }
+    public String getWhCd() { return whCd; }
+    public void setWhCd(String whCd) { this.whCd = whCd; }
 
     private String  actionYn;
     private String  regDttm;

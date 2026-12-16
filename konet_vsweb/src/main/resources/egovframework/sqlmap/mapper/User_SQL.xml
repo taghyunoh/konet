@@ -6733,6 +6733,26 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	]]></update>
 
+	<!-- ★매입 줄별 입고 창고 (2026-12-16 사용자 「본사로 왔는데 몇 개는 지사로 입고(전체이든 일부이든) · 반대일 수도」) — TBL_PURCHASE_DTL.WH_CD (docs/sql/20261216_purch_dtl_wh.sql)
+	     칸을 읽고 쓰는 문장은 이 둘뿐 — 명세 조회·넣기(selectPurchaseDtl·insertPurchaseDtl)에는 안 섞었다(칸이 없는 DB 에서도 전표가 열리고 저장되게, 서비스가 try 로 감싼다).
+	     · selectPurchaseDtlWh = 그 전표의 줄(DTL_SEQ) → 줄 창고. purchSeq 에 없는 번호를 주면 «칸이 있는지» 확인용(0줄)
+	     · updatePurchaseDtlWh = 방금 넣은 줄에 창고를 적는다(전표 창고와 다른 줄만 — 같으면 NULL 로 둔다) -->
+	<!-- 수정이력용 — 그 전표의 «모든 판»(지워진 옛 판 포함) 줄 창고 + 창고 이름 (2026-12-16 사용자 「수정이력에 줄 창고도 남겨줘요」). 칸이 없는 DB 면 오류 → 서비스가 감싸 창고 없이 보여 준다 -->
+	<select id="selectPurchaseDtlWhHist" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT d.DTL_SEQ AS dtlSeq, d.WH_CD AS whCd,
+	         ISNULL((SELECT TOP 1 w.WH_NM FROM TBL_WH_MST w WHERE w.COMP_CD = d.COMP_CD AND w.WH_CD = d.WH_CD), d.WH_CD) AS whNm
+	    FROM TBL_PURCHASE_DTL d
+	   WHERE d.PURCH_SEQ = #{seq} AND ISNULL(d.WH_CD,'') <> ''
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR d.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	]]></select>
+	<select id="selectPurchaseDtlWh" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT d.DTL_SEQ AS dtlSeq, d.WH_CD AS whCd
+	    FROM TBL_PURCHASE_DTL d
+	   WHERE d.PURCH_SEQ = #{purchSeq} AND d.ACTION_YN = 'Y' AND ISNULL(d.WH_CD,'') <> ''
+	]]></select>
+	<update id="updatePurchaseDtlWh" parameterType="java.util.Map"><![CDATA[
+	  UPDATE TBL_PURCHASE_DTL SET WH_CD = NULLIF(#{whCd,jdbcType=VARCHAR},'') WHERE DTL_SEQ = #{dtlSeq}
+	]]></update>
 	<insert id="insertPurchaseDtl" parameterType="egovframework.konet.user.model.PurchaseDtlDTO"
 	        useGeneratedKeys="true" keyProperty="dtlSeq" keyColumn="DTL_SEQ"><![CDATA[
 	  INSERT INTO TBL_PURCHASE_DTL

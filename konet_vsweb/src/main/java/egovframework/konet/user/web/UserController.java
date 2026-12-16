@@ -4249,7 +4249,16 @@ public class UserController {
 		public Map<String,Object> purchaseDetail(@ModelAttribute("DTO") egovframework.konet.user.model.PurchaseDTO dto, HttpSession session) throws Exception {
 			Map<String,Object> response = new HashMap<String,Object>();
 			response.put("data", svc.selectPurchaseOne(dto));
+			response.put("lineWhOk", svc.purchLineWhOk() ? "Y" : "N");   // 줄별 창고 칸이 있는 DB 인지 — 화면이 「창고」 칸을 열지 정한다 (2026-12-16)
 			return response;
+		}
+		/* 매입 줄별 창고를 쓸 수 있는지 (2026-12-16) — 새 전표는 purchaseDetail 을 안 부르므로 화면이 처음에 한 번 묻는다 */
+		@RequestMapping(value="/mangr/purchaseLineWhOk.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> purchaseLineWhOk(HttpSession session) {
+			Map<String,Object> r = new HashMap<String,Object>();
+			r.put("ok", session.getAttribute("s_comp_cd") != null && svc.purchLineWhOk() ? "Y" : "N");
+			return r;
 		}
 		@RequestMapping(value="/mangr/purchaseNextNo.do", method = RequestMethod.POST)
 		@ResponseBody
@@ -4291,6 +4300,16 @@ public class UserController {
 				/* ★담당자 = 저장하는 로그인 사용자 (2026-11-11 사용자 「로그인 사용자로 바꿔줘요」) — 새 전표는 세션 사용자, 고치는 전표는 null 로 넘겨 매퍼 ISNULL 이 원래 담당자를 지킨다.
 				   화면이 보낸 담당자(거래처 담당자였던 값)는 쓰지 않는다 — 저장 길이 여럿(명세·일괄·카톡·엑셀 업로드)이라 관문에서 정한다. */
 				if (dto.getPurchSeq() == null || dto.getPurchSeq() <= 0) { dto.setMgrCd(u); dto.setMgrNm(empUserNm(session)); } else { dto.setMgrCd(null); dto.setMgrNm(null); }
+				/* ★줄별 창고 검사 (2026-12-16) — 줄에 창고가 실려 오면 창고 표에 있는 코드여야 한다(없는 코드로 원장이 적히면 어느 창고 재고인지 알 수 없다) */
+				java.util.Set<String> whSet = null;
+				boolean lwOk = svc.purchLineWhOk();   // 칸이 있는 DB 인지 — 저장 «앞에서»(트랜잭션 밖) 확인해 둔다. 없으면 줄 창고는 통째로 버린다(전표 창고)
+				for (egovframework.konet.user.model.PurchaseDtlDTO it : dto.getItems()) {
+					String lw = (!lwOk || it.getWhCd() == null) ? "" : it.getWhCd().trim();
+					if (lw.isEmpty()) { it.setWhCd(null); continue; }
+					if (whSet == null) { whSet = new java.util.HashSet<String>(); for (Map<String,Object> w : svc.selectWhList(dto.getCompCd(), false)) if (w != null && w.get("whCd") != null) whSet.add(String.valueOf(w.get("whCd"))); }
+					if (!lw.matches("[A-Z0-9_]{1,20}") || !whSet.contains(lw)) return ResponseEntity.status(400).body("줄의 창고가 올바르지 않습니다 — " + it.getProdCd() + " : " + lw);
+					it.setWhCd(lw);
+				}
 				int n = svc.savePurchase(dto);
 				return ResponseEntity.ok("{\"rows\":" + n + ",\"purchSeq\":" + dto.getPurchSeq() + ",\"purchNo\":\"" + dto.getPurchNo() + "\"}");
 			} catch (IllegalStateException e) { return ResponseEntity.status(409).body(e.getMessage()); }   // 업무 규칙 거절(날짜·번호 겹침 등) — 2026-11-16

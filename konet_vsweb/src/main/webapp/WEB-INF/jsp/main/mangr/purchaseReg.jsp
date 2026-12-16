@@ -3,9 +3,9 @@
 <%-- 메시지는 프로젝트 공통 컴포넌트를 쓴다 — 로그인 화면(base_login.jsp)과 같은 모양.
      SweetAlert 가 아니라 이 파일이 표준이다(_alertBox / _confirmBox / _toast). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261210"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261216"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261117b"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261216"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
 <%-- ★날짜 칸에 [◀][▶][오늘] 을 자동으로 붙인다 (2026-08-17 요청) — 화면 수정 0.
      브라우저 기본 달력의 ↑↓ 는 앞/뒤가 안 읽혀 엉뚱한 달로 넘어가는 일이 잦았다.
      빼려면 그 칸에 data-nonav="1" --%>
@@ -44,9 +44,29 @@
   .pu-fld{ display:flex; flex-direction:column; gap:3px; }
   .pu-fld label{ font-size:12px; font-weight:700; color:#1f2a37; white-space:nowrap; }
   .pu-fld input, .pu-fld select{ height:32px; border:1px solid var(--pu-bd); border-radius:6px; padding:0 8px; font-size:13.5px; }
+  /* 입고 창고 띠 (2026-12-16) — 노란 바탕 4px + 테두리 2px 를 box-shadow 로(자리 안 바꿈). 옆 칸과 안 붙게 좌우 여백만 */
+  .pu-fld.pu-whfld{ background:#fff7d6; border-radius:5px; box-shadow:0 0 0 4px #fff7d6, 0 0 0 6px #e0b93a; margin:0 7px; }
+  .pu-fld.pu-whfld label{ color:#7a5200; font-weight:800; }
+  .pu-fld.pu-whfld select{ font-weight:800; font-size:14px; color:#1b4f86; border-color:#c79a1e; background:#fff; }
   .pu-btn{ height:32px; border:1px solid var(--pu-bd); background:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; }
   .pu-btn:hover{ border-color:var(--pu-teal); }
   .pu-btn.teal{ background:var(--pu-teal); color:#fff; border-color:var(--pu-teal); }
+  /* 줄 창고 (2026-12-16) — 전표 창고를 따르는 줄은 흐린 글자, 다른 창고로 가는 줄은 주황 꼬리표 */
+  .lwh{ display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; padding:0 7px; border-radius:8px; font-size:12px; line-height:19px; cursor:pointer; color:#9aa5b1; border:1px dashed transparent; white-space:nowrap; vertical-align:middle; }
+  .lwh:hover{ border-color:#b9c4cf; color:#3d4d5c; }
+  .lwh.on{ background:#fff1dc; color:#b45309; border:1px solid #f0cf9a; font-weight:800; }
+  .lwh.on.hq{ background:#e3f3ee; color:#137a6c; border-color:#b5dccf; }
+  .lwfrom{ font-size:11.5px; color:#8a94a0; white-space:nowrap; vertical-align:middle; }
+  .lworg{ font-size:11.5px; color:#b45309; font-weight:700; cursor:default; }
+  .pu-lwsum .org{ margin-top:3px; font-size:12.5px; color:#5b4a2a; }
+  .pu-lwsum{ margin:6px 0 0; padding:6px 10px; border-radius:8px; background:#fff7e8; border:1px solid #f0cf9a; font-size:13px; color:#7a4a06; }
+  .pu-lwsum b{ color:#b45309; }
+  #puLwPop .box{ width:min(560px,96vw); }
+  #puLwPop .lwrow{ display:flex; align-items:center; gap:8px; margin:9px 0; font-size:13.5px; }
+  #puLwPop .lwrow > label{ flex:0 0 92px; color:#5b6875; font-weight:700; }
+  #puLwPop select, #puLwPop input[type=text]{ border:1px solid var(--pu-bd); border-radius:6px; padding:5px 7px; font-size:14px; }
+  #puLwPop input[type=text]{ width:74px; text-align:right; }
+  #puLwPrev{ margin-top:8px; padding:8px 10px; border-radius:8px; background:#f3f7fb; border:1px solid #d9e3ee; font-size:13.5px; line-height:1.7; }
   .pu-btn.red{ color:#c0392b; border-color:#e3b4ae; }
   .pu-bal{ margin-left:auto; display:flex; gap:14px; align-items:center; font-size:12.5px; }
   .pu-bal b{ font-size:15px; color:#c0392b; }
@@ -63,10 +83,10 @@
        두 표 모두 table-layout:fixed + 같은 colgroup + 같은 min-width(colgroup 합 1764px — 2026-09-10 행 조작 칸 82→106, ✖ 삭제가 들어오며).
        화면이 그보다 넓으면 width:100% 로 우측 끝까지 늘어난다 — 남는 폭은 두 표가 같은 비율로
        나눠 갖고, scrollbar-gutter 로 세로 스크롤바 자리도 똑같이 예약해 어느 쪽도 밀리지 않는다. */
-  .pu-foot table{ width:100%; min-width:1764px; table-layout:fixed; border-collapse:collapse; font-size:13.5px; white-space:nowrap; }
+  .pu-foot table{ width:100%; min-width:1900px; table-layout:fixed; border-collapse:collapse; font-size:13.5px; white-space:nowrap; }
   .pu-foot td{ border:1px solid var(--pu-bd); padding:6px 4px; text-align:center; background:#137a6c; color:#fff; font-weight:800; }
   .pu-foot td.num{ text-align:right; }
-  .pu-grid table{ width:100%; min-width:1764px; table-layout:fixed; border-collapse:collapse; font-size:13.5px; white-space:nowrap; }
+  .pu-grid table{ width:100%; min-width:1900px; table-layout:fixed; border-collapse:collapse; font-size:13.5px; white-space:nowrap; }
   .pu-grid th{ background:#b9ded4; color:#0b4f43; font-weight:800; box-shadow:inset 0 -2px 0 #0e6657; border:1px solid var(--pu-bd); padding:7px 6px; position:sticky; top:0; z-index:2; }
   /* 컬럼 폭 조절 손잡이 — 머리글 오른쪽 경계를 끌면 그 칼럼이 늘고 줄어든다(bindColResize) */
   .pu-colrz{ position:absolute; top:0; right:-4px; width:8px; height:100%; cursor:col-resize; z-index:4; }
@@ -224,7 +244,9 @@
       <%-- 반품 원위치 버튼은 «반품 줄이 든 저장 전표»를 불러왔을 때만 보인다 (2026-10-16 사용자 「표시는 선택 후 반품 자료가 있을 때만」) — puApply/puNew 가 켜고 끈다 --%>
       <button class="pu-btn" id="puUndoBtn" style="display:none; color:#1b5e9e; border-color:#a9c4e3" onclick="puRtnUndoOpen()" title="반품했던 줄을 다시 매입으로 되돌리기(원위치) — 반품 전표는 그대로 두고 새 전표(매입)가 열립니다. 저장하면 재고가 다시 늘고 매입액이 돌아옵니다">↪ 반품 원위치</button>
       <div class="pu-fld" style="flex:0 0 120px"><label>담당자</label><input type="text" id="puMgrNm" readonly style="background:#f5f7f9"></div>
-      <div class="pu-fld" style="flex:0 0 130px"><label>창고</label><select id="puWhNm" title="이 전표의 창고 — 재고가 여기로 들어옵니다(2026-09-16)"></select></div>
+      <%-- ★입고 창고를 눈에 띄게 (2026-12-16 사용자 「매입등록 화면 창고 칸도 구분되게 해줘요」) — 발주서 매입전환 창과 같은 모양 : 노란 띠 + 굵은 파란 글 · 사업장별 묶음 · 기본창고 ★.
+           라벨 옆에 고른 창고의 사업장(본사 = 초록 · 지사 = 주황)이 붙는다(puWhMark). 띠는 box-shadow 라 줄 높이·옆 칸 자리를 안 바꾼다. --%>
+      <div class="pu-fld pu-whfld" id="puWhFld" style="flex:0 0 150px"><label>🏬 입고 창고 <span id="puWhSite" style="font-weight:800"></span></label><select id="puWhNm" title="이 전표의 창고 — 재고가 여기로 들어옵니다(2026-09-16)" onchange="puWhMark(); puLwSync()"></select></div>
       <%-- 일괄등록 (2026-08-06 요청) — 거래처는 그대로 두고 일자만 바꿔 여러 상품을 한 번에 전표로 저장 --%>
       <button class="pu-btn teal" onclick="puBatchOpen()" title="거래처가 선택된 상태에서 일자만 바꿔 여러 상품을 한 번에 전표로 저장합니다">일괄등록</button>
       <%-- 발주서 (2026-10-30 사용자 「매입등록에서 해당 자료에 대하여 발주서 정보 보여줘요, 일괄등록 옆에」) — 이 전표의 줄이 들고 있는 발주 연결(poSeq)로 발주서를 읽어 보여 준다.
@@ -241,14 +263,14 @@
          가로 스크롤은 JS 로 동기화한다. --%>
     <div class="pu-grid" id="puGridWrap">
       <table>
-        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"></colgroup>
+        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"><col style="width:136px"></colgroup>
         <thead><tr>
           <th>No</th><th title="✖ 이 줄 삭제 · ＋ 이 줄 위에 삽입 · ▲▼ 순서 바꾸기">행(✖/＋/▲▼)</th><th>상품코드</th><th>품명(단가이력조회)</th>
           <th>[입수량]규격</th><th>BOX수량</th><th>EA수량</th>
           <th>합계수량</th><th>단가</th><th>금액</th>
           <th>DC</th><th>공급가</th><th>부가세</th>
           <th>매입금액</th><th>서비스</th><th>비고</th>
-          <th>행사</th><th>거래구분</th>
+          <th>행사</th><th>거래구분</th><th id="puLwTh" title="줄 창고 — 이 줄만 전표 창고가 아닌 다른 창고로 넣을 때. 누르면 전체 또는 일부 수량을 다른 창고로 보낼 수 있습니다">창고</th>
         </tr></thead>
         <tbody id="puBody"></tbody>
       </table>
@@ -256,19 +278,20 @@
     <div id="puGridPager" style="padding:5px 2px 0; text-align:center; min-height:22px"></div>
     <div class="pu-foot" id="puFootWrap">
       <table>
-        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"></colgroup>
+        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"><col style="width:136px"></colgroup>
         <tbody><tr class="tot">
           <td colspan="5">■ 합계</td>
           <td class="num" id="tBox">0</td><td class="num" id="tEa">0</td><td class="num" id="tQty">0</td>
           <td></td><td class="num" id="tAmt">0</td><td class="num" id="tDc">0</td>
           <td class="num" id="tSup">0</td><td class="num" id="tVat">0</td><td class="num" id="tTot">0</td>
-          <td class="num" id="tSvc">0</td><td colspan="3"></td>
+          <td class="num" id="tSvc">0</td><td colspan="3"></td><td id="tLw"></td>
         </tr></tbody>
       </table>
     </div>
 
     <%-- ★이전 단가와 다른 줄 안내 (2026-09-12 요청 「이전 단가와 다를 경우 메세지나 이전 단가를 표시」)
          — 줄이 없으면 자리째 숨는다(puPrcWarnRender). 저장을 막지 않는다. --%>
+    <div id="puLwSum" class="pu-lwsum" style="display:none"></div>
     <div id="puPrcWarn" class="pu-prcwarn" style="display:none"></div>
     <%-- 입수가 상품마스터와 다른 줄 안내 (2026-10-31 사용자 「입수수량 수정하고 이 내용 수정하는데 합계수량이 변경 안 되네요」) —
          전표 줄은 저장 때 입수를 따로 들고 있어 마스터를 고쳐도 옛 전표는 그대로다. [마스터 입수로 맞추기]를 누르면 BOX × 새 입수 + EA 로 합계수량·금액이 다시 계산된다(저장은 사람이). --%>
@@ -478,6 +501,29 @@
        · [매입분제외] = 앞으로 이 목록에 안 나오게 한다(거래처별). 매입 이력은 그대로 둔다.
        · 판매등록의 [납품분]과 같은 표를 쓰되 GB='P' 로 갈린다 — 매출에서 뺀 게 매입에 영향 없다. -->
 <!-- 발주서 보기 팝업 (2026-10-30) — 이 전표에 연결된 발주서(여러 장이면 차례로). 읽기 전용 · 🖨 인쇄는 poPrint.jsp 새 창 -->
+<%-- 줄 창고 — 이 줄(전체 또는 일부 수량)을 다른 창고로 (2026-12-16) --%>
+<div class="pu-pop" id="puLwPop">
+  <div class="box">
+    <div class="hd">🏬 이 줄 입고 창고
+      <span style="margin-left:auto"><span class="pu-btn" style="border:0;background:transparent;font-size:18px" onclick="puLwClose()">✕</span></span>
+    </div>
+    <div class="bd" style="padding-top:10px">
+      <div class="lwrow"><label>품목</label><div id="lwProd" style="text-align:left"></div></div>
+      <div class="lwrow"><label>이 줄 수량</label><div id="lwQty" style="text-align:left"></div></div>
+      <div class="lwrow"><label>보낼 창고</label><select id="lwWh" onchange="puLwPrev()" style="min-width:200px;font-weight:800;color:#1b4f86"></select></div>
+      <div class="lwrow"><label>수량</label>
+        <label style="flex:0 0 auto;font-weight:600;color:#1f2d3a;cursor:pointer"><input type="radio" name="lwMode" id="lwAll" checked onchange="puLwPrev()"> 전체</label>
+        <label style="flex:0 0 auto;font-weight:600;color:#1f2d3a;cursor:pointer"><input type="radio" name="lwMode" id="lwPart" onchange="puLwPrev()"> 일부만</label>
+      </div>
+      <div class="lwrow" id="lwPartRow" style="display:none"><label>보낼 수량</label>
+        <span id="lwBoxWrap">BOX <input type="text" id="lwBox" inputmode="decimal" oninput="puLwPrev()"></span>
+        <span id="lwEaWrap">EA <input type="text" id="lwEa" inputmode="decimal" oninput="puLwPrev()"></span>
+      </div>
+      <div id="puLwPrev"></div>
+    </div>
+    <div class="ft"><button class="pu-btn teal" onclick="puLwApply()">적용</button> <button class="pu-btn" onclick="puLwClose()">닫기</button></div>
+  </div>
+</div>
 <div class="pu-pop" id="puPoiPop">
   <div class="box" style="width:min(1120px,97vw)">
     <div class="hd">📋 발주서 — <span id="poiTitle" style="font-weight:600;color:#137a6c">이 전표에 연결된 발주서</span>
@@ -936,6 +982,9 @@ function post(url, body, isJson){
   if (!SVC_FLD) { var ts = document.getElementById('tSvc'); if (ts) ts.classList.add('fh'); }
 })();
 
+/* 줄 창고 칸 (2026-12-16) — 답(/mangr/purchaseLineWhOk.do · 창고 목록)이 오기 전엔 숨긴다. ★칸 폭 조절(bindColResize)이 처음 폭을 잡은 «뒤»여야 한다 — 먼저 0 으로 만들면 더블클릭 «처음 폭으로»가 칸을 없앤다 */
+(function(){ puLwColApply(); })();
+
 /* 등록내용 새로고침 — 지금 보고 있는 전표를 서버에서 다시 읽는다.
    목록·원장·잔고도 같이 갱신한다. 신규 작성 중이면 목록만 새로 읽는다(입력분은 보존). */
 function puReload(){
@@ -961,20 +1010,184 @@ function puWhLoad(){
     .then(function(r){ return r.json(); }).then(function(j){
       _puWh=(j&&j.data)||[]; var e=document.getElementById('puWhNm'); if(!e) return;
       var cur=e.value;
-      e.innerHTML=_puWh.map(function(w){ return '<option value="'+w.whCd+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+w.whNm+'</option>'; }).join('');
-      if(cur && _puWh.some(function(w){ return w.whCd===cur; })) e.value=cur; else puWhSet('','');
+      /* 사업장이 있으면 사업장별로 묶는다 (2026-12-16) — 본사 / 어비리 / 장서리. 기본창고에는 ★ */
+      var one=function(w){ return '<option value="'+esc(w.whCd)+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+esc(w.whNm)+(w.defaultYn==='Y'?' ★':'')+'</option>'; };
+      if(_puWh.some(function(w){ return w.siteNm; })){ var g={}, ord=[]; _puWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
+        e.innerHTML=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join(''); }
+      else e.innerHTML=_puWh.map(one).join('');
+      if(cur && _puWh.some(function(w){ return w.whCd===cur; })){ e.value=cur; puWhMark(); } else puWhSet('','');
+      puLwColApply(); puLwSync();   /* 줄 창고 칸 — 창고가 둘 이상일 때만 (2026-12-16) */
     }).catch(function(){});
 }
 function puWhCd(){ var e=document.getElementById('puWhNm'); return e ? (e.value||'') : ''; }
-function puWhNmTxt(){ var e=document.getElementById('puWhNm'); return (e && e.selectedIndex>=0) ? e.options[e.selectedIndex].text : ''; }
+function puWhNmTxt(){ var e=document.getElementById('puWhNm'); return (e && e.selectedIndex>=0) ? String(e.options[e.selectedIndex].text||'').replace(/ ★$/,'') : ''; }   /* ★(기본창고 표시)는 이름이 아니다 — 전표·인쇄에 안 적히게 뗀다 (2026-12-16) */
+/* 라벨 옆 사업장 한마디 (2026-12-16) — 본사 창고 = 초록 「본사」, 지사 = 주황 「어비리」. 사업장이 없는 창고는 비운다 */
+function puWhMark(){
+  var el=document.getElementById('puWhSite'); if(!el) return;
+  var cd=puWhCd(), w=_puWh.filter(function(x){ return x.whCd===cd; })[0];
+  if(!w || !w.siteNm){ el.textContent=''; return; }
+  el.textContent='· '+w.siteNm; el.style.color=(w.hqYn==='Y') ? '#137a6c' : '#c0590a';
+}
+/* ★★줄별 입고 창고 (2026-12-16 사용자 「전체 혹은 일부 인지 · 각각 수량도 전체 일부」 → 「본사로 왔는데 몇 개는 지사로 입고(전체이든 일부이든)」 「반대일 수도 있고 지사 → 본사」)
+     전표 한 장이 한 창고로만 들어가던 것을, 줄마다 다른 창고로 넣을 수 있게 한다.
+     · 줄의 whCd = 그 줄만의 창고. 없으면(대부분) 전표 머리의 창고. 전표 창고와 같은 값은 «없음»으로 본다(서버도 같다).
+     · 그리드 맨 끝 「창고」 칸 — 흐린 글자 = 전표 창고를 따름 / 주황 꼬리표 = 다른 창고로 감(본사 창고면 초록). 누르면 창(puLwOpen).
+     · 창 : 보낼 창고 + «전체 / 일부 수량». 일부면 줄을 둘로 나눈다(나눈 줄 = 그 수량·그 창고, 원래 줄 = 남은 수량·원래 창고). 발주 연결·단가·비고는 둘 다 물려받는다.
+     · 칸은 ①DB 에 TBL_PURCHASE_DTL.WH_CD 가 있고(docs/sql/20261216_purch_dtl_wh.sql) ②쓰는 창고가 둘 이상일 때만 보인다. 아니면 폭 0(종전 화면).
+     · 저장 : 줄에 실린 whCd 를 그대로 보낸다 → 서버가 그 줄의 재고 원장을 그 창고로 적는다. 저장 확인창(puWhGuard)이 창고별 줄·수량을 보여 준다. */
+var _lineWhOk=false, _lwIdx=-1;
+function puLwOn(){ return _lineWhOk && _puWh.length > 1; }
+function puLwW(cd){ return _puWh.filter(function(w){ return w.whCd===cd; })[0] || null; }
+function puLwLab(cd){ var w=puLwW(cd); if(!w) return cd||''; var nm=String(w.whNm||cd); return (w.siteNm && nm.indexOf(w.siteNm)<0) ? w.siteNm+' '+nm : nm; }
+/* 그 줄이 실제로 들어갈 창고 코드 — 줄 창고(전표 창고와 다를 때) → 전표 창고 */
+function puLwOf(o){ var h=puWhCd(), c=o && o.whCd ? String(o.whCd) : ''; return (c && c!==h && puLwW(c)) ? c : ''; }
+function puLwCell(o,i){
+  if(!o.prodCd) return '';
+  var c=puLwOf(o), h=puWhCd();
+  /* ★«어디서 → 어디로» 를 같이 적는다 (2026-12-16 사용자 「전부 이동하면 기존 것이 대체되어서 근거가 없네요」) — 꼬리표만 바뀌면 원래 어느 창고 몫이었는지가 안 남는다. 앞의 흐린 글자 = 전표 창고(원래 들어갈 곳) */
+  if(c){ var w=puLwW(c); return '<span class="lwfrom" title="전표 창고 — 원래 들어갈 곳">'+esc(h||'')+' →</span> <span class="lwh on'+(w && w.hqYn==='Y'?' hq':'')+'" onclick="puLwOpen('+i+')" title="이 줄은 전표 창고('+esc(puLwLab(h))+')가 아니라 '+esc(puLwLab(c))+' 로 들어갑니다 — 누르면 바꾸기">🏬 '+esc(puLwLab(c))+'</span>'; }
+  return '<span class="lwh" onclick="puLwOpen('+i+')" title="전표 창고('+esc(puLwLab(h))+')로 들어갑니다 — 누르면 이 줄만 다른 창고로(전체 또는 일부 수량)">'+esc(puLwLab(h)||'창고')+'</span>';
+}
+/* 칸 보이기/숨기기 — 폭 0 과 .fh (회사 설정 칸 숨김 puFldApply 와 같은 방식). 두 표의 min-width 를 칸 합으로 다시 잡는다 */
+function puLwColApply(){
+  var on=puLwOn();
+  ['puGridWrap','puFootWrap'].forEach(function(id){
+    var w=document.getElementById(id); if(!w) return;
+    var cs=w.querySelectorAll('colgroup col'), sum=0, c=cs[cs.length-1]; if(!c) return;
+    if(on){ if((parseInt(c.style.width,10)||0)===0) c.style.width='136px'; } else c.style.width='0px';
+    for(var k=0;k<cs.length;k++) sum+=parseInt(cs[k].style.width,10)||0;
+    var t=w.querySelector('table'); if(t) t.style.minWidth=sum+'px';
+  });
+  var th=document.getElementById('puLwTh'); if(th) th.classList.toggle('fh', !on);
+  var tf=document.getElementById('tLw'); if(tf) tf.classList.toggle('fh', !on);
+}
+function puLwSync(){ if(document.getElementById('puBody') && typeof _rows!=='undefined') puRender(); }
+/* 창고별 줄·수량 — [{cd, lab, hq, head, n, q}] (전표 창고가 맨 앞). 반품 줄은 수량을 빼서 센다 */
+function puLwGroups(items){
+  var h=puWhCd(), m={}, ord=[];
+  (items||[]).forEach(function(o){ if(!o || !o.prodCd) return; var c=puLwOf(o)||h; if(!m[c]){ var w=puLwW(c); m[c]={ cd:c, lab:puLwLab(c)||'기본창고', hq:!!(w && w.hqYn==='Y'), head:c===h, n:0, q:0 }; ord.push(c); }
+    m[c].n++; m[c].q += (isRtn(o.trxGb) ? -1 : 1) * Math.abs(n(o.qty)); });
+  ord.sort(function(a,b){ return (m[b].head?1:0)-(m[a].head?1:0); });
+  return ord.map(function(c){ return m[c]; });
+}
+/* ★창고로 나뉜 줄 묶음 — «원래 몇 개였는지» (2026-12-16 사용자 「원래 몇개 이었는지 보여줘」)
+     묶음 = 상품·거래구분·단가·입수·발주 연결·비고·행사·규격이 같고 들어가는 창고가 서로 다른 줄들(거래명세서가 한 줄로 합치는 것과 같은 기준 — puPrtMerge).
+     돌려주는 것 : byIdx[줄 번호] = { total(묶음 합계수량), tip } (묶음이 아닌 줄은 없음) · groups = [{ cd, nm, total, parts:[{lab, q}] }] (창고별로 모은 수량, 전표 창고가 앞) */
+function puLwSplit(rows){
+  var h=puWhCd(), g={}, ord=[], byIdx=[], groups=[];
+  (rows||[]).forEach(function(o,i){ if(!o || !o.prodCd) return;
+    var k=[o.prodCd, o.trxGb||'', n(o.unitPrice), n(o.packQty)||1, o.poDtlSeq||'', o.remark||'', o.eventYn||'N', o.spec||''].join('\u0001');
+    if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(i); });
+  ord.forEach(function(k){ var l=g[k]; if(l.length < 2) return;
+    var m={}, wo=[], tot=0;
+    l.forEach(function(i){ var o=rows[i], c=puLwOf(o)||h; if(m[c]==null){ m[c]=0; wo.push(c); } m[c]+=n(o.qty); tot+=n(o.qty); });
+    if(wo.length < 2) return;                                   /* 창고가 안 갈린 묶음(일부러 두 줄) — 표시 없음 */
+    wo.sort(function(a,b){ return (b===h?1:0)-(a===h?1:0); });
+    tot=Math.round(tot*1000)/1000;
+    var parts=wo.map(function(c){ return { lab:puLwLab(c)||'기본창고', q:Math.round(m[c]*1000)/1000 }; });
+    var tip='나누기 전 '+fmtQ(tot)+' = '+parts.map(function(p){ return p.lab+' '+fmtQ(p.q); }).join(' + ');
+    l.forEach(function(i){ byIdx[i]={ total:tot, tip:tip }; });
+    groups.push({ cd:rows[l[0]].prodCd, nm:rows[l[0]].prodNm||'', rtn:isRtn(rows[l[0]].trxGb), total:tot, parts:parts });
+  });
+  /* 나누지 않고 «통째로» 다른 창고로 보낸 줄 (2026-12-16 「전부 이동하면 … 근거가 없네요」) — full = [{ cd, nm, q, from, to }] · byIdx[i].full */
+  var full=[];
+  (rows||[]).forEach(function(o,i){ if(!o || !o.prodCd || byIdx[i]) return; var c=puLwOf(o); if(!c) return;
+    var q=Math.round(n(o.qty)*1000)/1000;
+    byIdx[i]={ full:true, total:q, tip:'이 줄 전체 '+fmtQ(q)+' — 전표 창고 '+(puLwLab(h)||'기본창고')+' → '+puLwLab(c) };
+    full.push({ cd:o.prodCd, nm:o.prodNm||'', rtn:isRtn(o.trxGb), q:q, from:puLwLab(h)||'기본창고', to:puLwLab(c) }); });
+  return { byIdx:byIdx, groups:groups, full:full };
+}
+function puLwSumRender(){
+  var el=document.getElementById('puLwSum'); if(!el) return;
+  var g=puLwOn() ? puLwGroups(_rows) : [];
+  if(g.length < 2){ el.style.display='none'; el.innerHTML=''; return; }
+  el.style.display='';
+  el.innerHTML='🏬 <b>창고가 나뉜 전표</b> — '+g.map(function(x){ return esc(x.lab)+(x.head?'(전표 창고)':'')+' <b>'+x.n+'줄 · '+fmtQ(x.q)+'</b>'; }).join(' &nbsp;/&nbsp; ')
+    +' <span style="color:#8a6a2a;font-size:12.5px">— 줄 끝 「창고」 칸에서 바꿉니다</span>'
+    /* 나뉜 품목마다 «원래 수량 = 창고별 수량» (2026-12-16) — 여섯 품목까지, 넘으면 「외 n품목」 */
+    + (function(S){ var sp=S.groups, fu=S.full, h='';
+        if(sp.length) h+='<div class="org">↳ 나누기 전 수량 : '+sp.slice(0,6).map(function(x){ return esc(x.nm||x.cd)+(x.rtn?'(반품)':'')+' <b>'+fmtQ(x.total)+'</b> = '+x.parts.map(function(p){ return esc(p.lab)+' '+fmtQ(p.q); }).join(' + '); }).join(' &nbsp;·&nbsp; ')
+          +(sp.length>6 ? ' &nbsp;외 '+(sp.length-6)+'품목' : '')+'</div>';
+        /* 통째로 옮긴 줄 — 「품명 전체 30 : 본사 1A → 어비리 2A」 (2026-12-16) */
+        if(fu.length) h+='<div class="org">↳ 전체 이동 : '+fu.slice(0,6).map(function(x){ return esc(x.nm||x.cd)+(x.rtn?'(반품)':'')+' <b>전체 '+fmtQ(x.q)+'</b> : '+esc(x.from)+' → '+esc(x.to); }).join(' &nbsp;·&nbsp; ')
+          +(fu.length>6 ? ' &nbsp;외 '+(fu.length-6)+'품목' : '')+'</div>';
+        return h; })(puLwSplit(_rows));
+}
+function puLwOpen(i){
+  var o=_rows[i]; if(!o || !o.prodCd) return; _lwIdx=i;
+  var cur=puLwOf(o)||puWhCd(), pack=n(o.packQty)||1;
+  document.getElementById('lwProd').innerHTML='<b>'+esc(o.prodCd)+'</b> '+esc(o.prodNm||'')+(isRtn(o.trxGb)?' <span style="color:#c0392b;font-weight:700">('+esc(o.trxGb)+')</span>':'');
+  document.getElementById('lwQty').innerHTML=(pack>1 ? 'BOX '+fmtQ(o.boxQty)+' × 입수 '+fmtQ(pack)+' + EA '+fmtQ(o.eaQty)+' = ' : '')+'<b>'+fmtQ(o.qty)+'</b>'
+    +' <span style="color:#6b7a89">· 지금 '+esc(puLwLab(cur))+(cur===puWhCd()?' (전표 창고)':'')+'</span>';
+  var one=function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+(w.whCd===puWhCd()?' (전표 창고)':'')+'</option>'; }, sel=document.getElementById('lwWh');
+  if(_puWh.some(function(w){ return w.siteNm; })){ var g={}, ord=[]; _puWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
+    sel.innerHTML=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join(''); }
+  else sel.innerHTML=_puWh.map(one).join('');
+  /* 처음 고른 값 = 지금 창고가 아닌 첫 창고(바꾸려고 연 창이다) */
+  var other=_puWh.filter(function(w){ return w.whCd!==cur; })[0]; sel.value=other ? other.whCd : cur;
+  document.getElementById('lwAll').checked=true;
+  /* ★보낼 수량 칸은 «그 줄이 적힌 단위» 그대로 (2026-12-16 사용자 「BOX 수량은 상관 없나요」 — 입수 1 인 줄을 BOX 30 으로 적었는데 나눈 줄이 EA 10 으로 나와 BOX 합계가 55 → 45 로 달라졌다)
+       입수가 2 이상이면 BOX·EA 둘 다. 입수 1 이면 줄에 수량이 적힌 칸만(BOX 로 적은 줄은 BOX 로, EA 로 적은 줄은 EA 로, 둘 다 적혔으면 둘 다). */
+  var u=puLwUnits(o);
+  document.getElementById('lwBoxWrap').style.display=u.box ? '' : 'none';
+  document.getElementById('lwEaWrap').style.display=u.ea ? '' : 'none';
+  document.getElementById('lwBox').value=u.box ? fmtQ(o.boxQty) : '0'; document.getElementById('lwEa').value=u.ea ? fmtQ(o.eaQty) : '0';
+  puLwPrev(); document.getElementById('puLwPop').classList.add('on');
+}
+function puLwUnits(o){ var pack=n(o.packQty)||1, b=n(o.boxQty)>0, e=n(o.eaQty)>0; return { box:pack>1 || b, ea:pack>1 || e || !b }; }
+function puLwClose(){ document.getElementById('puLwPop').classList.remove('on'); _lwIdx=-1; }
+/* 창의 입력 → { t(보낼 창고), part, mb, me, mq, rem, err } */
+function puLwRead(){
+  var o=_rows[_lwIdx]; if(!o) return { err:'줄을 찾지 못했습니다.' };
+  var pack=n(o.packQty)||1, t=document.getElementById('lwWh').value, cur=puLwOf(o)||puWhCd(), part=document.getElementById('lwPart').checked;
+  var r={ t:t, cur:cur, part:part, pack:pack, total:n(o.qty) };
+  if(!part){ r.mq=r.total; r.rem=0; if(t===cur) r.err='지금과 같은 창고입니다.'; return r; }
+  var u=puLwUnits(o);
+  r.mb=u.box ? Math.abs(n(document.getElementById('lwBox').value)) : 0; r.me=u.ea ? Math.abs(n(document.getElementById('lwEa').value)) : 0;
+  if(!QTY_DEC){ r.mb=Math.round(r.mb); r.me=Math.round(r.me); }
+  r.mq=Math.round((r.mb*pack+r.me)*1000)/1000; r.rem=Math.round((r.total-r.mq)*1000)/1000;
+  if(t===cur) r.err='지금과 같은 창고입니다 — 다른 창고를 고르세요.';
+  else if(!(r.mq>0)) r.err='보낼 수량을 적어 주세요.';
+  else if(r.mq>r.total) r.err='줄 수량('+fmtQ(r.total)+')보다 많습니다.';
+  else if(r.rem===0) r.part=false;                    // 전부 적었으면 «전체»와 같다
+  return r;
+}
+function puLwPrev(){
+  var el=document.getElementById('puLwPrev'), r=puLwRead(), part=document.getElementById('lwPart').checked;
+  document.getElementById('lwPartRow').style.display=part ? '' : 'none';
+  if(r.err){ el.innerHTML='<span style="color:#c0392b;font-weight:700">'+esc(r.err)+'</span>'; return; }
+  el.innerHTML = r.part
+    ? '➜ <b style="color:#b45309">'+esc(puLwLab(r.t))+'</b> 로 <b>'+fmtQ(r.mq)+'</b> &nbsp;·&nbsp; <b>'+esc(puLwLab(r.cur))+'</b> 에 <b>'+fmtQ(r.rem)+'</b> 남김<br><span style="color:#6b7a89;font-size:12.5px">줄이 둘로 나뉩니다(단가·비고·발주 연결은 그대로). 금액은 줄마다 다시 계산됩니다.</span>'
+    : '➜ 이 줄 <b>전체 '+fmtQ(r.total)+'</b> 를 <b style="color:#b45309">'+esc(puLwLab(r.t))+'</b>'+(r.t===puWhCd()?' (전표 창고)':'')+' 로';
+}
+function puLwApply(){
+  var i=_lwIdx, o=_rows[i], r=puLwRead(); if(!o) return;
+  if(r.err){ swErr(r.err); return; }
+  var h=puWhCd(), tv=(r.t===h) ? null : r.t;
+  if(!r.part){ o.whCd=tv; puLwClose(); puRender(); if(window._toast) _toast(esc(o.prodCd)+' → '+puLwLab(r.t)+' (전체 '+fmtQ(r.total)+')'); return; }
+  /* 일부 — 줄을 둘로. 남는 쪽 BOX·EA : 그대로 빼지면 그대로, 아니면 남은 합계를 입수로 다시 가른다 */
+  var c={}; Object.keys(o).forEach(function(k){ c[k]=o[k]; });
+  var rb=n(o.boxQty)-r.mb, re=Math.round((n(o.eaQty)-r.me)*1000)/1000;
+  if(rb<0 || re<0){ rb=Math.floor(r.rem/r.pack); re=Math.round((r.rem-rb*r.pack)*1000)/1000; }
+  var dc=n(o.dcAmt), cdc=(dc && o._dcAuto===false) ? Math.round(dc*r.mq/r.total) : 0;   // 손으로 넣은 DC 는 수량 비율로 나눈다(자동 DC 는 puCalcRow 가 줄마다 다시 센다)
+  c.boxQty=r.mb; c.eaQty=r.me; c.whCd=tv; c.serviceQty=0; c.dtlSeq=null; c.ledgerSeq=null; c.rowNo=null;
+  if(dc && o._dcAuto===false){ c.dcAmt=cdc; o.dcAmt=dc-cdc; }
+  o.boxQty=rb; o.eaQty=re;
+  puCalcRow(o); puCalcRow(c);
+  _rows.splice(i+1, 0, c); if(_pShown<_rows.length) _pShown=_rows.length;
+  puLwClose(); puRender();
+  if(window._toast) _toast(o.prodCd+' — '+puLwLab(r.t)+' '+fmtQ(r.mq)+' · '+puLwLab(r.cur)+' '+fmtQ(r.rem)+' 로 나눴습니다');
+}
 function puWhSet(cd, nm){
   var e=document.getElementById('puWhNm'); if(!e) return;
   var hit=_puWh.filter(function(w){ return cd && w.whCd===cd; })[0] || _puWh.filter(function(w){ return nm && w.whNm===nm; })[0]
         || _puWh.filter(function(w){ return w.defaultYn==='Y'; })[0] || _puWh[0];
   if(hit) e.value=hit.whCd;
+  puWhMark();
 }
 function puLoadMasters(){
   puWhLoad();                                                     // 창고 목록(2026-09-16 P3)
+  post('/mangr/purchaseLineWhOk.do','').then(function(r){ return r.json(); }).then(function(j){ _lineWhOk=!!(j && j.ok==='Y'); puLwColApply(); puLwSync(); }).catch(function(){});
   post('/vendor/selectVendorMst.do','').then(function(r){return r.json();}).then(function(j){ _vendors=(j&&j.data)||[]; }).catch(function(){});
   /* 거래처 팝업용 — 거래처별 총판매·총매입(2026-08-04). 표시 + 총매입 순 정렬에 쓴다.
      못 받아와도 팝업은 이름순·금액 0 으로 그대로 뜬다. */
@@ -1155,6 +1368,8 @@ function puRender(){
   /* ★명세는 <전부> 그린다 (2026-09-10 요청 「모두표시 제거, 스크롤 되게」) — 8행씩 이어붙이던 규칙과 [모두 표시] 단추를 걷고 표 안 스크롤만 남긴다.
        _pShown 은 다른 코드(줄 끼우기 등)가 아직 보므로 늘 전체로 맞춰 둔다. */
   _pShown = _rows.length;
+  var lwOn = puLwOn();                    // 줄 창고 칸을 쓰는지 (2026-12-16)
+  var lwSp = lwOn ? puLwSplit(_rows).byIdx : null;   // 창고로 나뉜 줄의 «원래 수량» (2026-12-16)
   _rows.slice(0, _pShown).forEach(function(o,i){
     /* 반품 줄은 **줄 전체를 빨간색**으로 (2026-08-03 요청) — 거래구분 칸만 봐서는
          여러 줄 중 어느 것이 반품인지 눈에 안 들어온다. 글자색은 CSS(tr.ret)에서 준다. */
@@ -1193,7 +1408,8 @@ function puRender(){
            BOX·EA 칸에 −32 가 보이는 상태에서 다시 −20 을 쳐도 puSet 이 「반품 + 20」으로 받으므로 어긋나지 않는다. */
       + '<td><input inputmode="'+(QTY_DEC?'decimal':'numeric')+'" data-r="'+i+'" data-f="boxQty" value="'+(n(o.boxQty)*sg)+'" onchange="puSet('+i+',\'boxQty\',this.value)"></td>'
       + '<td><input inputmode="'+(QTY_DEC?'decimal':'numeric')+'" data-r="'+i+'" data-f="eaQty" value="'+(n(o.eaQty)*sg)+'" onchange="puSet('+i+',\'eaQty\',this.value)"></td>'
-      + '<td class="num">'+fmtQ(n(o.qty)*sg)+'</td>'
+      /* 창고로 나뉜 줄 — 합계수량 앞에 «원래 수량» (2026-12-16 사용자 「원래 몇 개였는지 보여줘」) : 「12 중 2」 */
+      + '<td class="num">'+(lwSp && lwSp[i] ? '<span class="lworg" title="'+esc(lwSp[i].tip)+'">'+(lwSp[i].full ? '전체' : fmtQ(lwSp[i].total*sg)+' 중')+'</span> ' : '')+fmtQ(n(o.qty)*sg)+'</td>'
       /* 단가·DC 는 천단위 콤마로 보여 준다(2026-08-04 — 판매등록과 동일). n() 이 콤마를 지우므로 계산은 그대로다.
          단가는 소수점 입력 가능(fmtP — 2026-08-05 요청) */
       /* ★이전 단가와 다르면 칸 앞에 화살표 배지 — ▲오름(빨강)·▼내림(파랑). 툴팁에 이전 단가·그 날짜 (2026-09-12 요청).
@@ -1222,9 +1438,11 @@ function puRender(){
       +   '<option '+(o.trxGb==='매입'?'selected':'')+'>매입</option><option '+(o.trxGb==='반품'?'selected':'')+'>반품</option>'
       +   ((BAD_RTN || o.trxGb==='불량반품') ? '<option '+(o.trxGb==='불량반품'?'selected':'')+' title="반품과 같이 재고에서 빠지고 매입액이 줄어듭니다">불량반품</option>' : '')
       +   '</select></td>'
+      + (lwOn ? '<td style="padding:1px 3px">'+puLwCell(o,i)+'</td>' : '<td class="fh"></td>')   /* 줄 창고 (2026-12-16) */
       + '</tr>';
   });
   document.getElementById('puBody').innerHTML = h;
+  puLwSumRender();                       // 창고가 나뉜 전표면 그리드 밑에 한 줄 (2026-12-16)
   puGridBind(); puGridPager();
   puCalc();
   puPrcWarnRender();                     // 이전 단가와 다른 줄 안내 (2026-09-13 되살림)
@@ -1428,6 +1646,32 @@ function puSubCodeGuard(items){
     .catch(function(){ return true; });   // ★조회가 안 되면 저장을 막지 않는다 — 서버가 어차피 다시 막는다
 }
 
+/* ★저장 전에 «창고가 맞는지» 묻는다 (2026-12-16 사용자 「매입등록 저장 때도 창고 확인창 넣어줘요」) — 발주서 매입전환 창과 같은 확인창. 저장 관문의 맨 끝(다른 경고를 다 지난 뒤).
+     · 새 전표·수정 모두 늘 한 번. 수정인데 창고가 달라졌으면 「본사 1A → 어비리 2A」 빨간 줄(재고가 그 창고로 옮겨 잡힌다).
+     · 줄이 전부 반품이면 「빠져나갈 창고」로 말을 바꾼다. 창고 목록을 못 받았을 때는 묻지 않는다(서버가 기본창고 — 종전 동작).
+     · 일괄등록 [일괄저장]은 이 관문을 안 지난다(제 저장 길). 취소 = 저장 안 함. */
+function puWhGuard(items){
+  if (!_puWh.length || !window._confirmBox) return Promise.resolve(true);
+  var cd = puWhCd(), nm = puWhNmTxt() || '기본창고', w = _puWh.filter(function(x){ return x.whCd === cd; })[0];
+  var edit = !!(_cur && _cur.purchSeq), old = edit ? String(_cur.whCd||'') : '', chg = !!(old && cd && old !== cd);
+  var oldW = chg ? _puWh.filter(function(x){ return x.whCd === old; })[0] : null, oldNm = chg ? ((oldW && oldW.whNm) || _cur.whNm || old) : '';
+  var its = (items||[]).filter(function(o){ return o && o.prodCd; }), allRtn = its.length > 0 && its.every(function(o){ return isRtn(o.trxGb); });
+  var tq = 0; its.forEach(function(o){ tq += Math.abs(n(o.qty)); });
+  var lg = puLwOn() ? puLwGroups(its) : [], split = lg.length > 1;   /* 줄 창고가 섞인 전표 (2026-12-16) */
+  var msg = '<div style="font-size:13px;color:#3d4d5c;margin-bottom:6px">'+(allRtn ? '이 반품이 빠져나갈 창고' : '이 매입이 들어갈 창고')+(split ? ' <b style="color:#b45309">(전표 창고)</b>' : '')+'</div>'
+    + '<div style="display:inline-block;padding:7px 16px;border-radius:10px;background:#fff7d6;border:2px solid #e0b93a;font-size:19px;font-weight:800;color:#1b4f86">🏬 '+esc(nm)+'</div>'
+    + (w && w.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(w.siteNm)+(w.hqYn==='Y' && w.siteNm!=='본사'?' (본사)':'')+(w.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
+    + (chg ? '<div style="margin-top:8px;color:#c0392b;font-weight:700;white-space:nowrap">⚠ 창고가 바뀝니다 : '+esc(oldNm)+' → '+esc(nm)+'</div><div style="font-size:12.5px;color:#c0392b">재고가 '+esc(nm)+' 쪽으로 옮겨 잡힙니다</div>' : '')
+    + (split ? '<div style="margin:10px auto 0;display:inline-block;text-align:left;padding:8px 14px;border-radius:10px;background:#fff7e8;border:1px solid #f0cf9a;font-size:13.5px;line-height:1.8">'
+          + '<div style="font-weight:800;color:#b45309">⚠ 창고가 나뉘어 들어갑니다</div>'
+          + lg.map(function(x){ return '<div style="white-space:nowrap">🏬 <b>'+esc(x.lab)+'</b>'+(x.head?' <span style="color:#6b7a89">(전표 창고)</span>':'')+' — '+x.n+'줄 · 수량 <b>'+fmtQ(x.q)+'</b></div>'; }).join('')
+          + '</div>' : '')
+    + '<div style="margin-top:10px;font-size:13px;color:#3d4d5c">매입일자 '+esc(document.getElementById('puDt').value||'')+' · 품목 '+its.length+'줄 · 수량 '+fmtQ(tq)+'</div>'
+    + '<div style="margin-top:10px;font-weight:700">'+(split ? '창고별 수량이 맞습니까?' : '창고가 맞습니까?')+'</div>';
+  return new Promise(function(resolve){
+    _confirmBox({ msg:msg, icon:'🏬', okText:split ? '이대로 저장' : '이 창고로 저장', okColor:'blue', onOk:function(){ resolve(true); }, onCancel:function(){ resolve(false); } });
+  });
+}
 function puSave(){
   var venCd = document.getElementById('puVenNm').dataset.cd || '';
   if (!venCd) { swErr('거래처를 선택하세요.'); return; }
@@ -1435,7 +1679,7 @@ function puSave(){
   if (!items.length) { swErr('상품을 한 줄 이상 입력하세요.'); return; }
   return puSubCodeGuard(items).then(function(go){
     if (!go) return false;
-    return puAdjGuard(items).then(function(go2){ return go2 ? puFixGuard(items).then(function(go3){ return go3 ? puSaveGo() : false; }) : false; });
+    return puAdjGuard(items).then(function(go2){ return go2 ? puFixGuard(items).then(function(go3){ return go3 ? puWhGuard(items).then(function(go4){ return go4 ? puSaveGo() : false; }) : false; }) : false; });   /* 맨 끝 = 창고 확인 (2026-12-16) */
   });
 }
 /* ★전표 뒤에 재고조정을 한 품목 경고 (2026-11-25 사용자 「경고 넣어줘」).
@@ -3578,7 +3822,28 @@ function puPrtOpen(){
 function puPrtClose(){ document.getElementById('puPrtPop').classList.remove('on'); }
 /* 찍을 줄 — 「반품 줄만」이면 반품·불량반품 줄만. 합계는 그 줄들로 다시 센다(puCalc 는 전표 전체라서) */
 function puPrtRows(){ var only=document.getElementById('prtOnlyRtn').checked;
-  return _rows.filter(function(o){ return o.prodCd && (!only || isRtn(o.trxGb)); }); }
+  return puPrtMerge(_rows.filter(function(o){ return o.prodCd && (!only || isRtn(o.trxGb)); })); }
+/* ★창고 때문에 나뉜 줄은 거래명세서에서 «한 줄로 합친다» (2026-12-16 사용자 「거래명세서 표는 합쳐서 나와야 함」) — 창고 나눔은 우리 안의 일이고, 거래처와 주고받는 종이는 품목당 한 줄이어야 한다.
+     · 합치는 줄 = 상품·거래구분·단가·입수·발주 연결·비고·행사가 모두 같고 «들어가는 창고가 서로 다른» 줄들(=줄 창고로 나눈 줄). 창고가 같은 줄끼리는 안 합친다(일부러 두 줄로 적은 전표는 종전대로).
+     · 합친 줄 = 첫 줄 자리에, 수량·금액·DC·공급가·부가세·매입금액·서비스는 «더한 값»(다시 계산하지 않는다 — 전표 합계와 1원도 안 어긋나게). 낱개가 입수를 넘으면 상자로 올린다(4상자 5개 + 7개 → 5상자).
+     · 화면의 줄(_rows)은 안 건드린다(복사본). 줄 창고 칸을 안 쓰는 회사·전표는 그대로 통과. */
+function puPrtMerge(rows){
+  if(!puLwOn() || rows.length < 2) return rows;
+  var h=puWhCd(), key=function(o){ return [o.prodCd, o.trxGb||'', n(o.unitPrice), n(o.packQty)||1, o.poDtlSeq||'', o.remark||'', o.eventYn||'N', o.spec||''].join('\u0001'); };
+  var g={}; rows.forEach(function(o){ var k=key(o); (g[k]=g[k]||[]).push(o); });
+  var out=[], done={};
+  rows.forEach(function(o){ var k=key(o), l=g[k];
+    if(done[k]) return;
+    var whs={}; l.forEach(function(x){ whs[puLwOf(x)||h]=1; });
+    if(l.length < 2 || Object.keys(whs).length < 2){ out.push(o); return; }   /* 창고가 안 갈린 묶음 — 줄 그대로(뒤 줄도 제 자리에서 그대로 나간다) */
+    done[k]=1;
+    var m={}; Object.keys(o).forEach(function(p){ m[p]=o[p]; }); m.whCd=null;
+    ['boxQty','eaQty','qty','amt','dcAmt','supplyAmt','vatAmt','totAmt','serviceQty'].forEach(function(p){ var v=0; l.forEach(function(x){ v+=n(x[p]); }); m[p]=Math.round(v*1000)/1000; });
+    var pk=n(m.packQty)||1; if(pk>1 && m.eaQty>=pk){ var up=Math.floor(m.eaQty/pk); m.boxQty+=up; m.eaQty=Math.round((m.eaQty-up*pk)*1000)/1000; }
+    out.push(m);
+  });
+  return out;
+}
 function puPrtCalc(rows){ var t={ box:0, ea:0, qty:0, amt:0, dc:0, sup:0, vat:0, tot:0, svc:0 };
   rows.forEach(function(o){ var sg=isRtn(o.trxGb)?-1:1;
     t.box+=sg*n(o.boxQty); t.ea+=sg*n(o.eaQty); t.qty+=sg*n(o.qty); t.amt+=sg*n(o.amt); t.dc+=sg*n(o.dcAmt);

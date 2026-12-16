@@ -430,6 +430,7 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectSafeHqMap(java.util.Map<String,Object> p) throws Exception;   // 본사 적정재고 (2026-12-16)
 	int updateSafeStockHq(java.util.Map<String,Object> p) throws Exception;
 	int deleteWhMst(java.util.Map<String,Object> p) throws Exception;   // 창고 삭제 (2026-12-16)
+	boolean purchLineWhOk();   // 매입 줄별 창고 칸(TBL_PURCHASE_DTL.WH_CD)이 있는지 (2026-12-16)
 	java.util.List<java.util.Map<String,Object>> selectPoLinkedPurch(java.util.Map<String,Object> p) throws Exception;    // 이 발주서를 보고 있는 매입전표들
 	java.util.List<java.util.Map<String,Object>> selectPoOpenLines(java.util.Map<String,Object> p) throws Exception;      // 잔량 남은 발주 줄 — 매입등록 [발주분] (2단계)
 	java.util.List<java.util.Map<String,Object>> selectVendorPriceCmp(java.util.Map<String,Object> p) throws Exception;   // 거래처별 매입가 비교 (2026-09-16 P2-a)

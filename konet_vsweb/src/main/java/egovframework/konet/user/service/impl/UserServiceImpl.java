@@ -2424,7 +2424,29 @@ public class UserServiceImpl implements UserService {
 		}
 		if (head == null) return null;
 		head.setItems(mapper.selectPurchaseDtl(dto));
+		fillPurchLineWh(head.getItems(), dto.getPurchSeq());   // 줄별 창고 (2026-12-16)
 		return head;
+	}
+	/* ★매입 줄별 입고 창고 (2026-12-16 사용자 「본사로 왔는데 몇 개는 지사로 입고(전체이든 일부이든) · 반대일 수도 있고 지사 → 본사」)
+	     · 줄에 창고(WH_CD)가 있으면 그 줄의 재고 원장이 그 창고로 적힌다. 없으면 전표 머리의 창고(종전).
+	     · 칸이 없는 DB(스크립트 docs/sql/20261216_purch_dtl_wh.sql 전)에서는 줄 창고를 «통째로 무시»한다 — 원장만 줄 창고로 적고 명세에 못 남기면
+	       다음에 그 전표를 열어 저장할 때 재고가 전표 창고로 되돌아간다(조용히 옮겨지는 사고). 그래서 저장 첫머리에서 칸이 있는지부터 본다. */
+	/* 칸이 있는 것을 한 번 확인하면 기억한다(칸은 사라지지 않는다). 없을 때는 물을 때마다 다시 본다 — 스크립트를 돌린 뒤 재기동 없이 켜지게.
+	   ★저장(savePurchase)은 이 «기억한 값»만 본다 — 저장 트랜잭션 안에서 실패하는 조회를 돌리지 않으려고. 화면·저장 관문(컨트롤러)이 먼저 물어 둔다. */
+	private static volatile boolean purchLineWhCol = false;
+	@Override public boolean purchLineWhOk() {
+		if (purchLineWhCol) return true;
+		try { java.util.Map<String,Object> p = new java.util.HashMap<String,Object>(); p.put("purchSeq", -1L); mapper.selectPurchaseDtlWh(p); purchLineWhCol = true; return true; }
+		catch (Exception e) { return false; }
+	}
+	private void fillPurchLineWh(java.util.List<egovframework.konet.user.model.PurchaseDtlDTO> items, Long purchSeq) {
+		if (items == null || items.isEmpty() || purchSeq == null || !purchLineWhOk()) return;
+		try {
+			java.util.Map<String,Object> p = new java.util.HashMap<String,Object>(); p.put("purchSeq", purchSeq);
+			java.util.Map<String,String> m = new java.util.HashMap<String,String>();
+			for (java.util.Map<String,Object> r : mapper.selectPurchaseDtlWh(p)) { if (r != null && r.get("dtlSeq") != null && r.get("whCd") != null) m.put(String.valueOf(r.get("dtlSeq")), String.valueOf(r.get("whCd")).trim()); }
+			for (egovframework.konet.user.model.PurchaseDtlDTO d : items) { if (d.getDtlSeq() != null) d.setWhCd(m.get(String.valueOf(d.getDtlSeq()))); }
+		} catch (Exception e) { /* 칸이 없는 DB — 줄 창고 없이(전표 창고) */ }
 	}
 
 	@Override public int savePurchase(egovframework.konet.user.model.PurchaseDTO dto) throws Exception {
@@ -2445,6 +2467,8 @@ public class UserServiceImpl implements UserService {
 		java.util.List<egovframework.konet.user.model.PurchaseDtlDTO> items = dto.getItems();
 		if (items == null) return 0;
 		java.util.Map<String,Object> fn = compFunc();      // 회사 설정 「기능」 (2026-09-11) — 입고 매입단가 갱신 규칙
+		boolean lineWhOk = purchLineWhCol;                 // 줄별 창고 칸이 있는 DB 인지 (2026-12-16 · 저장 관문이 먼저 확인해 둔 값) — 없으면 줄 창고를 통째로 무시(전표 창고)
+		String headWh = dto.getWhCd() == null ? "" : dto.getWhCd().trim();
 		String refNo = ym8(dto.getPurchDt()) + "-" + (dto.getPurchNo()==null?"":dto.getPurchNo());
 		int rowNo = 0;
 		for (egovframework.konet.user.model.PurchaseDtlDTO d : items) {
@@ -2475,7 +2499,11 @@ public class UserServiceImpl implements UserService {
 			led.setUnitPrice(d.getUnitPrice());
 			led.setAmt(d.getAmt());
 			led.setVendorCd(dto.getVendorCd());
-			led.setWhCd(dto.getWhCd());            // 전표 창고(비면 기본창고) — 2026-09-16 P3
+			/* 줄 창고 (2026-12-16) — 전표 창고와 다를 때만 값으로 남긴다(같으면 비워 전표 창고를 따르게 — 나중에 전표 창고를 바꾸면 같이 옮겨진다) */
+			String lineWh = (lineWhOk && d.getWhCd() != null) ? d.getWhCd().trim() : "";
+			if (lineWh.equals(headWh)) lineWh = "";
+			d.setWhCd(lineWh.isEmpty() ? null : lineWh);
+			led.setWhCd(lineWh.isEmpty() ? dto.getWhCd() : lineWh);   // 줄 창고 → 없으면 전표 창고(비면 기본창고) — 2026-09-16 P3 · 2026-12-16
 			led.setRefGb("PURCH"); led.setRefNo(refNo);
 			led.setRemark(d.getRemark());
 			led.setRegUser(dto.getRegUser()); led.setRegIp(dto.getRegIp());
@@ -2483,6 +2511,10 @@ public class UserServiceImpl implements UserService {
 			mapper.recalcStockMst(led);
 
 			mapper.insertPurchaseDtl(d);
+			if (!lineWh.isEmpty()) {   // 방금 넣은 줄에 창고를 적는다 — 실패하면 저장 전체를 되돌린다(원장과 명세가 어긋나면 안 된다)
+				java.util.Map<String,Object> wp = new java.util.HashMap<String,Object>(); wp.put("dtlSeq", d.getDtlSeq()); wp.put("whCd", lineWh);
+				mapper.updatePurchaseDtlWh(wp);
+			}
 
 			// ② 매입단가 이력 — 판매단가가 정산엑셀에서 쌓이는 것과 같은 방식(적용일자 = 매입일자)
 			if (d.getUnitPrice()!=null && d.getUnitPrice() > 0 && !isRtnS(d.getTrxGb())) {
@@ -2562,7 +2594,9 @@ public class UserServiceImpl implements UserService {
 		String vendorCd = h.get("vendorCd") == null ? null : String.valueOf(h.get("vendorCd"));
 		String whCd = h.get("whCd") == null || String.valueOf(h.get("whCd")).trim().isEmpty() ? null : String.valueOf(h.get("whCd")).trim();
 		int led = 0;
-		for (egovframework.konet.user.model.PurchaseDtlDTO d : mapper.selectPurchaseDtl(q)) {
+		java.util.List<egovframework.konet.user.model.PurchaseDtlDTO> rsItems = mapper.selectPurchaseDtl(q);
+		fillPurchLineWh(rsItems, purchSeq);   // 되살릴 때도 줄 창고 그대로 (2026-12-16)
+		for (egovframework.konet.user.model.PurchaseDtlDTO d : rsItems) {
 			if (d.getProdCd() == null || d.getProdCd().trim().isEmpty()) continue;
 			boolean rtn = isRtnS(d.getTrxGb());
 			double qty = d.getQty() == null ? 0d : Math.abs(d.getQty());
@@ -2575,7 +2609,7 @@ public class UserServiceImpl implements UserService {
 			l.setUnitPrice(d.getUnitPrice());
 			l.setAmt(d.getAmt());
 			l.setVendorCd(vendorCd);
-			l.setWhCd(whCd);
+			l.setWhCd(d.getWhCd() != null && !d.getWhCd().trim().isEmpty() ? d.getWhCd().trim() : whCd);   // 줄 창고 → 없으면 전표 창고 (2026-12-16)
 			l.setRefGb("PURCH"); l.setRefNo(refNo);
 			l.setRemark(d.getRemark());
 			l.setRegUser(user); l.setRegIp(ip);
@@ -3576,7 +3610,21 @@ public class UserServiceImpl implements UserService {
 	@Override public java.util.List<java.util.Map<String,Object>> selectTrxEditHist(String kind, java.util.Map<String,Object> p) throws Exception {
 		return "purch".equals(kind) ? mapper.selectPurchaseEditHist(p) : mapper.selectSalesTrxEditHist(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectTrxHistLines(String kind, java.util.Map<String,Object> p) throws Exception {
-		return "purch".equals(kind) ? mapper.selectPurchaseHistLines(p) : mapper.selectSalesTrxHistLines(p); }
+		if (!"purch".equals(kind)) return mapper.selectSalesTrxHistLines(p);
+		java.util.List<java.util.Map<String,Object>> rows = mapper.selectPurchaseHistLines(p);
+		/* ★줄 창고를 얹는다 (2026-12-16 사용자 「수정이력에 줄 창고도 남겨줘요」) — 명세는 저장 때마다 옛 판이 지워진 줄로 남고, 줄 창고(WH_CD)도 그 줄에 그대로 남는다.
+		     그래서 「지난 판에는 어느 창고로 넣었나」가 판마다 보인다. 명세 조회 문장에는 안 섞었다(칸 없는 DB 에서도 이력 창이 열리게) — 못 읽으면 창고 없이. */
+		if (rows != null && !rows.isEmpty() && purchLineWhOk()) {
+			try {
+				java.util.Map<String,java.util.Map<String,Object>> wm = new java.util.HashMap<String,java.util.Map<String,Object>>();
+				for (java.util.Map<String,Object> w : mapper.selectPurchaseDtlWhHist(p)) if (w != null && w.get("dtlSeq") != null) wm.put(String.valueOf(w.get("dtlSeq")), w);
+				for (java.util.Map<String,Object> r : rows) {
+					java.util.Map<String,Object> w = r == null || r.get("dtlSeq") == null ? null : wm.get(String.valueOf(r.get("dtlSeq")));
+					if (w != null) { r.put("whCd", w.get("whCd")); r.put("whNm", w.get("whNm")); }
+				}
+			} catch (Exception e) { /* 창고 없이 */ }
+		}
+		return rows; }
 	@Override public java.util.Map<String,Object> selectPoMstByToken(String token) throws Exception {
 		java.util.Map<String,Object> p = new java.util.HashMap<String,Object>(); p.put("token", token); p.put("poSeq", 0);
 		return mapper.selectPoMst(p);

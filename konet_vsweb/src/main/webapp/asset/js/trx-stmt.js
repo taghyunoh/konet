@@ -59,11 +59,25 @@
     })();
   }
 
+  /* ★매입 — 같은 전표의 «같은 상품 · 같은 단가» 줄은 한 줄로 합친다 (2026-12-16 사용자 「거래명세서 표는 합쳐서 나와야 함」 「두 개 다 적용한 거죠」)
+       매입 전표는 한 품목을 창고별로 줄을 나눠 저장할 수 있다(줄별 입고 창고). 그건 우리 안의 일이라 업체에 주는 문서에는 품목당 한 줄이어야 한다.
+       · 합치는 줄 = 같은 전표(seq) + 상품코드 · 품명 · 규격 · 단가 · 거래구분이 모두 같은 줄. 이 문서에는 줄 비고·창고가 안 실리므로 그런 줄은 서로 구별되지 않는다.
+       · 합친 줄 = 첫 줄 자리, 수량 · 공급가액 · 부가세 · 합계는 더한 값(일계 · 합계가 그대로다). 판매(S)는 손대지 않는다. */
+  function mergeP(L) {
+    var idx = {}, out = [];
+    L.forEach(function (r) {
+      var k = [r.seq, r.prodCd || '', r.prodNm || '', r.spec || '', n(r.unitPrice), r.trxGb || ''].join('\u0001'), m = idx[k];
+      if (!m) { m = {}; for (var p in r) m[p] = r[p]; m.qty = n(r.qty); m.supplyAmt = n(r.supplyAmt); m.vatAmt = n(r.vatAmt); m.totAmt = n(r.totAmt); idx[k] = m; out.push(m); return; }
+      m.qty += n(r.qty); m.supplyAmt += n(r.supplyAmt); m.vatAmt += n(r.vatAmt); m.totAmt += n(r.totAmt);
+    });
+    return out;
+  }
   /* 한 거래처의 줄 — { k:'line'|'day'|'tot', c:[10칸] } */
-  function rowsOf(list) {
+  function rowsOf(list, gb) {
     var L = list.slice().sort(function (a, b) {
       return String(a.dt).localeCompare(String(b.dt)) || String(a.docNo).localeCompare(String(b.docNo)) || n(a.seq) - n(b.seq) || n(a.rowNo) - n(b.rowNo);
     });
+    if (gb === 'P') L = mergeP(L);
     var out = [], dd = null, ds = 0, dv = 0, dt = 0, TS = 0, TV = 0, TT = 0;
     var flush = function () { if (dd === null) return; out.push({ k: 'day', c: ['', '일계', '', '', '', '', ds, dv, dt, ''] }); ds = 0; dv = 0; dt = 0; };
     L.forEach(function (r) {
@@ -116,7 +130,7 @@
   function build(X, o, groups) {
     var wb = X.utils.book_new(), used = {}, lines = 0, tot = 0;
     groups.forEach(function (g) {
-      var r = rowsOf(g.list), nm = safe(g.name, 28) || '거래처', k = nm, i = 2;
+      var r = rowsOf(g.list, o.gb), nm = safe(g.name, 28) || '거래처', k = nm, i = 2;
       while (used[k]) { k = nm.slice(0, 25) + '(' + (i++) + ')'; }
       used[k] = 1; lines += r.lines; tot += r.tot;
       X.utils.book_append_sheet(wb, sheetOf(X, { name: g.name, rows: r.rows, fr: o.fr, to: o.to, gb: o.gb, comp: o.comp }), k);
@@ -128,6 +142,7 @@
       + ' · 합계 ' + Math.round(tot).toLocaleString() + '원</span>', '✅');
   }
 
+  window.konetTrxStmt_rowsOf = rowsOf;   /* 시뮬용 (docs/tools/sim/sim_puLineWh.js) */
   window.konetTrxStmt = function (opt) {
     opt = opt || {};
     var gb = opt.gb === 'S' ? 'S' : 'P', fr = val(opt.from), to = val(opt.to), q = val(opt.find);

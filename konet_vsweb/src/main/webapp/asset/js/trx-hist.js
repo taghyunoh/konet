@@ -39,7 +39,8 @@
       + '#kthPop tr.ln td{background:#fff;font-size:11.5px;color:#4a5a6a} #kthPop tr.ln td.k{padding-left:46px}'
       + '#kthPop .dim{color:#8a95a1} #kthPop .up{color:#c0392b;font-weight:700} #kthPop .dn{color:#1f6fb3;font-weight:700}'
       + '#kthPop .lnk{border:1px solid #cfd8e3;background:#fff;border-radius:6px;padding:1px 8px;font-size:11.5px;cursor:pointer}'
-      + '#kthPop .lnk:hover{border-color:#137a6c;color:#137a6c}';
+      + '#kthPop .lnk:hover{border-color:#137a6c;color:#137a6c}'
+      + '#kthPop .wh{display:inline-block;padding:0 6px;border-radius:8px;background:#fff1dc;color:#b45309;border:1px solid #f0cf9a;font-weight:700;font-size:11px}';
     document.head.appendChild(s);
   }
   function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -158,22 +159,29 @@
     post('/mangr/trxHistLines.do', 'kind=' + encodeURIComponent(ST.cfg.kind) + '&seq=' + encodeURIComponent(seq)).then(function (j) {
       var lines = (j && j.data) || [], by = {};
       lines.forEach(function (l) { (by[l.vk] = by[l.vk] || []).push(l); });
-      var h = '', prev = null;
+      /* ★줄 창고 (2026-12-16 사용자 「수정이력에 줄 창고도 남겨줘요」 · 매입만) — 줄에 whCd·whNm 이 실려 오면 그 줄 끝에 🏬 꼬리표(없는 줄 = 전표 창고).
+           판 머리에는 「창고 지정 n줄」, 앞 판과 창고 배정이 달라졌으면 「창고 배정 바뀜」 — 금액이 같아도 창고만 옮긴 수정이 드러나게. */
+      var whSig = function (ls) { return (ls || []).filter(function (l) { return l.whCd; }).map(function (l) { return [l.prodCd || '', l.whCd, n(l.qty), l.trxGb || ''].join('|'); }).sort().join(','); };
+      var h = '', prev = null, prevSig = null;
       s.vers.forEach(function (v, i) {
+        var vls = by[v.vk] || [], sig = whSig(vls), whN = vls.filter(function (l) { return l.whCd; }).length;
         var kind = i === 0 ? '<span class="tag t-new">등록</span>' : '<span class="tag t-edit">수정 ' + i + '</span>';
         var diff = '';
         if (prev) { var dA = n(v.amt) - n(prev.amt), dC = n(v.cnt) - n(prev.cnt);
           diff = (dA ? ' <span class="' + (dA > 0 ? 'up' : 'dn') + '">금액 ' + (dA > 0 ? '+' : '') + fmt(dA) + '</span>' : ' <span class="dim">금액 같음</span>')
-               + (dC ? ' <span class="dim">· 품목 ' + (dC > 0 ? '+' : '') + dC + '</span>' : ''); }
+               + (dC ? ' <span class="dim">· 품목 ' + (dC > 0 ? '+' : '') + dC + '</span>' : '')
+               + (prevSig !== null && prevSig !== sig ? ' <span class="up">· 창고 배정 바뀜</span>' : ''); }
+        if (whN) diff += ' <span class="wh" title="전표 창고가 아닌 다른 창고로 넣은 줄">🏬 창고 지정 ' + whN + '줄</span>';
         var end = v.vk === 'LIVE' ? '<span class="tag t-new" style="background:#e6f4ea;color:#1f7a34">지금 판</span>'
                 : '<span class="dim">→ ' + esc(tm(v.to)) + ' ' + esc(v.toUser || '') + ' ' + (i === s.vers.length - 1 ? (s.del ? '삭제' : '지움(다음 판 없음)') : '바꿈') + '</span>';
         h += '<tr class="ver"><td colspan="10" class="k">' + kind + ' <b>' + esc(tm(v.from)) + '</b> ' + esc(v.user || '') + ' · 품목 ' + n(v.cnt) + ' · 수량 ' + fq(v.qty) + ' · 금액 <b>' + fmt(v.amt) + '</b>' + diff + ' ' + end + '</td></tr>';
         (by[v.vk] || []).forEach(function (l) {
           h += '<tr class="ln"><td colspan="10" class="k">' + esc(l.rowNo) + '. ' + esc(l.prodCd || '') + ' ' + esc(l.prodNm || '') + (l.spec ? ' <span class="dim">' + esc(l.spec) + '</span>' : '')
             + ' · ' + fq(l.qty) + ' × ' + fmt(l.unitPrice) + ' = <b>' + fmt(l.totAmt) + '</b>' + (l.trxGb && l.trxGb !== '판매' && l.trxGb !== '매입' ? ' <span class="up">' + esc(l.trxGb) + '</span>' : '')
+            + (l.whCd ? ' <span class="wh" title="이 줄만 전표 창고가 아닌 이 창고로 넣었습니다">🏬 ' + esc(l.whNm || l.whCd) + '</span>' : '')
             + (l.remark ? ' <span class="dim">· ' + esc(l.remark) + '</span>' : '') + '</td></tr>';
         });
-        prev = v;
+        prev = v; prevSig = sig;
       });
       if (s.del) h += '<tr class="ver"><td colspan="10" class="k"><span class="tag t-del">삭제</span> <b>' + esc(tm(s.updDttm)) + '</b> ' + esc(s.updUser || '') + '</td></tr>';
       if (s.noLines) h += '<tr class="ver"><td colspan="10" class="k"><span class="tag t-warn">⚠ 품목 없음</span> 전표 머리(금액 ' + fmt(s.totAmt) + ')는 살아 있는데 살아 있는 품목이 없습니다. 마지막 판이 지워진 뒤 새 판이 들어가지 않았습니다.</td></tr>';

@@ -257,7 +257,30 @@ const ADJ = () => [
     t('수량 셈 — 반품은 −', JSON.stringify(e1.api.sum([ { prodCd: 'A', qty: 10 }, { prodCd: 'A', qty: 4, trxGb: '반품' } ])) === '{"A":6}');
     t('JSP — 불러올 때 품목별 수량·날짜를 적어 둔다', /d\._fixQ = puFixSum\(d\.items\); d\._fixDt = d\.purchDt;/.test(jsp));
   }
-  t('JSP — 저장은 서브코드 관문 → puAdjGuard → puFixGuard 차례', /return puAdjGuard\(items\)\.then\(function\(go2\)\{ return go2 \? puFixGuard\(items\)\.then\(function\(go3\)\{ return go3 \? puSaveGo\(\) : false; \}\) : false; \}\);/.test(jsp));
+  t('JSP — 저장은 서브코드 관문 → puAdjGuard → puFixGuard → puWhGuard(창고 확인) 차례', /return puAdjGuard\(items\)\.then\(function\(go2\)\{ return go2 \? puFixGuard\(items\)\.then\(function\(go3\)\{ return go3 \? puWhGuard\(items\)\.then\(function\(go4\)\{ return go4 \? puSaveGo\(\) : false; \}\) : false; \}\) : false; \}\)/.test(jsp));
+/* ── 저장 전 창고 확인 (2026-12-16 「매입등록 저장 때도 창고 확인창 넣어줘요」) — puWhGuard ── */
+{
+  const body = jsp.slice(jsp.indexOf('var _lineWhOk=false, _lwIdx=-1;'), jsp.indexOf('function puLwSumRender(){')) + '\n' + jsp.slice(jsp.indexOf('function puWhGuard(items){'), jsp.indexOf('function puSave(){'));   /* 줄 창고 도우미(puLwOn·puLwGroups)도 같이 — 2026-12-16 */
+  const WH = [{ whCd:'1A', whNm:'본사 1A', defaultYn:'Y', siteNm:'본사', hqYn:'Y' }, { whCd:'2A', whNm:'어비리 2A', siteNm:'어비리', hqYn:'N' }];
+  const mk = (cur, whCd, wh, hasBox) => { let got = null; const win = hasBox === false ? {} : { _confirmBox:(o)=>{ got = o; } };
+    const g = new Function('_puWh','_cur','puWhCd','puWhNmTxt','isRtn','n','esc','fmtQ','document','window','_confirmBox', body + '; return puWhGuard;')(
+      wh || WH, cur, ()=>whCd, ()=>((wh||WH).filter(x=>x.whCd===whCd)[0]||{}).whNm||'', (g2)=>g2==='R', (v)=>Number(v)||0, (x)=>String(x==null?'':x), (v)=>String(Math.round(v)), { getElementById:()=>({ value:'2026-12-16' }) }, win, win._confirmBox);
+    return { g, box:()=>got }; };
+  const items = [{ prodCd:'P1', qty:100, trxGb:'P' }, { prodCd:'P2', qty:20, trxGb:'P' }, { prodCd:'', qty:9 }];
+  { const m = mk(null, '1A'); const p = m.g(items); const o = m.box();
+    t('창고 확인 — 새 전표 = 늘 확인창(창고 이름·사업장·기본창고·품목 2줄·수량 120)', !!o && /들어갈 창고/.test(o.msg) && /본사 1A/.test(o.msg) && /기본창고/.test(o.msg) && /품목 2줄 · 수량 120/.test(o.msg) && /창고가 맞습니까/.test(o.msg) && !/바뀝니다/.test(o.msg), o && o.msg.replace(/<[^>]+>/g,' '));
+    t('창고 확인 — 단추 이름 = 이 창고로 저장', o.okText === '이 창고로 저장');
+    let r = null; p.then(v => { r = v; }); o.onOk(); await Promise.resolve(); await Promise.resolve(); t('창고 확인 — 확인 = 저장 진행(true)', r === true); }
+  { const m = mk(null, '2A'); const p = m.g(items); let r = null; p.then(v => { r = v; }); m.box().onCancel(); await Promise.resolve(); await Promise.resolve(); t('창고 확인 — 취소 = 저장 안 함(false)', r === false); }
+  { const m = mk({ purchSeq:5, whCd:'1A', whNm:'본사 1A' }, '2A'); m.g(items); const o = m.box();
+    t('창고 확인 — 수정인데 창고가 달라지면 「본사 1A → 어비리 2A」 빨간 줄', /창고가 바뀝니다 : 본사 1A → 어비리 2A/.test(o.msg) && /옮겨 잡힙니다/.test(o.msg), o.msg.replace(/<[^>]+>/g,' ')); }
+  { const m = mk({ purchSeq:5, whCd:'1A', whNm:'본사 1A' }, '1A'); m.g(items); const o = m.box();
+    t('창고 확인 — 수정이고 창고가 그대로여도 묻되 바뀜 줄은 없음', !!o && !/바뀝니다/.test(o.msg)); }
+  { const m = mk({ purchSeq:5, whCd:'', whNm:'물류창고' }, '1A'); m.g(items); t('창고 확인 — 옛 전표(창고 코드 없음)는 바뀜으로 안 본다', !/바뀝니다/.test(m.box().msg)); }
+  { const m = mk(null, '1A'); m.g([{ prodCd:'P1', qty:-3, trxGb:'R' }]); t('창고 확인 — 줄이 전부 반품이면 「빠져나갈 창고」', /빠져나갈 창고/.test(m.box().msg) && /수량 3/.test(m.box().msg)); }
+  { const m = mk(null, '', []); let r = null; m.g(items).then(v => { r = v; }); await Promise.resolve(); t('창고 확인 — 창고 목록을 못 받았으면 묻지 않고 통과', r === true && !m.box()); }
+  { const m = mk(null, '1A', WH, false); let r = null; m.g(items).then(v => { r = v; }); await Promise.resolve(); t('창고 확인 — ui-message 가 없으면 묻지 않고 통과(종전 흐름)', r === true); }
+}
   console.log((bad ? '✗' : '✓') + ' sim_puAdjWarn : 통과 ' + ok + ' · 실패 ' + bad);
   process.exit(bad ? 1 : 0);
 })();

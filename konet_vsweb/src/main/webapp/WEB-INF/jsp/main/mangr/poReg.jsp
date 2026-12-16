@@ -364,7 +364,13 @@
   <div class="pb" style="padding:14px 16px">
     <div id="cvInfo" style="margin-bottom:8px; color:#37475a; font-size:13.5px"></div>
     <div class="hd" style="gap:8px 10px"><label>매입일자</label><input type="date" id="cvDt" max="9999-12-31" data-nonav="1" title="실제 들어온 날(입고일)"> <span style="color:#6b7a89; font-size:12px; margin-right:14px">← 실제 들어온 날(입고일)</span>
-      <label>창고</label><select id="cvWh" style="width:150px; margin-right:14px" title="입고될 창고(2026-09-16)"></select>
+      <%-- ★입고 창고를 눈에 띄게 (2026-12-16 사용자 그림 「여기 구분되게」) — 창고가 7곳이 되어 잘못 고르면 엉뚱한 창고 재고가 늘어난다.
+           노란 띠 + 굵은 글 · 사업장별 묶음 · 옆에 「발주서에 정한 창고」/「발주서(어비리 2A)와 다릅니다」(cvWhNote) --%>
+      <span id="cvWhBox" style="display:inline-flex; align-items:center; gap:7px; padding:5px 10px; margin-right:14px; background:#fff7d6; border:2px solid #e0b93a; border-radius:9px">
+        <label style="font-weight:800; color:#7a5200; white-space:nowrap">🏬 입고 창고</label>
+        <select id="cvWh" style="width:170px; height:32px; font-weight:800; font-size:14px; color:#1b4f86; border:1px solid #c79a1e; border-radius:6px" title="이 매입이 들어갈 창고 — 여기서 고른 창고의 재고가 늘어납니다" onchange="cvWhNote()"></select>
+        <span id="cvWhNote" style="font-size:12px; white-space:nowrap"></span>
+      </span>
       <label>지급구분</label><select id="cvPay"><option>현금</option><option>카드</option><option selected>외상</option><option>계좌이체</option></select></div>
     <%-- 줄별 이번 입고 (2026-09-16 P1-b 부분 입고) — cvRender() 가 채운다 --%>
     <div style="margin-top:10px; max-height:max(160px, calc(94vh - 300px)); overflow:auto; border:1px solid var(--bd)">
@@ -386,9 +392,13 @@ function cvWhLoad(){
     .then(function(r){ return r.json(); }).then(function(j){
       _cvWh=(j&&j.data)||[]; var e=document.getElementById('cvWh'); if(!e) return;
       var cur=e.value;
-      e.innerHTML=_cvWh.map(function(w){ return '<option value="'+w.whCd+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+w.whNm+'</option>'; }).join('');
+      /* 사업장이 있으면 사업장별로 묶는다 (2026-12-16 「여기 구분되게」) — 본사 / 어비리 / 장서리. 기본창고에는 ★ */
+      var one=function(w){ return '<option value="'+esc(w.whCd)+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+esc(w.whNm)+(w.defaultYn==='Y'?' ★':'')+'</option>'; };
+      if(_cvWh.some(function(w){ return w.siteNm; })){ var g={}, ord=[]; _cvWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
+        e.innerHTML=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join(''); }
+      else e.innerHTML=_cvWh.map(one).join('');
       if(cur && _cvWh.some(function(w){ return w.whCd===cur; })) e.value=cur; else cvWhSet('','');
-      _cvWhOk=true; poWhFill();
+      _cvWhOk=true; poWhFill(); cvWhNote();
     }).catch(function(){});
 }
 /* ★발주서 «입고 창고» (2026-12-16 사용자 「외부거래처 발주 및 입고를 통해 어디로 입고인지 정해서」) — 머리 칸 #poWh. 값 = 창고코드(빈 값 = 정하지 않음).
@@ -409,7 +419,18 @@ function poWhSet(cd, nm){
   e.value=cd;
 }
 function cvWhCd(){ var e=document.getElementById('cvWh'); return e ? (e.value||'') : ''; }
-function cvWhNmTxt(){ var e=document.getElementById('cvWh'); return (e && e.selectedIndex>=0) ? e.options[e.selectedIndex].text : ''; }
+function cvWhNmTxt(){ var e=document.getElementById('cvWh'); return (e && e.selectedIndex>=0) ? String(e.options[e.selectedIndex].text||'').replace(/ ★$/,'') : ''; }   /* ★(기본창고 표시)는 이름이 아니다 — 전표에 적히지 않게 뗀다 (2026-12-16) */
+/* 창고 옆 한마디 (2026-12-16) — 발주서에 입고 창고를 정해 두었으면 같은지/다른지, 아니면 기본창고인지 */
+function cvWhOf(cd){ return _cvWh.filter(function(w){ return w.whCd===cd; })[0] || null; }
+function cvWhNote(){
+  var el=document.getElementById('cvWhNote'), bx=document.getElementById('cvWhBox'); if(!el) return;
+  var cd=cvWhCd(), w=cvWhOf(cd), po=(typeof _cur!=='undefined' && _cur && _cur.whCd) ? _cur.whCd : '', diff=!!(po && cd && po!==cd);
+  el.innerHTML = diff ? '<b style="color:#c0392b">⚠ 발주서의 입고 창고('+esc((_cur.whNm||po))+')와 다릅니다</b>'
+               : (po && cd===po) ? '<span style="color:#137a6c;font-weight:700">✔ 발주서에 정한 창고</span>'
+               : (w && w.defaultYn==='Y') ? '<span style="color:#6b7a89">기본창고'+(w.siteNm?' · '+esc(w.siteNm):'')+'</span>'
+               : (w && w.siteNm) ? '<span style="color:#6b7a89">'+esc(w.siteNm)+'</span>' : '';
+  if(bx){ bx.style.borderColor = diff ? '#c0392b' : '#e0b93a'; bx.style.background = diff ? '#fdecea' : '#fff7d6'; }
+}
 function cvWhSet(cd, nm){
   var e=document.getElementById('cvWh'); if(!e) return;
   var hit=_cvWh.filter(function(w){ return cd && w.whCd===cd; })[0] || _cvWh.filter(function(w){ return nm && w.whNm===nm; })[0]
@@ -1525,6 +1546,7 @@ function cvOpen(){ if(!_cur){ toast('먼저 발주서를 저장하세요.','⚠�
   document.getElementById('cvInfo').innerHTML='<b>'+esc(_cur.vendorNm)+'</b> · 발주 '+d8(_cur.poDt)+'-'+esc(_cur.poNo)+' · 품목 '+_cv.length+'종';
   document.getElementById('cvDt').value=today();
   if(_cur.whCd) cvWhSet(_cur.whCd, _cur.whNm||'');   /* 발주서에 정한 입고 창고로 시작(2026-12-16) — 없으면 고르던 대로 */
+  cvWhNote();
   cvRender(); document.getElementById('cvPop').classList.add('on'); }
 function cvRender(){ var h='', tq=0, cnt=0;
   _cv.forEach(function(r,i){ r.qty=n(r.box)*r.packQty+n(r.ea); if(r.qty>0){ tq+=r.qty; cnt++; }
@@ -1561,7 +1583,21 @@ function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value;
           .then(function(d){ if(d && d.result==='OK') done('<br><span style="font-size:12.5px;color:#1d4f91">남는 수량의 입고예정일 <b>'+dues.length+'줄</b>을 적었습니다.</span>'); else dueBad(d&&d.msg); }, function(){ dueBad(''); }); })
       .catch(function(e){ toast('매입전환 실패<br><span style="font-size:12.5px;color:#c0392b;white-space:pre-line">'+esc(e.message)+'</span>','⚠️'); })
       .finally(function(){ document.getElementById('cvGo').disabled=false; }); };
-  if(over) confirmBox('잔량보다 많이 넣은 줄이 <b>'+over+'개</b> 있습니다(초과 입고). 그대로 매입전표를 만들까요?', run); else run(); }
+  /* ★만들기 전에 «창고가 맞는지» 묻는다 (2026-12-16 사용자 「창고가 맞는지 메세지 하고 진행하게」) — 늘 한 번. 초과 입고 경고도 이 창에 같이(확인창 두 번 안 뜨게).
+       발주서에 정한 입고 창고와 다르면 빨간 줄. 취소하면 아무것도 안 만든다. */
+  var whCd=cvWhCd(), whW=cvWhOf(whCd), whNm=cvWhNmTxt(), tq=0; items.forEach(function(x){ tq+=n(x.qty); });
+  if(!whCd && _cvWh.length){ toast('입고 창고를 고르세요.','⚠️'); return; }   /* 창고 목록을 못 받았을 때는 막지 않는다(서버가 기본창고로 넣는다 — 종전 동작) */
+  if(!whNm) whNm='기본창고';
+  var poWhCd=_cur.whCd||'', whDiff=!!(poWhCd && poWhCd!==whCd);
+  var msg='<div style="font-size:13px;color:#3d4d5c;margin-bottom:6px">이 매입이 들어갈 창고</div>'
+    +'<div style="display:inline-block;padding:7px 16px;border-radius:10px;background:#fff7d6;border:2px solid #e0b93a;font-size:19px;font-weight:800;color:#1b4f86">🏬 '+esc(whNm)+'</div>'
+    +(whW && whW.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(whW.siteNm)+(whW.hqYn==='Y' && whW.siteNm!=='본사'?' (본사)':'')+(whW.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
+    +(whDiff ? '<div style="margin-top:8px;color:#c0392b;font-weight:700;white-space:nowrap">⚠ 발주서의 입고 창고 : '+esc(_cur.whNm||poWhCd)+'</div>' : '')
+    +'<div style="margin-top:10px;font-size:13px;color:#3d4d5c">매입일자 '+esc(dt)+' · 품목 '+items.length+'줄 · 수량 '+fmtQ(tq)+'</div>'
+    +(over ? '<div style="margin-top:6px;color:#c0392b;font-size:13px">잔량보다 많이 넣은 줄이 <b>'+over+'개</b> 있습니다(초과 입고)</div>' : '')
+    +'<div style="margin-top:10px;font-weight:700">창고가 맞습니까?</div>';
+  if(window._confirmBox) _confirmBox({ msg:msg, icon:'🏬', okText:'이 창고로 만들기', okColor:'blue', onOk:run });
+  else confirmBox(msg, run); }
 /* ── 시작 ── */
 (function(){ var d=new Date(); document.getElementById('toDt').value=today(); d.setDate(1); document.getElementById('frDt').value=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-01'; })();
 loadMasters(); poNew(); poLoad();
