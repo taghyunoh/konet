@@ -2233,7 +2233,17 @@ public class UserServiceImpl implements UserService {
 	@Override public java.util.List<java.util.Map<String,Object>> selectWhList(String compCd, boolean useOnly) throws Exception {
 		java.util.Map<String,Object> p = new java.util.HashMap<String,Object>();
 		p.put("compCd", compCd); p.put("useOnly", useOnly ? "Y" : "N");
-		return mapper.selectWhList(p);
+		java.util.List<java.util.Map<String,Object>> list = mapper.selectWhList(p);
+		/* 사업장(본사·어비리·장서리)·본사 여부를 덧붙인다 (2026-12-16). 칸이 아직 없는 DB(스크립트 전)면 조용히 건너뛴다 — 그때는 줄에 siteNm 열쇠가 없다(화면이 그것으로 안다) */
+		try {
+			java.util.Map<String,java.util.Map<String,Object>> site = new java.util.HashMap<String,java.util.Map<String,Object>>();
+			for (java.util.Map<String,Object> m : mapper.selectWhSiteMap(p)) site.put(scStr(m.get("whCd")), m);
+			for (java.util.Map<String,Object> w : list) {
+				java.util.Map<String,Object> m = site.get(scStr(w.get("whCd")));
+				w.put("siteNm", m == null ? "" : scStr(m.get("siteNm"))); w.put("hqYn", m == null ? "N" : scStr(m.get("hqYn")));
+			}
+		} catch (Exception e) { /* SITE_NM 칸 없음 — docs/sql/20261216_wh_site.sql 전 */ }
+		return list;
 	}
 	@Override public java.util.Map<String,Object> selectWhQtyMap(String compCd) throws Exception {
 		java.util.Map<String,Object> p = new java.util.HashMap<String,Object>(); p.put("compCd", compCd);
@@ -2244,6 +2254,9 @@ public class UserServiceImpl implements UserService {
 	@Override public int saveWhMst(java.util.Map<String,Object> p) throws Exception {
 		int n = mapper.upsertWhMst(p);
 		if ("Y".equals(scStr(p.get("defaultYn")))) mapper.clearWhDefault(p);   // 기본창고는 하나
+		if (p.containsKey("siteNm")) {   // 사업장·본사 여부 (2026-12-16) — 화면이 보냈을 때만. 칸이 없는 DB 면 창고 저장은 살리고 이것만 건너뛴다
+			try { mapper.updateWhSite(p); } catch (Exception e) { p.put("siteErr", "Y"); }
+		}
 		return n;
 	}
 	@Override public java.util.List<java.util.Map<String,Object>> selectStockByWh(egovframework.konet.user.model.StockMstDTO dto) throws Exception { return mapper.selectStockByWh(dto); }
@@ -3532,6 +3545,9 @@ public class UserServiceImpl implements UserService {
 	}
 	/* 적정재고 일괄 입력 (2026-09-16) — 줄마다 품목코드·적정재고. 없는 코드는 세어서 돌려준다(막지 않는다 — 사용자 원칙 「메시지 처리」).
 	   ★한 줄이 실패해도 멈추지 않는다 : 코드 하나가 틀렸다고 나머지 수백 줄을 버리면 붙여넣기가 소용없다. */
+	@Override public java.util.List<java.util.Map<String,Object>> selectSafeHqMap(java.util.Map<String,Object> p) throws Exception { return mapper.selectSafeHqMap(p); }   // 본사 적정재고 (2026-12-16)
+	@Override public int updateSafeStockHq(java.util.Map<String,Object> p) throws Exception { return mapper.updateSafeStockHq(p); }
+	@Override public int deleteWhMst(java.util.Map<String,Object> p) throws Exception { return mapper.deleteWhMst(p); }   // 창고 삭제 (2026-12-16)
 	@Override public java.util.Map<String,Object> saveSafeStockBulk(java.util.List<java.util.Map<String,Object>> rows, String compCd, String regUser) throws Exception {
 		int done = 0, miss = 0; java.util.List<String> missCds = new java.util.ArrayList<String>();
 		if (rows != null) for (java.util.Map<String,Object> r : rows) {
@@ -3572,6 +3588,8 @@ public class UserServiceImpl implements UserService {
 	/* 입고예정일 (2026-12-08) — 그대로 넘긴다. 감싸기(try)는 컨트롤러가 한다 */
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueList(p); }
 	@Override public int updatePoDueDt(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDueDt(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoWhList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoWhList(p); }
+	@Override public int updatePoWh(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoWh(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueSoon(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueBoard(p); }
 	/* 줄별 입고예정일 (2026-12-09) — TBL_PO_DTL.DUE_DT. 칸이 없으면(DDL 전) 예외가 그대로 올라가고 컨트롤러가 삼킨다 */

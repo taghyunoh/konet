@@ -159,7 +159,7 @@ async function runPo(){
   T(r1.length === 2 && txt(r1[0].querySelector('.c')) === '1000100' && txt(r1[0].querySelector('.q')) === '270' && txt(r1[0].querySelector('.a')) === '5,078,700', L + ' 품목 줄 값', txt(r1[0]));
   T(txt(r1[0].querySelector('.x')) === '' && txt(r1[1].querySelector('.x')) === '남음 100', L + ' 부분 입고 줄만 「남음 n」(전량 미입고는 비움)', txt(r1[0].querySelector('.x')) + '|' + txt(r1[1].querySelector('.x')));
   T(txt(trs[3].querySelector('.itl-r:not(.hd) .x')) === '마감', L + ' 마감 줄 = 「마감」');
-  T(trs[1].querySelector('td').getAttribute('colspan') === '14' && trs[1].getAttribute('onclick') === 'poOpen(149)', L + ' 14칸 · 눌러도 그 발주서', trs[1].getAttribute('onclick'));
+  T(trs[1].querySelector('td').getAttribute('colspan') === '15' && trs[1].getAttribute('onclick') === 'poOpen(149)', L + ' 15칸(입고창고 칸 추가 2026-12-16) · 눌러도 그 발주서', trs[1].getAttribute('onclick'));
   T(/합계/.test(txt(trs[1].querySelector('.itl-r.hd'))), L + ' 머리글 금액 칸 = 합계');
   /* 칠하기 — 발주서 줄만 */
   w.API.mark(148);

@@ -252,6 +252,8 @@ public interface UserMapper {
 	// ===== 창고 (2026-09-16 P3 1단계) — TBL_WH_MST · 원장 WH_CD · 창고 이동(REF_GB='MOVE') =====
 	java.util.List<java.util.Map<String,Object>> selectWhList(java.util.Map<String,Object> p) throws Exception;          // compCd·useOnly
 	int upsertWhMst(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectWhSiteMap(java.util.Map<String,Object> p) throws Exception;   // 창고의 사업장·본사 여부 (2026-12-16) — 칸이 없으면 오류(서비스가 감싼다)
+	int updateWhSite(java.util.Map<String,Object> p) throws Exception;
 	int clearWhDefault(java.util.Map<String,Object> p) throws Exception;                                             // 기본창고는 하나 — 나머지 N
 	java.util.List<java.util.Map<String,Object>> selectWhQtyMap(java.util.Map<String,Object> p) throws Exception;        // 창고별 현재고 합(창고 관리 표시용)
 	java.util.List<java.util.Map<String,Object>> selectStockByWh(egovframework.konet.user.model.StockMstDTO dto) throws Exception;   // 품목 × 창고 현재고
@@ -514,6 +516,9 @@ public interface UserMapper {
 	java.util.List<java.util.Map<String,Object>> selectWorkClosing(java.util.Map<String,Object> p) throws Exception;   // 마감 확정 달(CLOSE·RCV) // 견적 단계별 목록
 	java.util.List<java.util.Map<String,Object>> selectQuoteAdoptList(java.util.Map<String,Object> p) throws Exception;    // 채택 견적(판매 등록에서 고르기)
 	int updateSafeStockByCd(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectSafeHqMap(java.util.Map<String,Object> p) throws Exception;   // 본사 적정재고 (2026-12-16) — 칸이 없으면 오류(컨트롤러가 감싼다)
+	int updateSafeStockHq(java.util.Map<String,Object> p) throws Exception;
+	int deleteWhMst(java.util.Map<String,Object> p) throws Exception;   // 창고 삭제 (2026-12-16) — 한 번도 안 쓴 창고만(0 = 이력 있음·기본창고)
 	java.util.List<java.util.Map<String,Object>> selectSafeStockSuggest(java.util.Map<String,Object> p) throws Exception;   // 적정재고 자동 산출 자료(2026-09-17) — compCd·frDt·toDt                                             // 적정재고 일괄 입력 — 품목코드 한 줄
 	java.util.List<java.util.Map<String,Object>> selectPoLinkedPurch(java.util.Map<String,Object> p) throws Exception;    // 이 발주서를 보고 있는 매입전표들
 	java.util.List<java.util.Map<String,Object>> selectPoOpenLines(java.util.Map<String,Object> p) throws Exception;      // 잔량 남은 발주 줄 — 매입등록 [발주분] (2단계)
@@ -529,6 +534,8 @@ public interface UserMapper {
 	/* 입고예정일 (2026-12-08) — TBL_PO_MST.DUE_DT 를 보는 문장은 이 셋뿐(DDL 전에도 다른 발주서 기능이 안 죽게 따로 뗐다) */
 	java.util.List<java.util.Map<String,Object>> selectPoDueList(java.util.Map<String,Object> p) throws Exception;   // 목록 기간 또는 한 장(poSeq)의 예정일
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;                                              // 예정일만 적는다(빈 값 = 지움)
+	java.util.List<java.util.Map<String,Object>> selectPoWhList(java.util.Map<String,Object> p) throws Exception;   // 발주서 입고 창고 (2026-12-16) — 목록 기간 또는 한 장
+	int updatePoWh(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception;   // 로그인 알림 — 예정일 임박·지남 + 덜 들어온 발주서
 	java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception;  // 공지사항 화면 — frDt 이후 예정일 전부(2026-12-09)
 	/* 줄별 입고예정일 (2026-12-09) — TBL_PO_DTL.DUE_DT(docs/sql/20261209_po_dtl_due_dt.sql). 이 칸을 보는 문장은 이 여섯뿐 */

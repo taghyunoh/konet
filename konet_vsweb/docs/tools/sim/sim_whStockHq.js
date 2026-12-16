@@ -1,0 +1,121 @@
+// 창고별 재고현황(prod/whStock.jsp) — 적정재고 전체·본사 시뮬 (2026-12-16 「전체 적정재고, 본사 적정재고」 · 「적정재고 전체·본사 진행해줘요」)
+//   실행 : NODE_PATH=<jsdom 있는 node_modules> node docs/tools/sim/sim_whStockHq.js
+const fs=require('fs'), path=require('path'); const { JSDOM }=require('jsdom');
+const W=path.join(__dirname,'../../../src/main/webapp/');
+const src=fs.readFileSync(W+'WEB-INF/jsp/main/prod/whStock.jsp','utf8').replace(/\r\n/g,'\n');
+let bad=0, ok=0; const T=(c,m)=>{ if(c){ ok++; } else { bad++; console.log('✗ '+m); } };
+const WH_SITE=[
+  { whCd:'1A', whNm:'본사 1A', defaultYn:'Y', useYn:'Y', siteNm:'본사', hqYn:'Y' },
+  { whCd:'1B', whNm:'본사 1B', defaultYn:'N', useYn:'Y', siteNm:'본사', hqYn:'Y' },
+  { whCd:'2A', whNm:'어비리 2A', defaultYn:'N', useYn:'Y', siteNm:'어비리', hqYn:'N' },
+  { whCd:'3A', whNm:'장서리 3A', defaultYn:'N', useYn:'Y', siteNm:'장서리', hqYn:'N' } ];
+const WH_OLD=[ { whCd:'WH1', whNm:'제1창고', defaultYn:'Y', useYn:'Y' }, { whCd:'WH2', whNm:'제2창고', defaultYn:'N', useYn:'Y' } ];
+const R=(cd,nm,wh,q,safe)=>({ prodCd:cd, prodNm:nm, spec:'', whCd:wh, curQty:q, safeStock:safe });
+/* P1 본사 5+3 · 어비리 40 · 장서리 10 / 전체 적정 100 · 본사 적정 30  → 발주 100−(58+20)=22 · 본사 부족 22 = 어비리 22 이동
+   P2 본사 0 · 어비리 4 / 본사 적정 10 → 이동 4 · 본사 부족 6
+   P3 본사 50 / 본사 적정 20 → 넉넉
+   P4 재고 0(본사 0 한 줄) / 전체 적정 5 → 발주 5 */
+const ROWS=[ R('P1','품목1','1A',5,100), R('P1','품목1','1B',3,100), R('P1','품목1','2A',40,100), R('P1','품목1','3A',10,100),
+  R('P2','품목2','1A',0,0), R('P2','품목2','2A',4,0), R('P3','품목3','1A',50,0), R('P4','품목4','1A',0,5) ];
+let posts=[], hqOk=true, hqFail=false;
+async function boot(wh, rows, hq){
+  posts=[];
+  const html=src.replace(/<%@[\s\S]*?%>/g,'').replace(/<%--[\s\S]*?--%>/g,'').replace(/\$\{pageContext\.request\.contextPath\}/g,'/konet').replace(/<script src=[^>]*><\/script>/g,'');
+  const dom=new JSDOM(html,{ runScripts:'outside-only', url:'http://x/konet/prod/whStock.do', pretendToBeVisual:true });
+  const w=dom.window;
+  w.fetch=(u,o)=>{ const body=o&&o.body; posts.push({ u, body });
+    let j={ data:[] }, okk=true, txt='';
+    if(/whStockList/.test(u)) j={ wh:JSON.parse(JSON.stringify(wh)), data:JSON.parse(JSON.stringify(rows)) };
+    else if(/poRemainByProd/.test(u)) j={ data:[ { prodCd:'P1', remainQty:20 } ] };
+    else if(/safeHqMap/.test(u)) j=hqOk ? { ok:'Y', data:JSON.parse(JSON.stringify(hq)) } : { ok:'N', data:{} };
+    else if(/safeStockBulk/.test(u)){ txt=JSON.stringify({ done:1, miss:0, missCds:[] }); }
+    else if(/safeHqSave/.test(u)){ if(hqFail){ okk=false; txt='본사 적정재고를 저장하지 못했습니다'; } else txt=JSON.stringify({ done:1, miss:[] }); }
+    return Promise.resolve({ ok:okk, status:okk?200:500, json:()=>Promise.resolve(j), text:()=>Promise.resolve(txt) }); };
+  w._alertBox=(m)=>{ w.__alert=m; }; w._toast=(m)=>{ w.__toast=m; }; w._confirmBox=(o)=>{ w.__confirm=o.msg; o.onOk&&o.onOk(); };
+  const scr=[...src.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1].replace(/\$\{pageContext\.request\.contextPath\}/g,'/konet')).join('\n');
+  w.eval(scr); await new Promise(r=>setTimeout(r,40));
+  return w;
+}
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
+(async()=>{
+  let w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }), d=w.document; const $$=s=>[...d.querySelectorAll(s)];
+  const row=(cd)=>$$('#body tr').find(t=>t.querySelector('td.code') && t.querySelector('td.code').textContent===cd);
+  const txt=(el)=>el ? el.textContent.replace(/\s+/g,' ').trim() : '';
+  const heads=$$('#head th').map(t=>t.textContent);
+  T(heads.join('|')==='품목코드|품목명|규격|본사 1A ★|본사 1B|어비리 2A|장서리 3A|합계|전체 적정|본사 재고|본사 적정|추천', '머리 = 창고 4 + 합계·전체 적정·본사 재고·본사 적정·추천 : '+heads.join('|'));
+  T($$('#head th.hqc').length===4, '본사 창고 2 + 본사 재고·본사 적정 머리가 파랑 : '+$$('#head th.hqc').length);
+  T(/본사 창고 = 본사 1A · 본사 1B/.test(txt(d.getElementById('hqNote'))) && !/기본창고를 본사로/.test(txt(d.getElementById('hqNote'))), '안내 = 본사 창고 이름 · 기본창고 대체 문구 없음 : '+txt(d.getElementById('hqNote')));
+  // P1 — 재고 0 숨김이 켜져 있어도 보이고, 발주 22 + 본사로 이동 22
+  { const t=row('P1'), tds=[...t.children].map(txt);
+    T(tds[7]==='58 ▼22' && tds[8]==='100' && tds[9]==='8 ▼22' && tds[10]==='30', 'P1 합계 58▼22 · 전체 적정 100 · 본사 재고 8▼22 · 본사 적정 30 : '+tds.slice(7,11).join(' | '));
+    T(tds[11]==='발주 22본사로 이동 22', 'P1 추천 = 발주 22 · 본사로 이동 22 : '+tds[11]);
+    T(/어비리 2A 22/.test(t.querySelector('.rc.mv').getAttribute('title')) && !/장서리/.test(t.querySelector('.rc.mv').getAttribute('title')), 'P1 이동 = 재고 많은 어비리에서 22 : '+t.querySelector('.rc.mv').getAttribute('title')); }
+  { const tds=[...row('P2').children].map(txt); T(tds[11]==='본사로 이동 4본사 부족 6' && tds[9]==='- ▼10', 'P2 = 이동 4 + 본사 부족 6 : '+tds[9]+' / '+tds[11]); }
+  { const tds=[...row('P3').children].map(txt); T(tds[11]==='' && tds[9]==='50' && tds[10]==='20', 'P3 넉넉 = 추천 없음 : '+tds.slice(9).join(' | ')); }
+  T(!row('P4'), '재고 0 품목은 기본으로 숨김(P4)');
+  T(/4 품목/.test(txt(d.getElementById('kpiShort')).replace('전체 적정재고 미달','')) === false && /2 품목/.test(txt(d.getElementById('kpiShort'))), '전체 미달 = 2품목(P1·P4 — 숨긴 품목도 센다) : '+txt(d.getElementById('kpiShort')));
+  T(/2 품목 · 이동 가능 2/.test(txt(d.getElementById('kpiHq'))), '본사 미달 = 2품목 · 이동 가능 2 : '+txt(d.getElementById('kpiHq')));
+  // 전체 미달만 — 재고 0 인 P4 도 나온다
+  d.getElementById('onlyShort').checked=true; w.eval('render()');
+  T(!!row('P1') && !!row('P4') && !row('P2') && !row('P3'), '전체 미달만 = P1·P4 (재고 0 품목도) : '+$$('#body td.code').map(t=>t.textContent).join(','));
+  T(txt(row('P4').children[11])==='발주 5', 'P4 추천 = 발주 5 : '+txt(row('P4').children[11]));
+  d.getElementById('onlyShort').checked=false; d.getElementById('onlyHqShort').checked=true; w.eval('render()');
+  T($$('#body td.code').map(t=>t.textContent).join(',')==='P1,P2', '본사 미달만 = P1·P2 : '+$$('#body td.code').map(t=>t.textContent).join(','));
+  d.getElementById('onlyHqShort').checked=false; w.eval('render()');
+  // 칸 눌러 고치기 — 본사 적정 30 → 8 : 본사 미달이 풀리고 저장 단추가 뜬다
+  const edit=async (cd,k,val,key)=>{ const td=row(cd).querySelector('td.ed[data-k="'+k+'"]'); td.dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); const ip=td.querySelector('input'); if(!ip) return false; ip.value=val;
+    ip.dispatchEvent(new w.KeyboardEvent('keydown',{ key:key||'Enter', bubbles:true })); await wait(5); return true; };
+  T(d.getElementById('safeSaveBtn').style.display==='none', '고친 것이 없으면 저장 단추 숨김');
+  T(await edit('P1','h','8'), '본사 적정 칸을 누르면 입력칸');
+  { const tds=[...row('P1').children].map(txt); T(tds[10]==='8' && tds[9]==='8' && tds[11]==='발주 22' && row('P1').querySelector('td.ed[data-k="h"]').classList.contains('dirty'), '본사 적정 8 로 고치면 본사 미달 풀림 · 노란 칸 : '+tds.slice(9).join(' | ')); }
+  T(d.getElementById('safeSaveBtn').style.display!=='none' && /1품목/.test(d.getElementById('safeSaveBtn').textContent), '저장 단추 = 1품목 : '+d.getElementById('safeSaveBtn').textContent);
+  await edit('P1','h','30'); T(d.getElementById('safeSaveBtn').style.display==='none' && !row('P1').querySelector('td.ed.dirty'), '원래 값으로 되돌리면 고침에서 빠진다');
+  await edit('P1','h','77','Escape'); T(txt(row('P1').children[10])==='30', 'Esc = 취소');
+  await edit('P1','s','abc'); T(txt(row('P1').children[8])==='100' && /숫자/.test(w.__toast||''), '숫자가 아니면 안 바뀌고 알림 : '+w.__toast);
+  // 저장 — 전체·본사가 각자 엔드포인트로
+  await edit('P1','s','60'); await edit('P2','h','4'); await edit('P3','s','0');
+  T(/2품목/.test(d.getElementById('safeSaveBtn').textContent), '두 품목 고침(P3 은 원래 0 → 0 이라 고침이 아님) : '+d.getElementById('safeSaveBtn').textContent);
+  posts=[]; w.__confirm=''; w.eval('safeSave()'); await wait(40);
+  { const a=posts.find(x=>/safeStockBulk/.test(x.u)), b=posts.find(x=>/safeHqSave/.test(x.u)), ja=a&&JSON.parse(a.body), jb=b&&JSON.parse(b.body);
+    T(ja && ja.rows.length===1 && ja.rows[0].prodCd==='P1' && ja.rows[0].safeStock===60 && ja.rows[0].src==='M', '전체 적정 저장 = P1 60 · 출처 M (P3 은 원래 0 이라 안 감) : '+(a&&a.body));
+    T(jb && jb.rows.length===1 && jb.rows[0].prodCd==='P2' && jb.rows[0].safeHq===4, '본사 적정 저장 = P2 4 : '+(b&&b.body));
+    T(posts.some(x=>/whStockList/.test(x.u)) && d.getElementById('safeSaveBtn').style.display==='none' && /전체 1품목 · 본사 1품목/.test(w.__toast||''), '저장 뒤 다시 불러오고 단추 숨김 : '+w.__toast); }
+  // 본사 > 전체 = 확인창
+  await edit('P1','h','500'); posts=[]; w.__confirm=''; w.eval('safeSave()'); await wait(40);
+  T(/전체 적정재고보다 큰 품목이 <b>1<\/b>개/.test(w.__confirm||'') && posts.some(x=>/safeHqSave/.test(x.u)), '본사 적정 > 전체 적정 = 확인창 뒤 저장');
+  // 본사 저장 실패 — 고친 칸이 남는다
+  hqFail=true; await edit('P2','h','9'); await edit('P1','s','70'); posts=[]; w.__alert=''; w.eval('safeSave()'); await wait(40);
+  T(/저장하지 못했습니다/.test(w.__alert||'') && !!row('P2').querySelector('td.ed[data-k="h"].dirty') && !row('P1').querySelector('td.ed[data-k="s"].dirty'), '본사 저장 실패 = 본사 칸만 노랗게 남고(전체는 저장됨) 알림');
+  { w.eval('window.konetShown()'); await wait(20); T(!!row('P2').querySelector('td.ed.dirty'), '저장 안 한 고침이 있으면 탭 복귀 때 다시 안 불러온다'); }
+  hqFail=false;
+  // 엑셀 — 새 칸
+  { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} };
+    w = await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
+    w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
+    T(got && got[0].slice(7).join('|')==='합계|전체 적정|발주 부족|본사 재고|본사 적정|본사 부족|본사로 이동|이동 내역', '엑셀 머리 : '+(got&&got[0].slice(7).join('|')));
+    const p1=got.find(r=>r[0]==='P1'), p4=got.find(r=>r[0]==='P4');
+    T(p1 && p1.slice(7).join('|')==='58|100|22|8|30|22|22|어비리 2A 22' && !!p4, '엑셀 P1 줄 · 재고 0 이어도 미달이면 나옴(P4) : '+(p1&&p1.slice(7).join('|'))); }
+  // 본사로 지정된 창고가 없으면(지금 쓰는 WH1~3) 기본창고를 본사로
+  { w=await boot(WH_OLD, [ R('P1','품목1','WH1',5,0), R('P1','품목1','WH2',40,0) ], { P1:30 }); d=w.document;
+    const t=[...d.querySelectorAll('#body tr')].find(x=>x.querySelector('td.code'));
+    T(/기본창고를 본사로 봅니다/.test(d.getElementById('hqNote').textContent) && /본사 창고 = 제1창고/.test(d.getElementById('hqNote').textContent.replace(/\s+/g,' ')), '본사 창고 없음 = 기본창고를 본사로 · 안내');
+    T(/본사로 이동 25/.test(t.textContent) && /제2창고 25/.test(t.querySelector('.rc.mv').getAttribute('title')), '기본창고 5 · 본사 적정 30 → 제2창고에서 25 이동 추천 : '+t.textContent.replace(/\s+/g,' ').slice(-40)); }
+  // 자동 출고는 본사에서 빠진다 → 본사 재고 마이너스 + 지사 재고 = 본사 적정이 없어도 이동 추천 (2026-12-16 「자동 출고가 빠지는 창고 진행해줘요」)
+  { w=await boot(WH_SITE, [ R('N1','지사입고 본사출고','1A',-5,0), R('N1','지사입고 본사출고','2A',40,0), R('N2','마이너스뿐','1A',-7,0), R('N3','마이너스+적정','1A',-5,0), R('N3','마이너스+적정','3A',100,0) ], { N3:30 }); d=w.document;
+    const rw=(cd)=>[...d.querySelectorAll('#body tr')].find(t=>t.querySelector('td.code') && t.querySelector('td.code').textContent===cd), tx=(el)=>el.textContent.replace(/\s+/g,' ').trim();
+    T(tx(rw('N1').children[11])==='본사로 이동 5' && tx(rw('N1').children[9])==='-5 ▼5' && /마이너스/.test(rw('N1').querySelector('.rc.mv').getAttribute('title')), '본사 −5 · 어비리 40 · 본사 적정 없음 = 본사로 이동 5 : '+tx(rw('N1').children[9])+' / '+tx(rw('N1').children[11]));
+    T(tx(rw('N2').children[11])==='' && tx(rw('N2').children[9])==='-7', '본사 −7 뿐(지사 재고·적정 없음) = 추천 없음(재고 오류일 뿐) : '+tx(rw('N2').children[9])+' / '+tx(rw('N2').children[11]));
+    T(tx(rw('N3').children[11])==='본사로 이동 35', '본사 −5 · 본사 적정 30 · 장서리 100 = 이동 35(마이너스 5 + 적정 30) : '+tx(rw('N3').children[11]));
+    T(/2 품목 · 이동 가능 2/.test(tx(d.getElementById('kpiHq'))), '본사 미달 2품목(N1·N3) · 이동 가능 2 : '+tx(d.getElementById('kpiHq'))); }
+  { hqOk=false; w=await boot(WH_SITE, [ R('N1','지사입고 본사출고','1A',-5,0), R('N1','지사입고 본사출고','2A',40,0) ], {}); d=w.document; hqOk=true;
+    const t=[...d.querySelectorAll('#body tr')].find(x=>x.querySelector('td.code'));
+    T(/본사로 이동 5/.test(t.textContent) && !!d.getElementById('kpiHq'), '본사 적정 칸이 없는 DB 에서도 마이너스 → 이동 추천은 나온다'); }
+  // 본사 칸이 없는 DB(스크립트 전) — 본사 적정·이동 추천만 감춘다
+  { hqOk=false; w=await boot(WH_SITE, ROWS, {}); d=w.document; hqOk=true;
+    const heads2=[...d.querySelectorAll('#head th')].map(t=>t.textContent);
+    T(heads2.slice(7).join('|')==='합계|전체 적정|본사 재고|추천' && !d.getElementById('kpiHq') && /스크립트/.test(d.getElementById('hqNote').textContent), '스크립트 전 = 본사 적정 칸 없음 · 안내 : '+heads2.slice(7).join('|'));
+    const t=[...d.querySelectorAll('#body tr')].find(x=>x.querySelector('td.code') && x.querySelector('td.code').textContent==='P1');
+    T(t.children.length===11 && /발주 22/.test(t.textContent) && !t.querySelector('.rc.mv') && !t.querySelector('td.ed[data-k="h"]'), '스크립트 전 = 발주 추천은 그대로 · 이동 추천·본사 적정 칸 없음');
+    T(d.querySelector('#body tr.tot').children.length===1+4+1+3, '합계 줄 칸 수가 머리와 맞음'); }
+  console.log((bad?'✗ ':'✓ ')+'sim_whStockHq : 통과 '+ok+' · 실패 '+bad); process.exit(bad?1:0);
+})();

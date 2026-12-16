@@ -6449,7 +6449,7 @@ function ssOutQty(o){
   function stkLedMon(rows, rowFn){
     var ym=function(l){ return String((l&&l.trxDt)||'').replace(/[^0-9]/g,'').slice(0,6); };
     var sums={}, ord={}, net={};
-    rows.forEach(function(l){ var k=ym(l), g=(typeof _ioLbl==='function') ? _ioLbl(l) : String(l.ioGb||'');
+    rows.forEach(function(l){ var k=ym(l), g=stkLedIo(l);   /* 창고 이동은 「이동출고 / 이동입고」로 따로 묶는다 (2026-12-16) */
       net[k]=(net[k]||0)+((l.ioGb==='O') ? -(+l.qty||0) : (+l.qty||0));   /* 재고 증감 — 출고만 빼고 나머지(입고·반품·조정)는 수량의 부호대로 */
       var m=sums[k]||(sums[k]={}), o=ord[k]||(ord[k]=[]);
       if(!m[g]){ m[g]={q:0, a:0, n:0, l:l, sg:0}; o.push(g); }
@@ -6935,7 +6935,40 @@ function ssOutQty(o){
     if(stkLedKeepRow(l)){ var i=n.indexOf('#'); if(i>0) n=n.slice(0,i); } return e(n); }
   function stkLedRmk(l){ var e=(typeof _cesc==='function') ? _cesc : function(v){ return String(v); }; var r=e((l && l.remark) || '');
     return stkLedKeepRow(l) ? ('<span style="display:inline-block;margin-right:4px;padding:0 6px;border-radius:9px;background:#e8f1fb;color:#1b4f86;border:1px solid #b9d2ee;font-size:11px;font-weight:800;white-space:nowrap" title="지운 전표의 줄입니다 — «재고 미적용»(삭제를 재고에 적용하지 않음)이라 재고에 그대로 들어 있습니다. 바꾸려면 재고 관리 ▸ 재고 변동 확인">삭제 전표 · 재고 미적용</span>'+r) : r; }
-  var STK_LEDORD=['입고','출고','반품','반품(매출)','조정'];
+  var STK_LEDORD=['입고','출고','반품','반품(매출)','이동입고','이동출고','조정'];
+  /* ★창고 이력 (2026-12-16 사용자 「이력 때문에 최초입고 어디인지 알아야 하고 그다음 본사로 출고할지 판단」 · 「이력 보기 진행해줘요」)
+       ② 수불 내역의 줄마다 «어느 창고 것인지»를 구분 칸 꼬리표로 붙인다 — 입고 줄의 꼬리표가 곧 «처음 들어온 창고».
+       · stkLedMove(l)  : 창고 이동 줄(REF_GB MOVE)인지 — 'out'(보내는 창고 · 수량 −) / 'in'(받는 창고 · +) / ''
+       · stkLedIo(l)    : 구분 글자 — 이동이면 「이동출고」「이동입고」, 아니면 종전 _ioLbl
+       · stkLedWhOn(raw): 꼬리표를 보일지 — 그 품목 원장이 «창고 둘 이상»에 걸쳐 있거나 기본창고가 아닌 창고 줄이 있을 때만(지금처럼 전부 기본창고면 종전 모양 그대로)
+       · stkLedWhTag(l, raw) : 꼬리표 — 이동 줄은 짝(같은 REF_NO 의 반대 줄)을 찾아 「어비리 2A → 본사 1A」
+       · stkLedWhBal(raw)    : 머리 줄에 붙이는 창고별 현재고(「본사 1A 30 · 어비리 2A 70」) + 처음 들어온 창고 */
+  function stkLedMove(l){ return (l && String(l.refGb||'')==='MOVE') ? ((+l.qty||0) < 0 ? 'out' : 'in') : ''; }
+  function stkLedIo(l){ var m=stkLedMove(l); if(m) return m==='out' ? '이동출고' : '이동입고';
+    return (typeof _ioLbl==='function') ? _ioLbl(l) : String((l&&l.ioGb)||''); }
+  function stkLedWhNm(l){ return String((l && (l.whNm || l.whCd)) || ''); }
+  function stkLedWhOn(raw){ var seen={}, n=0, off=false;
+    (raw||[]).forEach(function(l){ var c=String((l&&l.whCd)||''); if(!c) return; if(!seen[c]){ seen[c]=1; n++; } if(String(l.whDef||'')!=='Y') off=true; });
+    return n>1 || off; }
+  function stkLedWhTag(l, raw){
+    var e=(typeof _cesc==='function') ? _cesc : function(v){ return String(v); }, nm=stkLedWhNm(l); if(!nm) return '';
+    var mv=stkLedMove(l), txt=e(nm), tip='이 줄의 창고';
+    if(mv){ var other=null; (raw||[]).forEach(function(x){ if(!other && x!==l && String(x.refGb||'')==='MOVE' && String(x.refNo||'')===String(l.refNo||'') && stkLedMove(x)!==mv) other=x; });
+      if(other){ txt = (mv==='out') ? (e(nm)+' → '+e(stkLedWhNm(other))) : (e(nm)+' ← '+e(stkLedWhNm(other))); }
+      tip = (mv==='out') ? '창고 이동 — 이 창고에서 나가 다른 창고로 옮겨졌습니다(전체 재고는 그대로)' : '창고 이동 — 다른 창고에서 이 창고로 들어왔습니다(전체 재고는 그대로)'; }
+    else if(l.ioGb==='I' && !((+l.qty||0)<0)) tip='이 입고가 처음 들어온 창고';
+    return ' <span class="led-wh" title="'+tip+'" style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:'+(mv?'#e8f1fb':'#eef4f2')+';color:'+(mv?'#1b4f86':'#27554c')+';border:1px solid '+(mv?'#b9d2ee':'#cfe0da')+';font-size:11px;font-weight:700;white-space:nowrap">'+txt+'</span>'; }
+  function stkLedWhBal(raw){
+    if(!stkLedWhOn(raw)) return '';
+    var e=(typeof _cesc==='function') ? _cesc : function(v){ return String(v); }, num=function(v){ return (typeof _cnum==='function') ? _cnum(v) : String(Math.round(+v||0)); };
+    var by={}, ord=[], first=null;
+    (raw||[]).forEach(function(l){ var c=String(l.whCd||''); if(!c) return; if(!by[c]){ by[c]={ nm:stkLedWhNm(l), q:0 }; ord.push(c); }
+      by[c].q += (l.ioGb==='O') ? -(+l.qty||0) : (+l.qty||0);
+      if(l.ioGb==='I' && (+l.qty||0)>0 && String(l.refGb||'')!=='MOVE'){ var d=String(l.trxDt||'').replace(/[^0-9]/g,''); if(!first || d<first.d || (d===first.d && (+l.ledgerSeq||0)<first.s)) first={ d:d, s:(+l.ledgerSeq||0), nm:stkLedWhNm(l) }; } });
+    ord.sort();
+    var chips=ord.map(function(c){ var q=Math.round(by[c].q); return '<span style="white-space:nowrap;margin-right:9px">'+e(by[c].nm)+' <b style="color:'+(q<0?'#c0392b':'#1f2a37')+'">'+num(q)+'</b></span>'; }).join('');
+    return ' <span class="led-whbal" style="font-size:12px;color:#37475a;white-space:nowrap;margin-left:6px" title="창고별 현재고 — 이 품목 원장을 창고마다 더한 값(입고·반품·조정·이동입고 +, 출고·이동출고 −)">🏬 '+chips
+      + (first ? '<span style="color:#5a6b7a">· 처음 입고 '+e(first.d.slice(0,4)+'-'+first.d.slice(4,6)+'-'+first.d.slice(6,8))+' '+e(first.nm)+'</span>' : '')+'</span>'; }
   function stkLedMonHead(k, m, o, net, bal){
     var num=function(v){ return (typeof _cnum==='function') ? _cnum(v) : String(Math.round(+v||0)); };
     var esc=function(v){ return (typeof _cesc==='function') ? _cesc(v) : String(v); };

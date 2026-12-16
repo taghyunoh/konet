@@ -13,6 +13,7 @@ const ctx = vm.createContext({ console });
 vm.runInContext([
   lineOf(J, "var _IOGB={"), fnOf(J, '_ioRet'), fnOf(J, '_ioLbl'), fnOf(J, '_cnum'), fnOf(J, '_cesc'),
   lineOf(O, "var STK_LEDORD="), fnOf(O, 'stkLedMon'), fnOf(O, 'stkLedMonHead'),
+  fnOf(O, 'stkLedMove'), fnOf(O, 'stkLedIo'), fnOf(O, 'stkLedWhNm'), fnOf(O, 'stkLedWhOn'), fnOf(O, 'stkLedWhTag'), fnOf(O, 'stkLedWhBal'),   /* 창고 이력 (2026-12-16) */
 ].join('\n'), ctx);
 /* 캡처(2010026009 스트로우) 그대로 — 최근 날짜부터 */
 const R = (dt, io, qty, price, amt) => ({ trxDt: dt, prodCd: '2010026009', ioGb: io, qty, unitPrice: price, amt });
@@ -113,5 +114,35 @@ t('첫 합계 줄 칸 수는 그대로 13', span((netOf(sep, '202609') || {}).tr
   t('전·후 값이 안 오면(옛 서버) 종전대로 증감만', balOf(vm.runInContext("stkLedMon(rows5, function(l){ return ''; })", ctx), '202611') === '|입고|0|출고|0|조정|+58|');
   ctx._stkLedRaw = rows;
   t('마이너스 재고는 빨강', /해당월재고<\/span><span style="font-size:14.5px;color:#c0392b">-6</.test(h2));
+}
+/* ── 창고 이력 (2026-12-16 「이력 때문에 최초입고 어디인지 알아야 하고」 · 「이력 보기 진행해줘요」) ── */
+{
+  const W = (dt, io, qty, wh, nm, def, extra) => Object.assign({ trxDt: dt, prodCd: 'P1', ioGb: io, qty, amt: 0, whCd: wh, whNm: nm, whDef: def, ledgerSeq: 0 }, extra || {});
+  /* 전부 기본창고 = 종전 모양(꼬리표·창고별 재고 없음) */
+  ctx.one = [ W('20261201','I',10,'WH1','제1창고','Y',{refGb:'PURCH'}), W('20261202','O',3,'WH1','제1창고','Y',{refGb:'SALES'}) ];
+  t('전부 기본창고 = 꼬리표 안 보임', vm.runInContext('stkLedWhOn(one)', ctx) === false && vm.runInContext('stkLedWhBal(one)', ctx) === '');
+  /* 어비리로 처음 입고 → 본사로 이동 → 본사에서 출고 (최근 날짜부터) */
+  ctx.mv = [
+    W('20261222','O',4,'1A','본사 1A','N',{refGb:'SALES', ledgerSeq:5}),
+    W('20261221','A',-6,'2A','어비리 2A','N',{refGb:'MOVE', refNo:'MV1', ledgerSeq:3}), W('20261221','A',6,'1A','본사 1A','N',{refGb:'MOVE', refNo:'MV1', ledgerSeq:4}),
+    W('20261220','I',10,'2A','어비리 2A','N',{refGb:'PURCH', ledgerSeq:2}) ];
+  t('창고가 기본이 아니거나 둘 이상 = 꼬리표 보임', vm.runInContext('stkLedWhOn(mv)', ctx) === true);
+  t('이동 줄 구분 = 이동출고 / 이동입고 · 그 밖은 종전', vm.runInContext('[stkLedIo(mv[1]), stkLedIo(mv[2]), stkLedIo(mv[3]), stkLedIo(mv[0])].join("|")', ctx) === '이동출고|이동입고|입고|출고');
+  const tg = (i) => vm.runInContext('stkLedWhTag(mv['+i+'], mv)', ctx).replace(/<[^>]+>/g, '').trim();
+  t('입고 줄 꼬리표 = 처음 들어온 창고', tg(3) === '어비리 2A' && /처음 들어온 창고/.test(vm.runInContext('stkLedWhTag(mv[3], mv)', ctx)), tg(3));
+  t('이동출고 꼬리표 = 어비리 2A → 본사 1A', tg(1) === '어비리 2A → 본사 1A', tg(1));
+  t('이동입고 꼬리표 = 본사 1A ← 어비리 2A', tg(2) === '본사 1A ← 어비리 2A', tg(2));
+  t('출고 줄 꼬리표 = 나간 창고', tg(0) === '본사 1A', tg(0));
+  const bal = vm.runInContext('stkLedWhBal(mv)', ctx).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  t('창고별 현재고 = 본사 1A 2 · 어비리 2A 4 · 처음 입고 2026-12-20 어비리 2A', /본사 1A 2/.test(bal) && /어비리 2A 4/.test(bal) && /처음 입고 2026-12-20 어비리 2A/.test(bal), bal);
+  /* 달 합계 줄 — 이동은 조정과 따로 묶이고 재고 증감은 0(−6 + 6) */
+  ctx._stkLedRaw = ctx.mv;
+  const hm = vm.runInContext("stkLedMon(mv, function(l){ return ''; })", ctx), tx = hm.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  t('달 합계 = 이동입고 +6 · 이동출고 −6 따로 · 조정 묶음 없음', /이동입고\|\+6/.test(tx) && /이동출고\|−6/.test(tx) && !/조정/.test(tx), tx.slice(0, 260));
+  t('달 총합계 = 입고 10 − 출고 4 (이동은 0) = 6 · 해당월재고 6', /총합계\|6\|/.test(tx) && /해당월재고\|6\|/.test(tx), tx.slice(0, 260));
+  ctx._stkLedRaw = rows;
+  /* 창고 표에 없는 코드(이름 없음) = 코드로 */
+  ctx.nn = [ W('20261201','I',5,'ZZ', null, null, {refGb:'PURCH'}) ];
+  t('이름 없는 창고 = 코드로 표시', vm.runInContext('stkLedWhTag(nn[0], nn)', ctx).replace(/<[^>]+>/g, '').trim() === 'ZZ');
 }
 console.log((bad ? '✗ ' : '✓ ') + 'sim_stkLedMon : 통과 ' + ok + ' · 실패 ' + bad);

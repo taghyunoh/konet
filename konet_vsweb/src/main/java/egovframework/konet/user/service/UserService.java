@@ -427,6 +427,9 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectQuoteAdoptList(java.util.Map<String,Object> p) throws Exception;     // 채택 견적
 	java.util.Map<String,Object> selectSafeStockSuggest(String compCd, Integer window, Integer lead, Integer buf, Integer minDays) throws Exception;   // 적정재고 자동 산출 제안(2026-09-17) — {data, params, summary}   // 적정재고 미달 목록 = 추천 발주 (2026-09-16 P1-c 후반)
 	java.util.Map<String,Object> saveSafeStockBulk(java.util.List<java.util.Map<String,Object>> rows, String compCd, String regUser) throws Exception;   // 적정재고 일괄 입력
+	java.util.List<java.util.Map<String,Object>> selectSafeHqMap(java.util.Map<String,Object> p) throws Exception;   // 본사 적정재고 (2026-12-16)
+	int updateSafeStockHq(java.util.Map<String,Object> p) throws Exception;
+	int deleteWhMst(java.util.Map<String,Object> p) throws Exception;   // 창고 삭제 (2026-12-16)
 	java.util.List<java.util.Map<String,Object>> selectPoLinkedPurch(java.util.Map<String,Object> p) throws Exception;    // 이 발주서를 보고 있는 매입전표들
 	java.util.List<java.util.Map<String,Object>> selectPoOpenLines(java.util.Map<String,Object> p) throws Exception;      // 잔량 남은 발주 줄 — 매입등록 [발주분] (2단계)
 	java.util.List<java.util.Map<String,Object>> selectVendorPriceCmp(java.util.Map<String,Object> p) throws Exception;   // 거래처별 매입가 비교 (2026-09-16 P2-a)
@@ -444,6 +447,8 @@ public interface UserService {
 	/* 입고예정일 (2026-12-08) */
 	java.util.List<java.util.Map<String,Object>> selectPoDueList(java.util.Map<String,Object> p) throws Exception;
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoWhList(java.util.Map<String,Object> p) throws Exception;   // 발주서 입고 창고 (2026-12-16)
+	int updatePoWh(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception;
 	/* 줄별 입고예정일 (2026-12-09) */

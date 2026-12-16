@@ -2767,6 +2767,7 @@
                                         :'위 ①은 고른 줄과 그 매칭 줄만 남기고, 이 표를 위로 끌어올려 화면 끝까지 폅니다.')+'">'
                  /* 글자와 화살표를 맞춘다 — ①이 줄면서 이 표가 <위로> 올라오는 동작이다(2026-08-07) */
                  + (_stkLedMax?'▼ 접기':'▲ 위로 펼치기')+'</button>'
+                 + (_stkLedExt ? '' : stkLedWhBal(_stkLedRaw))   /* 창고별 현재고 · 처음 입고 창고 (2026-12-16) */
                  /* 매칭코드로 걸러 보는 중이면 그 사실과 푸는 길을 함께 보여 준다(2026-08-07) */
                  + (_stkLedExt ? ' <span style="color:#b06a00;font-weight:800;font-size:12px;white-space:nowrap"'
                                + ' title="매칭코드는 출고에만 붙습니다(입고는 대표코드로 들어옴). 그래서 이 상태에서는 출고 줄만 보이고, 수량도 이 코드로 나간 몫만 나옵니다.">'
@@ -2774,13 +2775,14 @@
                                + ' <span style="font-weight:400;color:#5a6b7a">('+_extDays+'일)</span></span>'
                                + ' <a href="javascript:void(0)" onclick="stkLedExtClear()" style="font-size:11.5px;color:#137a6c;font-weight:800;text-decoration:none;white-space:nowrap" title="이 품목 전체로 되돌립니다">✕ 전체</a>' : '')
                  + '</div>';
+        var _ledWhOn=(!_stkLedExt) && stkLedWhOn(_stkLedRaw);   /* 창고 꼬리표를 보일지 (2026-12-16) — 전부 기본창고면 종전 모양 */
         var thead='<thead><tr><th>일자</th><th>품목코드</th><th>구분</th><th style="text-align:right;width:1%;min-width:96px;white-space:nowrap;padding-left:14px">수량</th><th style="text-align:right">단가</th><th style="text-align:right">금액</th><th>매입처</th><th>사업장</th><th>근거구분</th><th>근거번호</th><th>비고</th><th title="출고 줄 = 발주현황표·정산서를 처음 올린 시간 · 뒤의 ↻ = 그 재고 줄이 다시 만들어진 때(정산서 도착·재집계)">등록일시</th><th>등록자</th></tr></thead>';
         var body= rows.length ? stkLedMon(rows, function(l){   /* 달마다 구분별 합계 줄을 끼운다 (2026-11-18 · logi-oh.js) */
-            var io=_ioLbl(l), isOut=(l.ioGb==='O'), isRet=_ioRet(l);
+            var io=stkLedIo(l), isOut=(l.ioGb==='O'), isRet=_ioRet(l), mv=stkLedMove(l);   /* 창고 이동 = 이동출고·이동입고 (2026-12-16 · logi-oh.js) */
             return '<tr><td>'+_fmtYmd(l.trxDt)+'</td>'
               /* 품목코드 = 재고가 떨어진 '대표코드(주코드)'. 대체출고분은 아래에 하위 행으로 편다. */
               +'<td style="color:#37475a">'+_cesc(l.prodCd||'')+'</td>'
-              +'<td style="font-weight:700;color:'+(isRet?'#c0392b':(isOut?'#b06a00':'#137a6c'))+'"'+(isRet?' title="'+_ioTip(l)+'"':'')+'>'+io+'</td>'
+              +'<td style="font-weight:700;white-space:nowrap;color:'+(mv?'#1b4f86':(isRet?'#c0392b':(isOut?'#b06a00':'#137a6c')))+'"'+(isRet?' title="'+_ioTip(l)+'"':'')+'>'+io+(_ledWhOn?stkLedWhTag(l, _stkLedRaw):'')+'</td>'   /* 창고 꼬리표 — 창고가 둘 이상 걸친 품목만 (2026-12-16) */
               +'<td style="text-align:right">'+stkLedQty(l, 1)+'</td>'
               +'<td style="text-align:right">'+_cnum(l.unitPrice)+'</td>'
               +'<td style="text-align:right">'+_cnum(l.amt)+'</td>'
@@ -4010,17 +4012,17 @@
 
     <%-- 물품동선관리(예정·데모) — 2026-09-22 「업무설명서 밑으로」 : 아직 숙고 중인 기능이라 업무 메뉴들 맨 뒤(로그아웃 위)로 --%>
     <div class="grp">부가·예정관리</div>
-    <a class="mi has-sub" data-sub="goods" onclick="logiToggleSub('goods', this)"><span class="ic">🚚</span>물품동선관리 <span style="font-size:10px;color:#9aa7b3">(예정·데모)</span><span class="caret">▶</span></a>
+    <a class="mi has-sub" data-sub="goods" onclick="logiToggleSub('goods', this)"><span class="ic">🚚</span>물품동선관리<span class="caret">▶</span></a>
     <div class="sub-menu" id="sub-goods">
-      <a class="mi" data-key="base"     onclick="logiGo('base', this)"><span class="ic">🏬</span>창고 / 로케이션</a>
-      <a class="mi" data-key="inbound"  onclick="logiGo('inbound', this)"><span class="ic">📥</span>입고등록 (창고선정)</a>
+      <%-- ★데모 메뉴 넷을 뺐다 (2026-12-16 사용자 「창고별 재고관리 하고 작업내용외는 제거」) — 「창고 / 로케이션」(base) · 「입고등록 (창고선정)」(inbound) ·
+           「재고 / 위치 조회」(locate) · 「출고지시 (위치→출고)」(outbound). 숫자를 박아 둔 예시 화면이라 실제 창고(본사 1A …)와 어긋난다.
+           패널(panel-base·inbound·locate·outbound)과 스크립트는 그대로 두었다 — 되살리려면 메뉴 줄만 다시 넣으면 된다(git 이력).
+           남은 것 = 실제로 쓰는 「창고 관리」·「창고별 재고현황」 둘 → 머리 이름의 「(예정·데모)」 꼬리표도 뗐다. --%>
       <%-- 창고 관리 (2026-09-16 P3 1단계 · 저녁에 기준정보관리에서 옮겨 옴) — 창고 마스터(TBL_WH_MST: 이름·기본창고·차례·사용) + 창고 이동
            + 출고장 → 창고 매핑(2단계). ★매핑을 저장하는 자리라 이 줄이 없으면 2단계를 손볼 길이 없다. iframe 화면(prod/whMng.jsp) --%>
       <a class="mi" data-key="whMng" onclick="logiFrame('whMng','${pageContext.request.contextPath}/prod/whMng.do', this)"><span class="ic">🏬</span>창고 관리</a>
       <%-- 2026-09-16 : 데모(제1·2·3창고 숫자 박아 둔 panel-stock)가 아니라 진짜 화면(whStock)으로 — 재고 관리 메뉴와 같은 곳 --%>
       <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a>
-      <a class="mi" data-key="locate"   onclick="logiGo('locate', this)"><span class="ic">🔎</span>재고 / 위치 조회</a>
-      <a class="mi" data-key="outbound" onclick="logiGo('outbound', this)"><span class="ic">📤</span>출고지시 (위치→출고)</a>
     </div>
 
     <%-- 로그아웃 — 메뉴 맨 하단 (2026-07-31 요청, 같은 날 "조금 아래로" 요청으로 위 여백 추가).

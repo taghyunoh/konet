@@ -3167,6 +3167,7 @@ public class UserController {
 			Map<String,Object> res = new HashMap<String,Object>();
 			java.util.List<Map<String,Object>> rows = svc.selectPoList(p);
 			poDueFill(rows, p);   /* 입고예정일(dueDt)을 끼워 준다 (2026-12-08) */
+			poWhFill(rows, p);    /* 입고 창고(whCd·whNm) (2026-12-16) */
 			poDueNextFill(rows, p);   /* 줄에 예정일을 따로 적은 발주서 — 덜 들어온 줄의 가장 빠른 예정일(dueNext)·가짓수(dueKinds) (2026-12-09) */
 			res.put("data", rows);
 			return res;
@@ -3221,6 +3222,17 @@ public class UserController {
 				if (due.isEmpty()) return;
 				for (Map<String,Object> r : rows) { if (r == null) continue; String v = due.get(String.valueOf(r.get("poSeq"))); if (v != null) r.put("dueDt", v); }
 			} catch (Exception e) { log.error(" poDueFill ERROR (DDL 20261208_po_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
+		}
+		/* ★입고 창고 (2026-12-16 사용자 「외부거래처 발주 및 입고를 통해 어디로 입고인지 정해서」) — 입고예정일과 같은 방식 : TBL_PO_MST.WH_CD 는 따로 읽어 whCd·whNm 으로 끼운다.
+		   칸이 없으면(DDL docs/sql/20261216_po_wh.sql 전) 오류를 삼키고 그대로 간다. 저장은 poSave 가 발주서를 적은 뒤 창고만 한 번 더 — 실패하면 응답 머리 X-Po-Wh: FAIL */
+		private void poWhFill(java.util.List<Map<String,Object>> rows, Map<String,Object> p) {
+			if (rows == null || rows.isEmpty()) return;
+			try {
+				Map<String,Map<String,Object>> wh = new HashMap<String,Map<String,Object>>();
+				for (Map<String,Object> d : svc.selectPoWhList(p)) { if (d != null && d.get("poSeq") != null && d.get("whCd") != null) wh.put(String.valueOf(d.get("poSeq")), d); }
+				if (wh.isEmpty()) return;
+				for (Map<String,Object> r : rows) { if (r == null) continue; Map<String,Object> v = wh.get(String.valueOf(r.get("poSeq"))); if (v != null) { r.put("whCd", v.get("whCd")); r.put("whNm", v.get("whNm")); } }
+			} catch (Exception e) { log.error(" poWhFill ERROR (DDL 20261216_po_wh.sql 실행 전이면 정상) : " + e.getMessage()); }
 		}
 		/* 로그인 알림 — 입고예정일이 3일 안쪽이거나 지났는데(30일 전까지) 아직 덜 들어온 발주서. 회사는 세션 것만. 칸·세션이 없으면 빈 목록(셸의 창이 안 뜬다) */
 		@RequestMapping(value="/mangr/poDueSoon.do", method = RequestMethod.POST)
@@ -3308,7 +3320,7 @@ public class UserController {
 			Map<String,Object> p = new HashMap<String,Object>(); p.put("poSeq", poSeq);
 			Map<String,Object> res = new HashMap<String,Object>();
 			Map<String,Object> mst = svc.selectPoMst(p);
-			if (mst != null) { java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, p); }   /* 입고예정일 (2026-12-08) */
+			if (mst != null) { java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, p); poWhFill(one, p); }   /* 입고예정일 (2026-12-08) · 입고 창고 (2026-12-16) */
 			res.put("mst", mst);
 			java.util.List<Map<String,Object>> its = svc.selectPoDtl(p);
 			poDtlDueFill(its, p);   /* 줄별 입고예정일 (2026-12-09) — 따로 적은 줄만 dueDt 가 실린다 */
@@ -3366,6 +3378,15 @@ public class UserController {
 				String dueDt = hasDue ? String.valueOf(body.get("dueDt") == null ? "" : body.get("dueDt")).replaceAll("[^0-9]", "") : "";
 				if (hasDue && dueDt.length() != 0 && dueDt.length() != 8) return ResponseEntity.status(400).body("입고예정일이 올바르지 않습니다.");
 				if (hasDue && dueDt.length() == 8 && dueDt.compareTo(poDt.replaceAll("[^0-9]", "")) < 0) return ResponseEntity.status(400).body("입고예정일이 발주일자보다 빠릅니다.");
+				/* 입고 창고 (2026-12-16) — 화면이 whCd 를 실어 보낼 때만 손댄다(빈 글 = 정하지 않음). 창고 표에 없는 코드는 저장 전에 돌려보낸다 */
+				boolean hasWh = body.containsKey("whCd");
+				String poWh = hasWh ? String.valueOf(body.get("whCd") == null ? "" : body.get("whCd")).trim().toUpperCase() : "";
+				if (hasWh && !poWh.isEmpty()) {
+					if (!poWh.matches("[A-Z0-9_]{1,20}")) return ResponseEntity.status(400).body("입고 창고가 올바르지 않습니다.");
+					boolean known = false;
+					for (Map<String,Object> w : svc.selectWhList(String.valueOf(session.getAttribute("s_comp_cd")), false)) { if (poWh.equals(String.valueOf(w.get("whCd")))) { known = true; break; } }
+					if (!known) return ResponseEntity.status(400).body("입고 창고 " + poWh + " 을(를) 창고 목록에서 찾지 못했습니다.");
+				}
 				/* 줄별 입고예정일 (2026-12-09) — 줄마다 dueDt(빈 글 = 머리 예정일을 따른다).
 				   · 저장은 줄을 지우고 다시 넣으므로(svc.savePo) 새 줄의 예정일은 늘 비어 있다 → 저장 뒤 줄 번호(ROW_NO)로 적는다.
 				     줄 번호 = savePo 와 같은 차례(품목코드 없는 줄은 건너뛴다) — 여기서 같은 규칙으로 센다.
@@ -3420,8 +3441,19 @@ public class UserController {
 						}
 					}
 				}
-				if (dueFail || lineFail) {
+				boolean whFail = false;
+				if (hasWh && seq > 0) {
+					try {
+						Map<String,Object> wp = new HashMap<String,Object>(); wp.put("poSeq", seq); wp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); wp.put("whCd", poWh);
+						svc.updatePoWh(wp);
+					} catch (Exception we) {
+						log.error(" poSave whCd ERROR (DDL 20261216_po_wh.sql 실행 전이면 정상) : " + we.getMessage());
+						if (!poWh.isEmpty()) whFail = true;   /* 발주서는 저장됐다 — 입고 창고만 못 적었다 */
+					}
+				}
+				if (dueFail || lineFail || whFail) {
 					ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
+					if (whFail) ok.header("X-Po-Wh", "FAIL");
 					if (dueFail) ok.header("X-Po-Due", "FAIL");
 					if (lineFail) ok.header("X-Po-LineDue", "FAIL");
 					return ok.body(String.valueOf(seq));
@@ -3609,7 +3641,7 @@ public class UserController {
 			   예정일이 있을 때만 dueTxt(「2026년 12월 23일 (수)」)를 싣는다 — 없거나 칸이 아직 없으면(DDL 전) 그 줄 자체가 안 나온다 */
 			try {
 				Map<String,Object> dq = new HashMap<String,Object>(); dq.put("poSeq", mst.get("poSeq")); dq.put("compCd", mst.get("compCd"));
-				java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, dq);
+				java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, dq); poWhFill(one, dq);   /* 입고 창고 → 인쇄 「입고 장소」(mst.whNm, 2026-12-16) */
 				String dd = mst.get("dueDt") == null ? "" : String.valueOf(mst.get("dueDt")).replaceAll("[^0-9]", "");
 				if (dd.length() == 8) {
 					java.util.Calendar cal = java.util.Calendar.getInstance(); cal.setLenient(false); cal.clear();
@@ -3939,6 +3971,49 @@ public class UserController {
 				Map<String,Object> r = svc.saveSafeStockBulk(rows, String.valueOf(session.getAttribute("s_comp_cd")), String.valueOf(session.getAttribute("s_user_id")));
 				return ResponseEntity.ok(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(r));
 			} catch (Exception e) { log.error(" safeStockBulk ERROR : " + e.getMessage()); return ResponseEntity.status(500).body(e.getMessage()); }
+		}
+		/* ★본사 적정재고 (2026-12-16 사용자 「전체 적정재고, 본사 적정재고」) — TBL_PROD_MST.SAFE_STOCK_HQ. 창고별 재고현황이 쓴다.
+		   · safeHqMap  : 코드 → 본사 적정재고. 칸이 없으면(DDL docs/sql/20261216_safe_stock_hq.sql 전) ok=N · 빈 표 — 화면이 본사 칸을 감춘다
+		   · safeHqSave : {rows:[{prodCd, safeHq}]} — 0 은 지움. 상품마스터에 없는 코드는 miss 로 돌려준다(전체 적정재고 일괄과 같은 모양) */
+		@RequestMapping(value="/prod/safeHqMap.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> safeHqMap(HttpSession session) {
+			Map<String,Object> r = new HashMap<String,Object>(); Map<String,Object> m = new HashMap<String,Object>();
+			r.put("data", m); r.put("ok", "N");
+			if (session.getAttribute("s_comp_cd") == null) { r.put("login", "N"); return r; }
+			try {
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
+				for (Map<String,Object> x : svc.selectSafeHqMap(p)) { if (x != null && x.get("prodCd") != null) m.put(String.valueOf(x.get("prodCd")), x.get("safeHq")); }
+				r.put("ok", "Y");
+			} catch (Exception e) { log.error(" safeHqMap ERROR (DDL 20261216_safe_stock_hq.sql 실행 전이면 정상) : " + e.getMessage()); }
+			return r;
+		}
+		@RequestMapping(value="/prod/safeHqSave.do", method = RequestMethod.POST)
+		public ResponseEntity<String> safeHqSave(@RequestBody Map<String,Object> body, HttpSession session) {
+			try {
+				if (!adjLoggedIn(session)) return ResponseEntity.status(401).body(ADJ_LOGIN_MSG);
+				Object o = body.get("rows");
+				if (!(o instanceof java.util.List)) return ResponseEntity.status(400).body("보낼 줄이 없습니다.");
+				java.util.List<?> rows = (java.util.List<?>) o;
+				if (rows.size() > 5000) return ResponseEntity.status(400).body("한 번에 5,000줄까지만 넣을 수 있습니다.");
+				String comp = String.valueOf(session.getAttribute("s_comp_cd")), user = String.valueOf(session.getAttribute("s_user_id"));
+				int done = 0; java.util.List<String> miss = new java.util.ArrayList<String>();
+				for (Object ro : rows) {
+					if (!(ro instanceof Map)) continue;
+					Map<?,?> x = (Map<?,?>) ro;
+					String cd = x.get("prodCd") == null ? "" : String.valueOf(x.get("prodCd")).trim();
+					if (cd.isEmpty()) continue;
+					long q; try { q = Math.round(Double.parseDouble(String.valueOf(x.get("safeHq")).replace(",", "").trim())); } catch (Exception ne) { return ResponseEntity.status(400).body("수량이 숫자가 아닙니다 — " + cd); }
+					if (q < 0 || q > 99999999L) return ResponseEntity.status(400).body("수량이 올바르지 않습니다 — " + cd + " : " + q);
+					Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", comp); p.put("prodCd", cd); p.put("safeHq", (int) q); p.put("regUser", user);
+					if (svc.updateSafeStockHq(p) > 0) done++; else miss.add(cd);
+				}
+				Map<String,Object> r = new HashMap<String,Object>(); r.put("done", done); r.put("miss", miss);
+				return ResponseEntity.ok(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(r));
+			} catch (Exception e) {
+				log.error(" safeHqSave ERROR (DDL 20261216_safe_stock_hq.sql 실행 전이면 정상) : " + e.getMessage());
+				return ResponseEntity.status(500).body("본사 적정재고를 저장하지 못했습니다 — DB 스크립트(20261216_safe_stock_hq.sql) 실행이 필요할 수 있습니다.");
+			}
 		}
 		/** 거래처별 매입가 비교 (2026-09-16 P2-a, 프로그램 목적 ③) — 화면 + 자료. months 가 0/없음이면 전체 기간 */
 		@RequestMapping(value="/mangr/vendorPriceCmp.do")
@@ -5943,7 +6018,9 @@ public class UserController {
 		public Map<String,Object> whList(@RequestParam(value="useOnly", required=false) String useOnly, HttpSession session) throws Exception {
 			String compCd = session.getAttribute("s_comp_cd") == null ? null : String.valueOf(session.getAttribute("s_comp_cd"));
 			Map<String,Object> r = new HashMap<String,Object>();
-			r.put("data", svc.selectWhList(compCd, "Y".equalsIgnoreCase(useOnly)));
+			java.util.List<Map<String,Object>> whs = svc.selectWhList(compCd, "Y".equalsIgnoreCase(useOnly));
+			r.put("data", whs);
+			r.put("siteOk", (!whs.isEmpty() && whs.get(0).containsKey("siteNm")) ? "Y" : "N");   // 사업장 칸이 DB 에 있는지 (2026-12-16) — 없으면 화면이 사업장 칸을 감추고 안내만
 			r.put("qty", "Y".equalsIgnoreCase(useOnly) ? new HashMap<String,Object>() : svc.selectWhQtyMap(compCd));
 			return r;
 		}
@@ -5959,10 +6036,36 @@ public class UserController {
 				if (def && !use) return ResponseEntity.status(400).body("기본창고는 사용을 끌 수 없습니다 — 먼저 다른 창고를 기본으로 두세요.");
 				int so = 0; try { so = (int) Double.parseDouble(String.valueOf(p.get("sortOrd"))); } catch (Exception e) { so = 0; }
 				p.put("whCd", cd); p.put("whNm", nm); p.put("defaultYn", def ? "Y" : "N"); p.put("useYn", use ? "Y" : "N"); p.put("sortOrd", so);
+				if (p.containsKey("siteNm")) {   // 사업장·본사 여부 (2026-12-16) — 화면이 보낼 때만
+					String site = p.get("siteNm") == null ? "" : String.valueOf(p.get("siteNm")).trim();
+					if (site.length() > 50) return ResponseEntity.status(400).body("사업장 이름은 50자까지입니다.");
+					p.put("siteNm", site); p.put("hqYn", "Y".equals(p.get("hqYn")) ? "Y" : "N");
+				}
 				p.put("compCd", session.getAttribute("s_comp_cd"));
 				p.put("regUser", String.valueOf(session.getAttribute("s_user_id"))); p.put("regIp", request.getRemoteAddr());
-				return ResponseEntity.ok(String.valueOf(svc.saveWhMst(p)));
+				int saved = svc.saveWhMst(p);
+				if ("Y".equals(p.get("siteErr"))) return ResponseEntity.ok("SITE_SKIP");   // 창고는 저장됐고 사업장 칸만 못 넣음(DB 스크립트 전) — 화면이 알린다
+				return ResponseEntity.ok(String.valueOf(saved));
 			} catch (Exception e) { log.error(" whSave ERROR : " + e.getMessage()); return ResponseEntity.status(500).body(e.getMessage()); }
+		}
+		/* ★창고 삭제 (2026-12-16 사용자 「제거해주세요」) — 한 번도 안 쓴 창고만. 기본창고·이력 있는 창고는 409 로 이유를 돌려준다(끄기는 「사용 = 아니오」) */
+		@RequestMapping(value="/prod/whDelete.do", method = RequestMethod.POST)
+		public ResponseEntity<String> whDelete(@RequestBody Map<String,Object> p, HttpSession session) {
+			try {
+				if (!adjLoggedIn(session)) return ResponseEntity.status(401).body(ADJ_LOGIN_MSG);
+				String cd = p.get("whCd") == null ? "" : String.valueOf(p.get("whCd")).trim().toUpperCase();
+				if (!cd.matches("[A-Z0-9_]{1,20}")) return ResponseEntity.status(400).body("창고코드가 올바르지 않습니다.");
+				String comp = String.valueOf(session.getAttribute("s_comp_cd"));
+				Map<String,Object> hit = null;
+				for (Map<String,Object> w : svc.selectWhList(comp, false)) { if (w != null && cd.equals(String.valueOf(w.get("whCd")))) { hit = w; break; } }
+				if (hit == null) return ResponseEntity.status(404).body("그 창고가 없습니다 — 이미 지워졌을 수 있습니다.");
+				if ("Y".equals(String.valueOf(hit.get("defaultYn")))) return ResponseEntity.status(409).body("기본창고는 지울 수 없습니다 — 먼저 다른 창고를 기본으로 두세요.");
+				Map<String,Object> q = new HashMap<String,Object>(); q.put("compCd", comp); q.put("whCd", cd);
+				int n = svc.deleteWhMst(q);
+				if (n <= 0) return ResponseEntity.status(409).body("이 창고에는 재고·전표 이력이 있어 지울 수 없습니다 — 「사용 = 아니오」로 꺼 주세요.");
+				log.info(" whDelete " + cd + " by " + session.getAttribute("s_user_id"));
+				return ResponseEntity.ok(String.valueOf(n));
+			} catch (Exception e) { log.error(" whDelete ERROR : " + e.getMessage()); return ResponseEntity.status(500).body(e.getMessage()); }
 		}
 		/* 품목 × 창고 현재고 — 창고별 재고현황·창고 이동의 재고 확인. wh 도 함께(열 머리) */
 		@RequestMapping(value="/prod/whStockList.do", method = RequestMethod.POST)

@@ -30,6 +30,8 @@ public class StockLedgerDTO {
     private String  vendorNm;      // 매입처명 — TBL_VENDOR_MST 조인, 비영속(입고내역 표시용)
     private String  bizCd;         // 사업장(출고)
     private String  whCd;          // 창고(WH_CD) — 비면 기본창고 (2026-09-16 P3)
+    private String  whNm;          // 창고 이름 — 수불 내역 표시용(비영속, 2026-12-16)
+    private String  whDef;         // 그 창고가 기본창고인지(Y/N) — 수불 내역 표시용(비영속, 2026-12-16)
     private String  extCds;        // 대체출고 내역 — 매칭코드(수량) 목록. 대체가 있는 SHIPOUT 줄만 값이 있다(2026-08-07)
     private String  refGb;         // 근거구분(SHIPOUT 등)
     private String  refNo;         // 근거번호
@@ -106,6 +108,10 @@ public class StockLedgerDTO {
     public void setBizCd(String bizCd) { this.bizCd = bizCd; }
     public String getWhCd() { return whCd; }
     public void setWhCd(String whCd) { this.whCd = whCd; }
+    public String getWhNm() { return whNm; }
+    public void setWhNm(String whNm) { this.whNm = whNm; }
+    public String getWhDef() { return whDef; }
+    public void setWhDef(String whDef) { this.whDef = whDef; }
     public String getExtCds() { return extCds; }
     public void setExtCds(String extCds) { this.extCds = extCds; }
     public String getRefGb() { return refGb; }

@@ -3472,6 +3472,33 @@
 	             CONVERT(VARCHAR(19),GETDATE(),120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR});
 	]]></update>
 
+	<!-- 창고의 사업장 (2026-12-16 사용자 「본사 1A·1B·1C / 어비리 2A·2B·2C / 장서리 3A·3B·3C 명칭 및 코드 관리하게」) — TBL_WH_MST.SITE_NM · HQ_YN (docs/sql/20261216_wh_site.sql).
+	     ★selectWhList·upsertWhMst 에 섞지 않고 따로 둔다 — 칸이 아직 없는 DB 에서도 전표 화면의 창고 고르기가 죽지 않게(서비스가 이 둘만 try/catch 로 감싼다) -->
+	<select id="selectWhSiteMap" parameterType="java.util.Map" resultType="java.util.HashMap">
+	  SELECT WH_CD AS whCd, ISNULL(SITE_NM,'') AS siteNm, ISNULL(HQ_YN,'N') AS hqYn
+	    FROM TBL_WH_MST
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	</select>
+	<update id="updateWhSite" parameterType="java.util.Map"><![CDATA[
+	  UPDATE TBL_WH_MST SET SITE_NM = NULLIF(#{siteNm,jdbcType=NVARCHAR},''), HQ_YN = #{hqYn,jdbcType=VARCHAR}
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND WH_CD = #{whCd,jdbcType=VARCHAR}
+	]]></update>
+
+	<!-- ★창고 삭제 (2026-12-16 사용자 「제거해주세요」 — 옛 제1·2·3창고) — «한 번도 안 쓴 창고»만 지운다.
+	     기본창고가 아니고, 재고 원장(지운 줄 포함)·마감 재고·매입·판매·재고조정 요청·발주서(입고 창고)·출고장 매핑 어디에도 그 코드가 없을 때만.
+	     이력이 있는 창고는 0건 → 화면이 「사용 = 아니오」로 끄라고 안내한다(지우면 옛 전표의 창고가 이름 없는 코드가 된다). -->
+	<delete id="deleteWhMst" parameterType="java.util.Map"><![CDATA[
+	  DELETE w
+	    FROM TBL_WH_MST w
+	   WHERE w.COMP_CD = #{compCd,jdbcType=VARCHAR} AND w.WH_CD = #{whCd,jdbcType=VARCHAR} AND ISNULL(w.DEFAULT_YN,'N') <> 'Y'
+	     AND NOT EXISTS (SELECT 1 FROM TBL_STOCK_LEDGER  x WHERE x.COMP_CD = w.COMP_CD AND x.WH_CD = w.WH_CD)
+	     AND NOT EXISTS (SELECT 1 FROM TBL_CLOSING_STOCK x WHERE x.COMP_CD = w.COMP_CD AND x.WH_CD = w.WH_CD)
+	     AND NOT EXISTS (SELECT 1 FROM TBL_PURCHASE_MST  x WHERE x.COMP_CD = w.COMP_CD AND x.WH_CD = w.WH_CD)
+	     AND NOT EXISTS (SELECT 1 FROM TBL_SALES_TRX_MST x WHERE x.COMP_CD = w.COMP_CD AND x.WH_CD = w.WH_CD)
+	     AND NOT EXISTS (SELECT 1 FROM TBL_STOCK_ADJ_REQ x WHERE x.COMP_CD = w.COMP_CD AND x.WH_CD = w.WH_CD)
+	     AND NOT EXISTS (SELECT 1 FROM TBL_PO_MST        x WHERE x.COMP_CD = w.COMP_CD AND x.WH_CD = w.WH_CD)
+	     AND NOT EXISTS (SELECT 1 FROM TBL_DC_MST        x WHERE x.COMP_CD = w.COMP_CD AND x.WH_CD = w.WH_CD)
+	]]></delete>
 	<update id="clearWhDefault" parameterType="java.util.Map"><![CDATA[
 	  UPDATE TBL_WH_MST SET DEFAULT_YN = 'N'
 	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND WH_CD <> #{whCd} AND DEFAULT_YN = 'Y'
@@ -4263,7 +4290,8 @@
 	<insert id="insertClosingStock" parameterType="egovframework.konet.user.model.StockClosingDTO"><![CDATA[
 	  INSERT INTO TBL_CLOSING_STOCK (COMP_CD, CLOSE_YM, PROD_SEQ, PROD_CD, WH_CD, END_QTY, AVG_IN_PRICE, STOCK_AMT, REG_DTTM)
 	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), REPLACE(ISNULL(#{ym,jdbcType=VARCHAR},''),'-',''), #{prodSeq}, #{prodCd,jdbcType=NVARCHAR},
-	          ISNULL(NULLIF(#{whCd,jdbcType=VARCHAR},''),'WH1'), #{endQty,jdbcType=INTEGER}, #{avgInPrice,jdbcType=DECIMAL},
+	          /* 창고가 비면 기본창고 (2026-12-16 — 기존 재고를 본사 1A 로 옮기며 'WH1' 고정값을 기본창고 조회로. 그것도 없을 때만 WH1) */
+	          ISNULL(NULLIF(#{whCd,jdbcType=VARCHAR},''), ISNULL((SELECT TOP 1 w.WH_CD FROM TBL_WH_MST w WHERE w.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND w.DEFAULT_YN='Y' AND w.USE_YN='Y' ORDER BY w.SORT_ORD),'WH1')), #{endQty,jdbcType=INTEGER}, #{avgInPrice,jdbcType=DECIMAL},
 	          ISNULL(#{endQty,jdbcType=INTEGER},0) * ISNULL(#{avgInPrice,jdbcType=DECIMAL},0), CONVERT(VARCHAR(19),GETDATE(),120))
 	]]></insert>
 
@@ -4517,6 +4545,11 @@
 	                           FOR XML PATH(''), TYPE).value('.','NVARCHAR(MAX)'), 1, 1, '')
 	              ELSE '' END AS extCds,
 	         l.REF_GB AS refGb, l.REF_NO AS refNo, l.REMARK AS remark,
+	         /* 창고 (2026-12-16 사용자 「이력 때문에 최초입고 어디인지 알아야 하고」 · 「이력 보기 진행해줘요」) — 그 줄이 어느 창고 것인지. 화면이 줄마다 창고 꼬리표를 붙이고
+	            창고 이동(REF_GB MOVE)을 「이동출고 / 이동입고」로 푼다. WH_CD 는 2026-09-16 부터 있는 칸(전 줄 값 있음) · 이름·기본 여부는 창고 표에서 */
+	         l.WH_CD AS whCd,
+	         (SELECT MAX(w.WH_NM) FROM TBL_WH_MST w WHERE w.COMP_CD = l.COMP_CD AND w.WH_CD = l.WH_CD) AS whNm,
+	         (SELECT MAX(w.DEFAULT_YN) FROM TBL_WH_MST w WHERE w.COMP_CD = l.COMP_CD AND w.WH_CD = l.WH_CD) AS whDef,
 	         l.REG_DTTM AS regDttm, l.REG_USER AS regUser,
 	         (SELECT MAX(u.USER_NM) FROM TBL_USER_MST u WHERE LTRIM(RTRIM(u.USER_ID)) = LTRIM(RTRIM(l.REG_USER)) AND u.COMP_CD = l.COMP_CD) AS regUserNm,   /* 등록자 이름 (2026-11-05) — 화면은 이름을 보이고 아이디는 말풍선 */
 	         /* ★조정 줄의 «전 → 후» (2026-11-22 사용자 「수불 내역에 조정 전 → 후 수량도 보이게」) — 원장의 조정(A) 줄은 증감만 담는다
@@ -10400,6 +10433,26 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	             AND M.PO_DT >= REPLACE(ISNULL(NULLIF(#{fromDt,jdbcType=VARCHAR},''),'00000000'),'-','')
 	             AND M.PO_DT <= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99999999'),'-','') ) )
 	]]></select>
+	<!-- ★입고 창고 (2026-12-16 사용자 「외부거래처 발주 및 입고를 통해 어디로 입고인지 정해서」) — TBL_PO_MST.WH_CD (docs/sql/20261216_po_wh.sql)
+	     입고예정일과 같은 원칙 : 이 칸을 보는 문장은 아래 둘뿐(목록·한 장·저장 SQL 에 안 넣는다 — 칸이 없는 DB 에서도 발주서 관리가 안 죽게 컨트롤러가 try 로 감싼다).
+	     · selectPoWhList = 목록(발주일자 기간) 또는 한 장(poSeq)의 입고 창고 코드·이름 → 컨트롤러가 whCd·whNm 으로 끼운다
+	     · updatePoWh     = 저장 뒤 입고 창고만 따로 적는다(빈 값 = 정하지 않음) -->
+	<select id="selectPoWhList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT M.PO_SEQ AS poSeq, M.WH_CD AS whCd, ISNULL(W.WH_NM, M.WH_CD) AS whNm
+	    FROM TBL_PO_MST M
+	    LEFT JOIN TBL_WH_MST W ON W.COMP_CD = M.COMP_CD AND W.WH_CD = M.WH_CD
+	   WHERE M.ACTION_YN = 'Y' AND ISNULL(M.WH_CD,'') <> ''
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR M.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND ( ( ISNULL(#{poSeq,jdbcType=BIGINT},0) > 0 AND M.PO_SEQ = #{poSeq,jdbcType=BIGINT} )
+	        OR ( ISNULL(#{poSeq,jdbcType=BIGINT},0) = 0
+	             AND M.PO_DT >= REPLACE(ISNULL(NULLIF(#{fromDt,jdbcType=VARCHAR},''),'00000000'),'-','')
+	             AND M.PO_DT <= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99999999'),'-','') ) )
+	]]></select>
+	<update id="updatePoWh" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_PO_MST
+	     SET WH_CD = NULLIF(#{whCd,jdbcType=VARCHAR},'')
+	   WHERE PO_SEQ = #{poSeq,jdbcType=BIGINT} AND ACTION_YN = 'Y' AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	]]></update>
 	<update id="updatePoDueDt" parameterType="java.util.HashMap"><![CDATA[
 	  UPDATE TBL_PO_MST
 	     SET DUE_DT = NULLIF(REPLACE(ISNULL(#{dueDt,jdbcType=VARCHAR},''),'-',''),'')
@@ -11336,6 +11389,23 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     · 같은 품목의 미등록 줄이 있으면 숫자만 고친다(updatePoReqNums). 실행을 여러 번 눌러도 줄이 안 쌓인다.
 	     · 발주서에 담아 저장하면 markPoReq(등록) · 그 발주서를 지우면 unmarkPoReqByPo(다시 미등록).
 	     ============================================================ -->
+	<!-- ★본사 적정재고 (2026-12-16 사용자 「전체 적정재고, 본사 적정재고」) — TBL_PROD_MST.SAFE_STOCK_HQ (docs/sql/20261216_safe_stock_hq.sql)
+	     전체 적정재고(SAFE_STOCK)를 읽고 쓰는 문장에는 섞지 않았다 — 이 칸을 보는 문장은 아래 둘뿐(칸이 없는 DB 에서도 상품·재고 화면이 안 죽게 컨트롤러가 try 로 감싼다).
+	     · selectSafeHqMap   = 본사 적정재고가 있는 상품(코드 → 수량)
+	     · updateSafeStockHq = 그 상품코드의 본사 적정재고(0 = 지움). 전체 적정재고(updateSafeStockByCd)와 같은 범위(그 코드의 살아 있는 줄 전부) -->
+	<select id="selectSafeHqMap" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT PROD_CD AS prodCd, MAX(ISNULL(SAFE_STOCK_HQ,0)) AS safeHq
+	    FROM TBL_PROD_MST
+	   WHERE ACTION_YN = 'Y' AND ISNULL(SAFE_STOCK_HQ,0) > 0
+	     AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	   GROUP BY PROD_CD
+	]]></select>
+	<update id="updateSafeStockHq" parameterType="java.util.Map"><![CDATA[
+	  UPDATE TBL_PROD_MST
+	     SET SAFE_STOCK_HQ = NULLIF(#{safeHq,jdbcType=INTEGER}, 0),
+	         UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{regUser,jdbcType=NVARCHAR}
+	   WHERE ACTION_YN = 'Y' AND PROD_CD = #{prodCd,jdbcType=VARCHAR} AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	]]></update>
 	<!-- 대시보드 「적정재고」 칸 — 적정재고가 있는 상품만(주코드 기준). 가볍게 코드·수량만 -->
 	<select id="selectSafeStockMap" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT PROD_CD AS prodCd, MAX(ISNULL(SAFE_STOCK,0)) AS safeStock

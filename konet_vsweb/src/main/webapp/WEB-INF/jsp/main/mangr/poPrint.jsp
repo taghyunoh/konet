@@ -104,11 +104,11 @@
            글 = 컨트롤러 poFillPrint 가 만든 dueTxt(「2026년 12월 23일 (수)」). 이 JSP 는 카톡 공개 페이지(/pub/po.do)도 같이 쓴다 --%>
       <%-- ★부가세 포함 거래처 = 양식은 같고 세액만 비운다 (2026-11-16 「양식은 다른 것과 동일하게 · 부가세 표시만 하지 말고」) — 공급가 총액 = 합계 --%>
       <c:choose><c:when test="${vatInc}">
-      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal"><c:if test="${not empty mst.dueTxt}"><div class="due">입고예정일 : ${mst.dueTxt}</div></c:if>${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
+      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal"><c:if test="${not empty mst.dueTxt}"><div class="due">입고예정일 : ${mst.dueTxt}</div></c:if><c:if test="${not empty mst.whNm}"><div class="due">입고 장소 : <c:out value="${mst.whNm}"/></div></c:if>${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">세 액 ( 부가가치세 )</td><td class="r"></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">합 계 금 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
       </c:when><c:otherwise>
-      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal"><c:if test="${not empty mst.dueTxt}"><div class="due">입고예정일 : ${mst.dueTxt}</div></c:if>${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.supplyAmt}" pattern="#,##0"/></td></tr>
+      <tr><td class="k">비고</td><td colspan="2" class="l" rowspan="3" style="vertical-align:top; white-space:normal"><c:if test="${not empty mst.dueTxt}"><div class="due">입고예정일 : ${mst.dueTxt}</div></c:if><c:if test="${not empty mst.whNm}"><div class="due">입고 장소 : <c:out value="${mst.whNm}"/></div></c:if>${mst.remark}</td><td colspan="3" class="c">공 급 가 총 액</td><td class="r"><fmt:formatNumber value="${mst.supplyAmt}" pattern="#,##0"/></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">세 액 ( 부가가치세 )</td><td class="r"><fmt:formatNumber value="${mst.vatAmt}" pattern="#,##0"/></td></tr>
       <tr><td style="border-right:0"></td><td colspan="3" class="c">합 계 금 액</td><td class="r"><fmt:formatNumber value="${mst.totAmt}" pattern="#,##0"/></td></tr>
       </c:otherwise></c:choose>

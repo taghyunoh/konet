@@ -45,6 +45,11 @@
   table.g tr:hover td{ background:#f7faf9; }
   table.g input[type=text], table.g input[type=number]{ height:30px; border:1px solid var(--bd); border-radius:6px; padding:0 7px; font-size:13.5px; width:100%; }
   table.g select{ height:30px; border:1px solid var(--bd); border-radius:6px; padding:0 5px; font-size:13px; background:#fff; }
+  /* 사업장 묶음 (2026-12-16 「본사 1A·1B·1C / 어비리 2A·2B·2C / 장서리 3A·3B·3C」) — 사업장 머리 줄 · 본사 표시 */
+  table.g tr.sgrp td{ background:#eef4f8; font-weight:800; text-align:left; color:#27445c; border-top:2px solid #9fb6c3; }
+  table.g tr.sgrp td .hq{ display:inline-block; font-size:11px; font-weight:800; border-radius:6px; padding:1px 7px; background:#1b6fb0; color:#fff; margin-left:6px; }
+  table.g tr.sgrp td small{ font-weight:400; color:#5a6b7a; margin-left:8px; }
+  .sitewarn{ margin:0 12px 8px; padding:7px 11px; border:1px solid #f0d9a8; background:#fff8e6; border-radius:8px; font-size:12.5px; color:#7a5a12; }
   .def{ display:inline-block; font-size:11px; font-weight:800; border-radius:6px; padding:1px 6px; background:#e8f4f1; color:#137a6c; }
   .off td{ opacity:.55; }
   .dim{ color:#8a98a8; }
@@ -59,19 +64,24 @@
 <div class="wrap">
   <h2>🏬 창고 관리</h2>
   <div class="sub"><b>기본창고</b> = 출고 자동연동(발주현황표·정산서)과 창고를 안 고른 전표가 쓰는 창고. 매입·판매 전표와 재고 일괄조정은 전표마다 창고를 고릅니다.
-    창고 사이에 물건을 옮기면 아래 <b>창고 이동</b>으로 — 전체 재고는 그대로, 창고별 숫자만 옮겨집니다.</div>
+    창고 사이에 물건을 옮기면 아래 <b>창고 이동</b>으로 — 전체 재고는 그대로, 창고별 숫자만 옮겨집니다.<br>
+    <b>사업장</b>(본사 · 어비리 · 장서리 …)으로 창고를 묶습니다. 물건이 <b>처음 들어온 창고</b>는 매입 전표에서 고른 창고로 남고, 지사에서 본사로 보낼 때는 창고 이동으로 옮깁니다(지사 −, 본사 +).</div>
 
   <div class="card">
     <div class="hd">🏬 창고 목록 <small>— 코드는 한 번 만들면 못 바꿉니다(원장이 코드에 매달립니다). 안 쓰는 창고는 「사용」을 끕니다(재고가 남아 있으면 못 끕니다)</small></div>
     <table class="g" id="whGrid">
-      <thead><tr><th style="width:120px">코드</th><th style="min-width:200px">이름</th><th style="width:90px">기본창고</th><th style="width:80px">차례</th><th style="width:70px">사용</th><th style="width:110px">현재고 합계</th><th style="width:90px"></th></tr></thead>
-      <tbody id="whBody"><tr><td colspan="7" class="empty">조회 중…</td></tr></tbody>
+      <thead><tr><th style="width:120px">코드</th><th style="min-width:200px">이름</th><th class="scol" style="width:150px">사업장</th><th class="scol" style="width:80px">본사</th><th style="width:90px">기본창고</th><th style="width:80px">차례</th><th style="width:70px">사용</th><th style="width:110px">현재고 합계</th><th style="width:130px"></th></tr></thead>
+      <tbody id="whBody"><tr><td colspan="9" class="empty">조회 중…</td></tr></tbody>
     </table>
+    <datalist id="siteList"></datalist>
+    <div class="sitewarn" id="siteWarn" style="display:none">사업장(본사 · 어비리 · 장서리) 묶음은 DB 스크립트 <b>docs/sql/20261216_wh_site.sql</b> 을 실행한 뒤에 쓸 수 있습니다. 그 전에는 종전처럼 창고 목록만 보입니다.</div>
   </div>
 
   <%-- 창고 2단계 (2026-09-16) — 출고장(삼성 센터) → 창고. 발주현황표·정산서 출고가 어느 창고에서 빠지는지. 비면 기본창고 --%>
   <div class="card">
     <div class="hd">🚚 출고장 → 창고 <small>— 그 센터로 나가는 물건이 어느 창고에서 빠지는지(발주현황표·정산서 출고 자동연동). 비우면 기본창고. 저장 뒤 업로드·재동기화되는 날짜부터 적용</small></div>
+    <%-- 자동 출고가 빠지는 창고 한 줄 (2026-12-16 사용자 「자동 출고가 빠지는 창고 진행해줘요」) — 창고를 안 고른 출고장은 기본창고에서 빠진다. 그 기본창고가 무엇인지 · 본사 창고인지 --%>
+    <div id="dcDefNote" style="padding:8px 14px;font-size:13px;color:#37475a;background:#f6fbfa;border-bottom:1px solid #dbe2ea"></div>
     <table class="g" id="dcGrid">
       <thead><tr><th style="width:90px">출고장</th><th style="min-width:160px">지역</th><th style="width:120px">묶음</th><th style="width:200px">출고 창고</th><th style="width:90px"></th></tr></thead>
       <tbody id="dcBody"><tr><td colspan="5" class="empty">조회 중…</td></tr></tbody>
@@ -101,7 +111,7 @@
 </div>
 <script>
 var CTX='${pageContext.request.contextPath}';
-var _wh=[], _whQty={};
+var _wh=[], _whQty={}, _siteOk=false;   /* _siteOk = DB 에 사업장 칸이 있는지(2026-12-16) — 없으면 사업장 칸을 감춘다 */
 function esc(s){ return (''+(s==null?'':s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function n(v){ var x=Number(String(v==null?'':v).replace(/,/g,'')); return isFinite(x)?x:0; }
 function fmt(v){ return Math.round(n(v)).toLocaleString(); }
@@ -116,31 +126,67 @@ function whNmOf(cd){ var w=_wh.filter(function(x){ return x.whCd===cd; })[0]; re
 /* ── 창고 목록 ── */
 function whLoad(){
   post('/prod/whList.do','').then(function(r){ return r.json(); })
-    .then(function(j){ _wh=(j&&j.data)||[]; _whQty=(j&&j.qty)||{}; renderWh(); fillMoveSel(); dcLoad(); })
-    .catch(function(e){ document.getElementById('whBody').innerHTML='<tr><td colspan="7" class="empty" style="color:#c0392b">조회 오류 — '+esc(e.message)+'</td></tr>'; });
+    .then(function(j){ _wh=(j&&j.data)||[]; _whQty=(j&&j.qty)||{}; _siteOk=!!(j && j.siteOk==='Y'); renderWh(); fillMoveSel(); dcLoad(); })
+    .catch(function(e){ document.getElementById('whBody').innerHTML='<tr><td colspan="9" class="empty" style="color:#c0392b">조회 오류 — '+esc(e.message)+'</td></tr>'; });
+}
+/* 사업장 묶음 (2026-12-16) — 같은 사업장 창고를 한 덩이로(차례가 가장 앞선 창고 순), 머리 줄에 본사 표시·창고 수·현재고 합. 사업장이 빈 창고는 맨 아래 「사업장 없음」 */
+function siteGroups(){
+  var g={}, ord=[];
+  _wh.forEach(function(w){ var k=_siteOk ? (w.siteNm||'') : ''; if(!g[k]){ g[k]={ nm:k, rows:[], hq:false }; ord.push(k); } g[k].rows.push(w); if(w.hqYn==='Y') g[k].hq=true; });
+  ord.sort(function(x,y){ if(!x!==!y) return x ? -1 : 1; return n(g[x].rows[0].sortOrd)-n(g[y].rows[0].sortOrd); });
+  return ord.map(function(k){ return g[k]; });
 }
 function renderWh(){
-  var tb=document.getElementById('whBody');
-  tb.innerHTML=_wh.map(function(w){
+  var tb=document.getElementById('whBody'), so=_siteOk;
+  Array.prototype.forEach.call(document.querySelectorAll('#whGrid .scol'), function(th){ th.style.display=so?'':'none'; });
+  var sw=document.getElementById('siteWarn'); if(sw) sw.style.display=so?'none':'';
+  var dl=document.getElementById('siteList'); if(dl){ var seen={}; dl.innerHTML=_wh.map(function(w){ var k=w.siteNm||''; if(!k||seen[k]) return ''; seen[k]=1; return '<option value="'+esc(k)+'">'; }).join(''); }
+  var siteTd=function(w){ return so ? '<td><input type="text" class="wsite" list="siteList" value="'+esc(w?(w.siteNm||''):'')+'" placeholder="본사 · 어비리 …"></td>'
+      +'<td><select class="whq"><option value="N"'+(!w||w.hqYn!=='Y'?' selected':'')+'>—</option><option value="Y"'+(w&&w.hqYn==='Y'?' selected':'')+'>본사</option></select></td>' : ''; };
+  var rowOf=function(w){
     return '<tr class="'+(w.useYn==='Y'?'':'off')+'" data-cd="'+esc(w.whCd)+'"><td><b>'+esc(w.whCd)+'</b></td>'
-      +'<td><input type="text" class="wnm" value="'+esc(w.whNm)+'"></td>'
+      +'<td><input type="text" class="wnm" value="'+esc(w.whNm)+'"></td>'+siteTd(w)
       +'<td><select class="wdef"><option value="N"'+(w.defaultYn!=='Y'?' selected':'')+'>—</option><option value="Y"'+(w.defaultYn==='Y'?' selected':'')+'>기본</option></select></td>'
       +'<td><input type="number" class="wso" value="'+n(w.sortOrd)+'" style="text-align:right"></td>'
       +'<td><select class="wuse"><option value="Y"'+(w.useYn==='Y'?' selected':'')+'>예</option><option value="N"'+(w.useYn!=='Y'?' selected':'')+'>아니오</option></select></td>'
       +'<td class="r">'+fmt(_whQty[w.whCd]||0)+'</td>'
-      +'<td><button class="btn" style="height:28px;padding:0 10px;font-size:12px" onclick="whSave(this)">저장</button></td></tr>';
-  }).join('')
-  +'<tr data-new="1"><td><input type="text" class="wcd" placeholder="새 코드 (영문·숫자)" style="text-transform:uppercase"></td>'
-  +'<td><input type="text" class="wnm" placeholder="새 창고 이름"></td>'
+      /* [삭제] (2026-12-16 「제거해주세요」) — 기본창고가 아니고 현재고가 0 인 창고에만. 이력이 있으면 서버가 막고 「사용 = 아니오」를 안내한다 */
+      +'<td style="white-space:nowrap"><button class="btn" style="height:28px;padding:0 10px;font-size:12px" onclick="whSave(this)">저장</button>'
+      +(w.defaultYn!=='Y' && Math.round(n(_whQty[w.whCd]||0))===0 ? ' <button class="btn wdel" style="height:28px;padding:0 8px;font-size:12px;color:#c0392b" title="한 번도 안 쓴 창고만 지워집니다(재고·전표 이력이 있으면 지울 수 없음)" onclick="whDel(this)">삭제</button>' : '')+'</td></tr>';
+  };
+  var h='';
+  if(so){ siteGroups().forEach(function(g){
+      var q=g.rows.reduce(function(t,w){ return t+n(_whQty[w.whCd]||0); },0), on=g.rows.filter(function(w){ return w.useYn==='Y'; }).length;
+      h+='<tr class="sgrp"><td colspan="9">🏢 '+(g.nm?esc(g.nm):'<span class="dim">사업장 없음</span>')+(g.hq?'<span class="hq">본사</span>':'')
+        +'<small>창고 '+g.rows.length+'곳'+(on<g.rows.length?' (사용 '+on+')':'')+' · 현재고 합계 '+fmt(q)+'</small></td></tr>'+g.rows.map(rowOf).join(''); });
+  } else h=_wh.map(rowOf).join('');
+  tb.innerHTML=h
+  +'<tr data-new="1"><td><input type="text" class="wcd" placeholder="새 코드 (예 1A)" style="text-transform:uppercase"></td>'
+  +'<td><input type="text" class="wnm" placeholder="새 창고 이름 (예 본사 1A)"></td>'+siteTd(null)
   +'<td><select class="wdef"><option value="N">—</option><option value="Y">기본</option></select></td>'
   +'<td><input type="number" class="wso" value="50" style="text-align:right"></td><td><select class="wuse"><option value="Y">예</option><option value="N">아니오</option></select></td><td></td>'
   +'<td><button class="btn btn-teal" style="height:28px;padding:0 10px;font-size:12px" onclick="whSave(this)">＋ 추가</button></td></tr>';
+}
+/* 창고 삭제 (2026-12-16) — 확인 뒤 /prod/whDelete.do. 이력이 있는 창고는 서버가 409 로 이유를 돌려준다 */
+function whDel(btn){
+  var tr=btn.closest('tr'), cd=tr.getAttribute('data-cd'), nm=(tr.querySelector('.wnm')||{}).value||cd;
+  ask('<b>'+esc(nm)+'</b> ('+esc(cd)+') 창고를 지울까요?<br><span style="font-size:13px;color:#3d4d5c">재고·전표 이력이 한 번도 없는 창고만 지워집니다. 지운 뒤에는 되돌릴 수 없습니다.</span>', '삭제', true)
+    .then(function(go){ if(!go) return;
+      btn.disabled=true;
+      return post('/prod/whDelete.do', { whCd:cd }, true)
+        .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t); return t; }); })
+        .then(function(){ ok(esc(nm)+' 창고를 지웠습니다'); whLoad(); });
+    })
+    .catch(function(e){ btn.disabled=false; err('지우지 못했습니다.<br><span style="font-size:13px">'+esc(e.message)+'</span>'); });
 }
 function whSave(btn){
   var tr=btn.closest('tr'), isNew=!!tr.getAttribute('data-new');
   var cd=isNew ? String((tr.querySelector('.wcd')||{}).value||'').trim().toUpperCase() : tr.getAttribute('data-cd');
   var p={ whCd:cd, whNm:(tr.querySelector('.wnm')||{}).value||'', defaultYn:(tr.querySelector('.wdef')||{}).value||'N',
           sortOrd:n((tr.querySelector('.wso')||{}).value), useYn:(tr.querySelector('.wuse')||{}).value||'Y' };
+  if(_siteOk){ p.siteNm=String((tr.querySelector('.wsite')||{}).value||'').trim(); p.hqYn=(tr.querySelector('.whq')||{}).value||'N';   /* 사업장 · 본사 (2026-12-16) */
+    var other=_wh.filter(function(w){ return w.whCd!==cd && (w.siteNm||'')===p.siteNm && p.siteNm; })[0];
+    if(other && (other.hqYn==='Y')!==(p.hqYn==='Y')){ _alertBox('사업장 <b>'+esc(p.siteNm)+'</b> 의 다른 창고('+esc(other.whCd)+')는 '+(other.hqYn==='Y'?'본사':'본사가 아닌 것')+'으로 되어 있습니다.<br><span style="font-size:13px">한 사업장의 창고는 본사 여부를 같게 두세요.</span>', {icon:'⚠️'}); return; } }
   if(!/^[A-Z0-9_]{1,20}$/.test(cd)){ _alertBox('코드는 영문 대문자·숫자·_ 1~20자입니다.', {icon:'⚠️'}); return; }
   if(!p.whNm.trim()){ _alertBox('창고 이름을 넣으세요.', {icon:'⚠️'}); return; }
   if(isNew && _wh.some(function(w){ return w.whCd===cd; })){ _alertBox('이미 있는 코드입니다 — '+cd, {icon:'⚠️'}); return; }
@@ -148,7 +194,7 @@ function whSave(btn){
   btn.disabled=true;
   post('/prod/whSave.do', p, true)
     .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t); return t; }); })
-    .then(function(){ ok((isNew?'창고를 추가했습니다 — ':'창고를 저장했습니다 — ')+cd); whLoad(); })
+    .then(function(t){ if(t==='SITE_SKIP') _alertBox('창고는 저장했지만 사업장은 저장하지 못했습니다.<br><span style="font-size:13px">DB 스크립트(docs/sql/20261216_wh_site.sql) 실행이 필요합니다.</span>', {icon:'⚠️'}); else ok((isNew?'창고를 추가했습니다 — ':'창고를 저장했습니다 — ')+cd); whLoad(); })
     .catch(function(e){ btn.disabled=false; err('저장하지 못했습니다.<br><span style="font-size:13px">'+esc(e.message)+'</span>'); });
 }
 
@@ -157,9 +203,16 @@ function dcLoad(){
   post('/shipout/dcList.do','').then(function(r){ return r.json(); })
     .then(function(j){
       var rows=(j&&j.data)||[], tb=document.getElementById('dcBody');
-      if(!rows.length){ tb.innerHTML='<tr><td colspan="5" class="empty">출고장 표(TBL_DC_MST)가 비어 있습니다 — docs/sql/20260916_parcel_print_dc.sql 씨앗을 확인하세요.</td></tr>'; return; }
       var use=_wh.filter(function(w){ return w.useYn==='Y'; });
-      var def=(use.filter(function(w){ return w.defaultYn==='Y'; })[0]||{}).whNm||'기본창고';
+      var defW=use.filter(function(w){ return w.defaultYn==='Y'; })[0]||null, def=(defW||{}).whNm||'기본창고';
+      /* 자동 출고가 빠지는 창고 안내 (2026-12-16) — 기본창고 이름 · 따로 고른 출고장 수 · 기본창고가 본사 창고가 아니면 경고(본사 창고를 하나라도 정해 둔 회사만) */
+      var dn=document.getElementById('dcDefNote');
+      if(dn){ var nMap=rows.filter(function(r){ return !!r.whCd; }).length, anyHq=_wh.some(function(w){ return w.hqYn==='Y'; });
+        dn.innerHTML='자동 출고(발주현황표·정산서)가 빠지는 창고 : <b style="color:#137a6c">'+(defW?esc(defW.whNm):'기본창고 없음')+'</b> <span style="color:#6b7a89">(기본창고'+(defW && defW.hqYn==='Y'?' · 본사':'')+')</span>'
+          +(nMap ? ' · 출고장 <b>'+nMap+'</b>곳은 아래에서 고른 창고' : ' · 아래에서 따로 고른 출고장 없음')
+          +(defW && anyHq && defW.hqYn!=='Y' ? ' <span style="color:#c0392b;font-weight:700">⚠ 기본창고가 본사 창고가 아닙니다 — 위 창고 표에서 본사 창고를 「기본」으로 두세요</span>' : '')
+          +(!defW ? ' <span style="color:#c0392b;font-weight:700">⚠ 사용 중인 기본창고가 없습니다 — 위 창고 표에서 「기본」을 정하세요</span>' : ''); }
+      if(!rows.length){ tb.innerHTML='<tr><td colspan="5" class="empty">출고장 표(TBL_DC_MST)가 비어 있습니다 — docs/sql/20260916_parcel_print_dc.sql 씨앗을 확인하세요.</td></tr>'; return; }
       tb.innerHTML=rows.map(function(r){
         return '<tr data-cd="'+esc(r.cd)+'"><td><b>'+esc(r.cd)+'</b></td><td class="l">'+esc(r.nm)+'</td><td>'+(r.grp?esc(r.grp):'<span class="dim">단독</span>')+'</td>'
           +'<td><select class="dwh"><option value="">(기본창고 · '+esc(def)+')</option>'+use.map(function(w){ return '<option value="'+esc(w.whCd)+'"'+(w.whCd===r.whCd?' selected':'')+'>'+esc(w.whNm)+'</option>'; }).join('')+'</select></td>'
@@ -180,7 +233,11 @@ function dcSave(btn){
 /* ── 창고 이동 ── */
 function fillMoveSel(){
   var use=_wh.filter(function(w){ return w.useYn==='Y'; });
-  var opts=use.map(function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+' ('+esc(w.whCd)+')</option>'; }).join('');
+  var one=function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+' ('+esc(w.whCd)+')</option>'; };
+  var opts=use.map(one).join('');
+  if(_siteOk && use.some(function(w){ return w.siteNm; })){   /* 사업장별로 묶어 보여 준다 (2026-12-16) */
+    var sg={}, so=[]; use.forEach(function(w){ var k=w.siteNm||'사업장 없음'; if(!sg[k]){ sg[k]=[]; so.push(k); } sg[k].push(w); });
+    opts=so.map(function(k){ return '<optgroup label="'+esc(k)+'">'+sg[k].map(one).join('')+'</optgroup>'; }).join(''); }
   var f=document.getElementById('mvFrom'), t=document.getElementById('mvTo'), fv=f.value, tv=t.value;
   f.innerHTML=opts; t.innerHTML=opts;
   var def=(use.filter(function(w){ return w.defaultYn==='Y'; })[0]||use[0]||{}).whCd||'';
