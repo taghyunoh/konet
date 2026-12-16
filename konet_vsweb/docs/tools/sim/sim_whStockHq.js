@@ -165,6 +165,24 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     w=await boot(WH_OLD, [ R('P1','품목1','WH1',5,0), R('P1','품목1','WH2',40,0) ], { P1:30 }); d=w.document;
     T(/본사로 이동 15/.test(d.querySelector('#body').textContent), '옛 구성(기본창고=본사) : 5 + 입고예정 10 → 이동 15');
     pendWh=[ { prodCd:'P1', whCd:'2A', remainQty:20 } ]; }
+  // ★찾기 = 거르지 않고 그 줄로 (2026-12-16 「검색하면 그위치로 가게 선택표시되게」 · 「검색시 선택표시 진하게」)
+  { const RW=[ R('A100','종이컵 6.5oz','1A',5,0), R('A200','물티슈','1A',7,0), R('B100','종이컵 8oz','1A',9,0), R('B200','종이빨대','2A',3,0), R('C900','재고없는 종이컵','1A',0,0) ];
+    w=await boot(WH_SITE, RW, {}); d=w.document;
+    const q=d.getElementById('q'), codes=()=>[...d.querySelectorAll('#body td.code')].map(t=>t.textContent), cur=()=>[...d.querySelectorAll('#body tr.qcur')].map(t=>t.getAttribute('data-cd')).join(','), hit=()=>[...d.querySelectorAll('#body tr.qhit')].map(t=>t.getAttribute('data-cd')).join(',');
+    const enter=(shift)=>q.dispatchEvent(new w.KeyboardEvent('keydown',{ key:'Enter', shiftKey:!!shift, bubbles:true, cancelable:true }));
+    const np=posts.length; q.value='종이컵'; enter();
+    T(posts.length===np && codes().join(',')==='A100,A200,B100,B200' && cur()==='A100' && hit()==='B100' && /1 \/ 2/.test(d.getElementById('qCnt').textContent) && d.getElementById('qNav').style.display==='', 'Enter = 목록은 그대로(서버 조회 없음) · 첫 줄 진하게(A100) · 같이 걸린 줄 옅게(B100) · 「1 / 2」 : '+cur()+' / '+hit());
+    enter(); T(cur()==='B100' && hit()==='A100' && /2 \/ 2/.test(d.getElementById('qCnt').textContent), 'Enter 또 = 다음(B100)');
+    enter(); T(cur()==='A100', '끝에서 Enter = 처음으로 돌아온다');
+    enter(true); T(cur()==='B100', 'Shift+Enter = 이전(끝으로)');
+    q.value='a200'; enter(); T(cur()==='A200' && hit()==='' && /1 \/ 1/.test(d.getElementById('qCnt').textContent), '코드로도 찾는다(대소문자 무시) · 글자가 바뀌면 첫 줄부터');
+    d.getElementById('onlySplit').checked=false; w.eval('render()'); T(cur()==='A200', '다시 그려도 표시가 남는다');
+    w.__toast=''; q.value='재고없는'; enter(); T(cur()==='' && /지금 표에는 안 보입니다/.test(w.__toast||'') && d.getElementById('qNav').style.display==='none', '가려진 품목 = 「있지만 안 보입니다」 알림 : '+w.__toast);
+    d.getElementById('hideZero').checked=false; w.eval('render()'); enter(); T(cur()==='C900', '「재고 0 품목 숨김」을 풀고 다시 찾으면 그 줄');
+    w.__toast=''; q.value='없는품목zz'; enter(); T(cur()==='' && /맞는 품목이 없습니다/.test(w.__toast||''), '없는 글자 = 알림');
+    q.value='종이'; enter(); enter(); const c2=cur(); w.eval('load()'); await wait(40);
+    T(/findData=&/.test(posts[posts.length-4].body+posts[posts.length-3].body+posts[posts.length-2].body+posts[posts.length-1].body+posts.filter(p=>/whStockList/.test(p.u)).pop().body) && cur()===c2 && codes().length===5, '[조회] = 찾는 글자를 서버로 안 보낸다(거르지 않음) · 보던 줄 그대로 : '+c2+' → '+cur());
+    q.value=''; q.dispatchEvent(new w.Event('input',{ bubbles:true })); T(cur()==='' && hit()==='' && d.getElementById('qNav').style.display==='none', '글자를 지우면 표시도 지워진다'); }
   // ★엑셀 = 기존 서식 (2026-12-16 「엑셀 기존스타일로」) — 제목(두 줄 병합) · 조건 줄 · 하늘색 머리글 · 테두리 · 합계 줄
   { w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document; let got=null;
     w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; got=a.slice(3); wsX={}; return wsX; }, encode_cell:(o)=>'R'+o.r+'C'+o.c, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');

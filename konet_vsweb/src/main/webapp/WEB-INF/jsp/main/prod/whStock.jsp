@@ -70,6 +70,10 @@
   .hqp{ font-size:11px; font-weight:700; color:#137a6c; }   /* 본사 재고 옆 「+입고예정」 (2026-12-16) */
   td.zero{ color:#b8c2cc; }
   .empty{ padding:40px; text-align:center; color:#8a98a8; }
+  /* 찾기 표시 (2026-12-16 「검색시 선택표시 진하게」) — 지금 줄 = 진한 노랑 + 남색 테 + 굵게 / 같이 걸린 다른 줄 = 옅은 노랑 */
+  table.g tbody tr.qhit td{ background:#fff6cf !important; }
+  table.g tbody tr.qcur td{ background:#ffd84d !important; color:#10243a !important; font-weight:800; border-top:2px solid #1b4f86; border-bottom:2px solid #1b4f86; }
+  table.g tbody tr.qcur td:first-child{ box-shadow:inset 5px 0 0 #1b4f86; }
 </style>
 </head>
 <body>
@@ -80,7 +84,10 @@
   <%-- 적정재고 전체·본사 (2026-12-16 사용자 「전체 적정재고, 본사 적정재고」) — 어느 창고를 본사로 보는지 · 추천 읽는 법 --%>
   <div class="sub" id="hqNote" style="margin-top:-6px"></div>
   <div class="bar">
-    <input type="text" id="q" placeholder="품목코드 · 품목명" style="width:220px" onkeydown="if(event.key==='Enter') load()">
+    <%-- 찾기 = 거르지 않고 «그 줄로 간다» (2026-12-16 사용자 「검색하면 그위치로 가게 선택표시되게」 · 「검색시 선택표시 진하게」) — Enter 다음 · Shift+Enter 이전 --%>
+    <input type="text" id="q" placeholder="품목코드 · 품목명 찾기 (Enter)" title="품목코드나 품목명 일부를 넣고 Enter — 목록은 그대로 두고 그 품목 줄로 가서 진하게 표시합니다. Enter 를 또 누르면 다음, Shift+Enter 는 이전." style="width:220px">
+    <span id="qNav" style="display:none; white-space:nowrap; font-size:12.5px; font-weight:800; color:#1b4f86"><span id="qCnt"></span>
+      <button type="button" class="btn" style="padding:2px 7px; min-width:0" onclick="qFind(-1)" title="이전 (Shift+Enter)">▲</button><button type="button" class="btn" style="padding:2px 7px; min-width:0" onclick="qFind(1)" title="다음 (Enter)">▼</button></span>
     <input type="date" id="asOf" title="기준일 — 비우면 지금 현재고, 날짜를 넣으면 그날까지의 재고" onchange="load()">
     <button class="btn btn-teal" onclick="load()">🔍 조회</button>
     <%-- 창고 골라 보기 (2026-12-16 사용자 「각 창고별 선택해서 볼수있게」) — 전체 / 사업장 전체 / 창고 하나. 위 창고 카드를 눌러도 된다 --%>
@@ -109,9 +116,10 @@ function fmt(v){ return Math.round(n(v)).toLocaleString(); }
 function post(url, body){ return fetch(CTX+url,{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'}, body:body }); }
 function load(){
   document.getElementById('body').innerHTML='<tr><td class="empty">조회 중…</td></tr>';
-  post('/prod/whStockList.do','findData='+encodeURIComponent(document.getElementById('q').value||'')+'&asOfDt='+encodeURIComponent(document.getElementById('asOf').value||''))
+  post('/prod/whStockList.do','findData=&asOfDt='+encodeURIComponent(document.getElementById('asOf').value||''))
     .then(function(r){ return r.json(); })
-    .then(function(j){ _wh=(j&&j.wh)||[]; _rows=(j&&j.data)||[]; group(); whSelFill(); render(); pendLoad(); hqLoad(); })
+    .then(function(j){ _wh=(j&&j.wh)||[]; _rows=(j&&j.data)||[]; group(); whSelFill(); render(); pendLoad(); hqLoad();
+      if(qText() && _qKey) qFind(0, true); })   /* 찾는 글자가 있으면 다시 조회한 뒤에도 그 줄로 */
     .catch(function(e){ document.getElementById('body').innerHTML='<tr><td class="empty" style="color:#c0392b">조회 오류 — '+esc(e.message)+'</td></tr>'; });
 }
 /* 창고 열 = 사용 중인 창고 + 원장에 실제로 있는 창고(사용을 껐어도 재고가 남아 있으면 보여야 한다) */
@@ -143,6 +151,43 @@ function whSelSet(cols){
   return cnt ? set : null;
 }
 function whPick(cd){ var e=document.getElementById('whSel'); if(!e) return; e.value=(e.value===cd) ? '' : cd; if(e.value!==cd && e.value!=='') e.value=''; render(); }
+/* ★찾기 = 거르지 않고 그 줄로 간다 (2026-12-16 사용자 「검색하면 그위치로 가게 선택표시되게」 · 「검색시 선택표시 진하게」)
+     · 종전에는 찾는 글자를 서버로 보내 «목록을 걸렀다» → 이제 목록은 그대로 두고, 걸린 줄들 중 하나로 굴려 가서 진하게 표시한다(Enter 다음 · Shift+Enter 이전 · ▲▼).
+     · 대상 = 지금 표에 보이는 줄(_view). 품목은 있는데 체크·창고 선택에 가려 안 보이면 그렇다고 알려 준다.
+     · 굴리기는 표 카드(.card)만 — scrollIntoView 는 바깥 셸까지 굴린다(이 화면은 iframe 안). 다시 그려도(render) 표시는 남는다(qMark). */
+var _view=[], _qKey='', _qHits=[], _qIdx=-1;
+/* 찾기 칸 — Enter 다음 · Shift+Enter 이전 · 지우면 표시도 지움 (스크립트로 건다 — 인라인 속성보다 확실) */
+(function(){ var e=document.getElementById('q'); if(!e) return;
+  e.addEventListener('keydown', function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); qFind(ev.shiftKey?-1:1); } });
+  e.addEventListener('input', function(){ qInput(); }); })();
+function qText(){ return String((document.getElementById('q')||{}).value||'').trim().toLowerCase(); }
+function qMatch(g, t){ return String(g.prodCd||'').toLowerCase().indexOf(t)>=0 || String(g.prodNm||'').toLowerCase().indexOf(t)>=0; }
+function qInput(){ if(!qText()){ _qKey=''; _qHits=[]; _qIdx=-1; qMark(); } }
+function qMark(scroll){
+  var body=document.getElementById('body'), nav=document.getElementById('qNav'), set={}, cur=(_qIdx>=0 ? _qHits[_qIdx] : null), curTr=null;
+  _qHits.forEach(function(c){ set[c]=1; });
+  Array.prototype.forEach.call(body.querySelectorAll('tr[data-cd]'), function(tr){ var c=tr.getAttribute('data-cd');
+    tr.classList.toggle('qhit', !!set[c] && c!==cur); tr.classList.toggle('qcur', c===cur); if(c===cur) curTr=tr; });
+  if(nav){ nav.style.display=_qHits.length ? '' : 'none'; document.getElementById('qCnt').textContent=_qHits.length ? ((_qIdx+1)+' / '+_qHits.length+' ') : ''; }
+  if(scroll && curTr){ var card=body.closest ? body.closest('.card') : null;
+    if(card){ var hd=document.getElementById('head'), tot=body.querySelector('tr.tot'), top=(hd?hd.offsetHeight:0)+(tot?tot.offsetHeight:0);
+      card.scrollTop=Math.max(0, curTr.offsetTop - top - Math.max(0, Math.round((card.clientHeight - top - curTr.offsetHeight)/3))); } }
+}
+/* dir = 1 다음 · -1 이전 · 0 처음(다시 조회 뒤). quiet = 못 찾아도 알림 없이 */
+function qFind(dir, quiet){
+  var t=qText(); if(!t){ qInput(); return; }
+  var hits=_view.filter(function(g){ return qMatch(g,t); }).map(function(g){ return g.prodCd; });
+  if(!hits.length){ _qKey=t; _qHits=[]; _qIdx=-1; qMark();
+    if(!quiet && window._toast){ var hid=_grp.filter(function(g){ return qMatch(g,t); }).length;
+      _toast(hid ? '「'+t+'」 품목 '+hid+'개가 있지만 지금 표에는 안 보입니다 — 「재고 0 품목 숨김」·미달 체크·창고 선택을 풀어 보세요.' : '「'+t+'」 에 맞는 품목이 없습니다.', 'warn'); }
+    return; }
+  var was=(_qIdx>=0 ? _qHits[_qIdx] : null), at=(was!=null ? hits.indexOf(was) : -1), same=(t===_qKey);
+  _qKey=t; _qHits=hits;
+  if(!same) _qIdx=0;                                   /* 새 글자 = 첫 줄부터 */
+  else if(!dir) _qIdx=(at>=0 ? at : 0);                /* 다시 조회 = 보던 줄 그대로 */
+  else _qIdx=((at<0 ? (dir>0 ? -1 : 0) : at) + dir + hits.length) % hits.length;
+  qMark(true);
+}
 function group(){
   var m={};
   _rows.forEach(function(r){ var k=String(r.prodCd||''); if(!k) return;
@@ -288,6 +333,7 @@ function render(){
     if(osh && !shortOf(g)) return false;
     if(ohq){ var hx=hqOf(g,H,cols); if(!(hx.short>0 && (_hqOk || hx.neg))) return false; }
     return true; });
+  _view=l;   /* 찾기 대상 = 지금 표에 보이는 줄 */
   var sum={}, tot=0, hqSum=0; cols.forEach(function(w){ sum[w.whCd]=0; });
   l.forEach(function(g){ cols.forEach(function(w){ sum[w.whCd]+=n(g.q[w.whCd]); if(H.set[w.whCd]) hqSum+=n(g.q[w.whCd]); }); tot+=g.tot; });
   document.getElementById('kpis').innerHTML=cols.map(function(w){ return '<div class="kpi whk'+(w.defaultYn==='Y'?' def':'')+(vs ? (vs[w.whCd]?' pick':' dimk') : '')+'" onclick="whPick(\''+esc(w.whCd)+'\')" title="누르면 이 창고만 봅니다 (다시 누르면 전체)"><div class="l">'+esc(w.whNm)+(w.defaultYn==='Y'?' · 기본':'')+(H.set[w.whCd]?' · 본사':'')+'</div><div class="v">'+fmt(sum[w.whCd])+' <small style="font-size:12px;color:#6b7a89">EA</small></div></div>'; }).join('')
@@ -310,7 +356,7 @@ function render(){
     +'<th style="width:100px" class="hqc" title="본사 창고 재고 합 — '+esc(H.nm.join(' · '))+'. 옆의 「+숫자」 = 본사로 들어올 입고예정(발주서 입고 창고가 본사이거나 정하지 않은 발주의 잔량) — 본사 적정과 견줄 때 더합니다.">본사 재고</th>'
     +(_hqOk ? '<th style="width:90px" class="hqc" title="본사 적정재고 — 「본사 창고 재고 + 본사 입고예정」이 여기에 못 미치면 본사 재고 칸이 파랑 · 추천에 「본사로 이동」. 칸을 누르면 고칩니다.">본사 적정</th>' : '')
     +'<th style="min-width:150px" title="발주 = 전체가 모자람(발주서 관리 [⚠ 추천 발주]) · 본사로 이동 = 본사가 모자라고 지사에 재고가 있음(창고 관리 ▸ 창고 이동) · 본사 부족 = 지사에도 없음">추천</th></tr>';
-  if(!l.length){ document.getElementById('body').innerHTML='<tr><td colspan="'+(vc.length+4+extra)+'" class="empty">'+(_grp.length?(vs?'고른 창고에 재고가 있는 품목이 없습니다 — 「재고 0 품목 숨김」을 풀거나 창고를 「전체 창고」로 바꿔 보세요.':'조건에 맞는 품목이 없습니다 — 체크를 풀어 보세요.'):'재고 원장에 자료가 없습니다.')+'</td></tr>'; return; }
+  if(!l.length){ document.getElementById('body').innerHTML='<tr><td colspan="'+(vc.length+4+extra)+'" class="empty">'+(_grp.length?(vs?'고른 창고에 재고가 있는 품목이 없습니다 — 「재고 0 품목 숨김」을 풀거나 창고를 「전체 창고」로 바꿔 보세요.':'조건에 맞는 품목이 없습니다 — 체크를 풀어 보세요.'):'재고 원장에 자료가 없습니다.')+'</td></tr>'; _qHits=[]; _qIdx=-1; qMark(); return; }
   var cell=function(v){ v=Math.round(n(v)); return '<td class="r'+(v<0?' neg':(v===0?' zero':''))+'">'+(v===0?'-':v.toLocaleString())+'</td>'; };
   var edc=function(g, k, v){ var d=_dirty[g.prodCd], dirty=!!(d && d[k]!=null);
     var b0=edBase(g,k), b0t=(b0>0?fmt(b0):'없음');
@@ -321,12 +367,13 @@ function render(){
       if(sh) rc+='<span class="rc po" title="전체 적정 '+fmt(sh.safe)+' · 가용 '+fmt(sh.avail)+'(합계+입고예정) — 발주서 관리 [⚠ 추천 발주] 에서 담을 수 있습니다">발주 '+fmt(sh.short)+'</span>';
       if(x.move>0 && (_hqOk || x.neg)) rc+='<span class="rc mv" title="'+(x.safe>0?'본사 적정 '+fmt(x.safe)+' · ':'')+'본사 재고 '+fmt(x.hq)+(x.neg?' (자동 출고가 본사에서 빠져 마이너스)':'')+(x.pend>0?' + 입고예정 '+fmt(x.pend):'')+' — '+esc(x.plan.map(function(p){ return p.whNm+' '+fmt(p.q); }).join(' · '))+' 을 본사로 (창고 관리 ▸ 창고 이동)">본사로 이동 '+fmt(x.move)+'</span>';
       if(_hqOk && x.lack>0) rc+='<span class="rc lk" title="본사 적정 '+fmt(x.safe)+' · 본사 재고 '+fmt(x.hq)+(x.pend>0?' + 입고예정 '+fmt(x.pend):'')+' — 지사에 옮길 재고가 '+(x.move>0?'모자랍니다':'없습니다')+'. 본사로 들어오는 발주가 필요합니다">본사 부족 '+fmt(x.lack)+'</span>';
-      return '<tr><td class="code">'+esc(g.prodCd)+'</td><td class="l">'+esc(g.prodNm)+'</td><td class="l">'+esc(g.spec)+'</td>'+vc.map(function(w){ return cell(g.q[w.whCd]); }).join('')
+      return '<tr data-cd="'+esc(g.prodCd)+'"><td class="code">'+esc(g.prodCd)+'</td><td class="l">'+esc(g.prodNm)+'</td><td class="l">'+esc(g.spec)+'</td>'+vc.map(function(w){ return cell(g.q[w.whCd]); }).join('')
         +'<td class="r"'+(sh?' style="color:#c0392b;font-weight:800;background:#fff5f5" title="전체 적정재고 미달 — 적정 '+fmt(sh.safe)+' · 가용 '+fmt(sh.avail)+'(합계+입고예정) · 부족 '+fmt(sh.short)+'"':'')+'><b>'+fmt(g.tot)+'</b>'+(sh?' <span style="font-size:11px">▼'+fmt(sh.short)+'</span>':'')+'</td>'
         +edc(g,'s',safeOf(g))
         +'<td class="r hqq"'+((_hqOk || x.neg) && x.short>0?' style="color:'+(x.neg?'#c0392b':'#1b4f86')+';font-weight:800;background:'+(x.neg?'#fff5f5':'#f1f6fd')+'" title="'+(x.neg?'본사 재고가 마이너스 — 자동 출고는 본사에서 빠집니다. ':'본사 적정재고 미달 — ')+(x.safe>0?'적정 '+fmt(x.safe)+' · ':'')+'본사 재고 '+fmt(x.hq)+(x.pend>0?' + 입고예정 '+fmt(x.pend):'')+' · 부족 '+fmt(x.short)+'"':(x.neg?' style="color:#c0392b;font-weight:800"':(x.pend>0?' title="본사 재고 '+fmt(x.hq)+' + 본사로 들어올 입고예정 '+fmt(x.pend)+' = '+fmt(x.hq+x.pend)+'"':'')))+'>'+(x.hq===0?'<span style="color:#b8c2cc">-</span>':fmt(x.hq))+(x.pend>0?' <span class="hqp">+'+fmt(x.pend)+'</span>':'')+((_hqOk || x.neg) && x.short>0?' <span style="font-size:11px">▼'+fmt(x.short)+'</span>':'')+'</td>'
         +(_hqOk ? edc(g,'h',hqSafeOf(g)) : '')
         +'<td class="l rcs">'+rc+'</td></tr>'; }).join('');
+  if(_qHits.length){ var tq=qText(), was=_qHits[_qIdx]; _qHits=tq ? l.filter(function(g){ return qMatch(g,tq); }).map(function(g){ return g.prodCd; }) : []; _qIdx=_qHits.indexOf(was); if(_qIdx<0 && _qHits.length) _qIdx=0; qMark(); }   /* 다시 그려도 찾기 표시 유지 */
 }
 /* ★엑셀 = 기존 서식 (2026-12-16 사용자 「엑셀 기존스타일로」) — 재고내용분석·매출 반품내역(sheetOf)과 같은 꼴 :
      굴림 9 · 제목 17 굵게(두 줄 병합) · 조건 줄(밑줄) · 머리글 하늘(D9EDF7) · 본문 테두리 · 합계 크림(FCF8E3) · 숫자는 숫자(#,##0) · 마이너스·부족은 빨강.
@@ -374,8 +421,8 @@ function excel(){
   var tot=['합 계', body.length.toLocaleString()+'품목', ''].concat(T.w).concat([T.tot, '', (T.sh||''), T.hq, (T.pend||'')]).concat(_hqOk?['', (T.hs||''), (T.mv||''), '']:[]);
   var num={}, QF='#,##0', i; for(i=3;i<head.length;i++) num[i]=QF; if(_hqOk) delete num[head.length-1];   /* 「이동 내역」은 글자 */
   var hqCols=[]; vc.forEach(function(w,i){ if(H.set[w.whCd]) hqCols.push(3+i); }); hqCols.push(iTot+3, iTot+4); if(_hqOk) hqCols.push(iTot+5, iTot+6, iTot+7, iTot+8);
-  var q=(document.getElementById('q').value||'').trim(), asOf=document.getElementById('asOf').value||'';
-  var cond='기준일자 : '+(asOf||'현재')+'   (창고 : '+(vs ? vc.map(function(w){ return w.whNm; }).join(' · ') : '전체 창고 '+cols.length+'곳')+(q?' · 검색 「'+q+'」':'')+(hz?' · 재고 0 품목 숨김':'')
+  var asOf=document.getElementById('asOf').value||'';
+  var cond='기준일자 : '+(asOf||'현재')+'   (창고 : '+(vs ? vc.map(function(w){ return w.whNm; }).join(' · ') : '전체 창고 '+cols.length+'곳')+(hz?' · 재고 0 품목 숨김':'')
     +' · 본사 창고 = '+(H.nm.join(' · ')||'없음')+' · 합계·적정·본사 재고는 전 창고 기준)';
   var ws=xlSheet(LIB, '[창고별 재고현황]', cond, head, body, tot, { num:num, left:[1,2].concat(_hqOk?[head.length-1]:[]), hq:hqCols,
     red:function(a){ var c=[], j; for(j=3;j<=iTot;j++) if(typeof a[j]==='number' && a[j]<0) c.push(j);
