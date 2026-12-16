@@ -52,11 +52,12 @@
   .pu-btn:hover{ border-color:var(--pu-teal); }
   .pu-btn.teal{ background:var(--pu-teal); color:#fff; border-color:var(--pu-teal); }
   /* 줄 창고 (2026-12-16) — 전표 창고를 따르는 줄은 흐린 글자, 다른 창고로 가는 줄은 주황 꼬리표 */
-  .lwh{ display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; padding:0 7px; border-radius:8px; font-size:12px; line-height:19px; cursor:pointer; color:#9aa5b1; border:1px dashed transparent; white-space:nowrap; vertical-align:middle; }
-  .lwh:hover{ border-color:#b9c4cf; color:#3d4d5c; }
+  .lwh{ display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; padding:0 7px; border-radius:8px; font-size:13px; line-height:20px; cursor:pointer; color:#1b4f86; font-weight:700; background:#f4f8fc; border:1px solid #c3d3e4; white-space:nowrap; vertical-align:middle; }   /* 흐려서 안 보인다는 지적(2026-12-16 「사용자 희미하다고 함」) → 진한 파란 글 + 옅은 테두리(누를 수 있는 칸으로 보이게) */
+  .lwh:not(.on)::after{ content:' ▾'; font-size:10px; color:#7f95ad; }
+  .lwh:hover{ border-color:#1b4f86; background:#e8f1fb; }
   .lwh.on{ background:#fff1dc; color:#b45309; border:1px solid #f0cf9a; font-weight:800; }
   .lwh.on.hq{ background:#e3f3ee; color:#137a6c; border-color:#b5dccf; }
-  .lwfrom{ font-size:11.5px; color:#8a94a0; white-space:nowrap; vertical-align:middle; }
+  .lwfrom{ font-size:12px; color:#4a5866; font-weight:600; white-space:nowrap; vertical-align:middle; }
   .lworg{ font-size:11.5px; color:#b45309; font-weight:700; cursor:default; }
   .pu-lwsum .org{ margin-top:3px; font-size:12.5px; color:#5b4a2a; }
   .pu-lwsum{ margin:6px 0 0; padding:6px 10px; border-radius:8px; background:#fff7e8; border:1px solid #f0cf9a; font-size:13px; color:#7a4a06; }

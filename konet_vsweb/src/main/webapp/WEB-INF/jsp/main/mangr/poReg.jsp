@@ -67,11 +67,13 @@
   /* 매입전환 창 표 — 칸 너비를 고정하고 상품명만 줄바꿈한다(창이 좁아도 맨 끝 「남는 수량 · 입고예정일」이 안 잘리게) */
   table.g.cvt{ table-layout:fixed; }
   /* 줄 창고 (2026-12-16) — 흐린 글자 = 위에서 고른 창고 그대로 / 주황 꼬리표 = 다른 창고로 */
-  .cvlw{ display:inline-block; padding:0 7px; border-radius:8px; font-size:12px; line-height:19px; cursor:pointer; color:#9aa5b1; border:1px dashed transparent; white-space:nowrap; }
-  .cvlw:hover{ border-color:#b9c4cf; color:#3d4d5c; }
+  .cvlw{ display:inline-block; padding:0 7px; border-radius:8px; font-size:13px; line-height:20px; cursor:pointer; color:#1b4f86; font-weight:700; background:#f4f8fc; border:1px solid #c3d3e4; white-space:nowrap; }   /* 흐려서 안 보인다는 지적(2026-12-16 「사용자 희미하다고 함」) → 진한 파란 글 + 옅은 테두리 */
+  .cvlw:not(.on)::after{ content:' ▾'; font-size:10px; color:#7f95ad; }
+  .cvlw:hover{ border-color:#1b4f86; background:#e8f1fb; }
   .cvlw.on{ background:#fff1dc; color:#b45309; border:1px solid #f0cf9a; font-weight:800; }
   .cvlw.on.hq{ background:#e3f3ee; color:#137a6c; border-color:#b5dccf; }
-  table.g.cvt td.cvlwtd{ white-space:normal; line-height:1.5; padding:2px 4px; text-align:left; font-size:12px; }
+  table.g.cvt td.cvlwtd{ white-space:normal; line-height:1.6; padding:2px 4px; text-align:left; font-size:12.5px; }
+  table.g.cvt td.cvlwtd .dim{ color:#4a5866; font-weight:600; }
   #cvLwPop{ z-index:260; }
   #cvLwPop .box{ width:min(560px,96vw); }
   #cvLwPop .lwrow{ display:flex; align-items:center; gap:8px; margin:9px 0; font-size:13.5px; text-align:left; }

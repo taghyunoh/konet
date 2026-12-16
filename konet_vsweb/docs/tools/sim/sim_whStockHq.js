@@ -17,7 +17,7 @@ const R=(cd,nm,wh,q,safe)=>({ prodCd:cd, prodNm:nm, spec:'', whCd:wh, curQty:q, 
    P4 재고 0(본사 0 한 줄) / 전체 적정 5 → 발주 5 */
 const ROWS=[ R('P1','품목1','1A',5,100), R('P1','품목1','1B',3,100), R('P1','품목1','2A',40,100), R('P1','품목1','3A',10,100),
   R('P2','품목2','1A',0,0), R('P2','품목2','2A',4,0), R('P3','품목3','1A',50,0), R('P4','품목4','1A',0,5) ];
-let posts=[], hqOk=true, hqFail=false;
+let posts=[], hqOk=true, hqFail=false, gotAll=null, wsX=null;
 /* 입고 창고별 입고예정(2026-12-16 「본사 재고에 입고예정도 반영해줘요」) — 기본 = P1 의 20 은 어비리(지사)로 들어온다(본사 몫 0 → 종전 기대값 그대로). null = 옛 서버(ok 'N') */
 let pendWh=[ { prodCd:'P1', whCd:'2A', remainQty:20 } ];
 async function boot(wh, rows, hq){
@@ -70,7 +70,20 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     ip.dispatchEvent(new w.KeyboardEvent('keydown',{ key:key||'Enter', bubbles:true })); await wait(5); return true; };
   T(d.getElementById('safeSaveBtn').style.display==='none', '고친 것이 없으면 저장 단추 숨김');
   T(await edit('P1','h','8'), '본사 적정 칸을 누르면 입력칸');
-  { const tds=[...row('P1').children].map(txt); T(tds[10]==='8' && tds[9]==='8' && tds[11]==='발주 22' && row('P1').querySelector('td.ed[data-k="h"]').classList.contains('dirty'), '본사 적정 8 로 고치면 본사 미달 풀림 · 노란 칸 : '+tds.slice(9).join(' | ')); }
+  { const tds=[...row('P1').children].map(txt); T(tds[10]==='↩8' && tds[9]==='8' && tds[11]==='발주 22' && row('P1').querySelector('td.ed[data-k="h"]').classList.contains('dirty'), '본사 적정 8 로 고치면 본사 미달 풀림 · 노란 칸(↩) : '+tds.slice(9).join(' | '));
+    // ★저장 전 되돌리기 (2026-12-16 「원위치기능도 저장전에」)
+    const ub=d.getElementById('safeUndoBtn'), hc=()=>row('P1').querySelector('td.ed[data-k="h"]');
+    T(ub.style.display==='' && /원래 30/.test(hc().getAttribute('title')) && /원래 값\(30\)/.test(hc().querySelector('.edu').getAttribute('title')), '고친 칸이 있으면 [↩ 원래대로] 가 보이고 · 칸에 원래 값(30)이 적힌다');
+    hc().querySelector('.edu').dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await wait(10);
+    T(txt(hc())==='30' && !hc().classList.contains('dirty') && !hc().querySelector('input') && ub.style.display==='none' && d.getElementById('safeSaveBtn').style.display==='none', '칸의 ↩ = 그 칸만 원래 값으로(입력칸이 열리지 않는다) · 고친 것이 없으면 두 단추가 숨는다 : '+txt(hc()));
+    await edit('P1','h','8'); await edit('P1','s','70'); await edit('P2','h','3');
+    T(/2품목/.test(d.getElementById('safeSaveBtn').textContent) && ub.style.display==='', '다시 두 품목 세 칸 고침');
+    row('P1').querySelector('td.ed[data-k="s"] .edu').dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await wait(10);
+    T(txt(row('P1').querySelector('td.ed[data-k="s"]'))==='100' && hc().classList.contains('dirty') && /2품목/.test(d.getElementById('safeSaveBtn').textContent), '한 칸만 되돌려도 같은 품목의 다른 칸 고침은 남는다');
+    const np=posts.length; w.__confirm=null; w.eval('safeUndoAll()'); await wait(10);
+    T(/2품목/.test(w.__confirm||'') && !d.querySelector('#body td.ed.dirty') && ub.style.display==='none' && posts.length===np && /되돌렸습니다/.test(w.__toast||''), '[↩ 원래대로] = 물어보고 전부 원래 값으로 · 서버로 아무것도 안 보낸다 : '+(w.__confirm||'').replace(/<[^>]+>/g,''));
+    T(txt(hc())==='30' && txt(row('P2').querySelector('td.ed[data-k="h"]'))==='10', '되돌린 값 = 본사 적정 30 · 10');
+    await edit('P1','h','8'); }
   T(d.getElementById('safeSaveBtn').style.display!=='none' && /1품목/.test(d.getElementById('safeSaveBtn').textContent), '저장 단추 = 1품목 : '+d.getElementById('safeSaveBtn').textContent);
   await edit('P1','h','30'); T(d.getElementById('safeSaveBtn').style.display==='none' && !row('P1').querySelector('td.ed.dirty'), '원래 값으로 되돌리면 고침에서 빠진다');
   await edit('P1','h','77','Escape'); T(txt(row('P1').children[10])==='30', 'Esc = 취소');
@@ -92,9 +105,9 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
   { w.eval('window.konetShown()'); await wait(20); T(!!row('P2').querySelector('td.ed.dirty'), '저장 안 한 고침이 있으면 탭 복귀 때 다시 안 불러온다'); }
   hqFail=false;
   // 엑셀 — 새 칸
-  { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} };
+  { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; got=a.slice(3); wsX={}; return wsX; }, encode_cell:(o)=>'R'+o.r+'C'+o.c, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} };
     w = await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
-    w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
+    w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; got=a.slice(3); wsX={}; return wsX; }, encode_cell:(o)=>'R'+o.r+'C'+o.c, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
     T(got && got[0].slice(7).join('|')==='합계|전체 적정|발주 부족|본사 재고|본사 입고예정|본사 적정|본사 부족|본사로 이동|이동 내역', '엑셀 머리 : '+(got&&got[0].slice(7).join('|')));
     const p1=got.find(r=>r[0]==='P1'), p4=got.find(r=>r[0]==='P4');
     T(p1 && p1.slice(7).join('|')==='58|100|22|8||30|22|22|어비리 2A 22' && !!p4, '엑셀 P1 줄 · 재고 0 이어도 미달이면 나옴(P4) : '+(p1&&p1.slice(7).join('|'))); }
@@ -137,7 +150,7 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     pendWh=[ { prodCd:'P1', whCd:'1A', remainQty:30 } ];
     w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
     T(tx(rw('P1').children[9])==='8 +30' && !rw('P1').querySelector('.rc.mv') && /= 38/.test(rw('P1').children[9].getAttribute('title')), '본사로 올 30 이 적정을 채우면 미달·이동 추천 없음 · 칸은 「8 +30」 : '+tx(rw('P1').children[9]));
-    { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
+    { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; got=a.slice(3); wsX={}; return wsX; }, encode_cell:(o)=>'R'+o.r+'C'+o.c, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
       const p1=got.find(x=>x[0]==='P1'); T(p1 && p1[10]===8 && p1[11]===30, '엑셀 — 본사 재고 8 · 본사 입고예정 30 : '+(p1&&p1.slice(10,12).join('|'))); }
     // 옛 서버(창고별 자료 없음) = 전부 «정하지 않음» → 품목별 입고예정(20)을 본사 몫으로
     pendWh=null; w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
@@ -152,5 +165,54 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     w=await boot(WH_OLD, [ R('P1','품목1','WH1',5,0), R('P1','품목1','WH2',40,0) ], { P1:30 }); d=w.document;
     T(/본사로 이동 15/.test(d.querySelector('#body').textContent), '옛 구성(기본창고=본사) : 5 + 입고예정 10 → 이동 15');
     pendWh=[ { prodCd:'P1', whCd:'2A', remainQty:20 } ]; }
+  // ★엑셀 = 기존 서식 (2026-12-16 「엑셀 기존스타일로」) — 제목(두 줄 병합) · 조건 줄 · 하늘색 머리글 · 테두리 · 합계 줄
+  { w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document; let got=null;
+    w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; got=a.slice(3); wsX={}; return wsX; }, encode_cell:(o)=>'R'+o.r+'C'+o.c, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
+    const N=gotAll[3].length;
+    T(gotAll[0][0]==='[창고별 재고현황]' && /^기준일자 : 현재/.test(gotAll[2][0]) && /전체 창고 4곳/.test(gotAll[2][0]) && /본사 창고 = 본사 1A · 본사 1B/.test(gotAll[2][0]), '제목 · 조건 줄(기준일·창고·본사 창고) : '+gotAll[2][0]);
+    T(wsX['!merges'].length===2 && wsX['!merges'][0].e.c===N-1 && wsX['!merges'][0].e.r===1 && wsX['!cols'].length===N, '제목 두 줄 병합 · 칸 폭');
+    T(wsX.R0C0.s.font.sz===17 && wsX.R0C0.s.font.bold && wsX.R3C0.s.fill.fgColor.rgb==='D9EDF7' && wsX.R3C3.s.fill.fgColor.rgb==='D6E6F7' && wsX.R3C0.s.border.top.style==='thin' && wsX.R3C0.s.font.name==='굴림', '제목 17 굵게 · 머리글 하늘색 · 본사 칸 머리는 조금 진하게 · 테두리 · 굴림');
+    const tot=gotAll[gotAll.length-1], ti=gotAll.length-1;
+    T(tot[0]==='합 계' && tot[1]==='4품목' && tot.slice(3,8).join('|')==='55|3|44|10|112' && tot[9]===27 && tot[10]===58 && wsX['R'+ti+'C0'].s.fill.fgColor.rgb==='FCF8E3' && wsX['R'+ti+'C0'].s.font.bold, '합계 줄 = 창고별 합 · 합계 112 · 발주 부족 27 · 본사 재고 58 · 크림색 굵게 : '+tot.slice(0,11).join('|'));
+    const pi=gotAll.findIndex(x=>x[0]==='P1');
+    T(wsX['R'+pi+'C9'].s.font.color.rgb==='C0392B' && wsX['R'+pi+'C13'].s.font.color.rgb==='C0392B' && !wsX['R'+pi+'C7'].s.font.color && wsX['R'+pi+'C7'].s.alignment.horizontal==='right' && wsX['R'+pi+'C1'].s.alignment.horizontal==='left', 'P1 발주 부족·본사 부족 칸은 빨강 · 숫자 오른쪽 · 품목명 왼쪽');
+    // 마이너스 재고 = 빨강 · 서식 못 쓰는 도구(셸의 옛 XLSX)면 값만
+    w=await boot(WH_SITE, [ R('N1','마이너스','1A',-5,0), R('N1','마이너스','2A',40,0) ], {}); d=w.document;
+    w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; wsX={}; return wsX; }, encode_cell:(o)=>'R'+o.r+'C'+o.c, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
+    T(wsX.R4C3.s.font.color.rgb==='C0392B' && !wsX.R4C5.s.font.color, '마이너스 재고 칸(본사 1A −5)은 빨강 · 어비리 40 은 그대로');
+    w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; wsX={}; return wsX; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{ w.__wrote=1; } }; w.__wrote=0; w.eval('excel()');
+    T(w.__wrote===1 && !wsX['!merges'], '서식을 못 쓰는 도구여도 값은 내려받는다');
+    w=await boot(WH_SITE, [], {}); w.XLSX={ utils:{ aoa_to_sheet:()=>({}), encode_cell:()=>'x', book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{ w.__wrote=1; } }; w.__wrote=0; w.__alert=''; w.eval('excel()');
+    T(w.__wrote===0 && /내보낼 품목이 없습니다/.test(w.__alert||''), '품목이 없으면 파일을 안 만들고 알림'); }
+  // ★창고 골라 보기 (2026-12-16 「각 창고별 선택해서 볼수있게」)
+  { const tx=(el)=>el.textContent.replace(/\s+/g,' ').trim();
+    w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
+    const sel=d.getElementById('whSel'), hd=()=>[...d.querySelectorAll('#head th')].map(t=>t.textContent), codes=()=>[...d.querySelectorAll('#body td.code')].map(t=>t.textContent);
+    T([...sel.options].map(o=>o.value).join(',')===',S:본사,1A,1B,2A,3A' && sel.querySelectorAll('optgroup').length===3 && /본사 전체 \(2개 창고\)/.test(sel.textContent), '선택 칸 = 전체 · 본사 전체 · 창고 4 (사업장별 묶음, 창고 하나뿐인 사업장엔 「전체」 없음) : '+[...sel.options].map(o=>o.value).join(','));
+    sel.value='2A'; w.eval('render()');
+    T(hd().join('|')==='품목코드|품목명|규격|어비리 2A|전체 합계|전체 적정|본사 재고|본사 적정|추천' && codes().join(',')==='P1,P2', '어비리 2A = 그 칸만 · 그 창고에 재고가 있는 품목만(P1 40 · P2 4) : '+hd().slice(3).join('|')+' / '+codes().join(','));
+    { const p1=[...d.querySelectorAll('#body tr')].find(t=>t.querySelector('td.code') && t.querySelector('td.code').textContent==='P1'), c=[...p1.children].map(tx);
+      T(c[3]==='40' && c[4]==='58 ▼22' && c[6]==='8 ▼22' && /본사로 이동 22/.test(c[8]), '고른 창고 40 · 합계·본사 재고·추천은 전 창고 기준 그대로 : '+c.slice(3).join(' | '));
+      T(d.querySelector('#body tr.tot').children.length===p1.children.length-2 && tx(d.querySelector('#body tr.tot').children[1])==='44', '합계 줄 = 어비리 2A 합 44 · 칸 수 맞음'); }
+    T(d.querySelectorAll('#kpis .kpi.pick').length===1 && d.querySelectorAll('#kpis .kpi.dimk').length===3 && /창고 1 \/ 4/.test(tx(d.getElementById('cnt'))), '위 카드 = 고른 창고 강조 · 나머지 흐림 · 「창고 1 / 4」 : '+tx(d.getElementById('cnt')));
+    sel.value='S:본사'; w.eval('render()');
+    T(hd().slice(3,5).join('|')==='본사 1A ★|본사 1B' && codes().join(',')==='P1,P3', '본사 전체 = 본사 창고 2칸 · 본사에 재고 있는 품목(P1·P3) : '+codes().join(','));
+    d.getElementById('hideZero').checked=false; w.eval('render()');
+    T(codes().join(',')==='P1,P2,P3,P4', '「재고 0 품목 숨김」을 풀면 전 품목');
+    d.getElementById('hideZero').checked=true; sel.value='3A'; w.eval('render()');
+    { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ gotAll=a; got=a.slice(3); wsX={}; return wsX; }, encode_cell:(o)=>'R'+o.r+'C'+o.c, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:(b,nm)=>{ w.__xl=nm; } }; w.eval('excel()');
+      T(got[0].slice(3,5).join('|')==='장서리 3A|전체 합계' && got.length===3 && got[1][0]==='P1' && got[1][3]===10 && got[2][0]==='합 계' && got[2][3]===10 && /3A_/.test(w.__xl), '엑셀도 고른 창고 칸 · 그 창고 품목만 · 파일 이름에 창고 : '+got[0].slice(3,5).join('|')+' / '+w.__xl); }
+    // 카드를 눌러 고르기 · 다시 누르면 전체
+    d.querySelectorAll('#kpis .kpi.whk')[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true }));
+    w.eval("whPick('1B')"); T(sel.value==='1B' && hd()[3]==='본사 1B' && codes().join(',')==='P1', '카드(본사 1B) = 그 창고만 : '+codes().join(','));
+    w.eval("whPick('1B')"); T(sel.value==='' && hd().length===12, '같은 카드를 다시 누르면 전체 창고');
+    // 다시 조회해도 고른 창고 유지 · 「미달만」과 같이 쓰면 재고 0 도 보인다
+    sel.value='2A'; w.eval('load()'); await wait(40);
+    T(d.getElementById('whSel').value==='2A' && hd()[3]==='어비리 2A', '다시 조회해도 고른 창고가 남는다');
+    d.getElementById('onlyShort').checked=true; w.eval('render()');
+    T(codes().join(',')==='P1,P4', '「전체 미달만」과 같이 = 미달 품목은 그 창고에 재고가 없어도(P4) 나온다 : '+codes().join(','));
+    // 사업장 없는 옛 구성 = 평평한 목록
+    w=await boot(WH_OLD, [ R('P1','품목1','WH1',5,0), R('P1','품목1','WH2',40,0) ], {}); d=w.document;
+    T([...d.getElementById('whSel').options].map(o=>o.value).join(',')===',WH1,WH2' && !d.getElementById('whSel').querySelector('optgroup'), '사업장 없는 구성 = 묶음 없이 창고만'); }
   console.log((bad?'✗ ':'✓ ')+'sim_whStockHq : 통과 '+ok+' · 실패 '+bad); process.exit(bad?1:0);
 })();
