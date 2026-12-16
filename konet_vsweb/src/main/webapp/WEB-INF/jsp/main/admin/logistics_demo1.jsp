@@ -323,7 +323,7 @@
        tot 를 29px(1px 겹침)에 붙여 배율(zoom) 반올림 실틈까지 막는다 — 그래서 z-index 는 tot(3)보다
        높은 4 (겹친 1px 을 머리글이 덮는다). --%>
   <%-- 글자 12.5 → 14px (2026-08-28 요청 「헤더 글자 조금더 크게」) — 고정 높이 30px 안에 여유 있다. --%>
-  table.d2-tb thead th { position:sticky; top:0; z-index:4; height:30px; background:#137a6c; color:#fff; font-weight:800; font-size:14px; letter-spacing:.02em; border-bottom:1px solid #0e6657; }
+  table.d2-tb thead th { position:sticky; top:0; z-index:4; height:30px; background:#3b86d9; color:#fff; font-weight:800; font-size:14px; letter-spacing:.02em; border-bottom:1px solid #2a6db8; }   /* 진청록 → 파랑 #3b86d9 (2026-12-17 「표시부분도」 — 물류센터 묶음 줄과 같은 색) */
   table.d2-tb td.txt-l { text-align:left; }
   table.d2-tb td.num { text-align:right; font-variant-numeric:tabular-nums; }  /* [2026-08-20] 콘셉 : 세로로 자릿수가 맞아 눈으로 검산된다 */
   /* 「적정」 칸 발주 배지 (2026-10-22 사용자 「발주한 품목은 V 색을 다르게 · ㅁ 에 발주 수량·날짜(마우스 올리면)」) — 📦수량. 날짜·발주번호는 title 로 */
@@ -357,7 +357,7 @@
   table.d2-tb td.hc-dn   { color:#c0392b; background:#fdeeec; }
   table.d2-tb td.hc-del  { color:#9aa7b3; background:#f2f4f6; text-decoration:line-through; }
   /* 변동사항 그룹 헤더 — 2차전~N차전을 하나로 묶어 표시(세부 차수는 소계행에서 확인) */
-  table.d2-tb th.bcol-chg { background:#20415a; color:#eaf1f6; font-size:14px; letter-spacing:2px; }  <%-- 12→14px — 머리글 글자 키움(2026-08-28)과 보조 맞춤 --%>
+  table.d2-tb th.bcol-chg { background:#3b86d9; color:#fff;   /* #20415a → 다른 머리글과 같은 파랑 (2026-12-17 「변동사항도 기존 헤더와 같은 색으로」) */ font-size:14px; letter-spacing:2px; }  <%-- 12→14px — 머리글 글자 키움(2026-08-28)과 보조 맞춤 --%>
   /* 소계행: 각 출고장 '자기 차수' 라벨+시각+소계수량 (출고장마다 다른 차수를 자기 열에 표기) */
   table.d2-tb td.bcell-h { line-height:1.2; padding:2px 4px; background:#f4f8f7; text-align:right; }
   table.d2-tb td.bcell-h .bh-lab { display:block; font-size:10px; font-weight:800; color:#137a6c; }
@@ -368,17 +368,17 @@
   /* 전체 합계(맨 위) — 데시보드1 tr.ztot 속성.
      ★top:29px = 머리글(높이 30 고정, 위 thead th 주석)과 1px 겹침 — 배율 반올림 실틈으로
        자료 글자가 비치지 않게. 겹친 1px 은 z-index 4 인 머리글이 덮는다. */
-  table.d2-tb tr.tot td { background:#11161d; color:#fff; font-weight:700; border-bottom:2px solid #0e1620;
+  table.d2-tb tr.tot td { background:#2f3b4a; color:#fff; font-weight:700; border-bottom:2px solid #232d39;   /* #11161d → #2f3b4a (2026-12-17 「검은 부분 살짝 연하게」) */ font-size:14.5px;   /* 13 → 14.5px (2026-12-17 「검은 부분 글자 폰트 조금 크게」) */
                           height:34px;   /* 줄을 조금 크게 (2026-08-28 요청 「검은 전체출고장 합계폭 조금 확대」 — 표 셀에선 최소높이로 동작) */
                           position:sticky; top:29px; z-index:3; }   /* 헤더 바로 아래에 고정 — 스크롤해도 전체합계 유지 */
   /* 물류센터 대표그룹 행 — 데시보드1 tr.lgrp 속성 (▼ 그룹 헤더): 11.5px / weight 700 / teal */
   table.d2-tb tr.grp { cursor:pointer; }
   /* 대표출고장(물류센터) 그룹 헤더 — 크게 + 구분색(진한 청록 밴드/흰 글자) */
-  table.d2-tb tr.grp td { background:#137a6c; color:#ffffff; font-weight:900; font-size:18px; text-align:left; letter-spacing:.3px; border-bottom:2px solid #0d5f54; }
-  table.d2-tb tr.grp td.num { text-align:right; color:#d7f5ee; }
-  table.d2-tb tr.grp td:first-child { background:#0e6657; position:sticky; left:0; z-index:2; box-shadow:inset 4px 0 0 #ffd166; }
-  table.d2-tb tr.grp:hover td { background:#0e6657; }
-  table.d2-tb tr.grp:hover td:first-child { background:#0a5249; }
+  table.d2-tb tr.grp td { background:#3b86d9; color:#ffffff; font-weight:900; font-size:18px; text-align:left; letter-spacing:.3px; border-bottom:2px solid #2a6db8; }   /* 진청록 → 파랑 #3b86d9 (2026-12-17 사용자 그림 「표시색을 첫번째 색으로 변경」 — 견본 = 「자료실」 단추 색) */
+  table.d2-tb tr.grp td.num { text-align:right; color:#eaf3ff; }
+  table.d2-tb tr.grp td:first-child { background:#2f74c2; position:sticky; left:0; z-index:2; box-shadow:inset 4px 0 0 #ffd166; }
+  table.d2-tb tr.grp:hover td { background:#2f74c2; }
+  table.d2-tb tr.grp:hover td:first-child { background:#255fa3; }
   table.d2-tb tr.grp td .zcaret { display:inline-block; width:15px; color:#ffffff; font-size:12px; }
   /* 물류센터 합계 행 — 데시보드1 tr.lsub 속성 */
   /* ★묶음 합계(gsub) = 합계 3단의 <맨 위> — 주황 계열로 한 단계 더 크게 (2026-09-02 「한단계 크게 주황색으로」).
@@ -435,18 +435,21 @@
        덮어 칠하면 음수 빨강·양수 초록이 지워져 재고를 못 읽는다. */
   /* ★칸 번호가 <또> 한 칸 밀렸다 (2026-10-02 「적정재고」 열이 No 뒤 · 현재고 앞에 들어왔다) —
        1=No 2=적정재고 3=현재고 4=매칭 5=사업장 6=품목코드 7=품목명 8=현재 9=직전. 적정재고·현재고는 노랑에서 뺀다(제 색을 지킨다). */
-  table.d2-tb tr.item.r-diff td:nth-child(4),
-  table.d2-tb tr.item.r-diff td:nth-child(5),
+  /* ★또 두 칸 밀렸다 (2026-12-17 「본사적정 · 본사재고」 열이 현재고 뒤에) — 4~9 → 6~11 */
   table.d2-tb tr.item.r-diff td:nth-child(6),
   table.d2-tb tr.item.r-diff td:nth-child(7),
   table.d2-tb tr.item.r-diff td:nth-child(8),
-  table.d2-tb tr.item.r-diff td:nth-child(9) { background:#ffe680 !important; color:#1f2a37 !important; }
-  table.d2-tb tr.item.r-diff td:nth-child(8) b,
-  table.d2-tb tr.item.r-diff td:nth-child(9) b { color:#8a5a00 !important; }
+  table.d2-tb tr.item.r-diff td:nth-child(9),
+  table.d2-tb tr.item.r-diff td:nth-child(10),
+  table.d2-tb tr.item.r-diff td:nth-child(11) { background:#ffe680 !important; color:#1f2a37 !important; }
+  table.d2-tb tr.item.r-diff td:nth-child(10) b,
+  table.d2-tb tr.item.r-diff td:nth-child(11) b { color:#8a5a00 !important; }
   table.d2-tb tr.r-del td { background:#fbf4f4 !important; color:#b06a66; text-decoration:line-through; text-decoration-color:#d99; }
   /* 삭제 줄이라도 재고는 지워진 게 아니다 — 취소선·회색을 걷어 원래 색을 지킨다(2026-08-07) */
   table.d2-tb tr.item.r-del td:nth-child(2),
-  table.d2-tb tr.item.r-del td:nth-child(3) { text-decoration:none; color:inherit; }   /* 2 = 적정재고 · 3 = 현재고 (2026-10-02 한 칸 밀림) */
+  table.d2-tb tr.item.r-del td:nth-child(3),
+  table.d2-tb tr.item.r-del td:nth-child(4),
+  table.d2-tb tr.item.r-del td:nth-child(5) { text-decoration:none; color:inherit; }   /* 2 = 적정재고 · 3 = 현재고 (2026-10-02 한 칸 밀림) */
   table.d2-tb tr.r-del td.num { color:#b06a66; }
   /* 「정산 0」 (2026-11-24 사용자 「정산 0으로 구분해줘」) — 발주현황표에는 있는데 그날 정산서에 짝이 없어 «현재»(정산수량)가 0 이 된 줄.
      지운 줄(r-del)과 달리 취소선 없이 주황 바탕 — 자료는 살아 있고 정산서만 짝을 못 찾은 것이다 */
@@ -458,6 +461,12 @@
   .d2-datehdr { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; margin:14px 0 0; padding:7px 12px;
                 background:linear-gradient(135deg,#11161d,#243447); color:#fff; font-size:15px; font-weight:900; border-radius:8px 8px 0 0; }
   .d2-datehdr:first-child { margin-top:0; }
+  /* ★기간 조회(날짜 블록)에서 머리글이 날짜 배너 밑에 숨었다 (2026-12-17 사용자 그림 「헤더 스크롤시 고정되게」) — 배너도 머리글도 top:0 이라 배너(z 5)가 머리글을 덮었다.
+       배너 높이를 36px 로 못박고, 배너 바로 뒤 표의 머리글은 그 아래(top 36px) · 전체 합계 줄은 그 아래(+29px)에 붙인다.
+       표는 확대·축소(zoom)가 걸려 top 도 같이 커지므로 d2ApplyZoom 이 --d2dh = 36 ÷ 배율 을 표에 넣는다 */
+  .d2-datehdr { height:36px; box-sizing:border-box; }
+  .d2-datehdr + table.d2-tb thead th { top:var(--d2dh,36px); }
+  .d2-datehdr + table.d2-tb tr.tot td { top:calc(var(--d2dh,36px) + 29px); }
   .d2-datehdr .d2-dsum { font-size:12px; font-weight:700; color:#aef0e7; margin-left:auto; }
   table.d2-tb.d2-tb-blk { margin-bottom:10px; }
 
@@ -800,31 +809,34 @@
     /* 폭 0.14 → 0.175 → **0.205** (2026-09-02 「출고장 조금 확대」 두 번) — 합계 3단이 생기며 라벨이 길어져
        `왜관물류센터 합계 (배송 13 · 직송…` 처럼 잘렸다(td 가 nowrap+ellipsis 라 조용히 잘린다).
        늘린 만큼은 품목명(0.275→0.215)과 변동사항 칸(0.042→0.034)에서 덜어냈다. */
-    {k:'zone', nm:'출고장', f:0.205},
-    {k:'no',   nm:'No',    f:0.035},
+    {k:'zone', nm:'출고장', f:0.135},   /* 0.205 → 0.155 (2026-12-17 「출고장 헤더를 조금 줄이고 적정, 현재고, 본사적정, 본사재고 한 선상으로」) — 본사 두 칸에 자리를 넘겼다 */
+    {k:'no',   nm:'No',    f:0.026},   /* No~본사재고 다섯 칸을 조금씩 줄임 (2026-12-17 「표시부분 헤더 조금씩 줄여주세요」) — 덜어낸 폭은 품목명으로 */
     /* 현재고 (2026-08-07 요청 "No 뒤에") — 근거는 재고현황(①)과 같다: 수불원장 입고−출고.
        여기서 바로 보이면 "이만큼 나가는데 재고는 있나" 를 화면을 옮기지 않고 안다. */
     /* 적정재고 (2026-10-02 사용자 「현재고 앞에 적정재고 보여주고 미달이면 표시」) — 상품코드의 SAFE_STOCK(주코드 기준). 미달이면 빨간 「미달」.
        ⚠기준칸이 7 → 8칸이 됐다 — 전체합계·그룹·센터/입고장 소계·출고장 소계·묶음 합계 줄의 빈 칸/colspan 과 CSS 칸 번호를 함께 고쳤다.
        폭은 품목명에서 덜어 왔다(0.215 → 0.180). */
-        {k:'safe', nm:'적정', f:0.052},
-        {k:'stock',nm:'현재고', f:0.038},
+        {k:'safe', nm:'적정', f:0.046},
+        {k:'stock',nm:'현재고', f:0.033},
+    /* 본사적정 · 본사재고 (2026-12-17) — 처음엔 현재고·적정 칸 둘째 줄 「본 n」이었다가 같은 날 별도 칸으로. ⚠기준칸 8 → 10칸 — 전체합계·그룹·소계 줄의 빈 칸/colspan 과 CSS 칸 번호를 함께 고쳤다 */
+        {k:'hqsafe', nm:'본사적정', f:0.031},
+        {k:'hqstock',nm:'본사재고', f:0.031},
     /* 매칭 사업장 (2026-08-28 요청 「현재고와 사업장 사이」) — 거래처관리에서 지정한 공통 매칭명칭.
        ★없으면 '—' 로 둔다. 사업장명을 그대로 되풀이하면 두 칸이 같은 말이 되어 읽는 데 방해만 된다.
        ⚠기준칸이 6 → 7칸이 됐다. 아래 네 줄(전체합계·그룹·출고장·소계)의 colspan 도 함께 늘렸다. */
     /* 폭 0.10 → 0.065 (2026-08-28 「조금 좁게」) — 들어가는 값이 브랜드 이름 한 마디라 넓을 이유가 없다.
        ⚠사용자가 열 경계를 끌어 조절한 적이 있으면 localStorage(D2_COLW) 값이 이 기본값을 이긴다. */
-    {k:'match',nm:'매칭 사업장', f:0.065},
+    {k:'match',nm:'매칭 사업장', f:0.054},
     {k:'biz',  nm:'사업장', f:0.15},
-    {k:'code', nm:'품목코드', f:0.075},
-    {k:'item', nm:'품목명', f:0.163}   /* 0.275 → 0.245 → 0.215 (2026-09-02 「품목명 조금 축소」+출고장 재확대) — 출고장 칸에 자리를 넘겼다 */
+    {k:'code', nm:'품목코드', f:0.052},   /* 출고장 .155→.135 · 품목코드 .075→.062 (2026-12-17 「출고장, 품목코드 조금만 축소」) — 덜어낸 폭은 품목명으로 */
+    {k:'item', nm:'품목명', f:0.185}   /* 0.275 → 0.245 → 0.215 (2026-09-02 「품목명 조금 축소」+출고장 재확대) — 출고장 칸에 자리를 넘겼다 */
   ];
   var D2_COLS=D2_BASECOLS.slice();   // d2Render에서 매 렌더 시 [기준 + 차수컬럼]으로 재구성
   var D2_COLW={};   // {k: fraction(0~1)} — 사용자 조절값(localStorage). 합계 1 유지 → 항상 우측까지 채움
-  try{ D2_COLW=JSON.parse(localStorage.getItem('d2ColWidths8')||'{}')||{}; }catch(e){ D2_COLW={}; }
+  try{ D2_COLW=JSON.parse(localStorage.getItem('d2ColWidths15')||'{}')||{}; }catch(e){ D2_COLW={}; }
   // 이전 버전(px 저장) 잔여값 정리 — 비율(0~1) 범위를 벗어난 값이 있으면 전체 초기화
-  (function(){ for(var k in D2_COLW){ var v=D2_COLW[k]; if(!(v>0 && v<=1)){ D2_COLW={}; try{ localStorage.removeItem('d2ColWidths8'); }catch(e){} break; } } })();
-  function d2ColSave(){ try{ localStorage.setItem('d2ColWidths8', JSON.stringify(D2_COLW)); }catch(e){} }
+  (function(){ for(var k in D2_COLW){ var v=D2_COLW[k]; if(!(v>0 && v<=1)){ D2_COLW={}; try{ localStorage.removeItem('d2ColWidths15'); }catch(e){} break; } } })();
+  function d2ColSave(){ try{ localStorage.setItem('d2ColWidths15', JSON.stringify(D2_COLW)); }catch(e){} }
   function d2ColFrac(k){ if(D2_COLW[k]>0 && D2_COLW[k]<=1) return D2_COLW[k]; for(var i=0;i<D2_COLS.length;i++) if(D2_COLS[i].k===k) return D2_COLS[i].f; return 0.15; }
   /* ★가로표 「출고장 / 품목」 칸 너비 조절 (2026-09-02 「조금 줄이고 헤더 조절되게」)
        - 폭은 CSS 변수 `--mxcn` 하나로 묶어 두었다 → 이것만 바꾸면 합계·품목수 칸의 sticky left 가 따라온다.
@@ -887,7 +899,7 @@
     });
   })();
   // 컬럼 폭 초기화(기본 비율로 복원) — 헤더 더블클릭 또는 버튼에서 호출
-  function d2ColReset(){ D2_COLW={}; try{ localStorage.removeItem('d2ColWidths8'); }catch(e){} d2Render(); d2Toast('↺ 컬럼 너비를 기본값으로 초기화했습니다'); }
+  function d2ColReset(){ D2_COLW={}; try{ localStorage.removeItem('d2ColWidths15'); }catch(e){} d2Render(); d2Toast('↺ 컬럼 너비를 기본값으로 초기화했습니다'); }
 
   function d2Pad(n){ return (n<10?'0':'')+n; }
   function d2Ymd(d){ return d.getFullYear()+'-'+d2Pad(d.getMonth()+1)+'-'+d2Pad(d.getDate()); }
@@ -983,7 +995,7 @@
     var act = !s.low ? '' : (' data-cd="'+d2Esc(mk)+'" data-st="'+rq+'" onclick="d2PoReqOne(this)"');
     var how = !s.low ? '' : (rq==='Y' ? '' : (rq ? '\n▶ 누르면 발주목록에서 뺄지 묻습니다' : '\n▶ 누르면 이 품목을 발주목록에 올릴지 묻습니다'));
     var badge = po ? '<span class="d2po" title="'+d2Esc(d2PoTip(po))+'">📦'+d2Num(po.qty)+'</span>' : '';   /* 발주 잔량 배지 — 마우스를 올리면 발주일·번호·거래처 */
-    return '<td class="num" style="font-weight:700;'+bg+(s.low?'cursor:pointer;':'')+'color:'+(s.low?'#c0392b':'#37475a')+'"'+act+' title="적정재고 '+d2Num(s.safe)+' · 현재고 '+d2Num(s.cur)+tail+how+'">'+d2Num(s.safe)+badge+d2HqLine(code,'safe')+'</td>';
+    return '<td class="num" style="font-weight:700;'+bg+(s.low?'cursor:pointer;':'')+'color:'+(s.low?'#c0392b':'#37475a')+'"'+act+' title="적정재고 '+d2Num(s.safe)+' · 현재고 '+d2Num(s.cur)+tail+how+'">'+d2Num(s.safe)+badge+'</td>';
   }
   /* 지금 조회된 품목 가운데 미달인 것 — 주코드 기준으로 한 번씩만 */
   function d2ShortCodes(){
@@ -1102,6 +1114,20 @@
       return '<div style="font-size:11.5px;font-weight:700;line-height:1.25;color:'+(low?'#c0392b':'#1b4f86')+'" title="본사 적정재고 '+d2Num(v)+(hq!=null?' · 본사재고 '+d2Num(hq)+(low?' — 본사 적정 미달':''):'')+'">본 '+d2Num(v)+'</div>'; }
     if(v==null){ if(d2StockQty(c)==null) return ''; v=0; } v=+v||0;
     return '<div style="font-size:11.5px;font-weight:700;line-height:1.25;color:'+(v<0?'#c0392b':'#1b4f86')+'" title="본사재고 '+d2Num(v)+(D2_HQNM?' ('+d2Esc(D2_HQNM)+')':'')+'">본 '+d2Num(v)+'</div>';
+  }
+  /* 본사적정 · 본사재고 칸 (2026-12-17) */
+  function d2HqSafeCell(code){
+    var c=(''+(code||'')).trim(); if(!D2_STOCK || !D2_HQSAFE || !c) return '<td class="num" style="color:#c3ccd4">·</td>';
+    var main=d2StockMain(c), v=+((main && D2_HQSAFE[main]!=null) ? D2_HQSAFE[main] : D2_HQSAFE[c])||0;
+    if(!(v>0)) return '<td class="num" style="color:#c3ccd4" title="본사 적정재고가 없는 품목입니다 — 창고별 재고현황에서 넣습니다.">·</td>';
+    var hq=d2HqQty(c), low=(hq!=null && hq<v);
+    return '<td class="num" style="font-weight:700;color:'+(low?'#c0392b':'#1b4f86')+'" title="본사 적정재고 '+d2Num(v)+(hq!=null?' · 본사재고 '+d2Num(hq)+(low?' — 본사 적정 미달 (부족 '+d2Num(v-hq)+')':' — 충족'):'')+'">'+d2Num(v)+'</td>';
+  }
+  function d2HqStockCell(code){
+    var c=(''+(code||'')).trim(); if(!D2_STOCK || !D2_HQ || !c) return '<td class="num" style="color:#c3ccd4">·</td>';
+    if(d2StockQty(c)==null) return '<td class="num" style="color:#c3ccd4" title="재고가 잡혀 있지 않은 품목입니다.">·</td>';
+    var v=d2HqQty(c);
+    return '<td class="num" style="font-weight:700;color:'+(v<0?'#c0392b':'#1b4f86')+'" title="본사재고 '+d2Num(v)+(D2_HQNM?' ('+d2Esc(D2_HQNM)+')':'')+' · 전체 '+d2Num(d2StockQty(c))+'">'+d2Num(v)+'</td>';
   }
   function d2HqQty(c){ if(!D2_HQ) return null; var main=d2StockMain(c), v=(main && D2_HQ[main]!=null) ? D2_HQ[main] : D2_HQ[c]; return (v==null) ? 0 : (+v||0); }
   function d2StockInvalidate(){ D2_STOCK=null; D2_MAINCD=null; }
@@ -1224,8 +1250,7 @@
     var col = isQ ? (v<0?'#c0392b':'#137a6c') : '#137a6c';
     return '<td class="num" style="font-weight:700;color:'+col+'" title="'+d2Esc(tip)+'">'
          + (v===0 && !isQ ? '<span style="color:#c3ccd4;font-weight:400">0</span>' : d2Num(v))
-         + (main ? ' <span style="font-size:12.5px;font-weight:600;color:#7d8a96;padding:0 2px;cursor:help">주</span>' : '')
-         + (isQ ? d2HqLine(c,'q') : '')   /* 둘째 줄 「본 n」 = 본사재고 (2026-12-17) */   /* ★「주」 글자 키움 (2026-09-10 「주 글자 조금 크게, 팁이 잘 선택 안 돼서」 — 10px 은 마우스가 안 걸렸다) */
+         + (main ? ' <span style="font-size:12.5px;font-weight:600;color:#7d8a96;padding:0 2px;cursor:help">주</span>' : '')   /* ★「주」 글자 키움 (2026-09-10 「주 글자 조금 크게, 팁이 잘 선택 안 돼서」 — 10px 은 마우스가 안 걸렸다) */
          + '</td>';
   }
   function d2Num(n){ return (Math.round(n||0)).toLocaleString(); }
@@ -2278,7 +2303,7 @@
     d2Render();
   }
   /* 가로표(.d2-mx)도 같이 확대/축소 — 안 넣으면 가로표에서 🔍＋가 먹통이다(2026-08-28) */
-  function d2ApplyZoom(){ var ts=document.querySelectorAll('table.d2-tb, table.d2-mx'); for(var i=0;i<ts.length;i++) ts[i].style.zoom=(D2_ZOOM/100); d2Set('d2ZoomLbl', D2_ZOOM+'%'); }
+  function d2ApplyZoom(){ var ts=document.querySelectorAll('table.d2-tb, table.d2-mx'); for(var i=0;i<ts.length;i++){ ts[i].style.zoom=(D2_ZOOM/100); ts[i].style.setProperty('--d2dh', (36/(D2_ZOOM/100)).toFixed(2)+'px'); } d2Set('d2ZoomLbl', D2_ZOOM+'%'); }
   function d2ZoomIn(){ if(D2_ZOOM<200) D2_ZOOM+=10; d2ApplyZoom(); }
   function d2ZoomOut(){ if(D2_ZOOM>40) D2_ZOOM-=10; d2ApplyZoom(); }
   function d2FullExpand(){ document.getElementById('d2Card').classList.add('d2-full'); }
@@ -3564,7 +3589,7 @@
     // 동적 컬럼 = 기준 + 상대 차수 슬롯(현재/직전/N차 전)
     /* 변동사항(2차 전 이후) 폭 0.042 → 0.034 (2026-09-02 「변동사항 조금 축소」) — 들어가는 값이 한두 자리 숫자라
        넓을 이유가 없다. 덜어낸 자리는 출고장 칸으로 간다. 현재·직전(0.045)은 가장 먼저 읽는 칸이라 그대로. */
-    var slotCols=[]; for(var s0=0;s0<maxN;s0++){ slotCols.push({ k:'bcol'+s0, slot:s0, chg:(s0>=2), nm:(s0===0?'현재':s0===1?'직전':(s0+'차 전')), batch:true, f:(s0<2?0.045:0.034) }); }
+    var slotCols=[]; for(var s0=0;s0<maxN;s0++){ slotCols.push({ k:'bcol'+s0, slot:s0, chg:(s0>=2), nm:(s0===0?'현재':s0===1?'직전':(s0+'차 전')), batch:true, f:(s0<2?0.037:0.034) }); }   /* 현재·직전 .045→.037 (2026-12-17 「품목명 뒤에 현재, 직전도 조금만 축소」) — 덜어낸 폭은 품목명으로 */
     D2_COLS = D2_BASECOLS.concat(slotCols);
     function delRk(r){ return (r.biz||'')+'|'+(r.code?r.code:('NM:'+r.name)); }
     // 품목 셀 — 각 출고장 '자기 배치' 시간순으로 증감/신규/삭제 판정 후 상대 슬롯에 배치
@@ -3646,7 +3671,7 @@
       var t=ag.zones[zn].tot||0;
       if(/\s직송$/.test(zn)){ _tJk+=t; _tJkZ++; } else _tDl+=t;
     });
-    h+='<tr class="tot"><td class="txt-l">전체 '+D2_UNIT+' 합계</td><td></td><td></td><td></td><td></td>'
+    h+='<tr class="tot"><td class="txt-l">전체 '+D2_UNIT+' 합계</td><td></td><td></td><td></td><td></td><td></td><td></td>'
       +'<td class="txt-l" colspan="3">'+D2_UNIT+' '+d2Num(zonesWithItems.length)+'곳 · 품목 '+d2Num(ag.itemCnt)+'종 · 사업장 '+d2Num(ag.bizCnt)+'곳'
       + (_tJkZ ? (' · <span class="jkw">직송</span> '+d2Num(_tJkZ)+'곳 <b>'+d2Num(_tJk)+'</b>'
                  +' <span style="font-weight:600;font-size:.92em;opacity:.85">(배송 '+d2Num(_tDl)+')</span>') : '')
@@ -3678,7 +3703,7 @@
       // ▼ 대표그룹 헤더 (데시보드1 lgrp 형태: "▼ 광주물류센터" + "1개 출고장") — 클릭 시 그룹 접기/펼치기
       h+='<tr class="grp" data-g="'+d2Esc(g)+'" onclick="d2ToggleGroup(this.getAttribute(\'data-g\'))" title="클릭하여 그룹 접기/펼치기">'
         +'<td><span class="zcaret">'+(gColl?'▶':'▼')+'</span> '+d2Esc(g)+'</td>'
-        +'<td colspan="7">'+zs.length+'개 '+D2_UNIT+(gColl?' <span style="color:#9aa7b3">— 접힘(클릭하여 펼치기)</span>':'')+'</td>'
+        +'<td colspan="9">'+zs.length+'개 '+D2_UNIT+(gColl?' <span style="color:#9aa7b3">— 접힘(클릭하여 펼치기)</span>':'')+'</td>'
         + slotTotalCells(zs)+'</tr>';
       /* ★묶음 합계(gsub)를 넣을 자리 = 그룹 머리줄 <바로 밑> (2026-09-02 「센터 합계를 각 그룹 밑으로 이동,
            그룹핑 맨 아래가 아니고」). 값은 블록을 다 그려야 나오므로 여기 위치만 기억해 두고 끝에서 끼워 넣는다
@@ -3694,7 +3719,7 @@
       function _cFlush(){
         if(_cCur!==null && _cMulti && _cCnt[_cCur]>1){
           var _dS=0,_jS=0; _cZs.forEach(function(zn){ var t=ag.zones[zn].tot||0; if(/\s직송$/.test(zn)) _jS+=t; else _dS+=t; });
-          var _row='<tr class="csub"><td>'+d2Esc(_cCur)+' 합계'+d2BdxLabel(_dS,_jS)+'</td><td colspan="7"></td>'+slotTotalCells(_cZs)+'</tr>';
+          var _row='<tr class="csub"><td>'+d2Esc(_cCur)+' 합계'+d2BdxLabel(_dS,_jS)+'</td><td colspan="9"></td>'+slotTotalCells(_cZs)+'</tr>';
           h=h.slice(0,_cMark)+_row+h.slice(_cMark);
         }
         _cZs=[];
@@ -3712,7 +3737,7 @@
       function _iFlush(){
         if(_iCur!==null && _iCnt[_iCur]>1 && _cIG[d2CenterOf(_iZs[0])]>1){
           var _dS=0,_jS=0; _iZs.forEach(function(zn){ var t=ag.zones[zn].tot||0; if(/\s직송$/.test(zn)) _jS+=t; else _dS+=t; });
-          var _row='<tr class="isub"><td>'+d2Esc(d2ZoneBase(_iZs[0]))+d2BdxLabel(_dS,_jS)+'</td><td colspan="7"></td>'+slotTotalCells(_iZs)+'</tr>';
+          var _row='<tr class="isub"><td>'+d2Esc(d2ZoneBase(_iZs[0]))+d2BdxLabel(_dS,_jS)+'</td><td colspan="9"></td>'+slotTotalCells(_iZs)+'</tr>';
           h=h.slice(0,_iMark)+_row+h.slice(_iMark);
         }
         _iZs=[];
@@ -3749,7 +3774,7 @@
             +((D2_VIEW==='zone' && z.dcCd && !/\s직송$/.test(zn))?'<span class="z-del" title="이 출고장의 해당 출고일자 출고분을 삭제(이력 보존)" data-dt="'+d2Esc(blockDate||from||'')+'" data-cd="'+d2Esc(z.dcCd||'')+'" data-iw="'+d2Esc(z.inwh||'')+'" data-zn="'+d2Esc(zn)+'" onclick="event.stopPropagation(); d2DelZoneFromGrid(this)">🗑️</span>':'')
             +(dl?'<span class="z-dlv">('+d2Esc(dl)+')</span>':'')+'</td>';
           // 출고장 소계(블록 상단) + 차수별 소계
-          h+='<tr class="sub">'+zoneCell+'<td></td><td></td><td></td><td></td><td class="txt-l" colspan="3" data-z="'+d2Esc(zn)+'" '
+          h+='<tr class="sub">'+zoneCell+'<td></td><td></td><td></td><td></td><td></td><td></td><td class="txt-l" colspan="3" data-z="'+d2Esc(zn)+'" '
             +'onclick="d2ToggleZone(this.getAttribute(\'data-z\'))" style="cursor:pointer" title="클릭하여 접기/펼치기">소계 '
             +'<span style="color:#9aa7b3">(품목 '+keys.length+'종'+(coll?' — 접힘':'')+')</span>'
             +'</td>'+zoneHeadCells(zn)+'</tr>';
@@ -3762,6 +3787,7 @@
               h+='<tr class="item'+(r.isNew?' r-new':'')+(itemRowChanged(zn,k)?' r-diff':'')+'"><td>'+(ix+1)+'</td>'
                 + d2SafeCell(r.code)        /* 적정재고 (2026-10-02) — 현재고 앞 */
                 + d2StockCell(r.code,'q')
+                + d2HqSafeCell(r.code) + d2HqStockCell(r.code)   /* 본사적정 · 본사재고 (2026-12-17) */
                 + d2MatchCell(r)
                 +'<td class="txt-l">'+bizCell+'</td>'
                 +'<td>'+d2Esc(r.code)+'</td>'
@@ -3779,6 +3805,7 @@
               h+='<tr class="item '+(_s0?'r-s0':'r-del')+'"><td>–</td>'
                 + d2SafeCell(r.code)        /* 적정재고 (2026-10-02) — 현재고 앞 */
                 + d2StockCell(r.code,'q')
+                + d2HqSafeCell(r.code) + d2HqStockCell(r.code)   /* 본사적정 · 본사재고 (2026-12-17) */
                 + d2MatchCell(r)
                 +'<td class="txt-l">'+((D2_VIEW==='biz')?d2DistCell(r.ozones,'출고장'):d2Esc(r.biz))+'</td>'
                 +'<td>'+d2Esc(r.code)+'</td>'
@@ -3795,7 +3822,7 @@
       var _gdS=0,_gjS=0; zs.forEach(function(zn){ var t=ag.zones[zn].tot||0; if(/\s직송$/.test(zn)) _gjS+=t; else _gdS+=t; });
       /* ★맨 아래가 아니라 <그룹 머리줄 바로 밑>(_gMark)에 끼운다 (2026-09-02) —
            csub/isub 는 이미 각자 블록 앞에 들어가 있고, 그 삽입은 전부 _gMark 뒤에서 일어나므로 자리가 안 어긋난다. */
-      var _gRow='<tr class="gsub"><td>'+d2Esc(g)+' 합계'+d2BdxLabel(_gdS,_gjS)+'</td><td colspan="7"></td>'
+      var _gRow='<tr class="gsub"><td>'+d2Esc(g)+' 합계'+d2BdxLabel(_gdS,_gjS)+'</td><td colspan="9"></td>'
         + slotTotalCells(zs)+'</tr>';
       h=h.slice(0,_gMark)+_gRow+h.slice(_gMark);
     });
