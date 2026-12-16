@@ -3708,13 +3708,19 @@ public class UserController {
 				if (items == null || items.isEmpty()) return ResponseEntity.status(400).body("발주 품목이 없습니다.");
 
 				// 화면이 보낸 「이번 입고」 — poDtlSeq 로 찾는다. 안 보냈으면 줄마다 잔량
-				Map<Long, Map<String,Object>> want = new HashMap<Long, Map<String,Object>>();
+				/* ★한 발주 줄을 «창고별로 여러 조각» 으로 받을 수 있다 (2026-12-16 사용자 「발주서 매입전환 창에서도 줄별 창고 나누게 해줘요」) —
+				     화면이 같은 poDtlSeq 를 여러 번 보낸다(조각마다 boxQty·eaQty·whCd). whCd 가 없는 조각 = 전표 창고. 조각 하나 = 매입 명세 한 줄. */
+				Map<Long, java.util.List<Map<String,Object>>> want = new HashMap<Long, java.util.List<Map<String,Object>>>();
+				boolean lwOk = svc.purchLineWhOk();   // 줄 창고 칸이 있는 DB 인지 — 없으면 조각의 창고는 버린다(전표 창고)
+				java.util.Set<String> whSet = null;
+				int usedLines = 0;
 				boolean explicit = false;
 				Object io = body.get("items");
 				if (io instanceof java.util.List) for (Object o : (java.util.List<?>) io) {
 					if (!(o instanceof Map)) continue;
 					@SuppressWarnings("unchecked") Map<String,Object> w = (Map<String,Object>) o;
-					long k = poLongOf(w.get("poDtlSeq")); if (k > 0) { want.put(k, w); explicit = true; }
+					long k = poLongOf(w.get("poDtlSeq"));
+					if (k > 0) { java.util.List<Map<String,Object>> wl = want.get(k); if (wl == null) { wl = new java.util.ArrayList<Map<String,Object>>(); want.put(k, wl); } wl.add(w); explicit = true; }
 				}
 
 				egovframework.konet.user.model.PurchaseDTO dto = new egovframework.konet.user.model.PurchaseDTO();
@@ -3753,18 +3759,34 @@ public class UserController {
 					if (packSync) pack = mPack;
 					double ratio = packSync ? mPack / poPack : 1d;
 					double poQty = poNum(it.get("qty")) * ratio;   // 발주 수량(새 입수 기준 낱개)
-					double qty, box, ea;
+					/* 이 발주 줄의 조각들 — {box, ea, qty} + 창고 (2026-12-16). 조각이 하나면 종전과 같다 */
+					java.util.List<double[]> parts = new java.util.ArrayList<double[]>();
+					java.util.List<String> partWh = new java.util.ArrayList<String>();
+					double lineQty = 0;
 					if (explicit) {
-						Map<String,Object> w = want.get(dseq); if (w == null) continue;
-						box = poNum(w.get("boxQty")); ea = poNum(w.get("eaQty")); qty = poNum(w.get("qty"));
-						if (box > 0 || ea > 0) qty = box * pack + ea;          // 화면은 발주 입수로 셌으므로 새 입수로 다시 센다
-						else if (qty > 0) qty = qty * ratio;
+						java.util.List<Map<String,Object>> wl = want.get(dseq); if (wl == null) continue;
+						for (Map<String,Object> w : wl) {
+							double b = poNum(w.get("boxQty")), e2 = poNum(w.get("eaQty")), q = poNum(w.get("qty"));
+							if (b > 0 || e2 > 0) q = b * pack + e2;          // 화면은 발주 입수로 셌으므로 새 입수로 다시 센다
+							else if (q > 0) q = q * ratio;
+							if (q <= 0) continue;
+							String lw = lwOk ? poStr(w.get("whCd")).trim() : "";
+							if (!lw.isEmpty()) {
+								if (whSet == null) { whSet = new java.util.HashSet<String>(); for (Map<String,Object> ww : svc.selectWhList(String.valueOf(session.getAttribute("s_comp_cd")), false)) if (ww != null && ww.get("whCd") != null) whSet.add(String.valueOf(ww.get("whCd"))); }
+								if (!lw.matches("[A-Z0-9_]{1,20}") || !whSet.contains(lw)) return ResponseEntity.status(400).body("줄의 창고가 올바르지 않습니다 — " + poStr(it.get("prodCd")) + " : " + lw);
+							}
+							parts.add(new double[]{ b, e2, q }); partWh.add(lw); lineQty += q;
+						}
 					} else {
-						qty = poNum(it.get("remainQty")) * ratio; if (qty <= 0) continue;
-						box = Math.floor(qty / pack); ea = qty - box * pack;
+						double q = poNum(it.get("remainQty")) * ratio; if (q <= 0) continue;
+						double b = Math.floor(q / pack);
+						parts.add(new double[]{ b, q - b * pack, q }); partWh.add(""); lineQty = q;
 					}
-					if (qty <= 0) continue;
-					if (qty < poQty - 0.0001) partial = true;
+					if (lineQty <= 0) continue;
+					usedLines++;
+					if (lineQty < poQty - 0.0001) partial = true;
+					for (int pi = 0; pi < parts.size(); pi++) {
+					double box = parts.get(pi)[0], ea = parts.get(pi)[1], qty = parts.get(pi)[2];
 					double unit = poNum(it.get("unitPrice"));
 					if (packSync) unit = Math.round(unit / ratio * 100d) / 100d;   // 상자당 → 개당
 					double amt = Math.round(qty * unit);
@@ -3785,12 +3807,14 @@ public class UserController {
 					d.setProdCd(poStr(it.get("prodCd"))); d.setProdNm(poStr(it.get("prodNm"))); d.setSpec(poStr(it.get("spec")));
 					d.setPackQty(pack); d.setBoxQty(box); d.setEaQty(ea); d.setQty(qty);
 					d.setUnitPrice(unit); d.setAmt(amt); d.setDcAmt(dc); d.setSupplyAmt(supply); d.setVatAmt(vat); d.setTotAmt(tot);
-					d.setServiceQty(qty >= poQty - 0.0001 ? poNum(it.get("serviceQty")) * ratio : 0d);   // 서비스 수량은 전량 입고 때만 따라간다(새 입수 기준)
+					d.setServiceQty(pi == 0 && lineQty >= poQty - 0.0001 ? poNum(it.get("serviceQty")) * ratio : 0d);   // 서비스 수량은 전량 입고 때만 따라간다(새 입수 기준)
 					d.setRemark(poStr(it.get("remark")) + (packSync ? ((poStr(it.get("remark")).isEmpty() ? "" : " · ") + "입수 " + poFmt(poPack) + "→" + poFmt(mPack) + " 마스터 적용(단가 개당 환산)") : ""));
 					d.setTrxGb("매입"); d.setEventYn("N");
 					d.setPoSeq(poSeq); d.setPoDtlSeq(dseq > 0 ? dseq : null);
+					d.setWhCd(partWh.get(pi).isEmpty() ? null : partWh.get(pi));   // 줄 창고 (2026-12-16) — 없으면 전표 창고
 					dl.add(d); codes.add(d.getProdCd());
 					tBox += box; tEa += ea; tQty += qty; tSup += supply; tVat += vat; tTot += tot; tDc += dc;
+					}   // 조각
 				}
 				if (dl.isEmpty()) return ResponseEntity.status(400).body(explicit
 					? "이번에 들어온 수량이 없습니다 — 「이번 입고」에 수량을 넣으세요."
@@ -3799,7 +3823,7 @@ public class UserController {
 				dto.setSupplyAmt(tSup); dto.setVatAmt(tVat); dto.setTotAmt(tTot); dto.setDcAmt(tDc);
 				String poNo = poStr(mst.get("poDt")) + "-" + poStr(mst.get("poNo"));
 				String rm = poStr(mst.get("remark"));
-				dto.setRemark("발주서 " + poNo + " 전환" + (partial || dl.size() < items.size() ? "(일부)" : "") + (rm.isEmpty() ? "" : " · " + rm));
+				dto.setRemark("발주서 " + poNo + " 전환" + (partial || usedLines < items.size() ? "(일부)" : "") + (rm.isEmpty() ? "" : " · " + rm));
 				dto.setItems(dl);
 				String subMsg = subCodeBlockMsg(dto, session);
 				if (subMsg != null) return ResponseEntity.status(409).body(subMsg);
@@ -3855,6 +3879,17 @@ public class UserController {
 			Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", session.getAttribute("s_comp_cd"));
 			Map<String,Object> res = new HashMap<String,Object>();
 			res.put("data", svc.selectPoRemainByProd(p));
+			return res;
+		}
+		/** 품목 × 입고 창고 별 입고예정 (2026-12-16 「본사 재고에 입고예정도 반영해줘요」) — 창고별 재고현황의 본사 재고가 쓴다.
+		 *  발주서 입고 창고 칸(TBL_PO_MST.WH_CD)이 없는 DB 면 ok='N' — 화면은 전부 «창고 정하지 않음»(= 기본창고)으로 본다. */
+		@RequestMapping(value="/mangr/poRemainByProdWh.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poRemainByProdWh(HttpSession session) throws Exception {
+			Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", session.getAttribute("s_comp_cd"));
+			Map<String,Object> res = new HashMap<String,Object>();
+			try { res.put("data", svc.selectPoRemainByProdWh(p)); res.put("ok", "Y"); }
+			catch (Exception e) { res.put("data", new java.util.ArrayList<Object>()); res.put("ok", "N"); }
 			return res;
 		}
 		/* ===== 진행 현황 (2026-10-06) — 정보 현황 ▸ 진행 현황 =====================================

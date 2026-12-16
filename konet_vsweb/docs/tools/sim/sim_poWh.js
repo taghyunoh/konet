@@ -27,7 +27,9 @@ d.getElementById('cvWh').innerHTML=w._cvWh.map(x=>'<option value="'+x.whCd+'">'+
 { const dom2=new JSDOM('<span id="cvWhBox"><select id="cvWh"></select><span id="cvWhNote"></span></span><input id="cvDt" value="2026-12-16"><select id="cvPay"><option>외상</option></select><button id="cvGo"></button>',{ runScripts:'outside-only' }); const w2=dom2.window, d2=w2.document;
   w2.eval('function esc(s){ return (""+(s==null?"":s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }\nfunction n(v){ var x=Number(v); return isFinite(x)?x:0; }\nfunction fmtQ(v){ return String(Math.round(n(v))); }\nfunction d8(v){ return String(v||""); }\nfunction cvLeft(r){ return 0; }\nfunction cvClose(){}\nvar __toast=""; function toast(m){ __toast=m; }\nvar __posts=[]; function post(u,b){ __posts.push({u:u,b:b}); return new Promise(function(){}); }\nfunction confirmBox(m,f){ window.__plain=m; }\n'
     +'var _cvWh=[{ whCd:"1A", whNm:"본사 1A", defaultYn:"Y", siteNm:"본사", hqYn:"Y" },{ whCd:"2A", whNm:"어비리 2A", siteNm:"어비리", hqYn:"N" }];\nvar _cur={ poSeq:7, poDt:"20261216", poNo:"0001", whCd:"2A", whNm:"어비리 2A" };\nvar _cv=[{ poDtlSeq:1, prodCd:"P1", prodNm:"용기", box:100, ea:0, qty:100, remain:100 }];\n'
-    +fn('cvWhCd')+'\n'+fn('cvWhNmTxt')+'\n'+fn('cvWhOf')+'\n'+fn('cvWhNote')+'\n'+fn('cvWhSet')+'\n'+fn('cvGo'));
+    +fn('cvWhCd')+'\n'+fn('cvWhNmTxt')+'\n'+fn('cvWhOf')+'\n'+fn('cvWhNote')+'\n'+fn('cvWhSet')+'\n'
+    /* 줄 창고 도우미(2026-12-16 — cvGo 가 조각을 만들 때 쓴다). 이 검사에서는 칸을 안 쓰는 상태(_cvLwOk=false) = 종전과 같은 본문 */
+    +src.slice(src.indexOf('var _cvLwOk=false, _cvLwIdx=-1;'), src.indexOf('/* ★발주서 «입고 창고»'))+'\n'+fn('cvGo'));
   d2.getElementById('cvWh').innerHTML='<optgroup label="본사"><option value="1A">본사 1A ★</option></optgroup><optgroup label="어비리"><option value="2A">어비리 2A</option></optgroup>';
   const note=()=>d2.getElementById('cvWhNote').textContent, box=d2.getElementById('cvWhBox');
   w2.eval("cvWhSet('2A',''); cvWhNote()"); T(/발주서에 정한 창고/.test(note()) && box.style.borderColor!=='rgb(192, 57, 43)', '발주서 창고와 같으면 「✔ 발주서에 정한 창고」 : '+note());

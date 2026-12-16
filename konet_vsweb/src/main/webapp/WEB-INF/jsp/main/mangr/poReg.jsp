@@ -66,6 +66,19 @@
   .ldx:hover{ color:#fff; background:#c0392b; }
   /* 매입전환 창 표 — 칸 너비를 고정하고 상품명만 줄바꿈한다(창이 좁아도 맨 끝 「남는 수량 · 입고예정일」이 안 잘리게) */
   table.g.cvt{ table-layout:fixed; }
+  /* 줄 창고 (2026-12-16) — 흐린 글자 = 위에서 고른 창고 그대로 / 주황 꼬리표 = 다른 창고로 */
+  .cvlw{ display:inline-block; padding:0 7px; border-radius:8px; font-size:12px; line-height:19px; cursor:pointer; color:#9aa5b1; border:1px dashed transparent; white-space:nowrap; }
+  .cvlw:hover{ border-color:#b9c4cf; color:#3d4d5c; }
+  .cvlw.on{ background:#fff1dc; color:#b45309; border:1px solid #f0cf9a; font-weight:800; }
+  .cvlw.on.hq{ background:#e3f3ee; color:#137a6c; border-color:#b5dccf; }
+  table.g.cvt td.cvlwtd{ white-space:normal; line-height:1.5; padding:2px 4px; text-align:left; font-size:12px; }
+  #cvLwPop{ z-index:260; }
+  #cvLwPop .box{ width:min(560px,96vw); }
+  #cvLwPop .lwrow{ display:flex; align-items:center; gap:8px; margin:9px 0; font-size:13.5px; text-align:left; }
+  #cvLwPop .lwrow > label{ flex:0 0 92px; color:#5b6875; font-weight:700; }
+  #cvLwPop select, #cvLwPop input[type=text]{ border:1px solid var(--bd); border-radius:6px; padding:5px 7px; font-size:14px; height:auto; }
+  #cvLwPop input[type=text]{ width:74px; text-align:right; flex:0 0 auto; }
+  #cvLwPrev{ margin-top:8px; padding:8px 10px; border-radius:8px; background:#f3f7fb; border:1px solid #d9e3ee; font-size:13.5px; line-height:1.7; text-align:left; }
   table.g.cvt th{ padding:6px 2px; }
   /* «넣는 칸»(이번 BOX · EA) — 연노랑 바탕 + 굵은 파랑 글자. 나머지 칸은 보기만 하는 칸이다 (2026-12-10 사용자 캡처 「표시부분 색깔구분해줘요」) */
   table.g.cvt th.cvin{ background:#ffe08a !important; color:#5c4300 !important; }   /* 머리줄 공통 색(아래 table.g th … !important)을 이긴다 */
@@ -359,6 +372,25 @@
 </div></div>
 
 <!-- 매입전환 (2026-09-03) — 발주서를 그대로 매입전표로 넣는다. 매입일자 = 실제 들어온 날. 매입 등록과 같은 저장 경로(재고·단가이력 함께) -->
+<%-- 매입전환 — 이 줄(전체 또는 일부 수량)을 다른 창고로 (2026-12-16) --%>
+<div class="pop" id="cvLwPop"><div class="box" style="margin:14vh auto">
+  <div class="ph">🏬 이 줄 입고 창고 <span style="margin-left:auto;cursor:pointer;font-size:18px;font-weight:400" onclick="cvLwClose()">✕</span></div>
+  <div class="pb" style="padding:10px 16px 12px">
+    <div class="lwrow"><label>품목</label><div id="cvLwProd"></div></div>
+    <div class="lwrow"><label>이번 입고</label><div id="cvLwQty"></div></div>
+    <div class="lwrow"><label>보낼 창고</label><select id="cvLwWh" onchange="cvLwPrev()" style="min-width:210px;font-weight:800;color:#1b4f86"></select></div>
+    <div class="lwrow"><label>수량</label>
+      <label style="flex:0 0 auto;font-weight:600;color:#1f2d3a;cursor:pointer"><input type="radio" name="cvLwMode" id="cvLwAll" checked onchange="cvLwPrev()" style="flex:0 0 auto;height:auto"> 전체</label>
+      <label style="flex:0 0 auto;font-weight:600;color:#1f2d3a;cursor:pointer"><input type="radio" name="cvLwMode" id="cvLwPart" onchange="cvLwPrev()" style="flex:0 0 auto;height:auto"> 일부만</label>
+    </div>
+    <div class="lwrow" id="cvLwPartRow" style="display:none"><label>보낼 수량</label>
+      <span id="cvLwBoxWrap">BOX <input type="text" id="cvLwBox" inputmode="decimal" oninput="cvLwPrev()"></span>
+      <span id="cvLwEaWrap">EA <input type="text" id="cvLwEa" inputmode="decimal" oninput="cvLwPrev()"></span>
+    </div>
+    <div id="cvLwPrev"></div>
+  </div>
+  <div class="pf" style="display:flex; gap:8px; align-items:center"><button class="btn" id="cvLwClr" onclick="cvLwClear()" title="이 줄의 창고 나눔을 지우고 전부 위에서 고른 창고로" style="margin-right:auto">나눔 지우기</button> <button class="btn" onclick="cvLwClose()">닫기</button> <button class="btn blue" onclick="cvLwApply()">적용</button></div>
+</div></div>
 <div class="pop" id="cvPop"><div class="box" style="width:min(1120px,98vw); max-height:94vh; margin:3vh auto">
   <div class="ph">📦 매입전환 — 들어온 수량만큼 매입전표로</div>
   <div class="pb" style="padding:14px 16px">
@@ -368,13 +400,13 @@
            노란 띠 + 굵은 글 · 사업장별 묶음 · 옆에 「발주서에 정한 창고」/「발주서(어비리 2A)와 다릅니다」(cvWhNote) --%>
       <span id="cvWhBox" style="display:inline-flex; align-items:center; gap:7px; padding:5px 10px; margin-right:14px; background:#fff7d6; border:2px solid #e0b93a; border-radius:9px">
         <label style="font-weight:800; color:#7a5200; white-space:nowrap">🏬 입고 창고</label>
-        <select id="cvWh" style="width:170px; height:32px; font-weight:800; font-size:14px; color:#1b4f86; border:1px solid #c79a1e; border-radius:6px" title="이 매입이 들어갈 창고 — 여기서 고른 창고의 재고가 늘어납니다" onchange="cvWhNote()"></select>
+        <select id="cvWh" style="width:170px; height:32px; font-weight:800; font-size:14px; color:#1b4f86; border:1px solid #c79a1e; border-radius:6px" title="이 매입이 들어갈 창고 — 여기서 고른 창고의 재고가 늘어납니다" onchange="cvWhNote(); cvLwSync()"></select>
         <span id="cvWhNote" style="font-size:12px; white-space:nowrap"></span>
       </span>
       <label>지급구분</label><select id="cvPay"><option>현금</option><option>카드</option><option selected>외상</option><option>계좌이체</option></select></div>
     <%-- 줄별 이번 입고 (2026-09-16 P1-b 부분 입고) — cvRender() 가 채운다 --%>
     <div style="margin-top:10px; max-height:max(160px, calc(94vh - 300px)); overflow:auto; border:1px solid var(--bd)">
-      <table class="g cvt" style="width:100%; min-width:640px"><thead><tr><th style="width:26px">#</th><th style="width:86px">코드</th><th>상품명</th><th style="width:36px">입수</th><th style="width:44px">발주</th><th style="width:48px">기입고</th><th style="width:44px">잔량</th><th class="cvin" style="width:62px" title="이번에 들어온 BOX 수 — 여기에 넣습니다">이번 BOX</th><th class="cvin" style="width:40px" title="이번에 들어온 낱개(EA) 수 — 여기에 넣습니다">EA</th><th style="width:48px">합계</th><th style="width:172px" title="[✕] = 그 줄 날짜 지우기. 이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 매입전표를 만들 때 그 줄의 입고예정일로 적습니다(알림이 그 날로 뜹니다)">남는 수량 · 입고예정일</th></tr></thead><tbody id="cvBody"></tbody></table>
+      <table class="g cvt" style="width:100%; min-width:640px"><thead><tr><th style="width:26px">#</th><th style="width:86px">코드</th><th>상품명</th><th style="width:36px">입수</th><th style="width:44px">발주</th><th style="width:48px">기입고</th><th style="width:44px">잔량</th><th class="cvin" style="width:62px" title="이번에 들어온 BOX 수 — 여기에 넣습니다">이번 BOX</th><th class="cvin" style="width:40px" title="이번에 들어온 낱개(EA) 수 — 여기에 넣습니다">EA</th><th style="width:48px">합계</th><th style="width:172px" title="[✕] = 그 줄 날짜 지우기. 이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 매입전표를 만들 때 그 줄의 입고예정일로 적습니다(알림이 그 날로 뜹니다)">남는 수량 · 입고예정일</th><th id="cvLwTh" style="width:240px; display:none" title="줄 창고 — 이 줄만 위에서 고른 창고가 아닌 다른 창고로 넣을 때. 누르면 전체 또는 일부 수량을 다른 창고로 보냅니다">창고</th></tr></thead><tbody id="cvBody"></tbody></table>
     </div>
     <div id="cvSum" style="margin-top:8px; font-size:13px; color:#37475a"></div>
     <div style="margin-top:4px; font-size:12px; color:#6b7a89">「이번 입고」는 <b>잔량</b>으로 채워 둡니다. 안 들어온 줄은 0 으로 두면 전표에서 빠집니다. 잔량보다 많이 넣으면 <span style="color:#c0392b">초과 입고</span>로 표시하고 한 번 물을 뿐 막지 않습니다.<br>일부만 들어온 줄은 맨 끝 칸에 <b>남는 수량</b>이 보입니다 — 그 수량이 들어올 날을 <b>입고예정일</b>에 적어 두면 로그인 알림·공지사항에 그 날로 뜹니다. 몇 번에 나눠 들어와도 그때마다 다시 적으면 됩니다.</div>
@@ -398,8 +430,117 @@ function cvWhLoad(){
         e.innerHTML=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join(''); }
       else e.innerHTML=_cvWh.map(one).join('');
       if(cur && _cvWh.some(function(w){ return w.whCd===cur; })) e.value=cur; else cvWhSet('','');
-      _cvWhOk=true; poWhFill(); cvWhNote();
+      _cvWhOk=true; poWhFill(); cvWhNote(); cvLwSync();
     }).catch(function(){});
+  /* 줄 창고 칸을 쓸 수 있는 DB 인지 (2026-12-16) — TBL_PURCHASE_DTL.WH_CD */
+  post('/mangr/purchaseLineWhOk.do','').then(function(r){ return r.json(); }).then(function(j){ _cvLwOk=!!(j && j.ok==='Y'); cvLwSync(); }).catch(function(){});
+}
+/* ★★매입전환 — 줄별 입고 창고 (2026-12-16 사용자 「발주서 매입전환 창에서도 줄별 창고 나누게 해줘요」) — 매입등록의 줄 창고(puLw*)와 같은 뜻.
+     · 줄의 「이번 입고」 수량 중 «일부 또는 전체»를 위에서 고른 창고(전표 창고)가 아닌 다른 창고로 보낸다. r.wh = [{ cd, all } | { cd, box, ea }] (여러 창고로도).
+     · 표 맨 끝 「창고」 칸 : 흐린 글자 = 전표 창고 그대로 / 「1A → 🏬 어비리 2A 10 · 본사 1A 14」. 누르면 창(cvLwOpen).
+     · 만들 때 : 같은 발주 줄(poDtlSeq)을 창고마다 조각으로 보낸다 → 서버가 조각마다 매입 명세 한 줄(줄 창고)을 만든다. 발주서의 기입고·잔량은 조각을 더한 값.
+     · 칸은 DB 에 줄 창고 칸이 있고 쓰는 창고가 둘 이상일 때만 보인다. 수량을 줄여 나눔이 안 맞으면 나눔을 지우고 알린다(cvSet). */
+var _cvLwOk=false, _cvLwIdx=-1;
+function cvLwOn(){ return _cvLwOk && _cvWh.length>1; }
+function cvLwLab(cd){ var w=cvWhOf(cd); return w ? String(w.whNm||cd) : (cd||''); }
+function cvLwSync(){ var p=document.getElementById('cvPop'); if(p && p.classList.contains('on')) cvRender(); }
+/* 그 줄에서 다른 창고로 가는 조각 [{cd, box, ea, qty}] — 전표 창고와 같은 것·없는 창고·수량 0·넘치는 것은 뺀다 */
+function cvLwParts(r){
+  var h=cvWhCd(), out=[], left=n(r.qty);
+  (r.wh||[]).forEach(function(p){ if(!p || !p.cd || p.cd===h || !cvWhOf(p.cd)) return;
+    var b=p.all?n(r.box):n(p.box), e=p.all?n(r.ea):n(p.ea), q=Math.round((b*r.packQty+e)*1000)/1000;
+    if(!(q>0) || q>left+1e-9) return; out.push({ cd:p.cd, box:b, ea:e, qty:q }); left=Math.round((left-q)*1000)/1000; });
+  return out;
+}
+/* 전표 창고에 남는 몫 {box, ea, qty} — 그대로 빼지면 그대로, 아니면 남은 합계를 입수로 다시 가른다 */
+function cvLwRest(r, parts){
+  var sb=0, se=0, sq=0; parts.forEach(function(p){ sb+=p.box; se+=p.ea; sq+=p.qty; });
+  var q=Math.round((n(r.qty)-sq)*1000)/1000; if(!(q>0)) return { box:0, ea:0, qty:0 };
+  var b=n(r.box)-sb, e=Math.round((n(r.ea)-se)*1000)/1000;
+  if(b<0 || e<0){ b=Math.floor(q/r.packQty); e=Math.round((q-b*r.packQty)*1000)/1000; }
+  return { box:b, ea:e, qty:q };
+}
+function cvLwTd(r,i){
+  if(!(r.qty>0)) return '<td class="c"><span class="dim">—</span></td>';
+  var h=cvWhCd(), parts=cvLwParts(r);
+  if(!parts.length) return '<td class="c"><span class="cvlw" onclick="cvLwOpen('+i+')" title="위에서 고른 창고('+esc(cvLwLab(h))+')로 들어갑니다 — 누르면 이 줄만 다른 창고로(전체 또는 일부 수량)">'+esc(cvLwLab(h)||'창고')+'</span></td>';
+  var rest=cvLwRest(r, parts);
+  return '<td class="cvlwtd" onclick="cvLwOpen('+i+')" style="cursor:pointer" title="누르면 바꾸기"><span class="dim">'+esc(h)+' →</span> '
+    + parts.map(function(p){ var w=cvWhOf(p.cd); return '<span class="cvlw on'+(w && w.hqYn==='Y'?' hq':'')+'">🏬 '+esc(cvLwLab(p.cd))+' '+fmtQ(p.qty)+'</span>'; }).join(' ')
+    + (rest.qty>0 ? ' <span class="dim">· '+esc(cvLwLab(h))+' '+fmtQ(rest.qty)+'</span>' : ' <span class="dim">(전체)</span>')+'</td>';
+}
+function cvLwUnits(r){ var b=n(r.box)>0, e=n(r.ea)>0; return { box:r.packQty>1 || b, ea:r.packQty>1 || e || !b }; }
+function cvLwOpen(i){
+  var r=_cv[i]; if(!r || !(r.qty>0)) return; _cvLwIdx=i;
+  var h=cvWhCd(), parts=cvLwParts(r), u=cvLwUnits(r);
+  document.getElementById('cvLwProd').innerHTML='<b>'+esc(r.prodCd)+'</b> '+esc(r.prodNm||'');
+  document.getElementById('cvLwQty').innerHTML=(r.packQty>1 ? 'BOX '+fmtQ(r.box)+' × 입수 '+fmtQ(r.packQty)+' + EA '+fmtQ(r.ea)+' = ' : '')+'<b>'+fmtQ(r.qty)+'</b>'
+    +(parts.length ? ' <span style="color:#b45309">· 지금 '+parts.map(function(p){ return esc(cvLwLab(p.cd))+' '+fmtQ(p.qty); }).join(' · ')+'</span>' : ' <span style="color:#6b7a89">· 지금 전부 '+esc(cvLwLab(h))+'</span>');
+  var one=function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+(w.whCd===h?' (위에서 고른 창고)':'')+'</option>'; }, sel=document.getElementById('cvLwWh');
+  if(_cvWh.some(function(w){ return w.siteNm; })){ var g={}, ord=[]; _cvWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
+    sel.innerHTML=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join(''); }
+  else sel.innerHTML=_cvWh.map(one).join('');
+  var other=_cvWh.filter(function(w){ return w.whCd!==h; })[0]; sel.value=parts.length ? parts[0].cd : (other ? other.whCd : h);
+  document.getElementById('cvLwAll').checked=true; document.getElementById('cvLwPart').checked=false;
+  document.getElementById('cvLwBoxWrap').style.display=u.box ? '' : 'none'; document.getElementById('cvLwEaWrap').style.display=u.ea ? '' : 'none';
+  document.getElementById('cvLwBox').value=u.box ? fmtQ(r.box) : '0'; document.getElementById('cvLwEa').value=u.ea ? fmtQ(r.ea) : '0';
+  document.getElementById('cvLwClr').style.display=parts.length ? '' : 'none';
+  cvLwPrev(); document.getElementById('cvLwPop').classList.add('on');
+}
+function cvLwClose(){ document.getElementById('cvLwPop').classList.remove('on'); _cvLwIdx=-1; }
+/* 창의 입력 → { t, part, mb, me, mq, others(다른 창고로 이미 보낸 조각), room(보낼 수 있는 최대), err } */
+function cvLwRead(){
+  var r=_cv[_cvLwIdx]; if(!r) return { err:'줄을 찾지 못했습니다.' };
+  var h=cvWhCd(), t=document.getElementById('cvLwWh').value, part=document.getElementById('cvLwPart').checked, u=cvLwUnits(r);
+  var o={ t:t, part:part, total:n(r.qty) };
+  if(!part){ o.mq=o.total; return o; }                     // 전체 — 전표 창고를 고르면 «나눔 지우기»와 같다
+  o.others=cvLwParts(r).filter(function(p){ return p.cd!==t; }); var used=0; o.others.forEach(function(p){ used+=p.qty; });
+  o.room=Math.round((o.total-used)*1000)/1000;
+  o.mb=u.box ? Math.abs(n(document.getElementById('cvLwBox').value)) : 0; o.me=u.ea ? Math.abs(n(document.getElementById('cvLwEa').value)) : 0;
+  o.mq=Math.round((o.mb*r.packQty+o.me)*1000)/1000;
+  if(t===h) o.err='위에서 고른 창고입니다 — 다른 창고를 고르세요. (전부 되돌리려면 「전체」를 고르세요)';
+  else if(!(o.mq>0)) o.err='보낼 수량을 적어 주세요.';
+  else if(o.mq>o.room+1e-9) o.err='보낼 수 있는 수량('+fmtQ(o.room)+')보다 많습니다.';
+  else if(o.mq===o.total) o.part=false;                    // 전부 적었으면 «전체»와 같다
+  return o;
+}
+function cvLwPrev(){
+  var el=document.getElementById('cvLwPrev'), o=cvLwRead(), part=document.getElementById('cvLwPart').checked, h=cvWhCd();
+  document.getElementById('cvLwPartRow').style.display=part ? '' : 'none';
+  if(o.err){ el.innerHTML='<span style="color:#c0392b;font-weight:700">'+esc(o.err)+'</span>'; return; }
+  if(!o.part){ el.innerHTML = o.t===h ? '➜ 이 줄 <b>전체 '+fmtQ(o.total)+'</b> 를 위에서 고른 창고 <b>'+esc(cvLwLab(h))+'</b> 로 (나눔 없음)'
+                                      : '➜ 이 줄 <b>전체 '+fmtQ(o.total)+'</b> 를 <b style="color:#b45309">'+esc(cvLwLab(o.t))+'</b> 로'; return; }
+  var used=0; o.others.forEach(function(p){ used+=p.qty; }); var rest=Math.round((o.total-used-o.mq)*1000)/1000;
+  el.innerHTML='➜ <b style="color:#b45309">'+esc(cvLwLab(o.t))+'</b> 로 <b>'+fmtQ(o.mq)+'</b>'
+    + o.others.map(function(p){ return ' &nbsp;·&nbsp; '+esc(cvLwLab(p.cd))+' '+fmtQ(p.qty); }).join('')
+    + ' &nbsp;·&nbsp; <b>'+esc(cvLwLab(h))+'</b> 에 <b>'+fmtQ(rest)+'</b> 남김<br><span style="color:#6b7a89;font-size:12.5px">매입전표에서는 창고마다 한 줄씩 생깁니다(발주서의 기입고·잔량은 더한 값).</span>';
+}
+function cvLwApply(){
+  var r=_cv[_cvLwIdx], o=cvLwRead(); if(!r) return;
+  if(o.err){ toast(esc(o.err),'⚠️'); return; }
+  var h=cvWhCd();
+  if(!o.part) r.wh=(o.t===h) ? null : [{ cd:o.t, all:true }];
+  else { var keep=(r.wh||[]).filter(function(p){ return p && !p.all && p.cd!==o.t && p.cd!==h; }); keep.push({ cd:o.t, box:o.mb, ea:o.me }); r.wh=keep; }
+  cvLwClose(); cvRender();
+}
+function cvLwClear(){ var r=_cv[_cvLwIdx]; if(r) r.wh=null; cvLwClose(); cvRender(); }
+/* 만들 때 보낼 조각 — 줄마다 [전표 창고 몫(whCd 없음)] + [다른 창고 조각들] */
+function cvLwItems(){
+  var out=[], on=cvLwOn();
+  _cv.forEach(function(r){ if(!(r.qty>0)) return;
+    var parts=on ? cvLwParts(r) : [];
+    if(!parts.length){ out.push({ poDtlSeq:r.poDtlSeq, boxQty:n(r.box), eaQty:n(r.ea), qty:r.qty }); return; }
+    var rest=cvLwRest(r, parts);
+    if(rest.qty>0) out.push({ poDtlSeq:r.poDtlSeq, boxQty:rest.box, eaQty:rest.ea, qty:rest.qty });
+    parts.forEach(function(p){ out.push({ poDtlSeq:r.poDtlSeq, boxQty:p.box, eaQty:p.ea, qty:p.qty, whCd:p.cd }); }); });
+  return out;
+}
+/* 창고별 묶음 [{cd, lab, head, n, q}] — 전표 창고가 앞 (확인창용) */
+function cvLwGroups(items){
+  var h=cvWhCd(), m={}, ord=[];
+  items.forEach(function(x){ var c=x.whCd||h; if(!m[c]){ m[c]={ cd:c, lab:cvLwLab(c)||'기본창고', head:c===h, n:0, q:0 }; ord.push(c); } m[c].n++; m[c].q+=n(x.qty); });
+  ord.sort(function(a,b){ return (m[b].head?1:0)-(m[a].head?1:0); });
+  return ord.map(function(c){ return m[c]; });
 }
 /* ★발주서 «입고 창고» (2026-12-16 사용자 「외부거래처 발주 및 입고를 통해 어디로 입고인지 정해서」) — 머리 칸 #poWh. 값 = 창고코드(빈 값 = 정하지 않음).
      목록 = 매입 전환 창과 같은 것(_cvWh — 사용 중인 창고), 사업장이 있으면 사업장별로 묶는다. 저장된 창고가 지금은 「사용 안 함」이면 그 줄을 덧붙여 값을 지킨다.
@@ -1548,22 +1689,29 @@ function cvOpen(){ if(!_cur){ toast('먼저 발주서를 저장하세요.','⚠�
   if(_cur.whCd) cvWhSet(_cur.whCd, _cur.whNm||'');   /* 발주서에 정한 입고 창고로 시작(2026-12-16) — 없으면 고르던 대로 */
   cvWhNote();
   cvRender(); document.getElementById('cvPop').classList.add('on'); }
-function cvRender(){ var h='', tq=0, cnt=0;
+function cvRender(){ var h='', tq=0, cnt=0, lwOn=cvLwOn();
   _cv.forEach(function(r,i){ r.qty=n(r.box)*r.packQty+n(r.ea); if(r.qty>0){ tq+=r.qty; cnt++; }
     var over=(r.qty>0 && r.remain>=0 && r.qty>r.remain) ? r.qty-r.remain : 0;
     h+='<tr'+(r.closeYn==='Y'?' style="opacity:.55"':'')+'><td class="c ro">'+(i+1)+'</td><td class="c">'+esc(r.prodCd)+'</td><td class="l cvnm">'+esc(r.prodNm)+(r.closeYn==='Y'?' <span class="dim">(마감)</span>':'')+'</td>'
       +'<td class="ro">'+fmtQ(r.packQty)+'</td><td class="ro">'+fmtQ(r.poQty)+'</td><td class="ro">'+fmtQ(r.inQty)+'</td><td class="ro'+(r.remain<0?' low':'')+'">'+fmtQ(r.remain)+'</td>'
       +'<td class="cvin"><input value="'+fmtQ(r.box)+'" onchange="cvSet('+i+',\'box\',this.value)"></td><td class="cvin"><input value="'+fmtQ(r.ea)+'" onchange="cvSet('+i+',\'ea\',this.value)"></td>'
-      +'<td class="ro'+(over?' low':'')+'" title="'+(over?('잔량보다 '+fmtQ(over)+' 많습니다 — 초과 입고(막지 않습니다)'):'')+'">'+fmtQ(r.qty)+(over?' ⚠':'')+'</td>'+cvDueTd(r,i)+'</tr>'; });
-  document.getElementById('cvBody').innerHTML=h||'<tr><td colspan="11" class="empty">품목이 없습니다.</td></tr>';
+      +'<td class="ro'+(over?' low':'')+'" title="'+(over?('잔량보다 '+fmtQ(over)+' 많습니다 — 초과 입고(막지 않습니다)'):'')+'">'+fmtQ(r.qty)+(over?' ⚠':'')+'</td>'+cvDueTd(r,i)+(lwOn ? cvLwTd(r,i) : '')+'</tr>'; });
+  document.getElementById('cvBody').innerHTML=h||'<tr><td colspan="'+(lwOn?12:11)+'" class="empty">품목이 없습니다.</td></tr>';
+  var lth=document.getElementById('cvLwTh'); if(lth) lth.style.display=lwOn ? '' : 'none';
+  var ltb=document.querySelector('#cvPop table.cvt'); if(ltb) ltb.style.minWidth=lwOn ? '880px' : '640px';
   var w=document.getElementById('cvWarn'), allDone=!!_cv.length && _cv.every(function(r){ return r.remain<=0 || r.closeYn==='Y'; });
   w.style.display=allDone?'block':'none';
   w.innerHTML=allDone?'잔량이 없습니다 — <b>이미 전부 입고(또는 마감)된 발주서</b>입니다. 추가로 들어온 것이 있으면 「이번 입고」에 수량을 넣으세요.':'';
   document.getElementById('cvSum').innerHTML='이번 입고 <b>'+fmtQ(tq)+'</b> · 전표에 들어갈 줄 <b>'+cnt+'</b>'+(cnt<_cv.length?' <span class="dim">(0 인 줄 '+(_cv.length-cnt)+'개는 빠집니다)</span>':''); }
-function cvSet(i,f,v){ var r=_cv[i]; if(!r) return; r[f]=n(v); cvRender(); }
+function cvSet(i,f,v){ var r=_cv[i]; if(!r) return; r[f]=n(v);
+  /* 이번 입고 수량을 줄여 «창고로 나눠 둔 수량»보다 작아지면 나눔을 지우고 알린다 (2026-12-16) — 조용히 딴 수량이 가지 않게 */
+  r.qty=n(r.box)*r.packQty+n(r.ea);
+  if(r.wh && r.wh.length){ var sq=0; r.wh.forEach(function(p){ if(!p.all) sq+=n(p.box)*r.packQty+n(p.ea); });
+    if(sq>r.qty+1e-9){ r.wh=null; if(window._toast) _toast((r.prodNm||r.prodCd)+' — 수량이 줄어 창고 나눔을 지웠습니다. 다시 나누세요', 'warn'); } }
+  cvRender(); }
 function cvClose(){ document.getElementById('cvPop').classList.remove('on'); }
 function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value; if(!dt){ toast('매입일자를 고르세요.','⚠️'); return; }
-  var items=_cv.filter(function(r){ return r.qty>0; }).map(function(r){ return { poDtlSeq:r.poDtlSeq, boxQty:n(r.box), eaQty:n(r.ea), qty:r.qty }; });
+  var items=cvLwItems();   /* 줄마다 창고별 조각 (2026-12-16) — 나눔이 없으면 종전과 같은 한 줄 */
   if(!items.length){ toast('이번에 들어온 수량이 없습니다.<br><span style="font-size:12.5px;color:#3d4d5c">「이번 입고」에 수량을 넣으세요.</span>','⚠️'); return; }
   /* 남는 수량의 입고예정일 (2026-12-09) — 고친 줄만 보낸다. 발주일자보다 빠르면 전표를 만들기 전에 돌려보낸다(전표만 생기고 날짜는 못 적는 일이 없게) */
   var dues=_cv.filter(function(r){ return cvLeft(r)>0 && r.poDtlSeq && r.due!==r.due0; }), poDv=d8(_cur.poDt), badDue=dues.filter(function(r){ return r.due && r.due<poDv; })[0];
@@ -1589,14 +1737,21 @@ function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value;
   if(!whCd && _cvWh.length){ toast('입고 창고를 고르세요.','⚠️'); return; }   /* 창고 목록을 못 받았을 때는 막지 않는다(서버가 기본창고로 넣는다 — 종전 동작) */
   if(!whNm) whNm='기본창고';
   var poWhCd=_cur.whCd||'', whDiff=!!(poWhCd && poWhCd!==whCd);
-  var msg='<div style="font-size:13px;color:#3d4d5c;margin-bottom:6px">이 매입이 들어갈 창고</div>'
-    +'<div style="display:inline-block;padding:7px 16px;border-radius:10px;background:#fff7d6;border:2px solid #e0b93a;font-size:19px;font-weight:800;color:#1b4f86">🏬 '+esc(whNm)+'</div>'
-    +(whW && whW.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(whW.siteNm)+(whW.hqYn==='Y' && whW.siteNm!=='본사'?' (본사)':'')+(whW.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
+  /* 줄 창고가 섞였으면 창고별로 (2026-12-16) — 전부 다른 한 창고로 보냈으면 그 창고를 크게(매입등록 저장 확인창과 같은 규칙) */
+  var lg=cvLwOn() ? cvLwGroups(items) : [], split=lg.length>1, solo=(lg.length===1 && !lg[0].head) ? lg[0] : null, headNone=split && !lg.some(function(x){ return x.head; });
+  var msg='<div style="font-size:13px;color:#3d4d5c;margin-bottom:6px">이 매입이 들어갈 창고'+(split ? ' <b style="color:#b45309">(전표 창고)</b>' : '')+'</div>'
+    +'<div style="display:inline-block;padding:7px 16px;border-radius:10px;background:#fff7d6;border:2px solid #e0b93a;font-size:19px;font-weight:800;color:#1b4f86">🏬 '+esc(solo ? solo.lab : whNm)+'</div>'
+    +(solo ? '<div style="margin-top:8px;color:#c0392b;font-weight:700">⚠ 위에서 고른 창고는 '+esc(whNm)+' 인데<br>모든 줄('+solo.n+'줄 · 수량 '+fmtQ(solo.q)+')을 '+esc(solo.lab)+' 로 보냅니다</div>' : '')
+    +(headNone ? '<div style="margin-top:4px;font-size:12.5px;color:#c0392b;font-weight:700">위에서 고른 창고('+esc(whNm)+')로 들어가는 줄은 없습니다</div>' : '')
+    +(split ? '<div style="margin:10px auto 0;display:inline-block;text-align:left;padding:8px 14px;border-radius:10px;background:#fff7e8;border:1px solid #f0cf9a;font-size:13.5px;line-height:1.8">'
+        +'<div style="font-weight:800;color:#b45309">⚠ 창고가 나뉘어 들어갑니다</div>'
+        +lg.map(function(x){ return '<div style="white-space:nowrap">🏬 <b>'+esc(x.lab)+'</b>'+(x.head?' <span style="color:#6b7a89">(전표 창고)</span>':'')+' — '+x.n+'줄 · 수량 <b>'+fmtQ(x.q)+'</b></div>'; }).join('')+'</div>' : '')
+    +(!solo && !split && whW && whW.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(whW.siteNm)+(whW.hqYn==='Y' && whW.siteNm!=='본사'?' (본사)':'')+(whW.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
     +(whDiff ? '<div style="margin-top:8px;color:#c0392b;font-weight:700;white-space:nowrap">⚠ 발주서의 입고 창고 : '+esc(_cur.whNm||poWhCd)+'</div>' : '')
-    +'<div style="margin-top:10px;font-size:13px;color:#3d4d5c">매입일자 '+esc(dt)+' · 품목 '+items.length+'줄 · 수량 '+fmtQ(tq)+'</div>'
+    +'<div style="margin-top:10px;font-size:13px;color:#3d4d5c">매입일자 '+esc(dt)+' · 품목 '+_cv.filter(function(r){ return r.qty>0; }).length+'종'+(items.length>_cv.filter(function(r){ return r.qty>0; }).length ? ' (전표 '+items.length+'줄)' : '')+' · 수량 '+fmtQ(tq)+'</div>'
     +(over ? '<div style="margin-top:6px;color:#c0392b;font-size:13px">잔량보다 많이 넣은 줄이 <b>'+over+'개</b> 있습니다(초과 입고)</div>' : '')
-    +'<div style="margin-top:10px;font-weight:700">창고가 맞습니까?</div>';
-  if(window._confirmBox) _confirmBox({ msg:msg, icon:'🏬', okText:'이 창고로 만들기', okColor:'blue', onOk:run });
+    +'<div style="margin-top:10px;font-weight:700">'+(split ? '창고별 수량이 맞습니까?' : '창고가 맞습니까?')+'</div>';
+  if(window._confirmBox) _confirmBox({ msg:msg, icon:'🏬', okText:split ? '이대로 만들기' : '이 창고로 만들기', okColor:'blue', onOk:run });
   else confirmBox(msg, run); }
 /* ── 시작 ── */
 (function(){ var d=new Date(); document.getElementById('toDt').value=today(); d.setDate(1); document.getElementById('frDt').value=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-01'; })();

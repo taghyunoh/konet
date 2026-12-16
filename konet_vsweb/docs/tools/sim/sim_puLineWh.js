@@ -92,6 +92,22 @@ function mk(rows, opt){ opt=opt||{};
   const r3=[ { prodCd:'A', packQty:1, eaQty:4, unitPrice:1, trxGb:'매입' }, { prodCd:'A', packQty:1, eaQty:3, unitPrice:1, trxGb:'매입', whCd:'2A' }, { prodCd:'A', packQty:1, eaQty:2, unitPrice:1, trxGb:'매입', whCd:'2A' } ];
   const s3=mk(r3).api.split(r3); t('세 줄로 나뉜 것 — 원래 9 · 같은 창고는 모아서(본사 1A 4 + 어비리 2A 5)', s3.byIdx[2].total===9 && s3.groups[0].parts.length===2 && s3.groups[0].parts[1].q===5 && s3.groups[0].parts[0].lab==='본사 1A', JSON.stringify(s3.groups));
   t('JSP — 합계수량 칸에 「12 중」', /lwSp && lwSp\[i\] \? '<span class="lworg"/.test(jsp) && /var lwSp = lwOn \? puLwSplit\(_rows\)\.byIdx : null;/.test(jsp)); }
+/* 저장 확인창 — 전부 한 창고로 보낸 전표 (2026-12-16 사용자 그림 「맞나요」 : 12개 전부 어비리 2A 인데 확인창이 「본사 1A」를 물었다) */
+{ const gbody=cut('var _lineWhOk=false, _lwIdx=-1;','function puLwCell(o,i){')+cut('function puLwGroups(items){','function puLwSplit(rows){')+cut('function puWhGuard(items){','function puSave(){');
+  const run=(items, head, cur)=>{ let got=null; const g=new Function('_puWh','_cur','puWhCd','puWhNmTxt','isRtn','n','esc','fmtQ','document','window','_confirmBox', gbody+'; _lineWhOk=true; return puWhGuard;')(
+      WH, cur||null, ()=>head, ()=>(WH.filter(x=>x.whCd===head)[0]||{}).whNm||'', g2=>/반품/.test(g2||''), v=>Number(v)||0, x=>String(x==null?'':x), v=>String(Math.round(v)), { getElementById:()=>({ value:'2026-12-15' }) }, { _confirmBox:1 }, (o)=>{ got=o; });
+    g(items); return got; };
+  const all2A=run([ { prodCd:'A', qty:12, trxGb:'매입', whCd:'2A' } ], '1A');
+  t('확인창 — 전부 어비리 2A 로 보낸 전표 = 큰 글씨가 「어비리 2A」 · 「전표 창고는 1A 인데 모든 줄(1줄 · 수량 12)을 어비리 2A 로」', /🏬 어비리 2A<\/div>/.test(all2A.msg) && /전표 창고는 1A 인데/.test(all2A.msg) && /모든 줄\(1줄 · 수량 12\)을 어비리 2A 로 보냅니다/.test(all2A.msg) && !/🏬 1A<\/div>/.test(all2A.msg), all2A.msg.replace(/<[^>]+>/g,' '));
+  t('확인창 — 그때 묻는 말 = 창고가 맞습니까 · 단추 = 이 창고로 저장', /창고가 맞습니까\?/.test(all2A.msg) && all2A.okText==='이 창고로 저장');
+  const none=run([ { prodCd:'A', qty:12, trxGb:'매입' } ], '1A');
+  t('확인창 — 줄 창고가 없으면 종전대로 전표 창고', /🏬 1A<\/div>/.test(none.msg) && !/인데/.test(none.msg));
+  const two=run([ { prodCd:'A', qty:2, trxGb:'매입', whCd:'2A' }, { prodCd:'B', qty:3, trxGb:'매입', whCd:'1B' } ], '1A');
+  t('확인창 — 두 창고로 다 보내 전표 창고 몫이 없으면 「전표 창고(1A)로 들어가는 줄은 없습니다」 + 창고별', /전표 창고\(1A\)로 들어가는 줄은 없습니다/.test(two.msg) && /창고가 나뉘어 들어갑니다/.test(two.msg) && two.okText==='이대로 저장', two.msg.replace(/<[^>]+>/g,' '));
+  const mix=run([ { prodCd:'A', qty:2, trxGb:'매입' }, { prodCd:'A', qty:10, trxGb:'매입', whCd:'1B' } ], '1A');
+  t('확인창 — 일부만 보낸 전표는 종전대로 창고별(전표 창고 몫 있음)', /창고가 나뉘어 들어갑니다/.test(mix.msg) && !/들어가는 줄은 없습니다/.test(mix.msg) && !/인데/.test(mix.msg)); }
+{ const r=[ { prodCd:'A', prodNm:'가', packQty:1, eaQty:12, unitPrice:1, trxGb:'매입', whCd:'2A' } ]; const m=mk(r); m.api.sum();
+  t('그리드 밑 띠 — 전부 한 창고로 보낸 전표에도 뜬다(「전표 창고(본사 1A)가 아닌 창고로 들어가는 전표」)', m.el('puLwSum').style.display==='' && /전표 창고\(본사 1A\)가 아닌 창고로 들어가는 전표/.test(m.el('puLwSum').innerHTML) && /전체 이동/.test(m.el('puLwSum').innerHTML), m.el('puLwSum').innerHTML); }
 /* 거래명세서 — 창고 때문에 나뉜 줄은 한 줄로 (2026-12-16 사용자 「거래명세서 표는 합쳐서 나와야 함」) */
 { const mbody=cut('var _lineWhOk=false, _lwIdx=-1;','function puLwCell(o,i){')+cut('function puPrtMerge(rows){','function puPrtCalc(rows){');
   const mkM=(on,head)=>new Function('_puWh','puWhCd','n', mbody+'; _lineWhOk='+on+'; return puPrtMerge;')(WH, ()=>head||'1A', v=>Number(v)||0);

@@ -18,6 +18,8 @@ const R=(cd,nm,wh,q,safe)=>({ prodCd:cd, prodNm:nm, spec:'', whCd:wh, curQty:q, 
 const ROWS=[ R('P1','품목1','1A',5,100), R('P1','품목1','1B',3,100), R('P1','품목1','2A',40,100), R('P1','품목1','3A',10,100),
   R('P2','품목2','1A',0,0), R('P2','품목2','2A',4,0), R('P3','품목3','1A',50,0), R('P4','품목4','1A',0,5) ];
 let posts=[], hqOk=true, hqFail=false;
+/* 입고 창고별 입고예정(2026-12-16 「본사 재고에 입고예정도 반영해줘요」) — 기본 = P1 의 20 은 어비리(지사)로 들어온다(본사 몫 0 → 종전 기대값 그대로). null = 옛 서버(ok 'N') */
+let pendWh=[ { prodCd:'P1', whCd:'2A', remainQty:20 } ];
 async function boot(wh, rows, hq){
   posts=[];
   const html=src.replace(/<%@[\s\S]*?%>/g,'').replace(/<%--[\s\S]*?--%>/g,'').replace(/\$\{pageContext\.request\.contextPath\}/g,'/konet').replace(/<script src=[^>]*><\/script>/g,'');
@@ -26,6 +28,7 @@ async function boot(wh, rows, hq){
   w.fetch=(u,o)=>{ const body=o&&o.body; posts.push({ u, body });
     let j={ data:[] }, okk=true, txt='';
     if(/whStockList/.test(u)) j={ wh:JSON.parse(JSON.stringify(wh)), data:JSON.parse(JSON.stringify(rows)) };
+    else if(/poRemainByProdWh/.test(u)) j=pendWh ? { ok:'Y', data:JSON.parse(JSON.stringify(pendWh)) } : { ok:'N', data:[] };
     else if(/poRemainByProd/.test(u)) j={ data:[ { prodCd:'P1', remainQty:20 } ] };
     else if(/safeHqMap/.test(u)) j=hqOk ? { ok:'Y', data:JSON.parse(JSON.stringify(hq)) } : { ok:'N', data:{} };
     else if(/safeStockBulk/.test(u)){ txt=JSON.stringify({ done:1, miss:0, missCds:[] }); }
@@ -92,9 +95,9 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
   { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} };
     w = await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
     w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
-    T(got && got[0].slice(7).join('|')==='합계|전체 적정|발주 부족|본사 재고|본사 적정|본사 부족|본사로 이동|이동 내역', '엑셀 머리 : '+(got&&got[0].slice(7).join('|')));
+    T(got && got[0].slice(7).join('|')==='합계|전체 적정|발주 부족|본사 재고|본사 입고예정|본사 적정|본사 부족|본사로 이동|이동 내역', '엑셀 머리 : '+(got&&got[0].slice(7).join('|')));
     const p1=got.find(r=>r[0]==='P1'), p4=got.find(r=>r[0]==='P4');
-    T(p1 && p1.slice(7).join('|')==='58|100|22|8|30|22|22|어비리 2A 22' && !!p4, '엑셀 P1 줄 · 재고 0 이어도 미달이면 나옴(P4) : '+(p1&&p1.slice(7).join('|'))); }
+    T(p1 && p1.slice(7).join('|')==='58|100|22|8||30|22|22|어비리 2A 22' && !!p4, '엑셀 P1 줄 · 재고 0 이어도 미달이면 나옴(P4) : '+(p1&&p1.slice(7).join('|'))); }
   // 본사로 지정된 창고가 없으면(지금 쓰는 WH1~3) 기본창고를 본사로
   { w=await boot(WH_OLD, [ R('P1','품목1','WH1',5,0), R('P1','품목1','WH2',40,0) ], { P1:30 }); d=w.document;
     const t=[...d.querySelectorAll('#body tr')].find(x=>x.querySelector('td.code'));
@@ -117,5 +120,37 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     const t=[...d.querySelectorAll('#body tr')].find(x=>x.querySelector('td.code') && x.querySelector('td.code').textContent==='P1');
     T(t.children.length===11 && /발주 22/.test(t.textContent) && !t.querySelector('.rc.mv') && !t.querySelector('td.ed[data-k="h"]'), '스크립트 전 = 발주 추천은 그대로 · 이동 추천·본사 적정 칸 없음');
     T(d.querySelector('#body tr.tot').children.length===1+4+1+3, '합계 줄 칸 수가 머리와 맞음'); }
+  // ★본사 재고에 입고예정 반영 (2026-12-16 「본사 재고에 입고예정도 반영해줘요」) — 가용 = 본사 재고 + 본사로 들어올 입고예정
+  { const tx=(el)=>el.textContent.replace(/\s+/g,' ').trim(), rw=(cd)=>[...d.querySelectorAll('#body tr')].find(t=>t.querySelector('td.code') && t.querySelector('td.code').textContent===cd);
+    // 입고 창고 = 본사 1B 로 15 + 어비리로 5 → 본사 몫 15 : 8+15=23 < 30 → 부족 7 (어비리에서 7 이동)
+    pendWh=[ { prodCd:'P1', whCd:'1B', remainQty:15 }, { prodCd:'P1', whCd:'2A', remainQty:5 } ];
+    w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
+    T(tx(rw('P1').children[9])==='8 +15 ▼7' && /본사로 이동 7/.test(tx(rw('P1').children[11])) && /입고예정 15/.test(rw('P1').children[9].getAttribute('title')), '본사 창고로 올 발주 15 = 본사 재고 「8 +15 ▼7」 · 이동 7 (지사로 올 5 는 안 센다) : '+tx(rw('P1').children[9])+' / '+tx(rw('P1').children[11]));
+    T(/발주 22/.test(tx(rw('P1').children[11])), '전체 쪽 「발주 22」는 그대로(전체 입고예정 20)');
+    // 입고 창고를 정하지 않은 발주 = 기본창고(본사 1A)로 들어온다 → 본사 몫
+    pendWh=[ { prodCd:'P1', whCd:'', remainQty:20 }, { prodCd:'P2', whCd:'', remainQty:6 } ];
+    w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
+    T(tx(rw('P1').children[9])==='8 +20 ▼2' && /본사로 이동 2/.test(tx(rw('P1').children[11])), '창고 정하지 않은 발주 20 = 기본창고(본사)로 → 「8 +20 ▼2」 : '+tx(rw('P1').children[9]));
+    T(tx(rw('P2').children[9])==='- +6 ▼4' && /본사로 이동 4/.test(tx(rw('P2').children[11])) && !/본사 부족/.test(tx(rw('P2').children[11])), 'P2 본사 0 · 입고예정 6 · 적정 10 → 부족 4 = 어비리 4 이동 · 「본사 부족」 없음 : '+tx(rw('P2').children[9])+' / '+tx(rw('P2').children[11]));
+    T(/1 품목|2 품목/.test(tx(d.getElementById('kpiHq'))) && /본사 입고예정/.test(tx(d.getElementById('hqNote'))), '안내 글에 「본사 재고 + 본사 입고예정」 : '+tx(d.getElementById('kpiHq')));
+    // 입고예정이 적정을 채우면 미달 아님
+    pendWh=[ { prodCd:'P1', whCd:'1A', remainQty:30 } ];
+    w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
+    T(tx(rw('P1').children[9])==='8 +30' && !rw('P1').querySelector('.rc.mv') && /= 38/.test(rw('P1').children[9].getAttribute('title')), '본사로 올 30 이 적정을 채우면 미달·이동 추천 없음 · 칸은 「8 +30」 : '+tx(rw('P1').children[9]));
+    { let got=null; w.XLSX={ utils:{ aoa_to_sheet:(a)=>{ got=a; return {}; }, book_new:()=>({}), book_append_sheet:()=>{} }, writeFile:()=>{} }; w.eval('excel()');
+      const p1=got.find(x=>x[0]==='P1'); T(p1 && p1[10]===8 && p1[11]===30, '엑셀 — 본사 재고 8 · 본사 입고예정 30 : '+(p1&&p1.slice(10,12).join('|'))); }
+    // 옛 서버(창고별 자료 없음) = 전부 «정하지 않음» → 품목별 입고예정(20)을 본사 몫으로
+    pendWh=null; w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document;
+    T(tx(rw('P1').children[9])==='8 +20 ▼2', '창고별 자료를 못 받으면 품목별 입고예정을 기본창고(본사) 몫으로 : '+tx(rw('P1').children[9]));
+    // 기본창고가 본사가 아니면 «정하지 않음» 은 본사 몫이 아니다
+    pendWh=[ { prodCd:'P1', whCd:'', remainQty:20 } ];
+    const WH_X=JSON.parse(JSON.stringify(WH_SITE)); WH_X[0].defaultYn='N'; WH_X[2].defaultYn='Y';
+    w=await boot(WH_X, ROWS, { P1:30 }); d=w.document;
+    T(tx(rw('P1').children[9])==='8 ▼22', '기본창고가 지사(어비리)면 창고 안 정한 발주는 본사 몫이 아님 : '+tx(rw('P1').children[9]));
+    // 본사로 지정된 창고가 없는 옛 구성 = 기본창고가 본사 → 정하지 않은 발주도 본사 몫
+    pendWh=[ { prodCd:'P1', whCd:'', remainQty:10 } ];
+    w=await boot(WH_OLD, [ R('P1','품목1','WH1',5,0), R('P1','품목1','WH2',40,0) ], { P1:30 }); d=w.document;
+    T(/본사로 이동 15/.test(d.querySelector('#body').textContent), '옛 구성(기본창고=본사) : 5 + 입고예정 10 → 이동 15');
+    pendWh=[ { prodCd:'P1', whCd:'2A', remainQty:20 } ]; }
   console.log((bad?'✗ ':'✓ ')+'sim_whStockHq : 통과 '+ok+' · 실패 '+bad); process.exit(bad?1:0);
 })();

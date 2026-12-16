@@ -9955,6 +9955,23 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR D.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	   GROUP BY D.PROD_CD
 	]]></select>
+	<!-- ★품목 × «입고 창고» 별 입고예정 (2026-12-16 사용자 「본사 재고에 입고예정도 반영해줘요」) — 창고별 재고현황의 「본사 재고」가 쓴다.
+	     · 셈은 selectPoRemainByProd 와 똑같다(마감 안 된 줄의 잔량 > 0). 발주서 입고 창고(TBL_PO_MST.WH_CD)로 한 번 더 가른 것뿐 — 창고를 다 더하면 그 숫자와 같다.
+	     · whCd = '' 은 입고 창고를 정하지 않은 발주서 — 화면이 기본창고로 들어오는 것으로 본다(매입전환 창의 처음 창고와 같은 규칙).
+	     · WH_CD 칸을 보는 문장이라 따로 뗐다(칸이 없는 DB 면 컨트롤러가 ok='N' 으로 돌려주고 화면은 전부 '' 로 본다). -->
+	<select id="selectPoRemainByProdWh" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT D.PROD_CD AS prodCd, ISNULL(M.WH_CD,'') AS whCd, SUM(ISNULL(D.QTY,0) - ISNULL(R.inQty,0)) AS remainQty
+	    FROM TBL_PO_DTL D
+	    JOIN TBL_PO_MST M ON M.PO_SEQ = D.PO_SEQ AND M.ACTION_YN = 'Y' AND M.COMP_CD = D.COMP_CD
+	    OUTER APPLY ( SELECT SUM(CASE WHEN P.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(P.QTY,0) ELSE ISNULL(P.QTY,0) END) AS inQty
+	                    FROM TBL_PURCHASE_DTL P
+	                    JOIN TBL_PURCHASE_MST PM ON PM.PURCH_SEQ = P.PURCH_SEQ AND PM.ACTION_YN = 'Y'
+	                   WHERE P.PO_DTL_SEQ = D.PO_DTL_SEQ AND P.ACTION_YN = 'Y' ) R
+	   WHERE D.ACTION_YN = 'Y' AND ISNULL(D.CLOSE_YN,'N') = 'N' AND ISNULL(D.PROD_CD,'') <> ''
+	     AND ISNULL(D.QTY,0) - ISNULL(R.inQty,0) > 0
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR D.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	   GROUP BY D.PROD_CD, ISNULL(M.WH_CD,'')
+	]]></select>
 	<!-- ===================================================================================================
 	     진행 현황 (2026-10-06 — 사용자 「①발주리스트등록·발주서등록·매입전환 ②견적 등록·제출·채택·판매등록, 두 가지 진행 상황 볼 수 있게」)
 	     정보 현황 ▸ 진행 현황(mangr/pipeline.jsp) 한 화면이 쓴다.

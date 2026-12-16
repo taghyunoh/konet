@@ -1100,9 +1100,9 @@ function puLwSplit(rows){
 function puLwSumRender(){
   var el=document.getElementById('puLwSum'); if(!el) return;
   var g=puLwOn() ? puLwGroups(_rows) : [];
-  if(g.length < 2){ el.style.display='none'; el.innerHTML=''; return; }
+  if(!g.some(function(x){ return !x.head; })){ el.style.display='none'; el.innerHTML=''; return; }   /* 전표 창고가 아닌 곳으로 가는 줄이 하나라도 있으면 보인다 (2026-12-16 — 전부 한 창고로 보낸 전표도) */
   el.style.display='';
-  el.innerHTML='🏬 <b>창고가 나뉜 전표</b> — '+g.map(function(x){ return esc(x.lab)+(x.head?'(전표 창고)':'')+' <b>'+x.n+'줄 · '+fmtQ(x.q)+'</b>'; }).join(' &nbsp;/&nbsp; ')
+  el.innerHTML='🏬 <b>'+(g.length > 1 ? '창고가 나뉜 전표' : '전표 창고('+esc(puLwLab(puWhCd()))+')가 아닌 창고로 들어가는 전표')+'</b> — '+g.map(function(x){ return esc(x.lab)+(x.head?'(전표 창고)':'')+' <b>'+x.n+'줄 · '+fmtQ(x.q)+'</b>'; }).join(' &nbsp;/&nbsp; ')
     +' <span style="color:#8a6a2a;font-size:12.5px">— 줄 끝 「창고」 칸에서 바꿉니다</span>'
     /* 나뉜 품목마다 «원래 수량 = 창고별 수량» (2026-12-16) — 여섯 품목까지, 넘으면 「외 n품목」 */
     + (function(S){ var sp=S.groups, fu=S.full, h='';
@@ -1658,9 +1658,13 @@ function puWhGuard(items){
   var its = (items||[]).filter(function(o){ return o && o.prodCd; }), allRtn = its.length > 0 && its.every(function(o){ return isRtn(o.trxGb); });
   var tq = 0; its.forEach(function(o){ tq += Math.abs(n(o.qty)); });
   var lg = puLwOn() ? puLwGroups(its) : [], split = lg.length > 1;   /* 줄 창고가 섞인 전표 (2026-12-16) */
+  /* ★모든 줄을 «전표 창고가 아닌 한 창고»로 보낸 전표 (2026-12-16 사용자 그림 「맞나요」 — 12개 전부 어비리 2A 로 보냈는데 확인창이 「본사 1A」를 물었다) → 실제로 들어갈 창고를 크게 보여 준다 */
+  var solo = (lg.length === 1 && !lg[0].head) ? lg[0] : null, headNone = split && !lg.some(function(x){ return x.head; });
   var msg = '<div style="font-size:13px;color:#3d4d5c;margin-bottom:6px">'+(allRtn ? '이 반품이 빠져나갈 창고' : '이 매입이 들어갈 창고')+(split ? ' <b style="color:#b45309">(전표 창고)</b>' : '')+'</div>'
-    + '<div style="display:inline-block;padding:7px 16px;border-radius:10px;background:#fff7d6;border:2px solid #e0b93a;font-size:19px;font-weight:800;color:#1b4f86">🏬 '+esc(nm)+'</div>'
-    + (w && w.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(w.siteNm)+(w.hqYn==='Y' && w.siteNm!=='본사'?' (본사)':'')+(w.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
+    + '<div style="display:inline-block;padding:7px 16px;border-radius:10px;background:#fff7d6;border:2px solid #e0b93a;font-size:19px;font-weight:800;color:#1b4f86">🏬 '+esc(solo ? solo.lab : nm)+'</div>'
+    + (solo ? '<div style="margin-top:8px;color:#c0392b;font-weight:700">⚠ 전표 창고는 '+esc(nm)+' 인데<br>모든 줄('+solo.n+'줄 · 수량 '+fmtQ(solo.q)+')을 '+esc(solo.lab)+' 로 보냅니다</div>' : '')
+    + (headNone ? '<div style="margin-top:4px;font-size:12.5px;color:#c0392b;font-weight:700">전표 창고('+esc(nm)+')로 들어가는 줄은 없습니다</div>' : '')
+    + (!solo && w && w.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(w.siteNm)+(w.hqYn==='Y' && w.siteNm!=='본사'?' (본사)':'')+(w.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
     + (chg ? '<div style="margin-top:8px;color:#c0392b;font-weight:700;white-space:nowrap">⚠ 창고가 바뀝니다 : '+esc(oldNm)+' → '+esc(nm)+'</div><div style="font-size:12.5px;color:#c0392b">재고가 '+esc(nm)+' 쪽으로 옮겨 잡힙니다</div>' : '')
     + (split ? '<div style="margin:10px auto 0;display:inline-block;text-align:left;padding:8px 14px;border-radius:10px;background:#fff7e8;border:1px solid #f0cf9a;font-size:13.5px;line-height:1.8">'
           + '<div style="font-weight:800;color:#b45309">⚠ 창고가 나뉘어 들어갑니다</div>'
