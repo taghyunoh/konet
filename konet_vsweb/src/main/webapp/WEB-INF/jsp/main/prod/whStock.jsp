@@ -115,10 +115,8 @@
 <body>
 <div class="wrap">
   <h2>🏬 창고별 재고현황</h2>
-  <div class="sub">품목마다 <b>창고별 재고</b>와 합계. 합계는 품목별재고현황과 같은 숫자입니다. 창고 사이 이동은 <b>창고별재고관리 ▸ 창고 관리</b>에서.</div>
-  <div class="sub" id="dcNote" style="margin-top:-6px"></div>
-  <%-- 적정재고 전체·본사 (2026-12-16 사용자 「전체 적정재고, 본사 적정재고」) — 어느 창고를 본사로 보는지 · 추천 읽는 법 --%>
-  <div class="sub" id="hqNote" style="margin-top:-6px"></div>
+  <%-- 설명 세 줄 → 한 줄 (2026-12-17 사용자 그림 「간단하게 한줄로」) — 긴 설명은 마우스를 올리면(title) 보인다 --%>
+  <div class="sub" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis"><span title="품목마다 창고별 재고와 합계. 합계는 품목별재고현황과 같은 숫자입니다. 창고 사이 이동은 창고별재고관리 ▸ 창고 관리에서.">합계 = 품목별재고현황 · 이동은 <b>창고 관리</b></span><span id="dcNote"></span><span id="hqNote"></span> <span style="color:#8a98a8; cursor:help" title="각 항목에 마우스를 올리면 자세한 설명이 나옵니다.">ⓘ</span></div>
   <div class="bar">
     <%-- 찾기 = 거르지 않고 «그 줄로 간다» (2026-12-16 사용자 「검색하면 그위치로 가게 선택표시되게」 · 「검색시 선택표시 진하게」) — Enter 다음 · Shift+Enter 이전 --%>
     <input type="text" id="q" placeholder="품목코드 · 품목명 찾기 (Enter)" title="품목코드나 품목명 일부를 넣고 Enter — 목록은 그대로 두고 그 품목 줄로 가서 진하게 표시합니다. Enter 를 또 누르면 다음, Shift+Enter 는 이전." style="width:220px">
@@ -390,9 +388,8 @@ function render(){
     +((_hqOk || nH) ? '<div class="kpi" id="kpiHq" title="「본사 창고 재고 + 본사 입고예정」이 본사 적정재고에 못 미치거나, 본사 재고가 마이너스인데 지사에 재고가 있는 품목 — 그중 지사 재고를 옮기면 되는 품목 수"><div class="l" style="color:#1b4f86">본사 적정재고 미달</div><div class="v" style="color:'+(nH?'#1b4f86':'#b8c2cc')+'">'+fmt(nH)+' <small style="font-size:12px;color:#6b7a89">품목 · 이동 가능 '+fmt(nMv)+'</small></div></div>' : '');
   document.getElementById('cnt').innerHTML='품목 <b>'+l.length+'</b>'+(l.length!==_grp.length?' / '+_grp.length:'')+' · 창고 <b>'+vc.length+'</b>'+(vs?' / '+cols.length:'');
   var hn=document.getElementById('hqNote');
-  if(hn) hn.innerHTML='적정재고 : <b>전체</b>는 「합계 + 입고예정」과, <b style="color:#1b4f86">본사</b>는 「본사 창고 재고 + 본사 입고예정」과 견줍니다. 본사 창고 = <b style="color:#1b4f86">'+(H.nm.length?esc(H.nm.join(' · ')):'없음')+'</b>'
-    +(H.fb ? ' <span style="color:#b06a00">(본사로 지정된 창고가 없어 기본창고를 본사로 봅니다 — 창고 관리에서 「본사 = 예」)</span>' : '')
-    +(_hqOk ? ' · 적정 칸을 눌러 고친 뒤 [💾 적정재고 저장]' : ' <span style="color:#b06a00">· 본사 적정재고 칸은 DB 스크립트(20261216_safe_stock_hq.sql) 실행 뒤 열립니다</span>');
+  if(hn){ hn.innerHTML=' · 본사 창고 <b style="color:#1b4f86">'+(H.nm.length?esc(H.nm.join('·')):'없음')+'</b>'+(H.fb?' <span style="color:#b06a00">(기본창고로 대신)</span>':'')+(_hqOk?' · 적정 칸 눌러 고친 뒤 [💾 저장]':' <span style="color:#b06a00">· 본사 적정 DB 스크립트 필요</span>');
+    hn.title='적정재고 : 전체는 「합계 + 입고예정」과, 본사는 「본사 창고 재고 + 본사 입고예정」과 견줍니다. 본사 창고 = '+(H.nm.length?H.nm.join(' · '):'없음')+(H.fb?' (본사로 지정된 창고가 없어 기본창고를 본사로 봅니다 — 창고 관리에서 「본사 = 예」)':'')+(_hqOk?' · 적정 칸을 눌러 고친 뒤 [💾 적정재고 저장]':' · 본사 적정재고 칸은 DB 스크립트(20261216_safe_stock_hq.sql) 실행 뒤 열립니다'); }
   var nd=Object.keys(_dirty).length, sb=document.getElementById('safeSaveBtn');
   if(sb){ sb.style.display=nd?'':'none'; sb.textContent='💾 적정재고 저장 ('+nd+'품목)'; }
   var ub=document.getElementById('safeUndoBtn'); if(ub) ub.style.display=nd?'':'none';
@@ -489,7 +486,9 @@ function dcNote(){
     var by={}; rows.forEach(function(r){ var k=r.whCd||''; (by[k]=by[k]||[]).push(r.nm); });
     var nmOf=function(cd){ var w=_wh.filter(function(x){ return x.whCd===cd; })[0]; return w?w.whNm:cd; };
     var parts=Object.keys(by).map(function(k){ return by[k].join('·')+' → <b>'+(k?esc(nmOf(k)):'기본창고')+'</b>'; });
-    document.getElementById('dcNote').innerHTML='출고 자동연동(발주현황표·정산서)이 빠지는 창고 : '+parts.join(' &nbsp;·&nbsp; ')+' <span style="color:#8a98a8">(창고 관리 ▸ 출고장 → 창고)</span>';
+    var _dc=document.getElementById('dcNote'); var _w={}; Object.keys(by).forEach(function(k){ _w[k?nmOf(k):'기본창고']=1; });
+    _dc.innerHTML=' · 출고 연동 → <b>'+esc(Object.keys(_w).join('·'))+'</b>';
+    _dc.title='출고 자동연동(발주현황표·정산서)이 빠지는 창고 : '+Object.keys(by).map(function(k){ return by[k].join('·')+' → '+(k?nmOf(k):'기본창고'); }).join('  ·  ')+' (창고 관리 ▸ 출고장 → 창고)';
   }).catch(function(){});
 }
 /* 적정 칸 누르기 (2026-12-16) — 표가 다시 그려져도 살아 있게 tbody 에 한 번만 */
