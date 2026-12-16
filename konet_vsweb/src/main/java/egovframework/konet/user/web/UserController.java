@@ -6140,6 +6140,14 @@ public class UserController {
 			Map<String,Object> r = new HashMap<String,Object>(); r.put("data", svc.selectStockMoveList(p));
 			return r;
 		}
+		/* 창고별 재고현황 아래 「일자별 입·출고」 (2026-12-16) — 한 품목 · 기간 → {rows 원장 줄, bal 기간 앞날까지 창고별 재고, closed 일마감한 날} */
+		@RequestMapping(value="/prod/whStockHist.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> whStockHist(@RequestParam(value="prodCd") String prodCd, @RequestParam(value="frDt") String frDt, @RequestParam(value="toDt") String toDt, HttpSession session) throws Exception {
+			Map<String,Object> p = new HashMap<String,Object>();
+			p.put("compCd", session.getAttribute("s_comp_cd")); p.put("prodCd", prodCd.trim()); p.put("frDt", frDt); p.put("toDt", toDt);
+			return svc.selectWhStockHist(p);
+		}
 		@RequestMapping(value="/prod/stockMoveSave.do", method = RequestMethod.POST)
 		public ResponseEntity<String> stockMoveSave(@RequestBody Map<String,Object> p, HttpServletRequest request, HttpSession session) {
 			try {

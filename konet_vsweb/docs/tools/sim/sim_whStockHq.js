@@ -20,6 +20,7 @@ const ROWS=[ R('P1','품목1','1A',5,100), R('P1','품목1','1B',3,100), R('P1',
 let posts=[], hqOk=true, hqFail=false, gotAll=null, wsX=null;
 /* 입고 창고별 입고예정(2026-12-16 「본사 재고에 입고예정도 반영해줘요」) — 기본 = P1 의 20 은 어비리(지사)로 들어온다(본사 몫 0 → 종전 기대값 그대로). null = 옛 서버(ok 'N') */
 let pendWh=[ { prodCd:'P1', whCd:'2A', remainQty:20 } ];
+let histJ={ rows:[], bal:[], closed:[] };   /* 일자별 입·출고 (2026-12-16) */
 async function boot(wh, rows, hq){
   posts=[];
   const html=src.replace(/<%@[\s\S]*?%>/g,'').replace(/<%--[\s\S]*?--%>/g,'').replace(/\$\{pageContext\.request\.contextPath\}/g,'/konet').replace(/<script src=[^>]*><\/script>/g,'');
@@ -27,7 +28,8 @@ async function boot(wh, rows, hq){
   const w=dom.window;
   w.fetch=(u,o)=>{ const body=o&&o.body; posts.push({ u, body });
     let j={ data:[] }, okk=true, txt='';
-    if(/whStockList/.test(u)) j={ wh:JSON.parse(JSON.stringify(wh)), data:JSON.parse(JSON.stringify(rows)) };
+    if(/whStockHist/.test(u)) j=JSON.parse(JSON.stringify(histJ));
+    else if(/whStockList/.test(u)) j={ wh:JSON.parse(JSON.stringify(wh)), data:JSON.parse(JSON.stringify(rows)) };
     else if(/poRemainByProdWh/.test(u)) j=pendWh ? { ok:'Y', data:JSON.parse(JSON.stringify(pendWh)) } : { ok:'N', data:[] };
     else if(/poRemainByProd/.test(u)) j={ data:[ { prodCd:'P1', remainQty:20 } ] };
     else if(/safeHqMap/.test(u)) j=hqOk ? { ok:'Y', data:JSON.parse(JSON.stringify(hq)) } : { ok:'N', data:{} };
@@ -177,11 +179,24 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     enter(true); T(cur()==='B100', 'Shift+Enter = 이전(끝으로)');
     q.value='a200'; enter(); T(cur()==='A200' && hit()==='' && /1 \/ 1/.test(d.getElementById('qCnt').textContent), '코드로도 찾는다(대소문자 무시) · 글자가 바뀌면 첫 줄부터');
     d.getElementById('onlySplit').checked=false; w.eval('render()'); T(cur()==='A200', '다시 그려도 표시가 남는다');
-    w.__toast=''; q.value='재고없는'; enter(); T(cur()==='' && /지금 표에는 안 보입니다/.test(w.__toast||'') && d.getElementById('qNav').style.display==='none', '가려진 품목 = 「있지만 안 보입니다」 알림 : '+w.__toast);
+    w.__toast=''; q.value='재고없는'; enter(); T(cur()==='' && /지금 표에는 안 보입니다/.test(w.__toast||'') && /없음/.test(d.getElementById('qCnt').textContent), '가려진 품목 = 「있지만 안 보입니다」 알림 : '+w.__toast);
     d.getElementById('hideZero').checked=false; w.eval('render()'); enter(); T(cur()==='C900', '「재고 0 품목 숨김」을 풀고 다시 찾으면 그 줄');
     w.__toast=''; q.value='없는품목zz'; enter(); T(cur()==='' && /맞는 품목이 없습니다/.test(w.__toast||''), '없는 글자 = 알림');
     q.value='종이'; enter(); enter(); const c2=cur(); w.eval('load()'); await wait(40);
     T(/findData=&/.test(posts[posts.length-4].body+posts[posts.length-3].body+posts[posts.length-2].body+posts[posts.length-1].body+posts.filter(p=>/whStockList/.test(p.u)).pop().body) && cur()===c2 && codes().length===5, '[조회] = 찾는 글자를 서버로 안 보낸다(거르지 않음) · 보던 줄 그대로 : '+c2+' → '+cur());
+    // 줄 누르기 = 고르기(진하게) · 다시 그려도 남음 · 다시 누르면 풀림 · 적정 칸 누르기는 고르기가 아님 (2026-12-16 「선택표시 잘안보임」)
+    { const rs=()=>[...d.querySelectorAll('#body tr.rsel')].map(t=>t.getAttribute('data-cd')).join(','), tr=(c)=>d.querySelector('#body tr[data-cd="'+c+'"]');
+      T(rs()===cur() && rs()!=='', '찾기로 간 줄 = 고른 줄 : '+rs());
+      tr('A200').children[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); T(rs()==='A200', '줄을 누르면 그 줄만 고른 표시 : '+rs());
+      w.eval('render()'); T(rs()==='A200', '다시 그려도 남는다');
+      tr('A200').children[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); T(rs()==='', '같은 줄을 다시 누르면 풀린다');
+      const ed=tr('B100').querySelector('td.ed'); if(ed){ ed.dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); T(rs()==='' && !!ed.querySelector('input'), '적정 칸을 누르면 입력칸(고르기 아님)'); ed.querySelector('input').dispatchEvent(new w.KeyboardEvent('keydown',{ key:'Escape', bubbles:true })); } }
+    // ★치는 대로 찾기 (2026-12-16 「치는데로 선택되게」) — Enter 없이 0.2초 뒤 첫 줄 · 못 찾으면 「없음」 · 알림 없음
+    { const typ=async (v)=>{ q.value=v; q.dispatchEvent(new w.Event('input',{ bubbles:true })); await wait(260); };
+      await typ('b2'); T(cur()==='B200' && /1 \/ 1/.test(d.getElementById('qCnt').textContent), '「b2」 치기만 해도 B200 으로 : '+cur());
+      await typ('b'); T(cur()==='B100' && /1 \/ 2/.test(d.getElementById('qCnt').textContent), '한 글자 지워 「b」 = 처음 걸린 줄(B100) · 1 / 2 : '+cur());
+      w.__toast=''; await typ('bzz'); T(cur()==='' && /없음/.test(d.getElementById('qCnt').textContent) && !w.__toast, '못 찾으면 「없음」 · 치는 중엔 알림 없음');
+      await typ('a'); enter(); T(cur()==='A200' || cur()==='C900', '치고 나서 Enter = 다음 줄 : '+cur()); }
     q.value=''; q.dispatchEvent(new w.Event('input',{ bubbles:true })); T(cur()==='' && hit()==='' && d.getElementById('qNav').style.display==='none', '글자를 지우면 표시도 지워진다'); }
   // ★엑셀 = 기존 서식 (2026-12-16 「엑셀 기존스타일로」) — 제목(두 줄 병합) · 조건 줄 · 하늘색 머리글 · 테두리 · 합계 줄
   { w=await boot(WH_SITE, ROWS, { P1:30, P2:10, P3:20 }); d=w.document; let got=null;
@@ -229,6 +244,35 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     T(d.getElementById('whSel').value==='2A' && hd()[3]==='어비리 2A', '다시 조회해도 고른 창고가 남는다');
     d.getElementById('onlyShort').checked=true; w.eval('render()');
     T(codes().join(',')==='P1,P4', '「전체 미달만」과 같이 = 미달 품목은 그 창고에 재고가 없어도(P4) 나온다 : '+codes().join(','));
+    // ── 일자별 입·출고 (2026-12-16 「상단 클릭시 일자별로 출고내역 · 어디에서 출고 몇개 어디로 몇개 입고」) ──
+    histJ={ bal:[ { whCd:'1A', qty:100 }, { whCd:'2A', qty:10 } ], closed:['20261215'], rows:[
+      { trxDt:'20261216', ioGb:'O', qty:30, whCd:'1A', refGb:'SHIPOUT', refNo:'20261216', actYn:'Y' },
+      { trxDt:'20261216', ioGb:'O', qty:5, whCd:'1A', refGb:'SALE', refNo:'S1', actYn:'P', vendorNm:'우리식당' },
+      { trxDt:'20261215', ioGb:'A', qty:-12, whCd:'2A', refGb:'MOVE', refNo:'MV1', actYn:'Y' },
+      { trxDt:'20261215', ioGb:'A', qty:12, whCd:'1A', refGb:'MOVE', refNo:'MV1', actYn:'Y' },
+      { trxDt:'20261215', ioGb:'I', qty:40, whCd:'2A', refGb:'PURCH', refNo:'P-1', actYn:'Y', vendorNm:'더세경' },
+      { trxDt:'20261215', ioGb:'R', qty:-3, whCd:'1A', refGb:'PURCH', refNo:'P-2', actYn:'Y', vendorNm:'더세경' },
+      { trxDt:'20261214', ioGb:'A', qty:-2, whCd:'1A', refGb:'', refNo:'', actYn:'Y' } ] };
+    d.getElementById('onlyShort').checked=false; sel.value=''; w.eval('render()');
+    const trP1=()=>[...d.querySelectorAll('#body tr[data-cd]')].find(t=>t.getAttribute('data-cd')==='P1');
+    trP1().children[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await wait(260);
+    const hp=posts.filter(p=>/whStockHist/.test(p.u)).pop();
+    T(hp && /prodCd=P1/.test(hp.body) && /toDt=99991231/.test(hp.body) && /frDt=\d{8}/.test(hp.body), '줄을 누르면 그 품목 일자별 조회(기준일 비면 끝 없음) : '+(hp&&hp.body));
+    const hrows=()=>[...d.querySelectorAll('#histBody table.hg tbody tr')].map(t=>[...t.children].map(tx));
+    { const R2=hrows();
+      T(R2.length===3 && /^12-16/.test(R2[0][0]) && /^12-14/.test(R2[2][0]), '날짜 최신 먼저 3줄 : '+R2.map(x=>x[0]).join(' / '));
+      T(/본사 1A-30발주현황표/.test(R2[0][2]) && /마감대기/.test(R2[0][2]) && R2[0][5]==='-30', '12-16 출고 = 본사 1A 30(발주현황표) · 판매전표는 마감대기로 따로 · 증감 -30 : '+R2[0][2]+' | '+R2[0][5]);
+      T(/마감 전/.test(R2[0][0]) && !/마감 전/.test(R2[1][0]) && /마감 전/.test(R2[2][0]), '마감 안 한 날(12-16·12-14)에 「마감 전」, 마감한 12-15 는 없음');
+      T(/어비리 2A\+40매입 · 더세경/.test(R2[1][1]) && /본사 1A-3매입 반품/.test(R2[1][2]) && /어비리 2A → 본사 1A12/.test(R2[1][3]) && R2[1][5]==='+37', '12-15 = 어비리로 매입 40 · 본사 매입반품 3은 출고 쪽 · 이동 2A→1A 12 · 증감 +37 : '+R2[1].slice(1,6).join(' | '));
+      T(/본사 1A-2/.test(R2[2][4]) && R2[2][6]==='108' && R2[1][6]==='145' && R2[0][6]==='115', '조정 -2 · 그날 끝 재고 108 → 145 → 115 : '+R2.map(x=>x[6]).join(','));
+      T(/본사 1A 입고 0 · 출고 33/.test(tx(d.getElementById('histSum'))) && /어비리 2A 입고 40/.test(tx(d.getElementById('histSum'))) && /창고 이동 1건/.test(tx(d.getElementById('histSum'))), '위 요약 = 창고별 입고·출고 합 · 이동 건수 : '+tx(d.getElementById('histSum'))); }
+    trP1().children[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await wait(260);
+    T(!d.querySelector('#histBody table') && /품목 줄을 누르면/.test(tx(d.getElementById('histBody'))), '같은 줄을 다시 눌러 풀면 안내문으로');
+    // 막대 = 위 표 최대 높이 끌기 · 두 번 누르면 처음 크기
+    { const c=d.getElementById('gridCard'), bar=d.getElementById('vsp'); w.eval('topSet(300,true)');
+      T(c.style.maxHeight==='300px' && w.localStorage.getItem('konet.whStock.topH')==='300', '막대로 정한 높이 = 표 최대 높이 · 이 PC 에 기억');
+      bar.dispatchEvent(new w.MouseEvent('dblclick',{ bubbles:true }));
+      T(w.localStorage.getItem('konet.whStock.topH')===null && c.style.maxHeight!=='300px', '두 번 누르면 기억을 지우고 처음 크기'); }
     // 사업장 없는 옛 구성 = 평평한 목록
     w=await boot(WH_OLD, [ R('P1','품목1','WH1',5,0), R('P1','품목1','WH2',40,0) ], {}); d=w.document;
     T([...d.getElementById('whSel').options].map(o=>o.value).join(',')===',WH1,WH2' && !d.getElementById('whSel').querySelector('optgroup'), '사업장 없는 구성 = 묶음 없이 창고만'); }

@@ -259,6 +259,9 @@ public interface UserMapper {
 	java.util.List<java.util.Map<String,Object>> selectStockByWh(egovframework.konet.user.model.StockMstDTO dto) throws Exception;   // 품목 × 창고 현재고
 	int insertStockMoveLedger(java.util.Map<String,Object> p) throws Exception;                                      // 이동 = A 행 한 쌍(2행)
 	java.util.List<java.util.Map<String,Object>> selectStockMoveList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectWhStockHist(java.util.Map<String,Object> p) throws Exception;      /* 창고별 재고현황 일자별 입·출고 (2026-12-16) */
+	java.util.List<java.util.Map<String,Object>> selectWhStockHistBal(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<String> selectWhStockHistClosed(java.util.Map<String,Object> p) throws Exception;
 	int cancelStockMove(java.util.Map<String,Object> p) throws Exception;
 
 	// ===== 비용 (2026-09-16 P2-e) — TBL_EXPENSE_ITEM(항목) · TBL_EXPENSE_TRX(달×항목 수기) · 직송 택배 운임 자동 =====

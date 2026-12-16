@@ -2274,6 +2274,13 @@ public class UserServiceImpl implements UserService {
 		return n;
 	}
 	@Override public java.util.List<java.util.Map<String,Object>> selectStockMoveList(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockMoveList(p); }
+	@Override public java.util.Map<String,Object> selectWhStockHist(java.util.Map<String,Object> p) throws Exception {
+		java.util.Map<String,Object> r = new java.util.HashMap<String,Object>();
+		r.put("rows", mapper.selectWhStockHist(p));
+		r.put("bal", mapper.selectWhStockHistBal(p));
+		r.put("closed", mapper.selectWhStockHistClosed(p));
+		return r;
+	}
 	@Override public int cancelStockMove(java.util.Map<String,Object> p) throws Exception { return mapper.cancelStockMove(p); }
 
 	/* ===== 택배 「출력됨」 서버 저장 · 출고장 표 (2026-09-16 P3) ===== */

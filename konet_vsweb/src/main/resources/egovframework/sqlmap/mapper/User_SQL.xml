@@ -3541,6 +3541,36 @@
 	   CROSS JOIN ( SELECT 0 - #{qty} AS QTY, #{fromWh} AS WH_CD UNION ALL SELECT #{qty}, #{toWh} ) v
 	]]></insert>
 
+	<!-- ★창고별 재고현황 아래 「일자별 입·출고」 (2026-12-16 사용자 「상단 클릭시 일자별로 출고내역 · 어디에서 출고 몇개 되고 어디로 몇개 입고되었는지」).
+	     한 품목(PROD_CD — 위 표 selectStockByWh 와 같은 단위)의 기간 안 원장 줄을 창고와 함께 그대로 내린다. 화면이 일자별로 묶어 입고·출고·창고 이동(REF_NO 짝)·조정으로 가른다.
+	     ACTION_YN 'P'(판매전표의 일마감 대기)도 함께 — 화면이 「마감대기」로 따로 보인다(재고에는 아직 안 들어간 줄).
+	     ★출고 줄의 사업장(FOR XML)은 일부러 안 만든다 — 품목별재고현황 수불내역이 그 비용(2.6초)을 이미 겪었다. 여기서 보려는 것은 «어느 창고»다. -->
+	<select id="selectWhStockHist" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT l.LEDGER_SEQ AS seq, l.TRX_DT AS trxDt, l.IO_GB AS ioGb, l.QTY AS qty, ISNULL(l.WH_CD,'') AS whCd,
+	         ISNULL(l.REF_GB,'') AS refGb, ISNULL(l.REF_NO,'') AS refNo, l.ACTION_YN AS actYn, ISNULL(l.REMARK,'') AS remark,
+	         (SELECT MAX(v.VENDOR_NM) FROM TBL_VENDOR_MST v WHERE v.VENDOR_CD = l.VENDOR_CD AND v.ACTION_YN = 'Y' AND v.COMP_CD = l.COMP_CD) AS vendorNm
+	    FROM TBL_STOCK_LEDGER l
+	   WHERE l.PROD_CD = #{prodCd} AND l.ACTION_YN IN ('Y','P')
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND l.TRX_DT >= REPLACE(#{frDt},'-','') AND l.TRX_DT <= REPLACE(#{toDt},'-','')
+	   ORDER BY l.TRX_DT DESC, l.LEDGER_SEQ DESC
+	]]></select>
+	<!-- 위 기간 «앞날까지»의 창고별 재고 — 화면이 일자마다 그날 끝 재고를 거꾸로 쌓아 보인다(식은 selectStockByWh 와 같다) -->
+	<select id="selectWhStockHistBal" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT ISNULL(l.WH_CD,'') AS whCd, SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY ELSE -l.QTY END) AS qty
+	    FROM TBL_STOCK_LEDGER l
+	   WHERE l.PROD_CD = #{prodCd} AND l.ACTION_YN = 'Y'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND l.TRX_DT < REPLACE(#{frDt},'-','')
+	   GROUP BY ISNULL(l.WH_CD,'')
+	]]></select>
+	<!-- 기간 안 일마감한 날 — 화면이 마감 시작일(20261214) 뒤 «마감 안 한 날»에 「마감 전 · 출고 미반영」을 붙인다 -->
+	<select id="selectWhStockHistClosed" parameterType="java.util.Map" resultType="java.lang.String"><![CDATA[
+	  SELECT DISTINCT CLOSE_DT FROM TBL_DAY_CLOSE
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND ACTION_YN = 'Y'
+	     AND CLOSE_DT >= REPLACE(#{frDt},'-','') AND CLOSE_DT <= REPLACE(#{toDt},'-','')
+	]]></select>
+
 	<select id="selectStockMoveList" parameterType="java.util.Map" resultType="java.util.HashMap">
 	  SELECT l.REF_NO AS refNo, l.TRX_DT AS trxDt, l.PROD_CD AS prodCd, MAX(ISNULL(p.PROD_NM,'')) AS prodNm,
 	         MAX(CASE WHEN l.QTY &lt; 0 THEN l.WH_CD END) AS fromWh, MAX(CASE WHEN l.QTY &gt; 0 THEN l.WH_CD END) AS toWh,

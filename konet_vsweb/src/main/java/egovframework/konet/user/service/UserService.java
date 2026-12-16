@@ -235,6 +235,7 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectStockByWh(egovframework.konet.user.model.StockMstDTO dto) throws Exception;
 	int saveStockMove(java.util.Map<String,Object> p) throws Exception;                                 // 2행 아니면 예외(품목 없음)
 	java.util.List<java.util.Map<String,Object>> selectStockMoveList(java.util.Map<String,Object> p) throws Exception;
+	java.util.Map<String,Object> selectWhStockHist(java.util.Map<String,Object> p) throws Exception;   /* 창고별 재고현황 일자별 입·출고 — rows · bal · closed (2026-12-16) */
 	int cancelStockMove(java.util.Map<String,Object> p) throws Exception;
 
 	// ===== 비용 (2026-09-16 P2-e) — 순마진 = 매출총이익 − 비용. 확정(confirmClosing)이 expenseSumOf 로 굳힌다 =====

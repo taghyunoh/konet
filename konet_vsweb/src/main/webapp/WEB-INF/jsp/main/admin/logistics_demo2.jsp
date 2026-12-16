@@ -3846,6 +3846,22 @@
       <a class="mi" data-key="closeStock" onclick="logiGo('closeStock', this)"><span class="ic">📒</span>재고마감</a>
     </div>
 
+    <%-- ★창고별재고관리 (옛 「부가·예정관리 ▸ 물품동선관리」) — 2026-12-16 사용자 「물품동선관리를 창고별재고관리로 하고 재고관리·직원관리 중간에 메뉴이동」.
+         업무 설명서 밑(맨 뒤)에 있던 것을 재고 관리 바로 밑으로. data-sub(goods)·메뉴 줄·패널은 그대로 — 이름과 자리만. --%>
+    <div class="grp">창고별재고관리</div>
+    <a class="mi has-sub" data-sub="goods" onclick="logiToggleSub('goods', this)"><span class="ic">🏬</span>창고별재고관리<span class="caret">▶</span></a>
+    <div class="sub-menu" id="sub-goods">
+      <%-- ★데모 메뉴 넷을 뺐다 (2026-12-16 사용자 「창고별 재고관리 하고 작업내용외는 제거」) — 「창고 / 로케이션」(base) · 「입고등록 (창고선정)」(inbound) ·
+           「재고 / 위치 조회」(locate) · 「출고지시 (위치→출고)」(outbound). 숫자를 박아 둔 예시 화면이라 실제 창고(본사 1A …)와 어긋난다.
+           패널(panel-base·inbound·locate·outbound)과 스크립트는 그대로 두었다 — 되살리려면 메뉴 줄만 다시 넣으면 된다(git 이력).
+           남은 것 = 실제로 쓰는 「창고 관리」·「창고별 재고현황」 둘 → 머리 이름의 「(예정·데모)」 꼬리표도 뗐다. --%>
+      <%-- 창고 관리 (2026-09-16 P3 1단계 · 저녁에 기준정보관리에서 옮겨 옴) — 창고 마스터(TBL_WH_MST: 이름·기본창고·차례·사용) + 창고 이동
+           + 출고장 → 창고 매핑(2단계). ★매핑을 저장하는 자리라 이 줄이 없으면 2단계를 손볼 길이 없다. iframe 화면(prod/whMng.jsp) --%>
+      <a class="mi" data-key="whMng" onclick="logiFrame('whMng','${pageContext.request.contextPath}/prod/whMng.do', this)"><span class="ic">🏬</span>창고 관리</a>
+      <%-- 2026-09-16 : 데모(제1·2·3창고 숫자 박아 둔 panel-stock)가 아니라 진짜 화면(whStock)으로 — 재고 관리 메뉴와 같은 곳 --%>
+      <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a>
+    </div>
+
     <%-- 직원 소통 (2026-09-22 신설) — 직원 공지사항(관리자 작성·전원 읽기) · 직원 메신저(1:1 + 그룹, 글만).
          iframe 화면(mangr/empNotice.jsp · empMsg.jsp) — 아래 panel-empNotice · panel-empMsg 와 짝.
          메뉴 옆 빨간 배지(.emp-badge) = 안 읽은 수 — asset/js/emp-badge.js 가 30초마다 /emp/badge.do 에 묻는다(이 JSP 엔 스크립트를 넣지 않는다 — 65535 한도).
@@ -4010,20 +4026,6 @@
     <div class="grp">도움말</div>
     <a class="mi" data-key="guide" onclick="logiGo('guide', this)"><span class="ic">📖</span>업무 설명서</a>
 
-    <%-- 물품동선관리(예정·데모) — 2026-09-22 「업무설명서 밑으로」 : 아직 숙고 중인 기능이라 업무 메뉴들 맨 뒤(로그아웃 위)로 --%>
-    <div class="grp">부가·예정관리</div>
-    <a class="mi has-sub" data-sub="goods" onclick="logiToggleSub('goods', this)"><span class="ic">🚚</span>물품동선관리<span class="caret">▶</span></a>
-    <div class="sub-menu" id="sub-goods">
-      <%-- ★데모 메뉴 넷을 뺐다 (2026-12-16 사용자 「창고별 재고관리 하고 작업내용외는 제거」) — 「창고 / 로케이션」(base) · 「입고등록 (창고선정)」(inbound) ·
-           「재고 / 위치 조회」(locate) · 「출고지시 (위치→출고)」(outbound). 숫자를 박아 둔 예시 화면이라 실제 창고(본사 1A …)와 어긋난다.
-           패널(panel-base·inbound·locate·outbound)과 스크립트는 그대로 두었다 — 되살리려면 메뉴 줄만 다시 넣으면 된다(git 이력).
-           남은 것 = 실제로 쓰는 「창고 관리」·「창고별 재고현황」 둘 → 머리 이름의 「(예정·데모)」 꼬리표도 뗐다. --%>
-      <%-- 창고 관리 (2026-09-16 P3 1단계 · 저녁에 기준정보관리에서 옮겨 옴) — 창고 마스터(TBL_WH_MST: 이름·기본창고·차례·사용) + 창고 이동
-           + 출고장 → 창고 매핑(2단계). ★매핑을 저장하는 자리라 이 줄이 없으면 2단계를 손볼 길이 없다. iframe 화면(prod/whMng.jsp) --%>
-      <a class="mi" data-key="whMng" onclick="logiFrame('whMng','${pageContext.request.contextPath}/prod/whMng.do', this)"><span class="ic">🏬</span>창고 관리</a>
-      <%-- 2026-09-16 : 데모(제1·2·3창고 숫자 박아 둔 panel-stock)가 아니라 진짜 화면(whStock)으로 — 재고 관리 메뉴와 같은 곳 --%>
-      <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a>
-    </div>
 
     <%-- 로그아웃 — 메뉴 맨 하단 (2026-07-31 요청, 같은 날 "조금 아래로" 요청으로 위 여백 추가).
          확인 후 /user/loginOutAct.do(세션 invalidate → 로그인 화면) --%>
