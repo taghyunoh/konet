@@ -46,9 +46,9 @@
   .pu-fld input, .pu-fld select{ height:32px; border:1px solid var(--pu-bd); border-radius:6px; padding:0 8px; font-size:13.5px; }
   /* 입고 창고 띠 (2026-12-16) — 노란 바탕 4px + 테두리 2px 를 box-shadow 로(자리 안 바꿈). 옆 칸과 안 붙게 좌우 여백만 */
   /* 위 글자(「🏬 입고 창고 · 본사」)는 뺐다(2026-12-16 사용자 「표시위에 텍스트 제거」) — 띠는 고르는 칸만 감싸고 옆 입력칸과 바닥을 맞춘다 */
-  .pu-fld.pu-whfld{ align-self:flex-end; background:#fff7d6; border-radius:5px; box-shadow:0 0 0 4px #fff7d6, 0 0 0 6px #e0b93a; margin:0 7px; }
+  .pu-fld.pu-whfld{ align-self:flex-end; margin:0 7px; }   /* 노란 띠·테두리 제거 (2026-12-16 사용자 「노란 테두리는 제거」) — 칸 안 굵은 파란 글자만 남긴다 */
   .pu-fld.pu-whfld label{ color:#7a5200; font-weight:800; }
-  .pu-fld.pu-whfld select{ font-weight:800; font-size:14px; color:#1b4f86; border-color:#c79a1e; background:#fff; }
+  .pu-fld.pu-whfld select{ font-weight:800; font-size:14px; color:#1b4f86; background:#e8f1fb; border-color:#9fbfe2; }   /* 바탕을 옅은 파랑으로 조금 표시 (2026-12-16 「바탕색 조금 표시나게」) */
   .pu-btn{ height:32px; border:1px solid var(--pu-bd); background:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; }
   .pu-btn:hover{ border-color:var(--pu-teal); }
   .pu-btn.teal{ background:var(--pu-teal); color:#fff; border-color:var(--pu-teal); }

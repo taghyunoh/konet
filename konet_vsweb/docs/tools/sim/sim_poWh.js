@@ -33,7 +33,7 @@ d.getElementById('cvWh').innerHTML=w._cvWh.map(x=>'<option value="'+x.whCd+'">'+
   d2.getElementById('cvWh').innerHTML='<optgroup label="본사"><option value="1A">본사 1A ★</option></optgroup><optgroup label="어비리"><option value="2A">어비리 2A</option></optgroup>';
   const note=()=>d2.getElementById('cvWhNote').textContent, box=d2.getElementById('cvWhBox');
   w2.eval("cvWhSet('2A',''); cvWhNote()"); T(/발주서에 정한 창고/.test(note()) && box.style.borderColor!=='rgb(192, 57, 43)', '발주서 창고와 같으면 「✔ 발주서에 정한 창고」 : '+note());
-  d2.getElementById('cvWh').value='1A'; w2.eval('cvWhNote()'); T(/발주서의 입고 창고\(어비리 2A\)와 다릅니다/.test(note()) && /192, 57, 43|c0392b/i.test(box.style.borderColor), '다른 창고를 고르면 빨간 경고 : '+note()+' / '+box.style.borderColor);
+  d2.getElementById('cvWh').value='1A'; w2.eval('cvWhNote()'); T(/발주서의 입고 창고\(어비리 2A\)와 다릅니다/.test(note()) && /192, 57, 43|c0392b/i.test(d2.getElementById('cvWh').style.borderColor), '다른 창고를 고르면 빨간 경고(칸 테두리) : '+note()+' / '+d2.getElementById('cvWh').style.borderColor);
   T(w2.eval('cvWhNmTxt()')==='본사 1A', '전표에 적히는 창고 이름에는 ★ 가 안 붙는다 : '+w2.eval('cvWhNmTxt()'));
   let cb=null; w2._confirmBox=(o)=>{ cb=o; };
   w2.eval('cvGo()');

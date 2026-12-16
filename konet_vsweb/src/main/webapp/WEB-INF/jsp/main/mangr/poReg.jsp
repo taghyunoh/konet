@@ -400,9 +400,9 @@
     <div class="hd" style="gap:8px 10px"><label>매입일자</label><input type="date" id="cvDt" max="9999-12-31" data-nonav="1" title="실제 들어온 날(입고일)"> <span style="color:#6b7a89; font-size:12px; margin-right:14px">← 실제 들어온 날(입고일)</span>
       <%-- ★입고 창고를 눈에 띄게 (2026-12-16 사용자 그림 「여기 구분되게」) — 창고가 7곳이 되어 잘못 고르면 엉뚱한 창고 재고가 늘어난다.
            노란 띠 + 굵은 글 · 사업장별 묶음 · 옆에 「발주서에 정한 창고」/「발주서(어비리 2A)와 다릅니다」(cvWhNote) --%>
-      <span id="cvWhBox" style="display:inline-flex; align-items:center; gap:7px; padding:5px 10px; margin-right:14px; background:#fff7d6; border:2px solid #e0b93a; border-radius:9px">
-        <label style="font-weight:800; color:#7a5200; white-space:nowrap">🏬 입고 창고</label>
-        <select id="cvWh" style="width:170px; height:32px; font-weight:800; font-size:14px; color:#1b4f86; border:1px solid #c79a1e; border-radius:6px" title="이 매입이 들어갈 창고 — 여기서 고른 창고의 재고가 늘어납니다" onchange="cvWhNote(); cvLwSync()"></select>
+      <span id="cvWhBox" style="display:inline-flex; align-items:center; gap:7px; margin-right:14px">
+        <label style="white-space:nowrap">입고 창고</label>
+        <select id="cvWh" style="width:170px; height:32px; font-weight:800; font-size:14px; color:#1b4f86; background:#e8f1fb; border:1px solid #9fbfe2; border-radius:6px" title="이 매입이 들어갈 창고 — 여기서 고른 창고의 재고가 늘어납니다" onchange="cvWhNote(); cvLwSync()"></select>
         <span id="cvWhNote" style="font-size:12px; white-space:nowrap"></span>
       </span>
       <label>지급구분</label><select id="cvPay"><option>현금</option><option>카드</option><option selected>외상</option><option>계좌이체</option></select></div>
@@ -572,7 +572,8 @@ function cvWhNote(){
                : (po && cd===po) ? '<span style="color:#137a6c;font-weight:700">✔ 발주서에 정한 창고</span>'
                : (w && w.defaultYn==='Y') ? '<span style="color:#6b7a89">기본창고'+(w.siteNm?' · '+esc(w.siteNm):'')+'</span>'
                : (w && w.siteNm) ? '<span style="color:#6b7a89">'+esc(w.siteNm)+'</span>' : '';
-  if(bx){ bx.style.borderColor = diff ? '#c0392b' : '#e0b93a'; bx.style.background = diff ? '#fdecea' : '#fff7d6'; }
+  /* 노란 띠는 뺐다 — 매입등록과 같은 모양(옅은 파랑 칸) (2026-12-16 사용자 그림 「여기도 같은 스타일」). 발주서와 다르면 칸만 빨갛게 */
+  var sl=document.getElementById('cvWh'); if(sl){ sl.style.borderColor = diff ? '#c0392b' : '#9fbfe2'; sl.style.background = diff ? '#fdecea' : '#e8f1fb'; }
 }
 function cvWhSet(cd, nm){
   var e=document.getElementById('cvWh'); if(!e) return;

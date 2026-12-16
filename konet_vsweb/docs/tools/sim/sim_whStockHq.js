@@ -260,14 +260,24 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms||30));
     T(hp && /prodCd=P1/.test(hp.body) && /toDt=99991231/.test(hp.body) && /frDt=\d{8}/.test(hp.body), '줄을 누르면 그 품목 일자별 조회(기준일 비면 끝 없음) : '+(hp&&hp.body));
     const hrows=()=>[...d.querySelectorAll('#histBody table.hg tbody tr')].map(t=>[...t.children].map(tx));
     { const R2=hrows();
-      T(R2.length===3 && /^12-16/.test(R2[0][0]) && /^12-14/.test(R2[2][0]), '날짜 최신 먼저 3줄 : '+R2.map(x=>x[0]).join(' / '));
-      T(/본사 1A-30발주현황표/.test(R2[0][2]) && /마감대기/.test(R2[0][2]) && R2[0][5]==='-30', '12-16 출고 = 본사 1A 30(발주현황표) · 판매전표는 마감대기로 따로 · 증감 -30 : '+R2[0][2]+' | '+R2[0][5]);
-      T(/마감 전/.test(R2[0][0]) && !/마감 전/.test(R2[1][0]) && /마감 전/.test(R2[2][0]), '마감 안 한 날(12-16·12-14)에 「마감 전」, 마감한 12-15 는 없음');
-      T(/어비리 2A\+40매입 · 더세경/.test(R2[1][1]) && /본사 1A-3매입 반품/.test(R2[1][2]) && /어비리 2A → 본사 1A12/.test(R2[1][3]) && R2[1][5]==='+37', '12-15 = 어비리로 매입 40 · 본사 매입반품 3은 출고 쪽 · 이동 2A→1A 12 · 증감 +37 : '+R2[1].slice(1,6).join(' | '));
-      T(/본사 1A-2/.test(R2[2][4]) && R2[2][6]==='108' && R2[1][6]==='145' && R2[0][6]==='115', '조정 -2 · 그날 끝 재고 108 → 145 → 115 : '+R2.map(x=>x[6]).join(','));
-      T(/본사 1A 입고 0 · 출고 33/.test(tx(d.getElementById('histSum'))) && /어비리 2A 입고 40/.test(tx(d.getElementById('histSum'))) && /창고 이동 1건/.test(tx(d.getElementById('histSum'))), '위 요약 = 창고별 입고·출고 합 · 이동 건수 : '+tx(d.getElementById('histSum'))); }
+      T(R2.length===1 && /^12-15/.test(R2[0][0]), '창고 이동이 있는 날만(12-15) — 매입·출고만 있는 날은 안 나온다 : '+R2.map(x=>x[0]).join(' / '));
+      T(/어비리 2A → 본사 1A12/.test(R2[0][1]) && !/판매전표|발주현황표|매입/.test(tx(d.getElementById('histBody'))), '이동 = 어비리 2A → 본사 1A 12 · 판매전표·발주현황표·매입은 안 보임 : '+R2[0][1]);
+      T(/본사 1A95 → 107\(\+12\)/.test(R2[0][2]) && /어비리 2A50 → 38\(-12\)/.test(R2[0][2]), '재고 이동 전 → 뒤 · 이동 뒤 = 그날까지 모든 입·출고로 쌓은 창고별(본사 100-2+12-3=107 · 어비리 10+40-12=38) : '+R2[0][2]);
+      T(/이동 1건/.test(tx(d.getElementById('histSum'))) && /어비리 2A → 본사 1A 12/.test(tx(d.getElementById('histSum'))), '요약 = 이동 건수 · 경로별 합 : '+tx(d.getElementById('histSum')));
+      T(/최근 90일/.test(d.getElementById('histPrd').selectedOptions[0].textContent), '기간 기본 = 최근 90일(이동은 드물다)'); }
+    histJ={ bal:[], closed:[], rows:[ { trxDt:'20261216', ioGb:'O', qty:3, whCd:'1A', refGb:'SALE', refNo:'S9', actYn:'Y', vendorNm:'풍풍플라워' } ] };
+    w.eval('histLoad()'); await wait(40);
+    T(!d.querySelector('#histBody table') && /창고 이동<\/b>이 없습니다|창고 이동이 없습니다/.test(d.getElementById('histBody').innerHTML.replace(/<b>|<\/b>/g,'')), '이동 없는 품목 = 「창고 이동이 없습니다」 안내');
     trP1().children[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await wait(260);
     T(!d.querySelector('#histBody table') && /품목 줄을 누르면/.test(tx(d.getElementById('histBody'))), '같은 줄을 다시 눌러 풀면 안내문으로');
+    // 찾으면 그 줄이 «고른 줄»(파랑) + 아래 이동 내역도 그 품목 · 다른 줄을 누르면 그 줄로 (2026-12-16 「노란색 제거 · 검색했는지 다른것 선택하면 선택되게」)
+    { const q=d.getElementById('q'); q.value='P3'; q.dispatchEvent(new w.Event('input',{ bubbles:true })); await wait(500);
+      const sel=()=>[...d.querySelectorAll('#body tr.rsel')].map(t=>t.getAttribute('data-cd'));
+      const hp=posts.filter(p=>/whStockHist/.test(p.u)).pop();
+      T(sel().join()==='P3' && /prodCd=P3/.test(hp.body), '찾은 줄 = 고른 줄(파랑) · 아래 이동 내역도 P3 : '+sel().join()+' | '+hp.body);
+      trP1().children[1].dispatchEvent(new w.MouseEvent('click',{ bubbles:true })); await wait(260);
+      T(sel().join()==='P1' && /prodCd=P1/.test(posts.filter(p=>/whStockHist/.test(p.u)).pop().body), '찾은 뒤 다른 줄을 누르면 그 줄이 고른 줄 · 아래도 그 품목 : '+sel().join());
+      q.value=''; q.dispatchEvent(new w.Event('input',{ bubbles:true })); await wait(300); }
     // 막대 = 위 표 최대 높이 끌기 · 두 번 누르면 처음 크기
     { const c=d.getElementById('gridCard'), bar=d.getElementById('vsp'); w.eval('topSet(300,true)');
       T(c.style.maxHeight==='300px' && w.localStorage.getItem('konet.whStock.topH')==='300', '막대로 정한 높이 = 표 최대 높이 · 이 PC 에 기억');
