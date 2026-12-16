@@ -139,7 +139,7 @@
        품목이 여러 개면 품목 칸(.pn.ls)이 품목·수량 두 칸에 걸치고(span 2), 그 안의 격자 「1fr | 110px」·사이 12px 가 바깥 칸과 같아 수량이 머리줄 「수량」 밑에 선다
        ★[같은 날] 「표시 좌측으로 조금이동」 — 품목 칸이 1.2fr 라 남는 폭을 다 가져가 비고가 오른쪽 끝으로 밀렸다 → 품목 최대 400px(긴 이름은 … + 마우스 올리면 전부) · 수량 130→110px. 남는 폭은 비고가 갖는다
        ★[이어서] 「표시 전체 조금 우측으로 이동 그대로」 — 수량~비고 묶음을 모양 그대로 오른쪽으로 : 품목 최대 400 → 470px(묶음이 70px 오른쪽으로). 칸 사이 간격은 그대로 */
-  .pd-i, .pd-hd{ display:grid; grid-template-columns:128px minmax(110px,170px) minmax(220px,470px) 170px 90px 120px minmax(160px,1fr) 64px; gap:12px; align-items:start; padding:7px 8px; border-radius:7px; cursor:pointer; font-size:14.5px; }
+  .pd-i, .pd-hd{ display:grid; grid-template-columns:128px minmax(110px,170px) minmax(220px,470px) 170px 90px 120px 104px minmax(160px,1fr) 64px;   /* 금액 뒤 104px = 입고예정지 (2026-12-17) */ gap:12px; align-items:start; padding:7px 8px; border-radius:7px; cursor:pointer; font-size:14.5px; }
   .pd-i:hover{ background:#f2f6fc; }
   /* [같은 날] 「클릭하면 발주관리로 이동하는것 제거 — 상단 버튼 제공하니까」 — 줄은 눌러도 아무 일 없다(손가락 모양도 안 보인다). 이동은 위 [📋 발주서 관리로 →] 하나 */
   .pd-i{ cursor:default; }
@@ -190,6 +190,8 @@
   .pd-i.done .vn, .pd-i.done .pn{ color:#8794a1; font-weight:600; }
   /* [같은 날] 「비고 조금우측으로」 — 금액(…원) 바로 뒤에 붙어 읽혔다 → 비고 칸 안쪽 왼쪽 여백 28px(머리줄도 같이) */
   .pd-hd .rm{ padding-left:28px; }
+  /* 입고예정지 = 발주서의 입고 창고 (2026-12-17 「금액, 비고 사이에 입고예정지도 보여줘」) — 정하지 않았으면 — */
+  .pd-i .wh{ text-align:center; font-size:13.5px; font-weight:700; color:#1b4f86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pd-i .wh.no{ color:#b3bdc7; font-weight:400; }
   .pd-i .rm{ padding-left:28px; min-width:0; font-size:13.5px; color:#48606f; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pd-i .rm .mg{ color:#8794a1; }
   /* 탭 */
@@ -222,7 +224,7 @@
   .nt-b .mt{ margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13.5px; color:#6b7a89; }
   .nt-b .mt .sp{ flex:1; }
   @media (max-width:900px){ .nt-h, .nt-hd{ grid-template-columns:40px 96px minmax(0,1fr) 60px; } .nt-h .wr, .nt-hd .wr{ display:none; } }
-  @media (max-width:900px){ .pd-i, .pd-hd{ grid-template-columns:120px 1fr 80px; } .pd-i .pn, .pd-i .tq, .pd-i .am, .pd-hd .pn, .pd-hd .iq, .pd-hd .tq, .pd-hd .am, .pd-hd .rm{ display:none; } .pd-i .rm{ grid-column:2 / -1; order:9; } }
+  @media (max-width:900px){ .pd-i, .pd-hd{ grid-template-columns:120px 1fr 80px; } .pd-i .pn, .pd-i .tq, .pd-i .am, .pd-hd .pn, .pd-hd .iq, .pd-hd .tq, .pd-hd .am, .pd-hd .rm, .pd-i .wh, .pd-hd .wh{ display:none; } .pd-i .rm{ grid-column:2 / -1; order:9; } }
 </style>
 </head>
 <body>
@@ -402,6 +404,7 @@ function hnPoRow(x){
         return it.indexOf('pn ls mul') >= 0 ? it
           : it + '<span class="tq"><b>'+num(x.totQty)+'</b></span>'   /* 덜 들어온 것은 같은 줄 수량 칸에 「입고 n · 남음 m」로 이미 보인다 */
                + '<span class="am"><b>'+num(x.totAmt)+'</b>원</span>'; })()
+    + '<span class="wh'+(x.whNm?'':' no')+'" title="'+esc(x.whNm ? '입고 창고 '+x.whNm : '입고 창고를 정하지 않은 발주서')+'">'+esc(x.whNm||'—')+'</span>'
     /* 비고 — 첫 줄 상태 앞(칸은 늘 둔다 — 비어도 상태가 제자리에 오게). 길면 … 으로 줄이고 마우스를 올리면 전부 */
     + '<span class="rm" title="'+esc((x.mgrNm ? '담당 '+x.mgrNm : '')+(x.mgrNm && x.remark ? ' · ' : '')+(x.remark||''))+'">'
     +   (x.mgrNm ? '<span class="mg">담당 '+esc(x.mgrNm)+'</span>' : '')+(x.mgrNm && x.remark ? '<span class="mg"> · </span>' : '')+esc(x.remark||'')+'</span>'
@@ -519,7 +522,7 @@ function hnPoPaint(){
 
   /* 본문 — 지난 것(켰을 때) → 오늘 이후, 날짜별로 묶는다. 맨 위 머리줄 한 번(줄이 하나라도 있을 때) */
   var h = (fut.length || (showPast && past.length))
-    ? '<div class="pd-hd"><span class="no">발주일 · 번호</span><span class="vn">거래처</span><span class="pn"><span class="hcd">품목코드</span><span class="hnm">품목명</span></span><span class="iq">수량</span><span class="tq">합계수량</span><span class="am">금액</span><span class="rm">비고</span><span class="tg">상태</span></div>'
+    ? '<div class="pd-hd"><span class="no">발주일 · 번호</span><span class="vn">거래처</span><span class="pn"><span class="hcd">품목코드</span><span class="hnm">품목명</span></span><span class="iq">수량</span><span class="tq">합계수량</span><span class="am">금액</span><span class="wh">입고예정지</span><span class="rm">비고</span><span class="tg">상태</span></div>'
     : '';
   var bn = hnBlinkN();
   function group(list, isPast){

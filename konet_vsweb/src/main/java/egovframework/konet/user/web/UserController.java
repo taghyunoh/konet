@@ -3287,6 +3287,7 @@ public class UserController {
 				java.util.List<Map<String,Object>> rows;
 				try { rows = svc.selectPoDueBoardLine(p); }
 				catch (Exception le) { log.error(" poDueBoard line ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + le.getMessage()); rows = svc.selectPoDueBoard(p); }
+				poWhFill(rows, p);   /* 입고예정지(입고 창고 whNm) — 2026-12-17 「업무알림판 금액·비고 사이에 입고예정지」. 칸이 없는 DB 면 조용히 건너뛴다 */
 				res.put("data", rows); res.put("more", rows != null && rows.size() >= 1000 ? "Y" : "N");
 				res.put("result", "OK");
 			} catch (Exception e) { log.error(" poDueBoard ERROR : " + e.getMessage()); res.put("result", "FAIL"); res.put("msg", "입고 예정 발주를 읽지 못했습니다."); }

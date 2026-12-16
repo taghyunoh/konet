@@ -983,7 +983,7 @@
     var act = !s.low ? '' : (' data-cd="'+d2Esc(mk)+'" data-st="'+rq+'" onclick="d2PoReqOne(this)"');
     var how = !s.low ? '' : (rq==='Y' ? '' : (rq ? '\n▶ 누르면 발주목록에서 뺄지 묻습니다' : '\n▶ 누르면 이 품목을 발주목록에 올릴지 묻습니다'));
     var badge = po ? '<span class="d2po" title="'+d2Esc(d2PoTip(po))+'">📦'+d2Num(po.qty)+'</span>' : '';   /* 발주 잔량 배지 — 마우스를 올리면 발주일·번호·거래처 */
-    return '<td class="num" style="font-weight:700;'+bg+(s.low?'cursor:pointer;':'')+'color:'+(s.low?'#c0392b':'#37475a')+'"'+act+' title="적정재고 '+d2Num(s.safe)+' · 현재고 '+d2Num(s.cur)+tail+how+'">'+d2Num(s.safe)+badge+'</td>';
+    return '<td class="num" style="font-weight:700;'+bg+(s.low?'cursor:pointer;':'')+'color:'+(s.low?'#c0392b':'#37475a')+'"'+act+' title="적정재고 '+d2Num(s.safe)+' · 현재고 '+d2Num(s.cur)+tail+how+'">'+d2Num(s.safe)+badge+d2HqLine(code,'safe')+'</td>';
   }
   /* 지금 조회된 품목 가운데 미달인 것 — 주코드 기준으로 한 번씩만 */
   function d2ShortCodes(){
@@ -1091,20 +1091,33 @@
     });
   }
   var D2_STOCK=null, D2_MAINCD=null, _d2StkBusy=false, _d2StkWait=[];
+  /* ★본사재고 · 본사 적정재고 (2026-12-17 사용자 그림 — 적정·현재고 칸에 동그라미 「본사재고 및 적정재고는」) —
+       D2_HQ = 주코드 → 본사 창고(HQ_YN — 없으면 기본창고) 재고 합(/prod/whStockList.do, 현재고와 같은 기준일) · D2_HQSAFE = 주코드 → 본사 적정재고(/prod/safeHqMap.do). null = 못 받음(옛 서버) → 안 보인다.
+       칸을 늘리지 않고(합계 줄 colspan · CSS 칸 번호가 줄줄이 걸린다) 현재고·적정 칸 «둘째 줄»에 작은 파란 글씨 「본 n」으로 보인다. */
+  var D2_HQ=null, D2_HQSAFE=null, D2_HQNM='';
+  function d2HqLine(code, kind){
+    var src=(kind==='safe') ? D2_HQSAFE : D2_HQ; if(!src) return '';
+    var c=(''+(code||'')).trim(); if(!c) return ''; var main=d2StockMain(c), v=(main && src[main]!=null) ? src[main] : src[c];
+    if(kind==='safe'){ v=+v||0; if(!(v>0)) return ''; var hq=d2HqQty(c), low=(hq!=null && hq<v);
+      return '<div style="font-size:11.5px;font-weight:700;line-height:1.25;color:'+(low?'#c0392b':'#1b4f86')+'" title="본사 적정재고 '+d2Num(v)+(hq!=null?' · 본사재고 '+d2Num(hq)+(low?' — 본사 적정 미달':''):'')+'">본 '+d2Num(v)+'</div>'; }
+    if(v==null){ if(d2StockQty(c)==null) return ''; v=0; } v=+v||0;
+    return '<div style="font-size:11.5px;font-weight:700;line-height:1.25;color:'+(v<0?'#c0392b':'#1b4f86')+'" title="본사재고 '+d2Num(v)+(D2_HQNM?' ('+d2Esc(D2_HQNM)+')':'')+'">본 '+d2Num(v)+'</div>';
+  }
+  function d2HqQty(c){ if(!D2_HQ) return null; var main=d2StockMain(c), v=(main && D2_HQ[main]!=null) ? D2_HQ[main] : D2_HQ[c]; return (v==null) ? 0 : (+v||0); }
   function d2StockInvalidate(){ D2_STOCK=null; D2_MAINCD=null; }
   function d2StockLoad(cb){
     if(D2_STOCK) { if(cb) cb(); return; }
     if(cb) _d2StkWait.push(cb);      /* 부르는 중이면 줄을 세운다 — 종전에는 <버려서> 표를 다시 안 그렸다 */
     if(_d2StkBusy) return;
     _d2StkBusy=true;
-    var left=6, m={}, mc={}, sf={}, rq={}, po=[], ok=true;   /* 4번째 = 적정재고(safeStockMap) · 5번째 = 발주목록에 올린 품목(poReqCodes) — 2026-10-02 · 6번째 = 발주서 미입고 줄(poOpenLines) — 2026-10-22 */
+    var left=8, m={}, mc={}, sf={}, rq={}, po=[], ok=true, hq=null, hqs=null, hqn='';   /* 7·8번째 = 본사재고 · 본사 적정재고 (2026-12-17) */   /* 4번째 = 적정재고(safeStockMap) · 5번째 = 발주목록에 올린 품목(poReqCodes) — 2026-10-02 · 6번째 = 발주서 미입고 줄(poOpenLines) — 2026-10-22 */
     function done(bad){
       if(bad) ok=false;
       if(--left) return;
       _d2StkBusy=false;
       var w=_d2StkWait; _d2StkWait=[];
       if(!ok){ D2_STOCK=null; D2_MAINCD=null; return; }   /* 실패 — 캐시하지 않는다(다음 조회에서 재시도) */
-      D2_STOCK=m; D2_MAINCD=mc; D2_SAFE=sf; D2_REQ=rq; D2_PO=d2PoBuild(po);
+      D2_STOCK=m; D2_MAINCD=mc; D2_SAFE=sf; D2_REQ=rq; D2_PO=d2PoBuild(po); D2_HQ=hq; D2_HQSAFE=hqs; D2_HQNM=hqn;
       w.forEach(function(f){ try{ f(); }catch(e){} });
     }
     function fail(){ done(true); }
@@ -1122,6 +1135,21 @@
               var c=(''+(o.prodCd||'')).trim();
               if(c) m[c]={ q:(+o.curQty||0), i:(+o.inQty||0) }; }); done(); })
       .catch(fail);
+    /* 본사재고 (2026-12-17) — 창고별 재고에서 본사 창고 것만. 실패해도 전체 실패로 치지 않는다(그때는 「본 n」 줄이 안 보일 뿐) */
+    fetch(CTX+'/prod/whStockList.do', { method:'POST', credentials:'same-origin',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'findData=&asOfDt='+_asOf })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ var wh=(j&&j.wh)||[], set={}, nm=[];
+              wh.forEach(function(w){ if(w.hqYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm||w.whCd); } });
+              if(!nm.length) wh.forEach(function(w){ if(w.defaultYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm||w.whCd); } });
+              var x={}; ((j&&j.data)||[]).forEach(function(o){ var c=(''+(o.prodCd||'')).trim(); if(c && set[o.whCd]) x[c]=(x[c]||0)+(+o.curQty||0); });
+              hq=x; hqn=nm.join(' · '); done(); })
+      .catch(function(){ done(); });
+    fetch(CTX+'/prod/safeHqMap.do', { method:'POST', credentials:'same-origin',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'' })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if(j && j.ok==='Y') hqs=(j.data||{}); done(); })
+      .catch(function(){ done(); });
     /* 발주목록에 올린 품목 (2026-10-02) — 바탕색용. 실패해도 전체 실패로 치지 않는다(그때는 미달이 전부 주황으로 보인다) */
     fetch(CTX+'/mangr/poReqCodes.do', { method:'POST', credentials:'same-origin',
             headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'' })
@@ -1196,7 +1224,8 @@
     var col = isQ ? (v<0?'#c0392b':'#137a6c') : '#137a6c';
     return '<td class="num" style="font-weight:700;color:'+col+'" title="'+d2Esc(tip)+'">'
          + (v===0 && !isQ ? '<span style="color:#c3ccd4;font-weight:400">0</span>' : d2Num(v))
-         + (main ? ' <span style="font-size:12.5px;font-weight:600;color:#7d8a96;padding:0 2px;cursor:help">주</span>' : '')   /* ★「주」 글자 키움 (2026-09-10 「주 글자 조금 크게, 팁이 잘 선택 안 돼서」 — 10px 은 마우스가 안 걸렸다) */
+         + (main ? ' <span style="font-size:12.5px;font-weight:600;color:#7d8a96;padding:0 2px;cursor:help">주</span>' : '')
+         + (isQ ? d2HqLine(c,'q') : '')   /* 둘째 줄 「본 n」 = 본사재고 (2026-12-17) */   /* ★「주」 글자 키움 (2026-09-10 「주 글자 조금 크게, 팁이 잘 선택 안 돼서」 — 10px 은 마우스가 안 걸렸다) */
          + '</td>';
   }
   function d2Num(n){ return (Math.round(n||0)).toLocaleString(); }

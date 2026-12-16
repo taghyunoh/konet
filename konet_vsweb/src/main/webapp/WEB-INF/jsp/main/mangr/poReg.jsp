@@ -187,7 +187,7 @@
         <thead><tr>
           <th style="width:36px">#</th><th style="width:40px" title="이 줄 삭제">삭제</th><th style="width:112px" title="빈 줄은 코드·상품명을 직접 쳐서 고릅니다 (↑↓·Enter) — 🔍 = 상품 선택 팝업">코드</th><th style="min-width:230px">상품명</th><th style="width:130px">규격</th>
           <%-- 현재고·적정·최근발주 (2026-09-16 「재고 파악이 안 돼 중복 발주」) — 발주하는 순간 보이게. 빨강 = 적정 미달 / 14일 안 발주(아직 매입 안 됨) --%>
-          <th style="width:70px" title="재고 원장 합(품목별재고현황과 같은 숫자). 적정재고 미달·0 이하면 빨강">현재고</th><th style="width:56px" title="상품마스터의 적정재고(SAFE_STOCK). 없으면 —">적정</th><th style="width:170px" title="이 품목의 가장 최근 다른 발주서 — 며칠 전 · 수량 · 거래처. 14일 안이고 아직 매입전환이 안 됐으면 ⚠ 빨강(중복 발주 확인)">최근발주</th>
+          <th style="width:70px" title="재고 원장 합(품목별재고현황과 같은 숫자). 적정재고 미달·0 이하면 빨강">현재고</th><th style="width:56px" title="상품마스터의 적정재고(SAFE_STOCK). 없으면 —">적정</th><th style="width:70px" id="thHq" title="본사 창고의 재고 합(창고별 재고현황의 본사 재고와 같은 숫자)">본사재고</th><th style="width:56px" title="본사 적정재고(창고별 재고현황에서 넣는 값). 없으면 — · 본사재고가 못 미치면 빨강">적정</th><th style="width:170px" title="이 품목의 가장 최근 다른 발주서 — 며칠 전 · 수량 · 거래처. 14일 안이고 아직 매입전환이 안 됐으면 ⚠ 빨강(중복 발주 확인)">최근발주</th>
           <%-- 미입고·입고 (2026-09-16 P1-b) — 미입고 = 다른 발주서에서 아직 안 들어온 수량(입고예정) · 입고 = 이 줄의 기입고/잔량 + [마감] --%>
           <th style="width:60px" title="이 품목을 다른 발주서에서 발주했는데 아직 안 들어온 수량(입고예정). 있으면 빨강 — 또 발주하기 전에 확인">미입고</th><th style="width:110px" title="이 줄의 기입고 · 잔량(저장된 발주서만). [마감] = 더 안 들어온다 — 잔량을 미입고에서 뺍니다">입고</th><th style="width:122px" title="이 줄이 들어오기로 한 날 — 덜 들어온 줄이면 «남은 수량»이 들어올 날.&#10;흐린 날짜 = 위 입고예정일을 따르는 줄 · 파랑 굵은 날짜 = 이 줄만 따로 적은 날 · 빨강 = 덜 들어왔는데 날이 지남.&#10;칸을 비우면 다시 위 입고예정일을 따릅니다. [발주서 저장]을 눌러야 반영됩니다.">입고예정</th>
           <th style="width:56px">입수</th><th style="width:70px">BOX</th><th style="width:70px">EA</th><th style="width:78px">합계수량</th>
@@ -559,8 +559,17 @@ function poWhFill(){
 function poWhSet(cd, nm){
   var e=document.getElementById('poWh'); if(!e) return; cd=cd||'';
   if(cd && !Array.prototype.some.call(e.options, function(o){ return o.value===cd; })){ var o=document.createElement('option'); o.value=cd; o.textContent=String(nm||cd).replace(/ \(사용 안 함\)$/,'')+' (사용 안 함)'; e.appendChild(o); }
-  e.value=cd;
+  e.value=cd; poWhColor();
 }
+/* ★입고 창고 색 구분 (2026-12-17 사용자 그림 「표시 색깔구분」) — 정하지 않음 = 주황(아직 안 정함) · 본사 창고 = 파랑 · 그 밖(지사) = 초록. 고를 때(change)와 값이 들어올 때(poWhSet) 칠한다 */
+function poWhColor(){
+  var e=document.getElementById('poWh'); if(!e) return; var cd=e.value||'', w=null;
+  if(cd) (_cvWh||[]).forEach(function(x){ if(x.whCd===cd) w=x; });
+  var hq=!!(w && (w.hqYn==='Y' || w.siteNm==='본사')), c=!cd ? ['#fff1dc','#b85c00','#f0b469'] : (hq ? ['#e3efff','#1b4f86','#8fb6e8'] : ['#e2f5ea','#17693c','#8fcfa8']);
+  e.style.background=c[0]; e.style.color=c[1]; e.style.borderColor=c[2]; e.style.fontWeight='800';
+  Array.prototype.forEach.call(e.querySelectorAll('option, optgroup'), function(o){ o.style.background='#fff'; o.style.color='#1f2a37'; o.style.fontWeight='400'; });
+}
+document.addEventListener('change', function(ev){ if(ev.target && ev.target.id==='poWh') poWhColor(); });
 function cvWhCd(){ var e=document.getElementById('cvWh'); return e ? (e.value||'') : ''; }
 function cvWhNmTxt(){ var e=document.getElementById('cvWh'); return (e && e.selectedIndex>=0) ? String(e.options[e.selectedIndex].text||'').replace(/ ★$/,'') : ''; }   /* ★(기본창고 표시)는 이름이 아니다 — 전표에 적히지 않게 뗀다 (2026-12-16) */
 /* 창고 옆 한마디 (2026-12-16) — 발주서에 입고 창고를 정해 두었으면 같은지/다른지, 아니면 기본창고인지 */
@@ -614,8 +623,19 @@ function loadMasters(){
    · 칸은 render() 가 빈 채로 만들고 stkPaint() 가 채운다 — 자료가 나중에 와도 표를 다시 그리지 않아(입력 중인 칸이 안 튄다).
    ★미입고(발주 잔량)는 아직 개념이 없어 못 보여 준다 — TBL_PO_DTL 에 입고수량이 생기면 여기에 붙인다(분석 문서 P1-b). */
 var _stock={}, _poRecent={}, _prodByCd={}, _dupQ=[], DUP_DAYS=14;
+/* 본사재고 (2026-12-17 사용자 「현재고 뒤에 본사재고」) — /prod/whStockList.do(창고별 재고현황과 같은 자료)에서 본사 창고(HQ_YN — 없으면 기본창고) 것만 더한다. null = 아직 못 받음 */
+var _hqStock=null, _hqNm='', _hqSafe=null;   /* _hqSafe = 품목 → 본사 적정재고(/prod/safeHqMap.do) — 칸 순서 = 현재고 · 적정 · 본사재고 · (본사)적정 (2026-12-17 「현재고 적정, 본사재고, 적정 으로」) */
+function loadHqStock(){
+  post('/prod/safeHqMap.do','').then(function(r){return r.json();}).then(function(j){ if(j && j.ok==='Y'){ _hqSafe=j.data||{}; stkPaint(); } }).catch(function(){});
+  post('/prod/whStockList.do','findData=&asOfDt=').then(function(r){return r.json();}).then(function(j){ var wh=(j&&j.wh)||[], set={}, nm=[];
+    wh.forEach(function(w){ if(w.hqYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm||w.whCd); } });
+    if(!nm.length) wh.forEach(function(w){ if(w.defaultYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm||w.whCd); } });
+    var m={}; ((j&&j.data)||[]).forEach(function(s){ if(s.prodCd==null || !set[s.whCd]) return; var k=String(s.prodCd); m[k]=(m[k]||0)+n(s.curQty); });
+    _hqStock=m; _hqNm=nm.join(' · '); var th=document.getElementById('thHq'); if(th) th.title='본사 창고의 재고 합 — '+(_hqNm||'본사 창고 없음')+' (창고별 재고현황의 본사 재고와 같은 숫자)'; stkPaint(); }).catch(function(){});
+}
 var _poRemain={};   // 품목별 미입고(다른 발주서 잔량 합) — {prodCd:{remainQty,lineCnt,oldestDt}} (2026-09-16 P1-b)
 function loadStockInfo(){
+  loadHqStock();
   post('/prod/stockQtyMap.do','').then(function(r){return r.json();}).then(function(j){ var m={}; ((j&&j.data)||[]).forEach(function(s){ if(s.prodCd!=null) m[String(s.prodCd)]=n(s.curQty); }); _stock=m; stkPaint(); }).catch(function(){});
   post('/mangr/poRecentByProd.do','').then(function(r){return r.json();}).then(function(j){ var m={}; ((j&&j.data)||[]).forEach(function(x){ if(x.prodCd!=null) m[String(x.prodCd)]=x; }); _poRecent=m; stkPaint(); }).catch(function(){});
   post('/mangr/poRemainByProd.do','').then(function(r){return r.json();}).then(function(j){ var m={}; ((j&&j.data)||[]).forEach(function(x){ if(x.prodCd!=null) m[String(x.prodCd)]=x; }); _poRemain=m; stkPaint(); }).catch(function(){});
@@ -869,11 +889,17 @@ function stkPaint(){
   _rows.forEach(function(o,i){ var tr=tb.rows[i]; if(!tr) return;
     var a=tr.querySelector('td.stk'), b=tr.querySelector('td.safe'), c=tr.querySelector('td.rcnt'), pd=tr.querySelector('td.pend'), rv=tr.querySelector('td.rcv');
     if(!a||!b||!c||!pd||!rv) return;
-    if(!o.prodCd){ [a,b,c,pd,rv].forEach(function(x){ x.innerHTML=''; x.title=''; }); a.className='ro c stk'; c.className='l rcnt'; pd.className='ro c pend'; return; }
+    if(!o.prodCd){ [a,b,c,pd,rv].forEach(function(x){ x.innerHTML=''; x.title=''; }); ['td.hqs','td.hqsafe'].forEach(function(q){ var h0=tr.querySelector(q); if(h0){ h0.innerHTML=''; h0.title=''; } }); a.className='ro c stk'; c.className='l rcnt'; pd.className='ro c pend'; return; }
     var s=stkInfo(o.prodCd);
     a.innerHTML = (s.cur==null) ? '<span class="dim">—</span>' : fmtQ(s.cur);
     a.className = 'ro c stk'+(s.low?' low':'');
     a.title = (s.cur==null) ? '재고 원장에 기록이 없는 품목' : ('현재고 '+fmtQ(s.cur)+(s.safe?' · 적정 '+fmtQ(s.safe):'')+(s.low?' — 적정재고 미달':''));
+    var hq=tr.querySelector('td.hqs'); if(hq){ var hv=(_hqStock && _hqStock[String(o.prodCd)]!=null) ? _hqStock[String(o.prodCd)] : null;   /* 본사재고 — 원장에 본사 창고 줄이 없으면 0(자료는 받았을 때) */
+      if(_hqStock && hv==null && s.cur!=null) hv=0;
+      hq.innerHTML=(hv==null) ? '<span class="dim">—</span>' : fmtQ(hv); hq.style.color=(hv!=null && hv<0)?'#c0392b':''; hq.title=(hv==null)?'':('본사재고 '+fmtQ(hv)+(_hqNm?' ('+_hqNm+')':'')+(s.cur!=null?' · 전체 '+fmtQ(s.cur):''));
+      var hs=tr.querySelector('td.hqsafe'); if(hs){ var sv=_hqSafe ? n(_hqSafe[String(o.prodCd)]) : 0, lowH=(sv>0 && hv!=null && hv<sv);
+        hs.innerHTML = sv>0 ? fmtQ(sv) : '<span class="dim">—</span>'; hs.title = sv>0 ? ('본사 적정 '+fmtQ(sv)+(hv!=null?' · 본사재고 '+fmtQ(hv):'')+(lowH?' — 본사 적정 미달':'')) : '';
+        if(lowH){ hq.style.color='#c0392b'; hq.style.fontWeight='800'; } else hq.style.fontWeight=''; } }
     b.innerHTML = s.safe ? fmtQ(s.safe) : '<span class="dim">—</span>';
     var k=rcntInfo(o.prodCd);
     var phBtn='<span style="cursor:pointer;margin-left:4px" title="이 품목의 발주이력 전부 보기" onclick="event.stopPropagation(); phOpen(\''+esc(o.prodCd)+'\')">🔎</span>';   /* 품목 발주이력 (2026-11-05) */
@@ -1023,7 +1049,7 @@ function render(){
           +'<span class="lnk" title="상품 선택 팝업으로 찾기" style="font-size:12px;text-decoration:none" onclick="prodOpen('+i+')">🔍</span></div></td>')
       +'<td class="l"><input class="l" value="'+esc(o.prodNm)+'" onchange="setv('+i+',\'prodNm\',this.value)" onclick="if(!_rows['+i+'].prodCd) prodOpen('+i+')"></td>'
       +'<td class="l"><input class="l" value="'+esc(o.spec)+'" onchange="setv('+i+',\'spec\',this.value)"></td>'
-      +'<td class="ro c stk"></td><td class="ro c safe"></td><td class="l rcnt"></td><td class="ro c pend"></td><td class="c rcv"></td>'+lineDueTd(o,i)   // 현재고·적정·최근발주·미입고·입고 — stkPaint() 가 채운다
+      +'<td class="ro c stk"></td><td class="ro c safe"></td><td class="ro c hqs"></td><td class="ro c hqsafe"></td><td class="l rcnt"></td><td class="ro c pend"></td><td class="c rcv"></td>'+lineDueTd(o,i)   // 현재고·적정·최근발주·미입고·입고 — stkPaint() 가 채운다
       +'<td><input value="'+fmtQ(o.packQty)+'" onchange="setv('+i+',\'packQty\',this.value)"></td>'
       +'<td><input data-f="boxQty" value="'+fmtQ(o.boxQty)+'" onchange="setv('+i+',\'boxQty\',this.value)"></td>'
       +'<td><input value="'+fmtQ(o.eaQty)+'" onchange="setv('+i+',\'eaQty\',this.value)"></td>'
@@ -1037,7 +1063,7 @@ function render(){
       +'</tr>'; });
   document.getElementById('gbody').innerHTML=h;
   var t=calcAll();
-  document.getElementById('trow').innerHTML='<td colspan="12" class="c">합계 · 품목 '+t.cnt+'</td><td>'+fmtQ(t.box)+'</td><td>'+fmtQ(t.ea)+'</td><td>'+fmtQ(t.qty)+'</td><td></td><td>'+fmt(t.amt)+'</td><td>'+fmt(t.dc)+'</td><td>'+fmt(poSupShow(t.sup,t.tot))+'</td><td>'+poVatShow(t.vat)+'</td><td>'+fmt(t.tot)+'</td><td>'+fmtQ(t.svc)+'</td><td></td>';   // 합계줄 = 11(#·삭제·코드·상품명·규격·현재고·적정·최근발주·미입고·입고·입수) + … + 비고 1 = 22칸 (2026-09-16 재고 3 + 입고 2 추가)
+  document.getElementById('trow').innerHTML='<td colspan="14" class="c">합계 · 품목 '+t.cnt+'</td><td>'+fmtQ(t.box)+'</td><td>'+fmtQ(t.ea)+'</td><td>'+fmtQ(t.qty)+'</td><td></td><td>'+fmt(t.amt)+'</td><td>'+fmt(t.dc)+'</td><td>'+fmt(poSupShow(t.sup,t.tot))+'</td><td>'+poVatShow(t.vat)+'</td><td>'+fmt(t.tot)+'</td><td>'+fmtQ(t.svc)+'</td><td></td>';   // 합계줄 = 11(#·삭제·코드·상품명·규격·현재고·적정·최근발주·미입고·입고·입수) + … + 비고 1 = 22칸 (2026-09-16 재고 3 + 입고 2 추가)
   stkPaint(); poDupFlush();   // 재고·최근발주 칸 채우기 + 방금 담은 품목의 중복 발주 알림
 }
 function setv(i,k,v){ var o=_rows[i]; if(!o) return; o[k]=(k==='prodNm'||k==='spec'||k==='remark')?v:n(v); render(); }
