@@ -46,5 +46,15 @@ const rows=[ L('A','먹는법스티커',3,0,10,19800,'1A'), L('B','원형스티�
 /* 화면 연결 */
 t('JSP — 품명 머리 앞에 「원본보기」 체크(사용자 「품명앞으로」)', /<th><label class="pu-origck"[^>]*><input type="checkbox" id="puOrigCk" onchange="puOrigToggle\(this.checked\)">원본보기<\/label> 품명\(단가이력조회\)<\/th>/.test(jsp) && /<th>\[입수량\]규격<\/th>/.test(jsp));
 t('JSP — puRender 첫머리에서 원본보기로 넘어감 · 신규 전표는 풀기 · 따로 뜨는 창·아래 단추는 걷음', /function puRender\(\)\{\n  if \(_origOn && puOrigGridRender\(\)\) return;/.test(jsp) && /function puNew\(\)\{\n  _origOn=false;/.test(jsp) && !/puOrigPop|puOrigOpen/.test(jsp));
+/* ── 목록 원본보기 (같은 날 「하단도 원본보기」) — 품목 줄 합치기 ── */
+{ const mb=cut('function puItlMerge(items){','function puItlOrigToggle(){');
+  const merge=new Function('n', mb+'; return puItlMerge;')(v=>Number(v)||0);
+  const it=[ { prodCd:'A', prodNm:'스티커', spec:'', trxGb:'매입', qty:30, unitPrice:100, supplyAmt:3000, vatAmt:300, totAmt:3300 }, { prodCd:'B', trxGb:'매입', qty:5, unitPrice:50, totAmt:275 },
+    { prodCd:'A', prodNm:'스티커', spec:'', trxGb:'매입', qty:10, unitPrice:100, supplyAmt:1000, vatAmt:100, totAmt:1100 }, { prodCd:'A', trxGb:'반품', qty:-2, unitPrice:100, totAmt:-220 } ];
+  const M=merge(it);
+  t('목록 합치기 = A 매입 40(2줄) · B · A 반품 따로 = 3줄', M.length===3 && M[0].qty===40 && M[0].totAmt===4400 && M[0]._n===2 && M[2].trxGb==='반품' && M[2]._n===1, JSON.stringify(M.map(x=>[x.prodCd,x.qty,x._n])));
+  t('원래 줄은 안 바뀜', it[0].qty===30 && it.length===4);
+  t('JSP — 목록 「원본보기」 체크(같이보기 옆) · 같이보기는 사람이 켬(대신 안 켬) · 처음엔 원본보기만 켬(같이보기는 그대로)', /id="puItlOrig" onchange="puItlOrigToggle\(\)"> 원본보기<\/label>/.test(jsp) && !/c.checked=true; puItlToggle/.test(jsp) && /localStorage.getItem\('konetItl.puOrig'\)/.test(jsp) && /o.checked=\(v===null\) \? true : v==='Y'; \} \}\)\(\);/.test(jsp) && !/if\(o.checked && c\) c.checked=true/.test(jsp));
+  t('JSP — 원본보기면 합친 줄 + 「n줄 합침」', /if\(puItlOrigOn\(\)\) return konetItl.row\(10, puItlMerge\(items\)/.test(jsp)); }
 console.log((bad?'✗':'✓')+' sim_puOrig '+ok+'/'+(ok+bad));
 process.exit(bad?1:0);

@@ -344,7 +344,7 @@
       <button class="pu-btn teal" onclick="puLoad()">리스트조회</button>
       <%-- ☑ 상품코드 같이보기 (2026-12-11 사용자 「하단 클릭하면서 상품코드가 무엇인지 조회하는데 … 체크 상품코드같이보기 로 하단내용에 상단내용 같이보는 조회」)
            — 켜면 전표 줄 밑에 그 전표의 품목 줄(코드·품명·규격·구분·수량·단가·금액). 모양 = asset/js/list-items.js · 줄 자료 = /mangr/trxStatLines.do(원래 있던 조회) --%>
-      <label class="itl-ck" style="height:32px; flex:0 0 auto" title="켜면 아래 목록의 전표 줄 밑에 그 전표의 상품(코드·품명·수량·단가·금액)이 같이 보입니다 — 전표를 하나씩 눌러 보지 않아도 됩니다"><input type="checkbox" id="puItl" onchange="puItlToggle()"> 상품코드 같이보기</label>
+      <label class="itl-ck" style="height:32px; flex:0 0 auto" title="켜면 아래 목록의 전표 줄 밑에 그 전표의 상품(코드·품명·수량·단가·금액)이 같이 보입니다 — 전표를 하나씩 눌러 보지 않아도 됩니다"><input type="checkbox" id="puItl" onchange="puItlToggle()"> 상품코드 같이보기</label><label class="itl-ck" style="height:32px; flex:0 0 auto" title="켜면 아래 목록의 품목 줄을 품목당 한 줄로 합쳐 봅니다 — 창고 때문에 나뉜 줄(같은 상품·구분·단가)을 더해 «원본 매입전표» 모양으로. 「상품코드 같이보기」도 함께 켜집니다"><input type="checkbox" id="puItlOrig" onchange="puItlOrigToggle()"> 원본보기</label>
       <%-- 🕘 수정이력 (2026-11-16 「매입등록도 같이」) — 판매등록과 같은 창(asset/js/trx-hist.js) --%>
       <button class="pu-btn" style="margin-left:auto" onclick="konetTrxHist({kind:'purch', title:'매입', single:true, seq:(_cur&&_cur.purchSeq)||null, open:function(s){ pphOpen(s, null); }})" title="아래 목록에서 고른(위에 불러온) 매입전표의 수정이력 — 누가 언제 등록·수정·삭제했는지, 저장한 판마다 품목·금액 (2026-11-17)">🕘 수정이력</button>
       <%-- 🗑 삭제 전표 (2026-11-25 「여기에 삭제전표 어디서 보나요」) — 검색기간의 지운 매입전표 목록 + 되살리기 --%>
@@ -903,7 +903,7 @@ function post(url, body, isJson){
   document.getElementById('puTo').value = today();
   puNew();
   puLoadMasters();
-  (function(){ var c=document.getElementById('puItl'); if(c && window.konetItl) c.checked = konetItl.on('pu'); })();   /* 상품코드 같이보기 — 지난번에 켜 두었으면 켠 채로 첫 조회 (2026-12-11) */
+  (function(){ var c=document.getElementById('puItl'); if(c) c.checked = false;   /* 같이보기는 열 때마다 꺼진 채 (2026-12-17 사용자 「같이보기 기본 체크 안되게」 — 종전엔 지난번 상태를 기억했다) */ var o=document.getElementById('puItlOrig'); if(o){ var v=null; try{ v=localStorage.getItem('konetItl.puOrig'); }catch(e){} o.checked=(v===null) ? true : v==='Y'; } })();   /* 목록 원본보기 = 처음엔 켬(사용자 「하단은 기본이 체크되게」 · 「원본보기만 체크로 기본」 — 상품코드 같이보기는 지난번 상태 그대로, 같이 켜지 않는다) · 끄면 그 뒤로 기억 (2026-12-17) */   /* 상품코드 같이보기 — 지난번에 켜 두었으면 켠 채로 첫 조회 (2026-12-11) */
   puLoad();
   /* 거래처 칸 입력검색 — 고르는 동작은 팝업과 같은 puVenPick() 을 그대로 탄다(잔고·원장·담당자 갱신 포함).
      _vendors 는 puLoadMasters() 가 나중에 채우므로 배열이 아니라 '함수'로 넘긴다. */
@@ -1882,7 +1882,26 @@ function puItlLoad(){
 }
 function puItlRow(o, i){
   if(!puItlOn() || !_itl.map) return '';
-  return konetItl.row(10, _itl.map[String(o.purchSeq)], { attr:'onclick="puPick('+i+')"', amt:'totAmt' });
+  var items=_itl.map[String(o.purchSeq)];
+  if(puItlOrigOn()) return konetItl.row(10, puItlMerge(items), { attr:'onclick="puPick('+i+')"', amt:'totAmt', note:function(x){ return x._n>1 ? '<span style="color:#7a8896;font-size:11px">'+x._n+'줄 합침</span>' : ''; } });
+  return konetItl.row(10, items, { attr:'onclick="puPick('+i+')"', amt:'totAmt' });
+}
+/* ★목록 원본보기 (2026-12-17 사용자 「하단도 원본보기」 — 위 표의 「원본보기」와 같은 뜻) — 품목 줄을 품목당 한 줄로.
+     합치는 키 = 상품·구분·단가·규격(위 표 puOrigRows 와 같은 결 — 목록 줄 자료에는 창고·입수·발주 연결이 없어 이 넷으로 본다). 수량·금액은 더한 값.
+     품목 줄은 「상품코드 같이보기」를 켜야 나온다 — 같이보기는 사람이 켠다(원본보기가 대신 켜지 않음). 켠 상태는 브라우저에 기억(konetItl.save). */
+function puItlOrigOn(){ var c=document.getElementById('puItlOrig'); return !!(c && c.checked); }
+function puItlMerge(items){
+  var g={}, ord=[];
+  (items||[]).forEach(function(x){ var k=[x.prodCd, x.trxGb||'', n(x.unitPrice), x.spec||''].join('\u0001');
+    if(!g[k]){ g[k]={}; Object.keys(x).forEach(function(p){ g[k][p]=x[p]; }); g[k].qty=0; g[k].supplyAmt=0; g[k].vatAmt=0; g[k].totAmt=0; g[k]._n=0; ord.push(k); }
+    var m=g[k]; m.qty+=n(x.qty); m.supplyAmt+=n(x.supplyAmt); m.vatAmt+=n(x.vatAmt); m.totAmt+=n(x.totAmt); m._n++; });
+  return ord.map(function(k){ var m=g[k]; m.qty=Math.round(m.qty*1000)/1000; return m; });
+}
+function puItlOrigToggle(){
+  var on=puItlOrigOn(); if(window.konetItl) konetItl.save('puOrig', on);
+  /* 같이보기는 사람이 켠다 (2026-12-17 사용자 「같이보기는 체크하게」) — 원본보기를 켜도 같이보기를 대신 켜지 않는다. 같이보기가 꺼져 있으면 품목 줄이 없으니 켜 둔 원본보기는 같이보기를 켤 때 적용된다 */
+  if(_pph.mode) return;
+  puListRender(); puItlMark();
 }
 function puItlToggle(){
   var on=document.getElementById('puItl').checked; if(window.konetItl) konetItl.save('pu', on);
