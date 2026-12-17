@@ -344,6 +344,9 @@
   table.d2-tb td.zone .z-del:hover { opacity:1; transform:scale(1.15); }
 
   /* ── 차수(배치)별 수량 컬럼 — 메인 그리드(이력조회와 동일 표기) ── */
+  /* 좁은 칸 머리글이 「본사…」로 잘렸다 (2026-12-17 사용자 그림 「해상도 키우면 헤더 본사... 현상」) — 좁은 칸은 글자를 조금 줄이고 좌우 여백을 없애고 … 대신 그대로 보인다 */
+  table.d2-tb thead th[data-ck="no"], table.d2-tb thead th[data-ck="safe"], table.d2-tb thead th[data-ck="stock"],
+  table.d2-tb thead th[data-ck="hqsafe"], table.d2-tb thead th[data-ck="hqstock"] { font-size:12px; letter-spacing:-.04em; padding-left:1px; padding-right:1px; text-overflow:clip; }
   table.d2-tb th.bcol { line-height:1.15; }
   table.d2-tb th.bcol .hb-dt { display:block; font-size:10px; color:#8fa6b6; font-weight:700; margin-top:2px; }
   table.d2-tb th.bcol .cur { display:inline-block; background:var(--teal-dk); color:#fff; border-radius:9px; padding:0 6px; font-size:9.5px; margin-left:3px; vertical-align:1px; }
