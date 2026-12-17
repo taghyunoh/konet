@@ -174,7 +174,7 @@
            · 비워 두면 예정일 없음(로그인 알림에 안 뜬다). 발주일자보다 빠른 날은 저장이 안 된다.
            · 적어 두면 예정일 3일 전부터 **로그인할 때** 「입고 예정 발주」 창에 뜬다 — 다 들어오거나(매입전환) 남은 줄을 마감하면 빠진다. 창 = asset/js/emp-badge.js(poDueShow)
            · 칸 = TBL_PO_MST.DUE_DT (docs/sql/20261208_po_due_dt.sql). 옆 꼬리표(#dueTag) = 오늘 기준 D-n · 오늘 · n일 지남 --%>
-      <label title="이 발주가 들어올 창고(본사 1A · 어비리 2A …).&#10;발주서 인쇄에 「입고 장소」로 찍히고, [매입 전환] 창의 창고가 이 값으로 시작합니다 — 매입 전표의 창고가 재고 기록의 «처음 들어온 창고»로 남습니다.&#10;비워 두면 「정하지 않음」(종전과 같음).">입고 창고</label><select id="poWh" style="width:150px; margin-right:10px" title="이 발주가 들어올 창고 — 창고 목록은 기준정보 ▸ 창고 관리에서 「사용 = 예」인 것"><option value="">정하지 않음</option></select><%-- 입고 창고 (2026-12-16 「외부거래처 발주 및 입고를 통해 어디로 입고인지 정해서」) — TBL_PO_MST.WH_CD --%><label title="이 발주가 들어오기로 한 날.&#10;적어 두면 예정일 3일 전부터 로그인할 때 「입고 예정 발주」 창에 뜹니다 — 다 들어오거나 남은 줄을 마감하면 빠집니다.&#10;비워 두면 알림에 안 뜹니다." class="due-lb">입고예정일</label><%-- max : 연도를 4자리로 묶는다 — 없으면 크롬이 연도를 6자리까지 받아 「20261223」을 이어 치면 202612년이 된다(실측). 있으면 2026 뒤 저절로 월 칸으로 넘어간다 --%><input type="date" id="dueDt" max="9999-12-31" onchange="dueTagPaint()" title="이 발주가 들어오기로 한 날 — 예정일 3일 전부터 로그인할 때 알림 창에 뜹니다. 비워 두면 안 뜹니다.&#10;입력 : 달력 그림을 눌러 고르거나, 칸을 누르고 숫자 8자리(예 20261223)를 이어서 칩니다. 지우기 = 옆 [✕ 비우기]"><button type="button" class="btn" id="dueClr" onclick="dueClear()" style="padding:0 9px" title="입고예정일을 비웁니다(연·월·일 한 번에) — [발주서 저장]을 눌러야 반영됩니다.&#10;칸에서 Delete 를 누르면 커서가 있는 자리(연도·월·일 중 하나)만 지워집니다">✕ 비우기</button><%-- [↓ 전체 적용] (2026-12-09 사용자 「입고예정일 전체적용하기도 하고 개별 입고예정일 입력할 수도 있게」) — 줄에 따로 적은 날짜를 지워 모든 줄을 이 날짜에 맞춘다. 줄은 아래 표의 「입고예정」 칸에서 따로 적는다 --%><button type="button" class="btn" id="dueAllBtn" onclick="dueAll()" style="padding:0 9px" title="아래 모든 줄의 입고예정일을 이 날짜로 맞춥니다(줄에 따로 적어 둔 날짜는 지워집니다) — [발주서 저장]을 눌러야 반영됩니다.&#10;줄마다 다른 날이면 표의 「입고예정」 칸에 그 줄만 따로 적으세요. 안 적은 줄은 늘 이 날짜를 따릅니다.">↓ 전체 적용</button><span id="dueTag" style="display:none;margin-left:4px;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap"></span>
+      <label title="이 발주가 들어올 창고(본사 1A · 어비리 2A …).&#10;발주서 인쇄에 「입고 장소」로 찍히고, [매입 전환] 창의 창고가 이 값으로 시작합니다 — 매입 전표의 창고가 재고 기록의 «처음 들어온 창고»로 남습니다.&#10;비워 두면 「정하지 않음」(종전과 같음).">입고 창고</label><select id="poWh" style="width:150px; margin-right:10px" title="이 발주가 들어올 창고 — 창고 목록은 기준정보 ▸ 창고 관리에서 「사용 = 예」인 것"><option value="">정하지 않음</option></select><button type="button" class="btn" id="poWhAll" onclick="lineWhAll()" style="height:28px; padding:0 8px; font-size:12px; margin-left:-6px; margin-right:10px" title="줄마다 따로 고른 입고 창고를 지워 모든 줄이 이 창고를 따르게 합니다">↓ 전체 적용</button><%-- 입고 창고 (2026-12-16 「외부거래처 발주 및 입고를 통해 어디로 입고인지 정해서」) — TBL_PO_MST.WH_CD --%><label title="이 발주가 들어오기로 한 날.&#10;적어 두면 예정일 3일 전부터 로그인할 때 「입고 예정 발주」 창에 뜹니다 — 다 들어오거나 남은 줄을 마감하면 빠집니다.&#10;비워 두면 알림에 안 뜹니다." class="due-lb">입고예정일</label><%-- max : 연도를 4자리로 묶는다 — 없으면 크롬이 연도를 6자리까지 받아 「20261223」을 이어 치면 202612년이 된다(실측). 있으면 2026 뒤 저절로 월 칸으로 넘어간다 --%><input type="date" id="dueDt" max="9999-12-31" onchange="dueTagPaint()" title="이 발주가 들어오기로 한 날 — 예정일 3일 전부터 로그인할 때 알림 창에 뜹니다. 비워 두면 안 뜹니다.&#10;입력 : 달력 그림을 눌러 고르거나, 칸을 누르고 숫자 8자리(예 20261223)를 이어서 칩니다. 지우기 = 옆 [✕ 비우기]"><button type="button" class="btn" id="dueClr" onclick="dueClear()" style="padding:0 9px" title="입고예정일을 비웁니다(연·월·일 한 번에) — [발주서 저장]을 눌러야 반영됩니다.&#10;칸에서 Delete 를 누르면 커서가 있는 자리(연도·월·일 중 하나)만 지워집니다">✕ 비우기</button><%-- [↓ 전체 적용] (2026-12-09 사용자 「입고예정일 전체적용하기도 하고 개별 입고예정일 입력할 수도 있게」) — 줄에 따로 적은 날짜를 지워 모든 줄을 이 날짜에 맞춘다. 줄은 아래 표의 「입고예정」 칸에서 따로 적는다 --%><button type="button" class="btn" id="dueAllBtn" onclick="dueAll()" style="padding:0 9px" title="아래 모든 줄의 입고예정일을 이 날짜로 맞춥니다(줄에 따로 적어 둔 날짜는 지워집니다) — [발주서 저장]을 눌러야 반영됩니다.&#10;줄마다 다른 날이면 표의 「입고예정」 칸에 그 줄만 따로 적으세요. 안 적은 줄은 늘 이 날짜를 따릅니다.">↓ 전체 적용</button><span id="dueTag" style="display:none;margin-left:4px;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap"></span>
       <%-- 📋 발주목록 리스트 (2026-10-02 「표시 부분에 버튼 추가」) — 대시보드 [📋 발주목록 실행]이 만든 적정재고 미달 품목을 골라 담는다. 거래처를 골라야 담긴다 --%>
       <button class="btn" id="btnReq" onclick="rqOpen()" title="대시보드(납기현황표)의 [📋 발주목록 실행]으로 만든 발주목록을 봅니다.">📋 발주목록 리스트</button>
       <%-- 💬 카톡 주문 (2026-11-05 「판매등록 카톡글 올리기처럼 발주서관리에서」) — 카톡 글을 붙여넣어 품목·수량으로 갈라 명세에 담는다 --%>
@@ -184,7 +184,7 @@
     <div class="gridwrap" id="poGridWrap" style="margin-top:10px">
       <%-- ★[2026-09-10] 삭제 칸을 맨 끝 → # 바로 뒤로 옮기면서 칸 폭 보관 이름을 poReg-grid → poReg-grid2 로 바꿨다.
            칸 수(17)는 그대로라 옛 이름을 두면 저장된 폭이 한 칸씩 밀려 엉뚱한 칸에 걸린다(ui-colresize 는 칸 수만 본다). --%>
-      <table class="g" id="grid" data-colrz="poReg-grid4"><%-- grid3→grid4 : 「입고예정」 칸이 늘었다(2026-12-09) --%><%-- grid2→grid3 : 칸이 3개 늘어 저장된 칸 폭이 어긋나므로 키를 올렸다(2026-09-16) --%>
+      <table class="g" id="grid" data-colrz="poReg-grid7"><%-- grid3→grid4 : 「입고예정」 칸이 늘었다(2026-12-09) --%><%-- grid2→grid3 : 칸이 3개 늘어 저장된 칸 폭이 어긋나므로 키를 올렸다(2026-09-16) --%>
         <thead><tr>
           <th style="width:36px">#</th><th style="width:40px" title="이 줄 삭제">삭제</th><th style="width:112px" title="빈 줄은 코드·상품명을 직접 쳐서 고릅니다 (↑↓·Enter) — 🔍 = 상품 선택 팝업">코드</th><th style="min-width:230px">상품명</th><th style="width:130px">규격</th>
           <%-- 현재고·적정·최근발주 (2026-09-16 「재고 파악이 안 돼 중복 발주」) — 발주하는 순간 보이게. 빨강 = 적정 미달 / 14일 안 발주(아직 매입 안 됨) --%>
@@ -192,8 +192,8 @@
           <%-- 미입고·입고 (2026-09-16 P1-b) — 미입고 = 다른 발주서에서 아직 안 들어온 수량(입고예정) · 입고 = 이 줄의 기입고/잔량 + [마감] --%>
           <th style="width:60px" title="이 품목을 다른 발주서에서 발주했는데 아직 안 들어온 수량(입고예정). 있으면 빨강 — 또 발주하기 전에 확인">미입고</th><th style="width:110px" title="이 줄의 기입고 · 잔량(저장된 발주서만). [마감] = 더 안 들어온다 — 잔량을 미입고에서 뺍니다">입고</th><th style="width:122px" title="이 줄이 들어오기로 한 날 — 덜 들어온 줄이면 «남은 수량»이 들어올 날.&#10;흐린 날짜 = 위 입고예정일을 따르는 줄 · 파랑 굵은 날짜 = 이 줄만 따로 적은 날 · 빨강 = 덜 들어왔는데 날이 지남.&#10;칸을 비우면 다시 위 입고예정일을 따릅니다. [발주서 저장]을 눌러야 반영됩니다.">입고예정</th>
           <th style="width:56px">입수</th><th style="width:70px">BOX</th><th style="width:70px">EA</th><th style="width:78px">합계수량</th>
-          <th style="width:90px">단가</th><th style="width:100px">금액</th><th style="width:76px">DC</th><th style="width:100px" id="thSup">공급가</th>
-          <th style="width:86px" id="thVat">부가세</th><th style="width:104px">매입금액</th><th style="width:60px">서비스</th><th style="width:140px">비고</th>
+          <th style="width:90px; min-width:84px">단가</th><th style="width:100px">금액</th><th style="width:76px">DC</th><th style="width:100px" id="thSup">공급가</th>
+          <th style="width:86px" id="thVat">부가세</th><th style="width:104px">매입금액</th><th style="width:60px">서비스</th><th style="width:130px; min-width:130px">비고</th><th style="width:100px" title="이 줄(품목)이 들어올 창고.&#10;비워 두면(위 창고) 위 「입고 창고」를 따릅니다 — 줄마다 다른 창고로 받을 때만 고릅니다.&#10;[발주서 저장]을 눌러야 저장됩니다.">입고창고</th>
         </tr></thead>
         <tbody id="gbody"></tbody>
         <tfoot><tr class="tot" id="trow"></tr></tfoot>
@@ -565,7 +565,7 @@ function poWhFill(){
   _cvWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
   e.innerHTML='<option value="">정하지 않음</option>'+(_cvWh.some(function(w){ return w.siteNm; })
      ? ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join('') : _cvWh.map(one).join(''));
-  poWhSet(cur, curNm);
+  poWhSet(cur, curNm); lineWhPaint();
 }
 function poWhSet(cd, nm){
   var e=document.getElementById('poWh'); if(!e) return; cd=cd||'';
@@ -1021,7 +1021,7 @@ function venRender(){ var q=(document.getElementById('venQ').value||'').trim().t
 
 /* ── 품목 줄 ── */
 function emptyRow(){ return { prodSeq:null, prodCd:'', prodNm:'', spec:'', packQty:1, boxQty:0, eaQty:0, qty:0, unitPrice:0, amt:0, dcAmt:0, supplyAmt:0, vatAmt:0, totAmt:0, serviceQty:0, taxGb:'', remark:'',
-  poDtlSeq:null, inQty:0, remainQty:null, closeYn:'N', closeRmk:'', dueDt:'' }; }   /* dueDt = 줄 입고예정일 'YYYY-MM-DD'(빈 값 = 머리 예정일을 따른다, 2026-12-09) */   /* 입고·잔량·마감 (2026-09-16 P1-b) — poDetail 이 줄마다 준다. poDtlSeq 는 저장 때 되돌려 보내 매입 연결을 지킨다(savePo 가 새 번호로 옮긴다) */
+  poDtlSeq:null, inQty:0, remainQty:null, closeYn:'N', closeRmk:'', dueDt:'', whCd:'' }; }   /* whCd = 줄 입고 창고(빈 값 = 위 입고 창고를 따른다, 2026-12-18) */   /* dueDt = 줄 입고예정일 'YYYY-MM-DD'(빈 값 = 머리 예정일을 따른다, 2026-12-09) */   /* 입고·잔량·마감 (2026-09-16 P1-b) — poDetail 이 줄마다 준다. poDtlSeq 는 저장 때 되돌려 보내 매입 연결을 지킨다(savePo 가 새 번호로 옮긴다) */
 function taxFree(o){ var t=(''+(o.taxGb||'')).toUpperCase(); return t==='F' || t==='N' || t.indexOf('면세')>=0 || t.indexOf('FREE')>=0; }
 /* ★부가세 = 거래처 설정(TBL_VENDOR_MST.VAT_GB) × 품목 과세여부 — 매입등록 puCalcRow 와 같은 규칙 (2026-11-16 사용자 「그리푸드메이커(웰파인)는 부가세 포함가인데
      발주서가 단가에 10% 를 또 얹는다」). 종전엔 거래처와 무관하게 늘 별도(+10%)였다.
@@ -1075,10 +1075,12 @@ function render(){
       +'<td class="ro">'+fmt(poSupShow(o.supplyAmt,o.totAmt))+'</td><td class="ro">'+poVatShow(o.vatAmt)+'</td><td class="ro">'+fmt(o.totAmt)+'</td>'
       +'<td><input value="'+fmtQ(o.serviceQty)+'" onchange="setv('+i+',\'serviceQty\',this.value)"></td>'
       +'<td class="l"><input class="l" value="'+esc(o.remark)+'" onchange="setv('+i+',\'remark\',this.value)"></td>'
+      +'<td class="c lwh" style="padding:1px 3px">'+lineWhIn(o,i)+'</td>'
       +'</tr>'; });
   document.getElementById('gbody').innerHTML=h;
   var t=calcAll();
-  document.getElementById('trow').innerHTML='<td colspan="14" class="c">합계 · 품목 '+t.cnt+'</td><td>'+fmtQ(t.box)+'</td><td>'+fmtQ(t.ea)+'</td><td>'+fmtQ(t.qty)+'</td><td></td><td>'+fmt(t.amt)+'</td><td>'+fmt(t.dc)+'</td><td>'+fmt(poSupShow(t.sup,t.tot))+'</td><td>'+poVatShow(t.vat)+'</td><td>'+fmt(t.tot)+'</td><td>'+fmtQ(t.svc)+'</td><td></td>';   // 합계줄 = 11(#·삭제·코드·상품명·규격·현재고·적정·최근발주·미입고·입고·입수) + … + 비고 1 = 22칸 (2026-09-16 재고 3 + 입고 2 추가)
+  document.getElementById('trow').innerHTML='<td colspan="14" class="c">합계 · 품목 '+t.cnt+'</td><td>'+fmtQ(t.box)+'</td><td>'+fmtQ(t.ea)+'</td><td>'+fmtQ(t.qty)+'</td><td></td><td>'+fmt(t.amt)+'</td><td>'+fmt(t.dc)+'</td><td>'+fmt(poSupShow(t.sup,t.tot))+'</td><td>'+poVatShow(t.vat)+'</td><td>'+fmt(t.tot)+'</td><td>'+fmtQ(t.svc)+'</td><td></td><td></td>';   // 합계줄 = 11(#·삭제·코드·상품명·규격·현재고·적정·최근발주·미입고·입고·입수) + … + 비고 1 = 22칸 (2026-09-16 재고 3 + 입고 2 추가)
+  lineWhPaint();   // 줄 입고 창고 콤보·[전체 적용] 단추 (2026-12-18)
   stkPaint(); poDupFlush();   // 재고·최근발주 칸 채우기 + 방금 담은 품목의 중복 발주 알림
 }
 function setv(i,k,v){ var o=_rows[i]; if(!o) return; o[k]=(k==='prodNm'||k==='spec'||k==='remark')?v:n(v); render(); }
@@ -1431,6 +1433,24 @@ function dueCell(o){ var hd=String(o.dueDt||'').replace(/[^0-9]/g,''), nx=String
    · ★칸에서 값이 바뀔 때 표를 다시 그리지 않는다 — 크롬은 날짜를 치는 도중에도(일 자리 첫 숫자) change 를 쏜다. 다시 그리면 치던 칸이 사라진다.
      그래서 lineDueSet 은 값·색만 고치고, 칸을 떠날 때(lineDueBlur) 보이는 날짜를 맞춘다(비웠으면 머리 날짜가 흐리게 다시 보인다).
    · DB 칸 = TBL_PO_DTL.DUE_DT (docs/sql/20261209_po_dtl_due_dt.sql). 저장 = [발주서 저장] 또는 매입전환 창의 「남는 수량 · 입고예정일」 */
+/* ★줄별 입고 창고 (2026-12-18 사용자 「발주서등록에서 창고예정지 전체 및 낱개 변경 가능 · 저장 가능하게」)
+   · 줄의 whCd 가 비어 있으면 위 「입고 창고」(머리)를 따른다 — 위 창고 하나만 고르면 곧 전체 적용. 줄마다 다른 창고로 받을 때만 그 줄 콤보를 바꾼다.
+   · 위 창고와 같은 값은 따로 적지 않는다(빈 값) · [↓ 전체 적용] = 줄마다 따로 고른 것을 지운다 · 저장은 [발주서 저장](TBL_PO_DTL.WH_CD) */
+function hdWh(){ var e=document.getElementById('poWh'); return e ? (e.value||'') : ''; }
+function hdWhNm(){ var e=document.getElementById('poWh'); return (e && e.value && e.selectedIndex>=0) ? e.options[e.selectedIndex].text : '정하지 않음'; }
+function lineWhOwn(o){ var h=hdWh(); return (o && o.whCd && o.whCd!==h) ? o.whCd : ''; }
+function lineWhIn(o,i){ if(!o.prodCd || !_cvWh.length) return '';
+  var own=lineWhOwn(o), opt='<option value="">(위) '+esc(hdWhNm())+'</option>'+cvLwOpts(own||'\u0000');
+  if(own && !cvWhOf(own)) opt+='<option value="'+esc(own)+'" selected>'+esc(o.whNm||own)+' (사용 안 함)</option>';
+  return '<select tabindex="-1" onchange="lineWhSet('+i+',this.value)" title="'+(own?'이 줄만 따로 고른 창고 — 「(위)」를 고르면 위 입고 창고를 따릅니다':'위 입고 창고를 따릅니다 — 이 줄만 다른 창고로 받으려면 고르세요')+'" style="width:92px;height:26px;font-size:12.5px;border-radius:6px;padding:0 2px;'+(own?'color:#b45309;background:#fff1dd;border:1px solid #e0a04a;font-weight:700':'color:#5a6b7a;background:#f7f9fb;border:1px solid #d5dde5')+'">'+opt+'</select>'; }
+function lineWhSet(i,v){ var o=_rows[i]; if(!o) return; o.whCd=(v && v!==hdWh()) ? v : ''; lineWhPaint(); }
+function lineWhPaint(){ var tb=document.getElementById('gbody'); if(!tb) return;
+  Array.prototype.forEach.call(tb.rows, function(tr,i){ var td=tr.querySelector('td.lwh'), o=_rows[i]; if(td && o) td.innerHTML=lineWhIn(o,i); });
+  var b=document.getElementById('poWhAll'); if(b) b.style.display=_rows.some(function(o){ return o.prodCd && lineWhOwn(o); }) ? '' : 'none'; }
+function lineWhAll(){ var own=_rows.filter(function(o){ return o.prodCd && lineWhOwn(o); }); if(!own.length) return;
+  var go=function(){ _rows.forEach(function(o){ o.whCd=''; }); lineWhPaint(); if(window._toast) _toast('모든 줄이 위 입고 창고('+hdWhNm()+')를 따릅니다 — [발주서 저장]을 눌러야 저장됩니다','ok'); };
+  if(window._confirmBox) _confirmBox({ msg:'줄마다 따로 고른 입고 창고 <b>'+own.length+'줄</b>을 지우고<br>모든 줄을 <b>'+esc(hdWhNm())+'</b>(으)로 맞출까요?', icon:'🏬', okText:'전체 적용', onOk:go }); else go(); }
+document.addEventListener('change', function(ev){ if(ev.target && ev.target.id==='poWh') lineWhPaint(); });
 function hdDue(){ var v=document.getElementById('dueDt').value||''; return dueDiff(v)!=null ? v : ''; }
 function lineDueOwn(o){ var h=hdDue(); return (o && o.dueDt && o.dueDt!==h) ? o.dueDt : ''; }
 function lineRem(o){ return (o.remainQty!=null) ? n(o.remainQty) : n(o.qty)-n(o.inQty); }
@@ -1496,14 +1516,17 @@ function poSave(){
     /* 담당자 = 발주서를 처음 쓴 로그인 사용자(아이디·이름 한 쌍). 남의 발주서를 고쳐 저장해도 담당자는 안 바뀐다 — 종전엔 코드만 편집자 아이디로 바뀌어 「K002 마스터」 같은 어긋난 쌍이 생겼다(2026-11-11) */
     mgrCd:(_cur&&_cur.mgrCd)?_cur.mgrCd:'${sessionScope.s_user_id}', mgrNm:(_cur&&_cur.mgrCd)?(_cur.mgrNm||document.getElementById('mgrNm').value):'${sessionScope.s_user_nm}', totBoxQty:t.box, totEaQty:t.ea, totQty:t.qty, supplyAmt:t.sup, vatAmt:t.vat, totAmt:t.tot, dcAmt:t.dc,
     remark:document.getElementById('remark').value, items:items };
-  var whFail=false, pw=document.getElementById('poWh'); if(pw && _cvWhOk) dto.whCd=pw.value||'';   /* 입고 창고 (2026-12-16) — 창고 목록을 받았을 때만 보낸다 */
-  post('/mangr/poSave.do', dto, true).then(function(r){ try{ dueFail=(r.headers.get('X-Po-Due')==='FAIL'); lineFail=(r.headers.get('X-Po-LineDue')==='FAIL'); whFail=(r.headers.get('X-Po-Wh')==='FAIL'); }catch(e){} return r.text().then(function(x){ if(!r.ok) throw new Error(x); return x; }); })
+  var whFail=false, lineWhFail=false, pw=document.getElementById('poWh'); if(pw && _cvWhOk) dto.whCd=pw.value||'';
+  /* 줄별 입고 창고 (2026-12-18) — 창고 목록을 받았을 때만 보낸다(못 받았으면 whCd 를 빼 서버가 있던 값을 지킨다). 위 창고와 같은 값은 빈 값 */
+  dto.items=items.map(function(o){ var c={}; for(var k in o) c[k]=o[k]; if(pw && _cvWhOk) c.whCd=lineWhOwn(o); else delete c.whCd; delete c.whNm; return c; });   /* 입고 창고 (2026-12-16) — 창고 목록을 받았을 때만 보낸다 */
+  post('/mangr/poSave.do', dto, true).then(function(r){ try{ dueFail=(r.headers.get('X-Po-Due')==='FAIL'); lineFail=(r.headers.get('X-Po-LineDue')==='FAIL'); whFail=(r.headers.get('X-Po-Wh')==='FAIL'); lineWhFail=(r.headers.get('X-Po-LineWh')==='FAIL'); }catch(e){} return r.text().then(function(x){ if(!r.ok) throw new Error(x); return x; }); })
     .then(function(seq){ seq=String(seq||'').replace(/[^0-9]/g,'');   /* 응답이 감싸여 와도 숫자만 */
       shLoad();   /* 저장하면 잔량(입고예정)이 늘어 미달이 풀린다 — 배지를 다시 센다 (2026-09-16) */
       rqMarkSaved(seq, items);   /* 발주목록에서 담은 줄 → 「등록」 (2026-10-02) */
       toast('발주서를 저장했습니다.<br><span style="font-size:12.5px;color:#3d4d5c">번호 '+esc(document.getElementById('poDt').value)+' - '+esc(document.getElementById('poNo').value)+'</span>'
         +(dueFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 입고예정일은 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261208_po_due_dt.sql 실행 필요).</span>':'')
         +(whFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 입고 창고는 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261216_po_wh.sql 실행 필요).</span>':'')
+        +(lineWhFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 줄별 입고 창고는 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261218_po_dtl_wh.sql 실행 필요).</span>':'')
         +(lineFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 줄별 입고예정일은 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261209_po_dtl_due_dt.sql 실행 필요).</span>':''),'✅'); poLoad(seq); poOpen(seq); loadStockInfo(); })   // 저장한 발주가 곧 「최근 발주」가 되므로 다시 읽는다
     .catch(function(e){ toast('저장에 실패했습니다.<br><span style="font-size:12.5px;color:#c0392b">'+esc(e.message)+'</span>','⚠️'); });
 }
@@ -1727,10 +1750,12 @@ var _cv=[];   // {poDtlSeq, prodCd, prodNm, packQty, poQty, inQty, remain, close
 function cvOpen(){ if(!_cur){ toast('먼저 발주서를 저장하세요.','⚠️'); return; }
   _cv=_rows.filter(function(o){ return o.prodCd; }).map(function(o){ var pack=n(o.packQty)||1, inq=n(o.inQty), rem=(o.remainQty!=null?n(o.remainQty):n(o.qty)-inq);
     var q=(rem>0 && o.closeYn!=='Y')?rem:0, box=Math.floor(q/pack), ea=q-box*pack;
-    return { poDtlSeq:o.poDtlSeq, prodCd:o.prodCd, prodNm:o.prodNm, packQty:pack, poQty:n(o.qty), inQty:inq, remain:rem, closeYn:o.closeYn||'N', box:box, ea:ea, qty:q, due:(lineDueOwn(o)||hdDue()), due0:(lineDueOwn(o)||hdDue()) }; });   /* due = 남는 수량의 입고예정일(고친 줄만 보낸다, 2026-12-09) */
+    return { poDtlSeq:o.poDtlSeq, prodCd:o.prodCd, prodNm:o.prodNm, packQty:pack, poQty:n(o.qty), inQty:inq, remain:rem, closeYn:o.closeYn||'N', box:box, ea:ea, qty:q, due:(lineDueOwn(o)||hdDue()), due0:(lineDueOwn(o)||hdDue()), lw:(o.whCd||'') }; });   /* due = 남는 수량의 입고예정일(고친 줄만 보낸다, 2026-12-09) */
   document.getElementById('cvInfo').innerHTML='<b>'+esc(_cur.vendorNm)+'</b> · 발주 '+d8(_cur.poDt)+'-'+esc(_cur.poNo)+' · 품목 '+_cv.length+'종';
   document.getElementById('cvDt').value=today();
   cvWhSet(_cur.whCd||'', _cur.whNm||'');   /* 발주서에 정한 입고 창고로, 없으면 «기본창고»로 시작 (2026-12-17 「기본으로 보여주고 창고이동해서 진행하게」 — 종전엔 없으면 앞에 고르던 창고가 남았다) */   /* 발주서에 정한 입고 창고로 시작(2026-12-16) — 없으면 고르던 대로 */
+  /* 발주서에서 줄마다 정한 입고 창고로 시작 (2026-12-18) — 전표 창고와 다를 때만 */
+  if(cvLwOn()) _cv.forEach(function(r){ if(r.lw && r.lw!==cvWhCd() && cvWhOf(r.lw)) r.wh=[{ cd:r.lw, all:true }]; });
   cvWhNote();
   cvRender(); document.getElementById('cvPop').classList.add('on'); }
 function cvRender(){ var h='', tq=0, cnt=0, lwOn=cvLwOn();

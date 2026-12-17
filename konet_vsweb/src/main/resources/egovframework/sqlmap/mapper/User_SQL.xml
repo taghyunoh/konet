@@ -10565,6 +10565,21 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     SET WH_CD = NULLIF(#{whCd,jdbcType=VARCHAR},'')
 	   WHERE PO_SEQ = #{poSeq,jdbcType=BIGINT} AND ACTION_YN = 'Y' AND COMP_CD = #{compCd,jdbcType=VARCHAR}
 	]]></update>
+	<!-- ★줄별 입고 창고 (2026-12-18 사용자 「발주서등록에서 창고예정지 전체 및 낱개 변경 가능 · 저장 가능하게」) — TBL_PO_DTL.WH_CD (docs/sql/20261218_po_dtl_wh.sql)
+	     비면 머리 입고 창고(TBL_PO_MST.WH_CD)를 따른다. 이 칸을 보는 문장은 아래 둘뿐(컨트롤러가 try 로 감싼다 — 칸이 없는 DB 에서도 발주서 관리가 안 죽게).
+	     저장은 줄을 지우고 다시 넣으므로 줄별 예정일과 같이 «저장 뒤 줄 번호(ROW_NO)»로 적는다 -->
+	<select id="selectPoDtlWhList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT D.PO_DTL_SEQ AS poDtlSeq, D.WH_CD AS whCd, ISNULL(W.WH_NM, D.WH_CD) AS whNm
+	    FROM TBL_PO_DTL D
+	    LEFT JOIN TBL_WH_MST W ON W.COMP_CD = D.COMP_CD AND W.WH_CD = D.WH_CD
+	   WHERE D.PO_SEQ = #{poSeq,jdbcType=BIGINT} AND D.ACTION_YN = 'Y' AND ISNULL(D.WH_CD,'') <> ''
+	]]></select>
+	<update id="updatePoDtlWhByRow" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_PO_DTL
+	     SET WH_CD = NULLIF(#{whCd,jdbcType=VARCHAR},'')
+	   WHERE PO_SEQ = #{poSeq,jdbcType=BIGINT} AND ROW_NO = #{rowNo,jdbcType=INTEGER} AND ACTION_YN = 'Y'
+	     AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	]]></update>
 	<update id="updatePoDueDt" parameterType="java.util.HashMap"><![CDATA[
 	  UPDATE TBL_PO_MST
 	     SET DUE_DT = NULLIF(REPLACE(ISNULL(#{dueDt,jdbcType=VARCHAR},''),'-',''),'')

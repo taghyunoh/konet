@@ -269,7 +269,7 @@
          가로 스크롤은 JS 로 동기화한다. --%>
     <div class="pu-grid" id="puGridWrap">
       <table>
-        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"><col style="width:136px"></colgroup>
+        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"><col style="width:104px"></colgroup>
         <thead><tr>
           <th>No</th><th title="✖ 이 줄 삭제 · ＋ 이 줄 위에 삽입 · ▲▼ 순서 바꾸기">행(✖/＋/▲▼)</th><th>상품코드</th><th><label class="pu-origck" style="display:none" title="체크하면 위 표 자체가 «원본 매입전표» 보기로 바뀝니다 — 창고 때문에 나뉜 줄을 품목당 한 줄로 합치고 줄 끝 창고 칸에 창고별 수량. 보기 전용이라 고치려면 체크를 푸세요"><input type="checkbox" id="puOrigCk" onchange="puOrigToggle(this.checked)">원본보기</label> 품명(단가이력조회)</th>
           <th>[입수량]규격</th><th>BOX수량</th><th>EA수량</th>
@@ -284,7 +284,7 @@
     <div id="puGridPager" style="padding:5px 2px 0; text-align:center; min-height:22px"></div>
     <div class="pu-foot" id="puFootWrap">
       <table>
-        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"><col style="width:136px"></colgroup>
+        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"><col style="width:104px"></colgroup>
         <tbody><tr class="tot">
           <td colspan="5">■ 합계</td>
           <td class="num" id="tBox">0</td><td class="num" id="tEa">0</td><td class="num" id="tQty">0</td>
@@ -322,6 +322,7 @@
       <button class="pu-btn" onclick="puReload()">🔄 새로고침</button>
       <button class="pu-btn red" onclick="puDelete()">✖ 삭제하기</button>
       <button class="pu-btn" onclick="puPrtOpen()" title="이 전표의 거래명세서 — 판매등록과 같은 양식(공급자 = 거래처 · 공급받는자 = 우리 회사). 반품 전표도 됩니다">🖨 거래명세서</button>
+      <button class="pu-btn" id="puMvBtn" onclick="puMvOpen()" title="이 전표 품목의 창고 이동 내역(어느 창고에서 → 어느 창고로 몇 개)을 봅니다. 옮기는 곳은 창고별재고관리 ▸ 창고별 재고현황입니다.">🔁 창고이동</button>
       <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 아래 목록의 검색기간 · 거래처 칸 그대로. 자리 = 작업 단추 줄 끝(같은 날 사용자 캡처 「위치 표시로 이동」 — 처음엔 [리스트조회] 옆). 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
       <button class="pu-btn" onclick="konetTrxStmt({gb:'P', from:'puFrom', to:'puTo', find:'puFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 아래 목록의 검색기간 · 거래처 칸으로 — 매입 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
       <span id="puState" style="margin-left:8px; color:#3d4d5c; font-size:12.5px"></span>
@@ -528,6 +529,21 @@
       <div id="puLwPrev"></div>
     </div>
     <div class="ft"><button class="pu-btn teal" onclick="puLwApply()">적용</button> <button class="pu-btn" onclick="puLwClose()">닫기</button></div>
+  </div>
+</div>
+<!-- 🔁 창고이동 팝업 (2026-12-18 사용자 「매입등록에서도 창고이동만 별도 볼 수 있게 팝업으로」) — 이 전표 품목의 창고 이동(REF_GB MOVE)만, 보기 전용 -->
+<div class="pu-pop" id="puMvPop">
+  <div class="box" style="width:min(980px,97vw)">
+    <div class="hd">🔁 창고 이동 — <span id="mvTitle" style="font-weight:600;color:#137a6c"></span>
+      <span style="margin-left:auto"><span class="pu-btn" style="border:0;background:transparent;font-size:18px" onclick="puMvClose()">✕</span></span>
+    </div>
+    <div class="bd" id="mvBody" style="max-height:70vh"><div class="pu-msg">불러오는 중…</div></div>
+    <div class="ft" style="display:flex; align-items:center; gap:8px">
+      <span style="font-size:12.5px; color:#5a6b7a">이 전표 품목의 매입일자 이후 창고 이동만 보입니다(보기 전용). 옮기거나 취소하는 곳은 창고별 재고현황입니다.</span>
+      <span style="margin-left:auto"></span>
+      <button class="pu-btn" onclick="puMvGoStock()">🏬 창고별 재고현황으로</button>
+      <button class="pu-btn" onclick="puMvClose()">닫기</button>
+    </div>
   </div>
 </div>
 <div class="pu-pop" id="puPoiPop">
@@ -1074,7 +1090,7 @@ function puLwColApply(){
   ['puGridWrap','puFootWrap'].forEach(function(id){
     var w=document.getElementById(id); if(!w) return;
     var cs=w.querySelectorAll('colgroup col'), sum=0, c=cs[cs.length-1]; if(!c) return;
-    if(on){ if((parseInt(c.style.width,10)||0)===0) c.style.width='136px'; } else c.style.width='0px';
+    if(on){ if((parseInt(c.style.width,10)||0)===0) c.style.width='104px'; } else c.style.width='0px';
     for(var k=0;k<cs.length;k++) sum+=parseInt(cs[k].style.width,10)||0;
     var t=w.querySelector('table'); if(t) t.style.minWidth=sum+'px';
   });
@@ -1708,7 +1724,7 @@ function puSave(){
   if (!items.length) { swErr('상품을 한 줄 이상 입력하세요.'); return; }
   return puSubCodeGuard(items).then(function(go){
     if (!go) return false;
-    return puAdjGuard(items).then(function(go2){ return go2 ? puFixGuard(items).then(function(go3){ return go3 ? puWhGuard(items).then(function(go4){ return go4 ? puSaveGo() : false; }) : false; }) : false; });   /* 맨 끝 = 창고 확인 (2026-12-16) */
+    return puAdjGuard(items).then(function(go2){ return go2 ? puFixGuard(items).then(function(go3){ return go3 ? puMvGuard(items) : false; }).then(function(go3){ return go3 ? puWhGuard(items).then(function(go4){ return go4 ? puSaveGo() : false; }) : false; }) : false; });   /* 맨 끝 = 창고 확인 (2026-12-16) */
   });
 }
 /* ★전표 뒤에 재고조정을 한 품목 경고 (2026-11-25 사용자 「경고 넣어줘」).
@@ -1768,6 +1784,64 @@ function puFixHtml(list){
   return h;
 }
 /* 재고에 닿는 수량(품목별) — 반품은 − */
+/* ══ 창고 이동 (2026-12-18 사용자 「매입등록에서도 창고이동만 별도 볼 수 있게 팝업으로」 · 「반품 및 수량조정 등 변경 시 창고이동 있으면 확인하라는 메시지」) ══
+   · 자료 = /prod/stockMoveList.do(기간 안의 창고 이동 전부 — 서버 변경 없음)를 받아 이 전표 품목만 고른다. 실패하면 빈 목록(막지 않는다)
+   · [🔁 창고이동] 팝업 = 보기 전용 · puMvGuard = 저장 관문(수량이 달라진 품목·뺀 품목·반품 줄에 이동이 있으면 한 번 묻는다) · 삭제 확인창에도 같은 줄 */
+function puMvWhNm(cd){ var w=(_puWh||[]).filter(function(x){ return x.whCd===cd; })[0]; return w ? w.whNm : (cd||''); }
+function puMvFor(cds, fromDt){
+  cds=(cds||[]).filter(Boolean); if(!cds.length) return Promise.resolve([]);
+  var set={}; cds.forEach(function(c){ set[c]=1; });
+  return post('/prod/stockMoveList.do','fromDt='+encodeURIComponent(fromDt||'')+'&toDt=').then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){ return ((j&&j.data)||[]).filter(function(m){ return set[m.prodCd]; }); }).catch(function(){ return []; });
+}
+function puMvTable(list){
+  return '<table class="pu-list" style="width:100%"><thead><tr><th style="width:96px">이동일자</th><th style="width:110px">상품코드</th><th>상품명</th><th style="width:210px">어느 창고에서 → 어느 창고로</th><th style="width:70px">수량</th><th>비고</th><th style="width:130px">등록</th></tr></thead><tbody>'
+    +list.map(function(m){ return '<tr><td>'+esc(fmtDt(m.trxDt))+'</td><td>'+esc(m.prodCd)+'</td><td style="text-align:left">'+esc(m.prodNm||'')+'</td><td><b style="color:#1b4f86">'+esc(puMvWhNm(m.fromWh))+' → '+esc(puMvWhNm(m.toWh))+'</b></td><td style="text-align:right"><b>'+fmt(m.qty)+'</b></td><td style="text-align:left">'+esc(m.remark||'')+'</td><td style="font-size:12px;color:#5a6b7a">'+esc(String(m.regDttm||'').slice(5,16))+' '+esc(m.regUser||'')+'</td></tr>'; }).join('')+'</tbody></table>';
+}
+function puMvOpen(){
+  var cds=_rows.filter(function(o){ return o.prodCd; }).map(function(o){ return o.prodCd; }).filter(function(c,i,a){ return a.indexOf(c)===i; });
+  if(!cds.length){ swErr('전표를 먼저 고르거나 상품을 넣으세요.'); return; }
+  var dt=document.getElementById('puDt').value||'';
+  document.getElementById('mvTitle').textContent=(_cur&&_cur.purchSeq ? '전표 '+fmtDt(_cur.purchDt)+'-'+_cur.purchNo : '작성 중인 전표')+' · 품목 '+cds.length+'종';
+  document.getElementById('mvBody').innerHTML='<div class="pu-msg">불러오는 중…</div>';
+  document.getElementById('puMvPop').classList.add('on');
+  puMvFor(cds, dt).then(function(list){
+    document.getElementById('mvBody').innerHTML = list.length ? puMvTable(list)
+      : '<div class="pu-msg">이 전표 품목은 '+esc(dt)+' 이후 창고 이동이 없습니다.<br><span style="font-size:12.5px;color:#5a6b7a">매입한 창고에 그대로 있습니다.</span></div>'; });
+}
+function puMvClose(){ document.getElementById('puMvPop').classList.remove('on'); }
+/* [🔁 창고이동] 단추 색 (2026-12-18 사용자 「창고이동이 있으면 구분되게」) — 불러온 전표의 품목에 매입일자 이후 창고 이동이 있으면 주황 + 건수, 없으면 흰 단추.
+   전표를 불러올 때(puApply)·새 전표(puNew)마다 다시 본다. 늦게 온 옛 응답은 버린다 */
+var _puMvSeq=0;
+function puMvBtnSync(){
+  var b=document.getElementById('puMvBtn'); if(!b) return; var my=++_puMvSeq;
+  var paint=function(k){ b.innerHTML='🔁 창고이동'+(k?' <b>'+k+'</b>':''); b.style.background=k?'#fff1dc':''; b.style.borderColor=k?'#e0a04a':''; b.style.color=k?'#b45309':''; b.style.fontWeight=k?'800':''; };
+  var saved=!!(_cur && _cur.purchSeq), cds=saved ? _rows.filter(function(o){ return o.prodCd; }).map(function(o){ return o.prodCd; }).filter(function(c,i,a){ return a.indexOf(c)===i; }) : [];
+  if(!cds.length){ paint(0); return; }
+  puMvFor(cds, fmtDt(String(_cur.purchDt||'').replace(/[^0-9]/g,''))).then(function(list){ if(my===_puMvSeq) paint(list.length); });
+}
+(function(){ var a0=puApply, n0=puNew;
+  puApply=function(){ var r=a0.apply(this, arguments); try{ puMvBtnSync(); }catch(e){} return r; };
+  puNew=function(){ var r=n0.apply(this, arguments); try{ puMvBtnSync(); }catch(e){} return r; }; })();
+function puMvGoStock(){ var P=window.parent; if(!P || P===window || typeof P.logiFrame!=='function'){ swErr('물류관리 화면 안에서 열어 주세요.'); return; }
+  puMvClose(); P.logiFrame('whStock', CTX+'/prod/whStock.do', P.document.querySelector('a.mi[data-key="whStock"]')); }
+function puMvWarnHtml(list){
+  if(!list || !list.length) return '';
+  return '<div style="margin-top:10px;padding:8px 10px;border:1px solid #e6b3ad;background:#fdf1ef;border-radius:8px;text-align:left;font-size:12.5px;line-height:1.55">'
+    +'<b style="color:#c0392b">🔁 창고 이동이 있는 품목입니다 — 창고별 수량을 확인하세요</b><br>'
+    +list.slice(0,6).map(function(m){ return '· '+esc(fmtDt(m.trxDt))+' '+esc(m.prodCd)+' '+esc(String(m.prodNm||'').slice(0,22))+' : <b>'+esc(puMvWhNm(m.fromWh))+' → '+esc(puMvWhNm(m.toWh))+' '+fmt(m.qty)+'</b>'; }).join('<br>')
+    +(list.length>6 ? '<br>· 외 '+(list.length-6)+'건' : '')
+    +'<br><span style="color:#5a6b7a">이미 옮긴 수량은 그대로 남습니다 — 매입 수량을 줄이거나 지우면 처음 들어온 창고가 마이너스가 될 수 있습니다. 저장한 뒤 창고별 재고현황에서 이동을 맞추세요.</span></div>';
+}
+/* 저장 관문 — 저장된 전표에서 수량이 달라졌거나 뺀 품목, 그리고 반품 줄의 품목에 창고 이동이 있으면 한 번 묻는다(막지 않는다) */
+function puMvGuard(items){
+  var edit=!!(_cur && _cur.purchSeq), old=(edit && _cur._fixQ) || {}, now=puFixSum(items), set={};
+  if(edit) Object.keys(now).concat(Object.keys(old)).forEach(function(c){ if(Math.abs((now[c]||0)-(old[c]||0))>0.0001) set[c]=1; });
+  (items||[]).forEach(function(o){ if(o && o.prodCd && (isRtn(o.trxGb) || n(o.qty)<0) && !(edit && !set[o.prodCd] && old[o.prodCd]!=null)) set[o.prodCd]=1; });
+  var cds=Object.keys(set); if(!cds.length) return Promise.resolve(true);
+  var from=edit ? fmtDt(String(_cur._fixDt||_cur.purchDt||'').replace(/[^0-9]/g,'')) : '';
+  return puMvFor(cds, from).then(function(list){ if(!list.length) return true; return swConfirm('그대로 저장할까요?'+puMvWarnHtml(list), null, '저장'); }).catch(function(){ return true; });
+}
 function puFixSum(items){
   var m = {}; (items||[]).forEach(function(o){ var c = String((o && o.prodCd) || '').trim(); if (!c) return;
     var q = Math.abs(n(o.qty)); m[c] = (m[c]||0) + ((isRtn(o.trxGb) || n(o.qty) < 0) ? -q : q); });
@@ -1817,7 +1891,10 @@ function puDelete(){
   /* 삭제 전 — 이 전표 뒤에 재고조정을 한 품목이 있으면 확인창에 같이 알린다 (2026-11-25 puAdjAfter) */
   puAdjAfter(delSeq).then(function(adj){
     adj.forEach(function(x){ x.delta = -n(x.qty); });
-    return swConfirm('이 전표를 삭제할까요?<br><span style="font-size:13px;color:#3d4d5c">재고(수불원장)에 기록된 입고도 함께 취소됩니다.</span>'+puAdjWarnHtml(adj, 'del'), null, '삭제');
+    /* 창고 이동이 있는 품목도 같이 알린다 (2026-12-18) */
+    var mcds=Object.keys((_cur && _cur._fixQ) || {});
+    return puMvFor(mcds, fmtDt(String(_cur.purchDt||'').replace(/[^0-9]/g,''))).then(function(mv){
+      return swConfirm('이 전표를 삭제할까요?<br><span style="font-size:13px;color:#3d4d5c">재고(수불원장)에 기록된 입고도 함께 취소됩니다.</span>'+puAdjWarnHtml(adj, 'del')+puMvWarnHtml(mv), null, '삭제'); });
   })
     .then(function(ok){
       if(!ok) return;

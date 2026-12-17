@@ -3629,7 +3629,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/emp-badge.js?v=<%=_ebJsVer%>"></script>
 <%-- 메뉴 검색 (2026-11-19 「상단에 검색 기능 — 메뉴 내용·간단한 설명 보여 주고 클릭하면 들어가게」) — 상단 줄 오른쪽 검색 칸. 마크업·스타일·동작 전부 이 파일 안(JSP 크기 한도 때문). 고치면 v= 를 올린다 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261217b"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261218"></script>
 </head>
 <body>
 <%-- 좌측 메뉴 접힘 상태를 <그리기 전에> 입힌다 (2026-08-05) —
@@ -3857,7 +3857,7 @@
            남은 것 = 실제로 쓰는 「창고 관리」·「창고별 재고현황」 둘 → 머리 이름의 「(예정·데모)」 꼬리표도 뗐다. --%>
       <%-- 창고 관리는 「기준정보관리」 묶음으로 옮겼다 (2026-12-16 사용자 「창고관리는 기준 정보로 이동」) — 여기 있던 자리 --%>
       <%-- 2026-09-16 : 데모(제1·2·3창고 숫자 박아 둔 panel-stock)가 아니라 진짜 화면(whStock)으로 — 재고 관리 메뉴와 같은 곳 --%>
-      <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a><a class="mi" data-key="whIn" onclick="logiFrame('whIn','${pageContext.request.contextPath}/prod/whIn.do', this)"><span class="ic">📥</span>창고별 입고현황</a><a class="mi" data-key="whMove" onclick="logiFrame('whMove','${pageContext.request.contextPath}/prod/whMove.do', this)"><span class="ic">🔁</span>창고이동관리</a><%-- 창고별 입고현황 (2026-12-17 사용자 「창고별 입고현황 메뉴추가」) — 줄 수를 늘리지 않으려고 같은 줄에 --%>
+      <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a><a class="mi" data-key="whIn" onclick="logiFrame('whIn','${pageContext.request.contextPath}/prod/whIn.do', this)"><span class="ic">📥</span>창고별 입고현황</a><%-- 창고이동관리 메뉴는 내렸다(2026-12-18 「창고별재고현황 하단에 기능구현 · 창고이동관리는 제거」) — 화면(whMove.do)·패널은 남아 있다 --%><%-- 창고별 입고현황 (2026-12-17 사용자 「창고별 입고현황 메뉴추가」) — 줄 수를 늘리지 않으려고 같은 줄에 --%>
     </div>
 
     <%-- 직원 소통 (2026-09-22 신설) — 직원 공지사항(관리자 작성·전원 읽기) · 직원 메신저(1:1 + 그룹, 글만).

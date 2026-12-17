@@ -3648,6 +3648,8 @@ public class UserServiceImpl implements UserService {
 	@Override public int updatePoDueDt(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDueDt(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoWhList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoWhList(p); }
 	@Override public int updatePoWh(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoWh(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDtlWhList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDtlWhList(p); }
+	@Override public int updatePoDtlWhByRow(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDtlWhByRow(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueSoon(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueBoard(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueBoard(p); }
 	/* 줄별 입고예정일 (2026-12-09) — TBL_PO_DTL.DUE_DT. 칸이 없으면(DDL 전) 예외가 그대로 올라가고 컨트롤러가 삼킨다 */

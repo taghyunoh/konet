@@ -3198,6 +3198,16 @@ public class UserController {
 				for (Map<String,Object> r : items) { if (r == null) continue; String v = due.get(String.valueOf(poLongOf(r.get("poDtlSeq")))); if (v != null) r.put("dueDt", v); }
 			} catch (Exception e) { log.error(" poDtlDueFill ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + e.getMessage()); }
 		}
+		/* 줄별 입고 창고 (2026-12-18) — 따로 적은 줄만 whCd·whNm 을 싣는다. 칸이 없으면(DDL 20261218_po_dtl_wh.sql 전) 오류를 삼킨다 */
+		private void poDtlWhFill(java.util.List<Map<String,Object>> items, Map<String,Object> p) {
+			if (items == null || items.isEmpty()) return;
+			try {
+				Map<String,Map<String,Object>> wh = new HashMap<String,Map<String,Object>>();
+				for (Map<String,Object> d : svc.selectPoDtlWhList(p)) { if (d != null && d.get("poDtlSeq") != null && d.get("whCd") != null) wh.put(String.valueOf(poLongOf(d.get("poDtlSeq"))), d); }
+				if (wh.isEmpty()) return;
+				for (Map<String,Object> r : items) { if (r == null) continue; Map<String,Object> d = wh.get(String.valueOf(poLongOf(r.get("poDtlSeq")))); if (d != null) { r.put("whCd", d.get("whCd")); r.put("whNm", d.get("whNm")); } }
+			} catch (Exception e) { log.error(" poDtlWhFill ERROR (DDL 20261218_po_dtl_wh.sql 실행 전이면 정상) : " + e.getMessage()); }
+		}
 		private Map<String,String> poDtlDueOld(Map<String,Object> p) throws Exception {
 			Map<String,String> due = new HashMap<String,String>();
 			for (Map<String,Object> d : svc.selectPoDtlDueList(p)) {
@@ -3325,6 +3335,7 @@ public class UserController {
 			res.put("mst", mst);
 			java.util.List<Map<String,Object>> its = svc.selectPoDtl(p);
 			poDtlDueFill(its, p);   /* 줄별 입고예정일 (2026-12-09) — 따로 적은 줄만 dueDt 가 실린다 */
+			poDtlWhFill(its, p);    /* 줄별 입고 창고 (2026-12-18) — 따로 적은 줄만 whCd·whNm */
 			res.put("items", its);
 			return res;
 		}
@@ -3394,6 +3405,11 @@ public class UserController {
 				   · 줄에 dueDt 를 아예 안 실어 보낸 호출은 있던 값을 지킨다(null) — 저장 전에 옛 값을 읽어 둔다(저장 뒤엔 옛 줄이 지워져 못 읽는다).
 				   · 머리 예정일과 같은 날은 따로 적지 않는다(빈 글) — 머리 날짜를 고치면 같이 따라가게. */
 				String poDt8 = poDt.replaceAll("[^0-9]", "");
+				/* 줄별 입고 창고 (2026-12-18) — 줄마다 whCd(빈 글 = 머리 입고 창고를 따른다). 줄별 예정일과 같은 방식 : 저장 뒤 줄 번호로 적고,
+				   whCd 를 아예 안 실어 보낸 줄은 있던 값을 지킨다. 머리 창고와 같은 값은 따로 적지 않는다. 창고 표에 없는 코드는 저장 전에 돌려보낸다 */
+				java.util.List<String> lineWh = new java.util.ArrayList<String>();
+				boolean lineWhKeep = false;
+				java.util.Set<String> whKnown = null;
 				java.util.List<String> lineDue = new java.util.ArrayList<String>();
 				java.util.List<Long> lineOld = new java.util.ArrayList<Long>();
 				boolean lineKeep = false;
@@ -3402,6 +3418,16 @@ public class UserController {
 					Map<?,?> im = (Map<?,?>) o;
 					if (im.get("prodCd") == null || String.valueOf(im.get("prodCd")).trim().isEmpty()) continue;
 					lineOld.add(poLongOf(im.get("poDtlSeq")));
+					if (!im.containsKey("whCd")) { lineWh.add(null); lineWhKeep = true; }
+					else {
+						String lw = String.valueOf(im.get("whCd") == null ? "" : im.get("whCd")).trim().toUpperCase();
+						if (!lw.isEmpty()) {
+							if (whKnown == null) { whKnown = new java.util.HashSet<String>(); for (Map<String,Object> w : svc.selectWhList(String.valueOf(session.getAttribute("s_comp_cd")), false)) whKnown.add(String.valueOf(w.get("whCd"))); }
+							if (!whKnown.contains(lw)) return ResponseEntity.status(400).body(lineWh.size() + 1 + "번째 줄의 입고 창고 " + lw + " 을(를) 창고 목록에서 찾지 못했습니다.");
+							if (hasWh && lw.equals(poWh)) lw = "";
+						}
+						lineWh.add(lw);
+					}
 					if (!im.containsKey("dueDt")) { lineDue.add(null); lineKeep = true; continue; }
 					String v = poDue8(im.get("dueDt"));
 					if (v == null) return ResponseEntity.status(400).body(lineDue.size() + 1 + "번째 줄의 입고예정일이 올바르지 않습니다.");
@@ -3415,9 +3441,30 @@ public class UserController {
 					try { Map<String,Object> oq = new HashMap<String,Object>(); oq.put("poSeq", oldSeq); oldDue = poDtlDueOld(oq); }
 					catch (Exception oe) { log.error(" poSave lineDue(old) ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + oe.getMessage()); }
 				}
+				Map<String,String> oldWh = new HashMap<String,String>();
+				if (lineWhKeep && oldSeq > 0) {
+					try { Map<String,Object> oq = new HashMap<String,Object>(); oq.put("poSeq", oldSeq);
+						for (Map<String,Object> d : svc.selectPoDtlWhList(oq)) { if (d != null && d.get("poDtlSeq") != null && d.get("whCd") != null) oldWh.put(String.valueOf(poLongOf(d.get("poDtlSeq"))), String.valueOf(d.get("whCd"))); } }
+					catch (Exception oe) { log.error(" poSave lineWh(old) ERROR (DDL 20261218_po_dtl_wh.sql 실행 전이면 정상) : " + oe.getMessage()); }
+				}
 				body.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
 				long seq = svc.savePo(body, u, request.getRemoteAddr());
-				boolean dueFail = false, lineFail = false;
+				boolean dueFail = false, lineFail = false, lineWhFail = false;
+				if (seq > 0) {
+					for (int i = 0; i < lineWh.size(); i++) {
+						String v = lineWh.get(i);
+						if (v == null) v = oldWh.get(String.valueOf(lineOld.get(i)));
+						if (v == null || v.isEmpty()) continue;   /* 새 줄은 이미 비어 있다 — 창고를 따로 적은 줄만 */
+						try {
+							Map<String,Object> lp = new HashMap<String,Object>(); lp.put("poSeq", seq); lp.put("rowNo", i + 1);
+							lp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); lp.put("whCd", v);
+							svc.updatePoDtlWhByRow(lp);
+						} catch (Exception le) {
+							log.error(" poSave lineWh ERROR (DDL 20261218_po_dtl_wh.sql 실행 전이면 정상) : " + le.getMessage());
+							lineWhFail = true; break;
+						}
+					}
+				}
 				if (hasDue && seq > 0) {
 					try {
 						Map<String,Object> dp = new HashMap<String,Object>(); dp.put("poSeq", seq); dp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); dp.put("dueDt", dueDt);
@@ -3452,11 +3499,12 @@ public class UserController {
 						if (!poWh.isEmpty()) whFail = true;   /* 발주서는 저장됐다 — 입고 창고만 못 적었다 */
 					}
 				}
-				if (dueFail || lineFail || whFail) {
+				if (dueFail || lineFail || whFail || lineWhFail) {
 					ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
 					if (whFail) ok.header("X-Po-Wh", "FAIL");
 					if (dueFail) ok.header("X-Po-Due", "FAIL");
 					if (lineFail) ok.header("X-Po-LineDue", "FAIL");
+					if (lineWhFail) ok.header("X-Po-LineWh", "FAIL");
 					return ok.body(String.valueOf(seq));
 				}
 				return ResponseEntity.ok(String.valueOf(seq));
