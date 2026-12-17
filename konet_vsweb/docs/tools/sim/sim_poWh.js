@@ -7,7 +7,7 @@ const prt=fs.readFileSync(W+'WEB-INF/jsp/main/mangr/poPrint.jsp','utf8');
 let bad=0, ok=0; const T=(c,m)=>{ if(c){ ok++; } else { bad++; console.log('✗ '+m); } };
 const fn=(name)=>{ const i=src.indexOf('function '+name+'('); if(i<0) throw new Error('없음 '+name); let d=0, j=src.indexOf('{',i); for(let k=j;k<src.length;k++){ if(src[k]==='{') d++; else if(src[k]==='}'){ d--; if(!d) return src.slice(i,k+1); } } };
 const dom=new JSDOM('<select id="poWh"><option value="">정하지 않음</option></select><select id="cvWh"></select>',{ runScripts:'outside-only' }); const w=dom.window, d=w.document;
-w.eval('function esc(s){ return (""+(s==null?"":s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }\nvar _cvWh=[], _cvWhOk=false;\n'+fn('poWhFill')+'\n'+fn('poWhSet')+'\n'+fn('cvWhSet'));
+w.eval('function esc(s){ return (""+(s==null?"":s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }\nvar _cvWh=[], _cvWhOk=false;\n'+fn('poWhFill')+'\n'+fn('poWhColor')+'\n'+fn('poWhSet')+'\n'+fn('cvWhSet'));
 const e=d.getElementById('poWh'), opts=()=>[...e.options].map(o=>o.value+'='+o.textContent);
 // 사업장 없는 옛 목록 = 평평하게
 w._cvWh=[{ whCd:'WH1', whNm:'제1창고', defaultYn:'Y' }, { whCd:'WH2', whNm:'제2창고', defaultYn:'N' }]; w.eval('_cvWh=window._cvWh; poWhFill()');

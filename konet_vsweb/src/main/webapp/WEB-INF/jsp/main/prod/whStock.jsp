@@ -106,6 +106,7 @@
   .hc.out em{ background:#fdeeed; color:#b03a2e; border:1px solid #f1c4bf; }
   .hc.out b{ color:#b03a2e; }
   .hc.mv em{ background:#e8f1fb; color:#1b4f86; border:1px solid #b9d2ee; }
+  .hc.pu em{ background:#e6f4ef; color:#137a6c; border:1px solid #a9d8c8; }   /* 지사 매입 입고 (2026-12-17) */
   .hc.adj em{ background:#fff4e0; color:#8a5a00; border:1px solid #f0d49a; }
   .hc.pd{ opacity:.75; border:1px dashed #c0392b; border-radius:6px; padding:0 4px; }
   .hbad{ display:inline-block; margin-left:5px; padding:0 6px; border-radius:8px; font-size:10.5px; font-weight:800; background:#fdecea; color:#c0392b; border:1px solid #f3c1bb; vertical-align:1px; }
@@ -141,10 +142,10 @@
   <div class="card" id="gridCard"><table class="g" id="grid"><thead id="head"></thead><tbody id="body"><tr><td class="empty">조회 중…</td></tr></tbody></table></div>
   <div class="vsp" id="vsp" title="끌어서 위 표 · 아래 일자별 내역 크기 조절 — 두 번 누르면 처음 크기"><span></span></div>
   <div class="hist" id="hist">
-    <div class="hh"><b id="histTitle">🔁 창고 이동 내역</b>
+    <div class="hh"><b id="histTitle">🔁 창고 이동 · 지사 입고</b>
       <select id="histPrd" title="볼 기간 — 기준일(비면 오늘)부터 거꾸로"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 180일</option><option value="365">최근 1년</option></select>
       <span class="hsum" id="histSum"></span></div>
-    <div class="hb" id="histBody"><div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고끼리 이동</b>(어느 창고에서 → 어느 창고로 몇 개)이 날짜별로 여기 나옵니다. 매입·출고는 품목별재고현황 수불내역에서 봅니다.</div></div>
+    <div class="hb" id="histBody"><div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고끼리 이동</b>(어느 창고에서 → 어느 창고로 몇 개)과 <b>지사 창고로 바로 받은 매입</b>이 날짜별로 여기 나옵니다. 매입·출고는 품목별재고현황 수불내역에서 봅니다.</div></div>
   </div>
 </div>
 <script>
@@ -506,16 +507,18 @@ var _histCd='', _histSeq=0, _histTm=null, _hist=null;
 function histSync(){ if((_rowSel||'')===_histCd) return; _histCd=_rowSel||''; clearTimeout(_histTm); _histTm=setTimeout(histLoad, 150); }
 function ymd(d){ return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2); }
 function dShow(d){ var dt=new Date(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6,8)); return d.slice(4,6)+'-'+d.slice(6,8)+' ('+'일월화수목금토'.charAt(dt.getDay())+')'; }
+/* 기본창고(본사 1A)인가 — 기본창고 매입은 수가 많아 아래 칸에 안 넣는다 */
+function whIsDef(cd){ var w=_wh.filter(function(x){ return x.whCd===cd; })[0]; return !cd || (w ? w.defaultYn==='Y' : false); }
 function whNmOf(cd){ var w=_wh.filter(function(x){ return x.whCd===cd; })[0]; return w ? w.whNm : (cd||'창고 없음'); }
 function histLoad(){
   var cd=_histCd, box=document.getElementById('histBody'), seq=++_histSeq;
-  if(!cd){ _hist=null; document.getElementById('histTitle').textContent='🔁 창고 이동 내역'; document.getElementById('histSum').innerHTML='';
-    box.innerHTML='<div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고끼리 이동</b>(어느 창고에서 → 어느 창고로 몇 개)이 날짜별로 여기 나옵니다. 매입·출고는 품목별재고현황 수불내역에서 봅니다.</div>'; histFit(); return; }
+  if(!cd){ _hist=null; document.getElementById('histTitle').textContent='🔁 창고 이동 · 지사 입고'; document.getElementById('histSum').innerHTML='';
+    box.innerHTML='<div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고끼리 이동</b>(어느 창고에서 → 어느 창고로 몇 개)과 <b>지사 창고로 바로 받은 매입</b>이 날짜별로 여기 나옵니다. 매입·출고는 품목별재고현황 수불내역에서 봅니다.</div>'; histFit(); return; }
   var g=_gmap[cd]||{}, days=+document.getElementById('histPrd').value||30, asOf=(document.getElementById('asOf').value||'').replace(/-/g,'');
   var base=asOf ? new Date(+asOf.slice(0,4), +asOf.slice(4,6)-1, +asOf.slice(6,8)) : new Date();
   var fr=new Date(base.getTime()); fr.setDate(fr.getDate()-(days-1));
   var frDt=ymd(fr), toDt=asOf||'99991231';   /* 기준일이 비면 끝 없음 — 원장 날짜(납기일자)가 오늘보다 뒤인 출고(내일 납기)도 보이게 */
-  document.getElementById('histTitle').innerHTML='🔁 창고 이동 내역 — <span style="color:#1b4f86">'+esc(cd)+'</span> '+esc(g.prodNm||'');
+  document.getElementById('histTitle').innerHTML='🔁 창고 이동 · 지사 입고 — <span style="color:#1b4f86">'+esc(cd)+'</span> '+esc(g.prodNm||'');
   box.innerHTML='<div class="hint">불러오는 중…</div>';
   post('/prod/whStockHist.do','prodCd='+encodeURIComponent(cd)+'&frDt='+frDt+'&toDt='+toDt).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(function(j){ if(seq!==_histSeq) return; _hist={ cd:cd, frDt:frDt, rows:(j&&j.rows)||[], bal:(j&&j.bal)||[], closed:(j&&j.closed)||[] }; histRender(); })
@@ -533,11 +536,12 @@ function histLabel(r){
 function histBuild(h){
   var eff=function(r){ return (r.ioGb==='I'||r.ioGb==='R'||r.ioGb==='A') ? n(r.qty) : -n(r.qty); };
   var by={}, order=[], closed={}; (h.closed||[]).forEach(function(d){ closed[String(d)]=1; });
-  h.rows.forEach(function(r){ var d=String(r.trxDt||''); if(!by[d]){ by[d]={ d:d, ins:{}, outs:{}, mv:{}, adj:{}, pd:{}, net:0, delta:{} }; order.push(d); }
+  h.rows.forEach(function(r){ var d=String(r.trxDt||''); if(!by[d]){ by[d]={ d:d, ins:{}, outs:{}, mv:{}, pu:[], adj:{}, pd:{}, net:0, delta:{} }; order.push(d); }
     var x=by[d], q=eff(r), w=r.whCd||'', pend=(r.actYn==='P');
     if(pend){ var kp=w+'|'+histLabel(r); x.pd[kp]=x.pd[kp]||{ wh:w, lb:histLabel(r), q:0 }; x.pd[kp].q+=n(r.qty); return; }
     x.net+=q; x.delta[w]=n(x.delta[w])+q;
     if(r.refGb==='MOVE'){ var m=x.mv[r.refNo]=x.mv[r.refNo]||{ fr:'', to:'', q:0, rm:'' }; if(r.remark && !m.rm) m.rm=r.remark; if(q<0) m.fr=w; else { m.to=w; m.q+=q; } return; }
+    if(r.refGb==='PURCH' && !whIsDef(w)) x.pu.push({ wh:w, q:q, rtn:(r.ioGb==='R'), vn:r.vendorNm||'', no:r.refNo||'' });
     /* 입고·출고는 «재고가 늘었나 줄었나»로 가른다 — 매입 반품(PURCH R)은 수량이 음수로 저장돼 재고를 줄이므로 출고 쪽에 선다 */
     var bucket = r.ioGb==='A' ? x.adj : (q<0 ? x.outs : x.ins), lb = r.ioGb==='A' ? '재고조정' : histLabel(r), k=w+'|'+lb;
     bucket[k]=bucket[k]||{ wh:w, lb:lb, q:0 }; bucket[k].q += (r.ioGb==='A' ? q : Math.abs(q)); });
@@ -551,24 +555,27 @@ function histBuild(h){
    원장은 종전처럼 그 품목 전부를 받는다 — 「이동 뒤 재고」(창고별)를 그날까지의 모든 입·출고로 쌓아야 맞기 때문. 표에는 이동이 있는 날만 */
 function histRender(){
   var h=_hist, box=document.getElementById('histBody');
-  var days=histBuild(h).filter(function(x){ return Object.keys(x.mv).length; });
-  if(!days.length){ box.innerHTML='<div class="hint">이 기간('+dShow(h.frDt)+' ~ )에 이 품목의 <b>창고 이동</b>이 없습니다. 위 「최근 …」에서 기간을 늘려 보세요. 옮기는 곳은 <b>창고별재고관리 ▸ 창고 관리 ▸ 창고 이동</b>입니다.</div>';
+  var days=histBuild(h).filter(function(x){ return Object.keys(x.mv).length || x.pu.length; });
+  if(!days.length){ box.innerHTML='<div class="hint">이 기간('+dShow(h.frDt)+' ~ )에 이 품목의 <b>창고 이동</b>·<b>지사 매입 입고</b>가 없습니다. 위 「최근 …」에서 기간을 늘려 보세요. 옮기는 곳은 <b>창고별재고관리 ▸ 창고 관리 ▸ 창고 이동</b>입니다.</div>';
     document.getElementById('histSum').innerHTML=''; histFit(); return; }
-  var route={}, cnt=0;
+  var route={}, cnt=0, puCnt=0, puWh={};
   /* 칸을 왼쪽으로 모은다(표 폭 = 내용만큼) · 재고 = 「이동 전 → 이동 뒤」 (2026-12-16 사용자 「좌측으로 조금 이동하고 이동뒤재고는 몇개에서 몇개로」) */
-  var html='<table class="hg hmv"><thead><tr><th style="width:96px">일자</th><th>이동 (어느 창고에서 → 어느 창고로)</th><th title="이동한 두 창고의 재고 — 이동 전 → 이동 뒤 (그날 다른 입·출고까지 반영한 그날 끝 재고 기준)">재고 (이동 전 → 뒤)</th><th>메모</th></tr></thead><tbody>';
+  var html='<table class="hg hmv"><thead><tr><th style="width:96px">일자</th><th>이동 · 지사 입고 (어느 창고에서 → 어느 창고로)</th><th title="이동한 두 창고의 재고 — 이동 전 → 이동 뒤 (그날 다른 입·출고까지 반영한 그날 끝 재고 기준)">재고 (이동 전 → 뒤)</th><th>메모</th></tr></thead><tbody>';
   days.forEach(function(x){
     var mvs=Object.keys(x.mv).map(function(k){ return x.mv[k]; });
     mvs.forEach(function(m){ cnt++; var rk=whNmOf(m.fr)+' → '+whNmOf(m.to); route[rk]=n(route[rk])+m.q; });
-    var touched={}, md={}; mvs.forEach(function(m){ touched[m.fr]=1; touched[m.to]=1; md[m.fr]=n(md[m.fr])-m.q; md[m.to]=n(md[m.to])+m.q; });   /* md = 그날 이동으로 바뀐 수량 — 이동 전 = 그날 끝 − md */
+    var touched={}, md={}; mvs.forEach(function(m){ touched[m.fr]=1; touched[m.to]=1; md[m.fr]=n(md[m.fr])-m.q; md[m.to]=n(md[m.to])+m.q; });
+    x.pu.forEach(function(p){ puCnt++; touched[p.wh]=1; md[p.wh]=n(md[p.wh])+p.q; puWh[whNmOf(p.wh)]=n(puWh[whNmOf(p.wh)])+p.q; });   /* md = 그날 이동으로 바뀐 수량 — 이동 전 = 그날 끝 − md */
     html+='<tr><td class="d">'+dShow(x.d)+'</td>'
-      +'<td>'+mvs.map(function(m){ return '<span class="hc mv"><em>'+esc(whNmOf(m.fr))+' → '+esc(whNmOf(m.to))+'</em><b>'+fmt(m.q)+'</b></span>'; }).join('')+'</td>'
+      +'<td>'+mvs.map(function(m){ return '<span class="hc mv"><em>'+esc(whNmOf(m.fr))+' → '+esc(whNmOf(m.to))+'</em><b>'+fmt(m.q)+'</b></span>'; }).join('')
+        +x.pu.map(function(p){ return '<span class="hc pu" title="매입등록에서 이 창고로 바로 받은 것(창고 이동 아님)"><em>'+(p.rtn?'매입 반품 ← ':'매입 → ')+esc(whNmOf(p.wh))+'</em><b'+(p.q<0?' class="neg"':'')+'>'+fmt(p.q)+'</b></span>'; }).join('')+'</td>'
       +'<td>'+Object.keys(touched).sort().map(function(w){ var q=n(x.end[w]), b=q-n(md[w]), up=n(md[w])>0;
           return '<span class="hc" style="margin-right:12px"><em style="background:#f1f4f7;color:#37475a;border:1px solid #d6dde4">'+esc(whNmOf(w))+'</em><span style="color:#6b7a89">'+fmt(b)+' → </span><b'+(q<0?' class="neg"':'')+'>'+fmt(q)+'</b><small style="color:'+(up?'#137a6c':'#b03a2e')+';font-weight:700">('+(up?'+':'')+fmt(md[w])+')</small></span>'; }).join('')+'</td>'
-      +'<td>'+esc(mvs.map(function(m){ return m.rm; }).filter(Boolean).join(' · '))+'</td></tr>'; });
+      +'<td>'+esc(mvs.map(function(m){ return m.rm; }).concat(x.pu.map(function(p){ return '매입전표 '+p.no+(p.vn?' · '+p.vn:''); })).filter(Boolean).join(' · '))+'</td></tr>'; });
   html+='</tbody></table>';
   box.innerHTML=html;
-  document.getElementById('histSum').innerHTML=dShow(h.frDt)+' ~ · 이동 <b>'+cnt+'</b>건 &nbsp; '+Object.keys(route).map(function(k){ return '<span class="hw">'+esc(k)+' <b style="color:#1b4f86">'+fmt(route[k])+'</b></span>'; }).join('');
+  document.getElementById('histSum').innerHTML=dShow(h.frDt)+' ~'+(cnt ? ' · 이동 <b>'+cnt+'</b>건' : '')+' &nbsp; '+Object.keys(route).map(function(k){ return '<span class="hw">'+esc(k)+' <b style="color:#1b4f86">'+fmt(route[k])+'</b></span>'; }).join('')
+    +(puCnt ? ' &nbsp;· 지사 매입 <b>'+puCnt+'</b>건 &nbsp; '+Object.keys(puWh).map(function(k){ return '<span class="hw">'+esc(k)+' <b style="color:#137a6c">'+fmt(puWh[k])+'</b></span>'; }).join('') : '');
   histFit();
 }
 /* ── 가운데 막대 — 위 표의 최대 높이를 끌어서 바꾼다. 아래 일자별 칸은 남는 높이를 쓴다. 높이는 이 PC 에 기억 ── */

@@ -85,8 +85,8 @@ function mk(rows, opt){ opt=opt||{};
   t('나뉜 두 줄(2 + 10) — 둘 다 «원래 12» · 말풍선에 창고별 수량', sp.byIdx[0] && sp.byIdx[0].total===12 && sp.byIdx[1].total===12 && /나누기 전 12 = 본사 1A 2 \+ 본사 1B 10/.test(sp.byIdx[0].tip), JSON.stringify(sp.byIdx));
   t('창고가 같은 두 줄 · 빈 줄 = 표시 없음', !sp.byIdx[3] && !sp.byIdx[4] && !sp.byIdx[5] && sp.groups.length===1);
   t('통째로 다른 창고로 간 줄 = 「전체」 + 어디서 → 어디로 (2026-12-16 「전부 이동하면 근거가 없네요」)', sp.byIdx[2] && sp.byIdx[2].full===true && sp.byIdx[2].total===5 && /전표 창고 본사 1A → 어비리 2A/.test(sp.byIdx[2].tip) && sp.full.length===1 && sp.full[0].from==='본사 1A' && sp.full[0].to==='어비리 2A' && sp.full[0].q===5, JSON.stringify(sp.full));
-  t('창고 칸 — 「1A → 🏬 어비리 2A」(원래 창고를 앞에)', /class="lwfrom"[^>]*>1A →<\/span>/.test(m.api.cell(r[2],2)) && /🏬 어비리 2A/.test(m.api.cell(r[2],2)) && !/lwfrom/.test(m.api.cell(r[0],0)), m.api.cell(r[2],2));
-  m.api.sum(); t('그리드 밑 줄 — 「전체 이동 : 나 전체 5 : 본사 1A → 어비리 2A」', /전체 이동/.test(m.el('puLwSum').innerHTML) && /나 <b>전체 5<\/b> : 본사 1A → 어비리 2A/.test(m.el('puLwSum').innerHTML), m.el('puLwSum').innerHTML);
+  t('창고 칸 — 「🏬 어비리 2A로 입고」(화살표 없음 · 전표 창고는 title)', !/lwfrom|→/.test(m.api.cell(r[2],2).replace(/title="[^"]*"/g,'')) && /🏬 어비리 2A로 입고/.test(m.api.cell(r[2],2)) && /전표 창고\(본사 1A\) 대신/.test(m.api.cell(r[2],2)) && !/lwfrom/.test(m.api.cell(r[0],0)), m.api.cell(r[2],2));
+  m.api.sum(); t('그리드 밑 줄 — 「다른 창고로 바로 입고(창고 이동 아님) : 나 5 → 어비리 2A (전표 창고 본사 1A 대신)」', /다른 창고로 바로 입고\(창고 이동 아님\)/.test(m.el('puLwSum').innerHTML) && /나 <b>5<\/b> → 어비리 2A <span[^>]*>\(전표 창고 본사 1A 대신\)/.test(m.el('puLwSum').innerHTML), m.el('puLwSum').innerHTML);
   t('JSP — 합계수량 칸 「전체」', /lwSp\[i\]\.full \? '전체'/.test(jsp));
   m.api.sum(); t('그리드 밑 줄 — 「나누기 전 수량 : 자두베이스 12 = 본사 1A 2 + 본사 1B 10」', /나누기 전 수량/.test(m.el('puLwSum').innerHTML) && /자두베이스 <b>12<\/b> = 본사 1A 2 \+ 본사 1B 10/.test(m.el('puLwSum').innerHTML), m.el('puLwSum').innerHTML);
   const r3=[ { prodCd:'A', packQty:1, eaQty:4, unitPrice:1, trxGb:'매입' }, { prodCd:'A', packQty:1, eaQty:3, unitPrice:1, trxGb:'매입', whCd:'2A' }, { prodCd:'A', packQty:1, eaQty:2, unitPrice:1, trxGb:'매입', whCd:'2A' } ];
@@ -107,7 +107,7 @@ function mk(rows, opt){ opt=opt||{};
   const mix=run([ { prodCd:'A', qty:2, trxGb:'매입' }, { prodCd:'A', qty:10, trxGb:'매입', whCd:'1B' } ], '1A');
   t('확인창 — 일부만 보낸 전표는 종전대로 창고별(전표 창고 몫 있음)', /창고가 나뉘어 들어갑니다/.test(mix.msg) && !/들어가는 줄은 없습니다/.test(mix.msg) && !/인데/.test(mix.msg)); }
 { const r=[ { prodCd:'A', prodNm:'가', packQty:1, eaQty:12, unitPrice:1, trxGb:'매입', whCd:'2A' } ]; const m=mk(r); m.api.sum();
-  t('그리드 밑 띠 — 전부 한 창고로 보낸 전표에도 뜬다(「전표 창고(본사 1A)가 아닌 창고로 들어가는 전표」)', m.el('puLwSum').style.display==='' && /전표 창고\(본사 1A\)가 아닌 창고로 들어가는 전표/.test(m.el('puLwSum').innerHTML) && /전체 이동/.test(m.el('puLwSum').innerHTML), m.el('puLwSum').innerHTML); }
+  t('그리드 밑 띠 — 전부 한 창고로 보낸 전표에도 뜬다(「전표 창고(본사 1A)가 아닌 창고로 들어가는 전표」)', m.el('puLwSum').style.display==='' && /전표 창고\(본사 1A\)가 아닌 창고로 들어가는 전표/.test(m.el('puLwSum').innerHTML) && /다른 창고로 바로 입고/.test(m.el('puLwSum').innerHTML), m.el('puLwSum').innerHTML); }
 /* 거래명세서 — 창고 때문에 나뉜 줄은 한 줄로 (2026-12-16 사용자 「거래명세서 표는 합쳐서 나와야 함」) */
 { const mbody=cut('var _lineWhOk=false, _lwIdx=-1;','function puLwCell(o,i){')+cut('function puPrtMerge(rows){','function puPrtCalc(rows){');
   const mkM=(on,head)=>new Function('_puWh','puWhCd','n', mbody+'; _lineWhOk='+on+'; return puPrtMerge;')(WH, ()=>head||'1A', v=>Number(v)||0);

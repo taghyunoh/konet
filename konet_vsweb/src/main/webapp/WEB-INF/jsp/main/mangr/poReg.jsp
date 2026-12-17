@@ -106,6 +106,7 @@
   table.g input.l{ text-align:left; }
   table.g input:focus{ outline:2px solid #bfe3dc; border-radius:3px; }
   table.g td.ro{ background:#fafbfc; color:#37475a; }
+  .po-inwh{ margin-top:2px; font-size:11px; line-height:1.2; color:#1b4f86; font-weight:700; white-space:nowrap; }   /* 입고 칸 — 들어온 창고 (2026-12-17) */
   /* 현재고·적정·최근발주 칸 (2026-09-16) — 빨강 = 적정재고 미달·0 이하 / 14일 안 발주(아직 매입 안 됨). 팝업의 현재고 칸도 같은 색 */
   table.g td.rcnt{ font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
   table.g td.rcv{ font-size:12px; white-space:nowrap; }
@@ -930,8 +931,8 @@ function stkPaint(){
       /* 덜 들어온 줄 = 「입고 50 · 남음 80」 (2026-12-10 사용자 캡처 「입고 남음 표시」 — 공지사항과 같은 말·같은 색. 종전 「50 잔 80」). 그 밖(미입고 · 완료 · 초과 · 마감)은 종전대로 */
       var part = (!cl && rem>0 && inq>0);
       rv.innerHTML=(part ? '<span style="font-size:12px;white-space:nowrap">입고 <b style="color:#137a6c">'+fmtQ(inq)+'</b> · 남음 <b style="color:#c0392b">'+fmtQ(rem)+'</b></span>'
-                         : '<span style="font-size:12px">'+fmtQ(inq)+'</span> '+st)+ck;
-      rv.title='발주 '+fmtQ(o.qty)+' · 기입고 '+fmtQ(inq)+' · 잔량 '+fmtQ(rem)+(cl?' · 마감(더 안 온다)':''); }
+                         : '<span style="font-size:12px">'+fmtQ(inq)+'</span> '+st)+poInWhHtml(o.inWh, inq)+ck;
+      rv.title='발주 '+fmtQ(o.qty)+' · 기입고 '+fmtQ(inq)+' · 잔량 '+fmtQ(rem)+(cl?' · 마감(더 안 온다)':'')+(o.inWh?' · 입고 창고 '+String(o.inWh).split(';').map(function(t){ var k=t.lastIndexOf('='); return t.slice(0,k)+' '+fmtQ(n(t.slice(k+1))); }).join(' · '):''); }
     /* 단가 칸 툴팁 (P2-b) — 이 품목의 거래처별 최근가. 이 발주서 거래처보다 싼 곳이 있으면 노란 바탕(알림뿐, 막지 않는다) */
     var pi=tr.querySelector('input[data-f="unitPrice"]'), l=_vpc[o.prodCd]||[];
     if(pi){ if(!l.length){ pi.title=''; pi.classList.remove('vpc'); }
@@ -943,6 +944,10 @@ function stkPaint(){
   });
 }
 /* 발주 줄 마감/해제 — 저장하는 상태는 이것뿐. 저장 뒤 미입고·목록을 다시 읽는다 */
+/* 입고 칸 둘째 줄 — 어느 창고로 들어왔나 (2026-12-17 사용자 「여기도 표시가 없어서」). inWh = 「창고이름=수량;…」(selectPoDtl). 한 창고에 다 들어왔으면 이름만, 여럿이면 이름+수량 */
+function poInWhHtml(v, inq){ if(!v) return ''; var a=String(v).split(';').filter(Boolean).map(function(t){ var k=t.lastIndexOf('='); return { nm:t.slice(0,k), q:n(t.slice(k+1)) }; }); if(!a.length) return '';
+  var one=(a.length===1 && a[0].q===n(inq));
+  return '<div class="po-inwh">🏬 '+a.map(function(x){ return esc(x.nm)+(one?'':' '+fmtQ(x.q)); }).join(' · ')+'</div>'; }
 function poLineClose(i,on){ var o=_rows[i]; if(!o||!o.poDtlSeq) return;
   post('/mangr/poLineClose.do','poDtlSeq='+o.poDtlSeq+'&closeYn='+(on?'Y':'N')).then(function(r){ if(!r.ok) return r.text().then(function(x){ throw new Error(x); });
       o.closeYn=on?'Y':'N'; stkPaint(); loadStockInfo(); if(_cur) poLoad(_cur.poSeq);

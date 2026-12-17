@@ -1051,7 +1051,8 @@ function puLwCell(o,i){
   if(!o.prodCd) return '';
   var c=puLwOf(o), h=puWhCd();
   /* ★«어디서 → 어디로» 를 같이 적는다 (2026-12-16 사용자 「전부 이동하면 기존 것이 대체되어서 근거가 없네요」) — 꼬리표만 바뀌면 원래 어느 창고 몫이었는지가 안 남는다. 앞의 흐린 글자 = 전표 창고(원래 들어갈 곳) */
-  if(c){ var w=puLwW(c); return '<span class="lwfrom" title="전표 창고 — 원래 들어갈 곳">'+esc(h||'')+' →</span> <span class="lwh on'+(w && w.hqYn==='Y'?' hq':'')+'" onclick="puLwOpen('+i+')" title="이 줄은 전표 창고('+esc(puLwLab(h))+')가 아니라 '+esc(puLwLab(c))+' 로 들어갑니다 — 누르면 바꾸기">🏬 '+esc(puLwLab(c))+'</span>'; }
+  /* 「2C →」 화살표는 창고 이동으로 읽혀 뺐다 (2026-12-17 사용자 「2B로 입고로 바꿔줘」) — 칸 = 「어비리 2B로 입고」, 전표 창고(원래 들어갈 곳)는 마우스를 올리면 */
+  if(c){ var w=puLwW(c); return '<span class="lwh on'+(w && w.hqYn==='Y'?' hq':'')+'" onclick="puLwOpen('+i+')" title="이 줄은 전표 창고('+esc(puLwLab(h))+') 대신 '+esc(puLwLab(c))+' 로 바로 입고됩니다(창고 이동 아님) — 누르면 바꾸기">🏬 '+esc(puLwLab(c))+'로 입고</span>'; }
   return '<span class="lwh" onclick="puLwOpen('+i+')" title="전표 창고('+esc(puLwLab(h))+')로 들어갑니다 — 누르면 이 줄만 다른 창고로(전체 또는 일부 수량)">'+esc(puLwLab(h)||'창고')+'</span>';
 }
 /* 칸 보이기/숨기기 — 폭 0 과 .fh (회사 설정 칸 숨김 puFldApply 와 같은 방식). 두 표의 min-width 를 칸 합으로 다시 잡는다 */
@@ -1115,7 +1116,7 @@ function puLwSumRender(){
         if(sp.length) h+='<div class="org">↳ 나누기 전 수량 : '+sp.slice(0,6).map(function(x){ return esc(x.nm||x.cd)+(x.rtn?'(반품)':'')+' <b>'+fmtQ(x.total)+'</b> = '+x.parts.map(function(p){ return esc(p.lab)+' '+fmtQ(p.q); }).join(' + '); }).join(' &nbsp;·&nbsp; ')
           +(sp.length>6 ? ' &nbsp;외 '+(sp.length-6)+'품목' : '')+'</div>';
         /* 통째로 옮긴 줄 — 「품명 전체 30 : 본사 1A → 어비리 2A」 (2026-12-16) */
-        if(fu.length) h+='<div class="org">↳ 전체 이동 : '+fu.slice(0,6).map(function(x){ return esc(x.nm||x.cd)+(x.rtn?'(반품)':'')+' <b>전체 '+fmtQ(x.q)+'</b> : '+esc(x.from)+' → '+esc(x.to); }).join(' &nbsp;·&nbsp; ')
+        if(fu.length) h+='<div class="org">↳ 다른 창고로 바로 입고(창고 이동 아님) : '+fu.slice(0,6).map(function(x){ return esc(x.nm||x.cd)+(x.rtn?'(반품)':'')+' <b>'+fmtQ(x.q)+'</b> → '+esc(x.to)+' <span style="color:#8a6a2a">(전표 창고 '+esc(x.from)+' 대신)</span>'; }).join(' &nbsp;·&nbsp; ')
           +(fu.length>6 ? ' &nbsp;외 '+(fu.length-6)+'품목' : '')+'</div>';
         return h; })(puLwSplit(_rows));
 }

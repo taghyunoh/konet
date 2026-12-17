@@ -10492,7 +10492,17 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	         D.DC_AMT AS dcAmt, D.SUPPLY_AMT AS supplyAmt, D.VAT_AMT AS vatAmt, D.TOT_AMT AS totAmt, D.SERVICE_QTY AS serviceQty,
 	         D.TAX_GB AS taxGb, D.REMARK AS remark,
 	         ISNULL(R.inQty,0) AS inQty, ISNULL(D.QTY,0) - ISNULL(R.inQty,0) AS remainQty,
-	         ISNULL(D.CLOSE_YN,'N') AS closeYn, D.CLOSE_RMK AS closeRmk
+	         ISNULL(D.CLOSE_YN,'N') AS closeYn, D.CLOSE_RMK AS closeRmk,
+	         /* ★어느 창고로 들어왔나 (2026-12-17 사용자 「여기도 표시가 없어서」) — 연결된 매입 명세를 창고별로 더해 「창고이름=수량;…」. 줄 창고가 비면 전표 창고. SQL 2012 라 FOR XML 로 잇는다 */
+	         STUFF(( SELECT ';'+ISNULL(W.WH_NM, X.whCd)+'='+CAST(CAST(X.q AS DECIMAL(18,2)) AS VARCHAR(30))
+	                   FROM ( SELECT ISNULL(NULLIF(P.WH_CD,''), ISNULL(PM.WH_CD,'')) AS whCd,
+	                                 SUM(CASE WHEN P.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(P.QTY,0) ELSE ISNULL(P.QTY,0) END) AS q
+	                            FROM TBL_PURCHASE_DTL P
+	                            JOIN TBL_PURCHASE_MST PM ON PM.PURCH_SEQ = P.PURCH_SEQ AND PM.ACTION_YN = 'Y'
+	                           WHERE P.PO_DTL_SEQ = D.PO_DTL_SEQ AND P.ACTION_YN = 'Y'
+	                           GROUP BY ISNULL(NULLIF(P.WH_CD,''), ISNULL(PM.WH_CD,'')) ) X
+	                   LEFT JOIN TBL_WH_MST W ON W.WH_CD = X.whCd AND W.COMP_CD = D.COMP_CD
+	                  WHERE X.q <> 0 ORDER BY X.whCd FOR XML PATH(''), TYPE ).value('.','NVARCHAR(400)'), 1, 1, '') AS inWh
 	    FROM TBL_PO_DTL D
 	    OUTER APPLY ( SELECT SUM(CASE WHEN P.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(P.QTY,0) ELSE ISNULL(P.QTY,0) END) AS inQty
 	                    FROM TBL_PURCHASE_DTL P
