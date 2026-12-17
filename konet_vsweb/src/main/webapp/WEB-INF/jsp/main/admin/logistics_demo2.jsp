@@ -3328,7 +3328,7 @@
        매칭코드(TBL_EXT_ITEM_MST)와 연결(TBL_PROD_XREF)을 우리 코드 기준으로 모아 보여 준다. */
     /* ★칸 이름은 '매칭코드' — '거래처코드' 라고 하면 아래 수불내역의 매입처(00272 같은 거래처 코드)와 헷갈린다(2026-08-01 지적) */
     /* ★칸 폭 160px — '🔖 주코드 9904013265' 가 한 줄에 들어가야 한다(2026-08-02) */
-    var thead='<thead><tr><th>품목코드</th><th>품목명</th><th style="text-align:right">입고</th><th style="text-align:right;color:#c0392b" title="매입 반품 — 매입등록에서 음수 수량으로 넣은 것(매입처로 되돌려 보낸 수량). 입고 열에는 안 들어가고 여기 따로. 현재고 = 입고 − 반품 − 출고 (2026-11-13)">반품</th><th style="text-align:right">출고</th><th style="text-align:right">현재고</th><th style="text-align:right" title="발주했는데 아직 안 들어온 수량(마감 안 된 발주 줄의 잔량 합) — 곧 들어올 예정. 발주서 관리 [매입전환]으로 들어온 만큼 줄어든다 (2026-09-16)">입고예정</th><th style="text-align:right" title="상품마스터의 적정재고. 「현재고 + 입고예정」이 여기에 못 미치면 현재고 칸이 빨강 — 발주서 관리 [⚠ 추천 발주] 에서 한 번에 담을 수 있습니다 (2026-09-16)">적정</th><th style="text-align:right">이동평균단가</th><th style="text-align:right">재고금액</th><th>최근입고</th><th>최근출고</th></tr></thead>';
+    var thead='<thead><tr><th>품목코드</th><th>품목명</th><th style="text-align:right">입고</th><th style="text-align:right;color:#c0392b" title="매입 반품 — 매입등록에서 음수 수량으로 넣은 것(매입처로 되돌려 보낸 수량). 입고 열에는 안 들어가고 여기 따로. 현재고 = 입고 − 반품 − 출고 (2026-11-13)">반품</th><th style="text-align:right">출고</th><th style="text-align:right">현재고</th><th style="text-align:right" title="발주했는데 아직 안 들어온 수량(마감 안 된 발주 줄의 잔량 합) — 곧 들어올 예정. 발주서 관리 [매입전환]으로 들어온 만큼 줄어든다 (2026-09-16)">입고예정</th><th style="text-align:right" title="상품마스터의 적정재고. 「현재고 + 입고예정」이 여기에 못 미치면 현재고 칸이 빨강 — 발주서 관리 [⚠ 추천 발주] 에서 한 번에 담을 수 있습니다 (2026-09-16)">적정</th><th style="text-align:right;background:#e3eefb" title="본사 창고(창고 관리에서 본사로 표시) 재고 — 위 창고 칸과 상관없이 본사 몫 (2026-12-17)">본사재고</th><th style="text-align:right;background:#e3eefb" title="본사 적정재고 — 창고별재고관리 ▸ 창고별 재고현황에서 넣습니다 (2026-12-17)">본사적정</th><th style="text-align:right">이동평균단가</th><th style="text-align:right">재고금액</th><th>최근입고</th><th>최근출고</th></tr></thead>';
     /* [매칭코드 있는 것만] 체크 (2026-08-06 요청) — 합계·건수도 걸러 낸 것만 센다.
        ★매칭코드 자료(_stkAlias)는 목록보다 늦게 도착한다. 아직 없으면 거르지 않는다 —
          안 그러면 화면이 잠깐 텅 비어 '자료가 없다'로 오해하게 된다. */
@@ -3356,14 +3356,14 @@
                                         : '<span style="color:#9aa7b3">매칭코드 불러오는 중…</span> · ') : '')
       +(_stkSrchVia ? ('<b style="color:#b06a00">'+_cesc(_stkSrchVia)+'</b><span style="color:#9aa7b3">는 매칭코드 — 대표코드로 찾았습니다</span> · ') : '')
       +'총 <b>'+view.length.toLocaleString()+'</b>품목 · 입고합 <b>'+_cnum(tI)+'</b>'+(tR?' · 반품합 <b style="color:#c0392b">'+_cnum(tR)+'</b>':'')+' · 출고합 <b>'+_cnum(tO)+'</b> · 현재고합 <b>'+_cnum(tQ)+'</b> · 재고금액합 <b>'+_cnum(tA)+'</b>'+(window.stkVenSumTxt?stkVenSumTxt(view):'')+stkShortSumTxt();
-    var totalRow='<tr class="close-total"><td colspan="2" style="text-align:left">■ 총합계</td><td style="text-align:right">'+_cnum(tI)+'</td><td style="text-align:right;color:#c0392b">'+(tR?_cnum(tR):'')+'</td><td style="text-align:right">'+_cnum(tO)+'</td><td style="text-align:right">'+_cnum(tQ)+'</td><td style="text-align:right;color:#b06a00">'+(tP>0?_cnum(tP):'')+'</td><td></td><td></td><td style="text-align:right">'+_cnum(tA)+'</td><td></td><td></td></tr>';
+    var totalRow='<tr class="close-total"><td colspan="2" style="text-align:left">■ 총합계</td><td style="text-align:right">'+_cnum(tI)+'</td><td style="text-align:right;color:#c0392b">'+(tR?_cnum(tR):'')+'</td><td style="text-align:right">'+_cnum(tO)+'</td><td style="text-align:right">'+_cnum(tQ)+'</td><td style="text-align:right;color:#b06a00">'+(tP>0?_cnum(tP):'')+'</td><td></td><td style="text-align:right;color:#1b4f86">'+(window.stkHqTot?stkHqTot(view):'')+'</td><td></td><td></td><td style="text-align:right">'+_cnum(tA)+'</td><td></td><td></td></tr>';
     var stkRow=function(r){ var neg=(+r.curQty||0)<0, sh=stkShortOf(r);   /* sh = 적정재고 미달(2026-09-16) */
       /* 하위 행이 붙는 줄은 대표 줄 위에도 선을 그어 '한 덩어리' 로 보이게 한다(2026-08-07 요청).
          하위가 없으면 선도 없어 평소 표는 그대로다. */
       /* ↳ 매칭 줄도 눌러서 고를 수 있다 — 아래 ②가 그 코드로 나간 날짜만 보여 준다(2026-08-07 요청).
          품목(prodSeq)은 대표와 같고 세 번째 인자로 코드를 넘긴다. */
       var _ps=(r.prodSeq||0);
-      var sub=stkAliasRows(r.prodCd, r.extQtys, 12, 0, 4, function(cd){   /* 9→10열 : 입고예정 · 10→11열 : 적정 (2026-09-16) · 11→12열 : 반품, 출고 칸 3→4 (2026-11-13) */
+      var sub=stkAliasRows(r.prodCd, r.extQtys, 14, 0, 4, function(cd){   /* 9→10열 : 입고예정 · 10→11열 : 적정 (2026-09-16) · 11→12열 : 반품, 출고 칸 3→4 (2026-11-13) */
         return 'stkLedgerDetail('+_ps+", this, '"+String(cd).replace(/'/g,'')+"')";
       /* 지금 ②에서 걸러 보고 있는 코드가 이 품목의 것일 때만 표시한다 —
          다른 품목 줄까지 초록이 되면 어느 줄을 보고 있는지 되레 헷갈린다. */
@@ -4812,7 +4812,7 @@
         <div><h2 style="margin:0">품목별재고현황 <span class="badge b-done">현재고</span>
           <span style="font-size:12px;font-weight:400;color:#9aa7b3;margin-left:6px">입고(수불원장) − 출고(SHIPOUT) · 실시간 자동갱신</span></h2></div>
         <div class="actions">
-          <button class="btn-line logi-xls" onclick="stkExcel()" title="지금 표의 품목 전부를 엑셀로 저장합니다 — 검색어·창고·기준일·체크 조건이 그대로 걸립니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button>
+          <button class="btn-line logi-xls" onclick="stkExcel()" title="지금 표의 품목 전부를 엑셀로 저장합니다 — 검색어·창고·기준일·체크 조건이 그대로 걸립니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button><button class="btn-line" onclick="stkPrint()" title="지금 표의 품목 전부를 인쇄합니다 — 엑셀과 같은 칸(본사 재고·본사 적정 포함) · A4 가로 (2026-12-17)">🖨 인쇄</button>
           <button class="btn-line" onclick="stkRebuild()" title="※ 평소에는 누를 필요가 없습니다.&#10;수불/출고 등록 시 실시간으로 자동집계되기 때문입니다.&#10;&#10;과거 SHIPOUT 최초 반영·보정 등 부득이한 경우에만 실행하세요.&#10;(마감 확정된 달은 제외됩니다)">🔄 출고반영 재집계</button>
           <button class="btn-teal" onclick="stkStatusLoad()">↻ 새로고침</button>
         </div>
@@ -4917,7 +4917,7 @@
             <button class="btn-line" data-m="3"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(3)">3개월</button>
             <button class="btn-line" data-m="6"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(6)">6개월</button>
             <button class="btn-line" data-m="12" style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(12)">12개월</button>
-            <button class="btn-teal" data-m="0"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(0)" title="이 품목의 전 기간 수불 내역">전체</button>
+            <button class="btn-teal" data-m="0"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(0)" title="이 품목의 전 기간 수불 내역">전체</button><button class="btn-line logi-xls" style="padding:0 9px;height:26px;font-size:12px;margin-left:8px" onclick="stkLedXls()" title="지금 보이는 수불 내역(기간·달 합계·해당월재고·본사 재고 포함)을 엑셀로 (2026-12-17)">📥 엑셀</button><button class="btn-line" style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedPrint()" title="지금 보이는 수불 내역을 인쇄합니다 — A4 가로 (2026-12-17)">🖨 인쇄</button>
           </div>
         </div>
         <div id="stkLedgerBody" tabindex="0" style="max-height:210px; overflow:auto; outline:none"></div>

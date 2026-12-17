@@ -13,7 +13,7 @@ const ctx = vm.createContext({ console });
 vm.runInContext([
   lineOf(J, "var _IOGB={"), fnOf(J, '_ioRet'), fnOf(J, '_ioLbl'), fnOf(J, '_cnum'), fnOf(J, '_cesc'),
   lineOf(O, "var STK_LEDORD="), fnOf(O, 'stkLedMon'), fnOf(O, 'stkLedMonHead'),
-  fnOf(O, 'stkLedMove'), fnOf(O, 'stkLedIo'), fnOf(O, 'stkLedWhNm'), fnOf(O, 'stkLedWhOn'), fnOf(O, 'stkLedWhTag'), fnOf(O, 'stkLedWhBal'),   /* 창고 이력 (2026-12-16) */
+  fnOf(O, 'stkLedMove'), fnOf(O, 'stkLedIo'), fnOf(O, 'stkLedWhNm'), fnOf(O, 'stkLedWhOn'), fnOf(O, 'stkLedWhTag'), fnOf(O, 'stkLedWhBal'), fnOf(O, 'stkLedHqOf'), fnOf(O, 'stkLedHqChip'),   /* 본사 재고 (2026-12-17) */   /* 창고 이력 (2026-12-16) */
 ].join('\n'), ctx);
 /* 캡처(2010026009 스트로우) 그대로 — 최근 날짜부터 */
 const R = (dt, io, qty, price, amt) => ({ trxDt: dt, prodCd: '2010026009', ioGb: io, qty, unitPrice: price, amt });
@@ -140,6 +140,15 @@ t('첫 합계 줄 칸 수는 그대로 13', span((netOf(sep, '202609') || {}).tr
   const hm = vm.runInContext("stkLedMon(mv, function(l){ return ''; })", ctx), tx = hm.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
   t('달 합계 = 이동입고 +6 · 이동출고 −6 따로 · 조정 묶음 없음', /이동입고\|\+6/.test(tx) && /이동출고\|−6/.test(tx) && !/조정/.test(tx), tx.slice(0, 260));
   t('달 총합계 = 입고 10 − 출고 4 (이동은 0) = 6 · 해당월재고 6', /총합계\|6\|/.test(tx) && /해당월재고\|6\|/.test(tx), tx.slice(0, 260));
+  /* 본사 재고 (2026-12-17) — 본사 창고 = 1A · 원장 본사 몫 = 이동입고 6 − 출고 4 = 2 · 달 합계 줄 「본사 2」 · 머리 줄 「본사 재고 2」 */
+  ctx.stkHq = function(){ return { set:{ '1A':1 }, nm:'본사 1A' }; };
+  t('본사 재고 = 본사 창고 줄만 = 2', vm.runInContext('stkLedHqOf(mv)', ctx) === 2, vm.runInContext('stkLedHqOf(mv)', ctx));
+  { const hb = vm.runInContext('stkLedWhBal(mv)', ctx).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'); t('머리 줄 끝 = 본사 재고 2', /본사 재고\|2\|/.test(hb), hb); }
+  { const hm2 = vm.runInContext("stkLedMon(mv, function(l){ return ''; })", ctx).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'); t('달 합계 = 해당월재고 6 · 본사 2', /해당월재고\|6\|/.test(hm2) && /본사\|2\|/.test(hm2), hm2.slice(0, 300)); }
+  ctx.one = [ W('20261201','I',5,'1A','본사 1A','Y',{refGb:'PURCH'}), W('20261202','O',2,'1A','본사 1A','Y',{refGb:'SALES'}) ];
+  { const h1 = vm.runInContext('stkLedWhBal(one)', ctx).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'); t('창고 하나뿐이어도 본사 재고 3 은 보인다', /본사 재고\|3\|/.test(h1) && !/처음 입고/.test(h1), h1); }
+  delete ctx.stkHq;
+  t('본사 창고 정보 못 받으면 = 칩 없음', vm.runInContext('stkLedWhBal(one)', ctx) === '');
   ctx._stkLedRaw = rows;
   /* 창고 표에 없는 코드(이름 없음) = 코드로 */
   ctx.nn = [ W('20261201','I',5,'ZZ', null, null, {refGb:'PURCH'}) ];

@@ -14,9 +14,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
   const dom=new JSDOM('<body><input id="frDt" value="2026-01-01"><input id="toDt" value="2026-11-24"><button id="somBtn">조회</button><div id="card"></div><div id="cnt"></div></body>',{ runScripts:'outside-only', url:'http://localhost/' });
   const w=dom.window; let main=[], npo=[], bodies=[];
-  w.fetch=(url,o)=>new Promise((res,rej)=>{ bodies.push(url+'?'+(o&&o.body)); (/NoPoDays/.test(url)?npo:main).push({res,rej}); });
+  w.fetch=(url,o)=>/whStockList/.test(url) ? Promise.reject(new Error('본사 재고 — 이 시뮬은 안 다룬다(sim_somHq)')) : new Promise((res,rej)=>{ bodies.push(url+'?'+(o&&o.body)); (/NoPoDays/.test(url)?npo:main).push({res,rej}); });   /* 본사 재고 조회(2026-12-17)는 차례 큐에 안 넣는다 */
   w.performance={ now:()=>Date.now() };
-  w.eval('var RAW=null, _somAlias=null, _dtlCache={}, _somTiming="", _somM=null;\nfunction somAliasLoad(){}\nfunction toast(){}\nvar CTX="/konet";\n'
+  w.eval('var RAW=null, _somAlias=null, _dtlCache={}, _somTiming="", _somM=null;\nfunction somAliasLoad(){}\nfunction somHqLoad(){}\nfunction toast(){}\nvar CTX="/konet";\n'
     +'function npoPaint(l){ window.__npo=(l||[]).length; }\n'
     +'function somRender(){ window.__renders=(window.__renders||0)+1; window.__cardAtRender=document.getElementById("card").textContent; _somM={cols:[]}; document.getElementById("card").innerHTML="<table>표</table>"; }\n'
     +pick('esc')+'\n'+line(/var _somSeq=0[^\n]*/)+'\n'+line(/var _somEst=[^\n]*/)+'\n'+pick('qprogDet')+'\n'+pick('somOv')+'\n'+pick('somOvPos')+'\n'+pick('somOvOff')+'\n'+pick('somProg')+'\n'+pick('somBusy')+'\n'+pick('somDirty')+'\n'+pick('somLoad')

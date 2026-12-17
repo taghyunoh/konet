@@ -212,7 +212,8 @@ const LED = [ { trxDt: '20261028', ioGb: 'A', qty: 1, adjBef: 30, adjAft: 31, re
     /* 조정이 없는 품목 */
     const e4 = make({ result: 'OK', data: [] }); e4.led = LG(192).filter(x => x.ioGb !== 'A');
     e4.api.render(S88, { out: OUT, ledger: [] }, '20261001', '20261130'); await sleep(10);
-    t('조정이 없는 품목은 표시 없음', !/led-run/.test(e4.els.dtlOut.innerHTML));
+    /* (2026-12-17 「전체재고는 원래 없었나요 — 추가해줘요」) 조정이 없어도 원장 전체를 처음부터 더한 「재고 n」이 붙는다 — 말풍선이 그 셈을 밝힌다 */
+    t('조정이 없는 품목 = 처음부터 센 「재고 n」(말풍선 「최근 조정이 없는 품목」)', /led-run/.test(e4.els.dtlOut.innerHTML) && /최근 조정이 없는 품목이라/.test(e4.els.dtlOut.innerHTML), e4.els.dtlOut.innerHTML.slice(0,200));
   }
   console.log((bad ? '✗ ' : '✓ ') + 'sim_somPend : 통과 ' + ok + ' · 실패 ' + bad);
   process.exit(bad ? 1 : 0);

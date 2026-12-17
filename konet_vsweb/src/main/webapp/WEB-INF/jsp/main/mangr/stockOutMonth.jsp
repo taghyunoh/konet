@@ -99,6 +99,9 @@
   table.mx tr.stk td{ background:#fff4e6; font-weight:800; color:#137a6c; }
   table.mx tr.stk td.cn, table.mx tr.stk td.rt{ background:#fde9cc; }
   table.mx tr.stk td.neg{ color:#c0392b; }
+  /* 본사 재고 줄 (2026-12-17 「본재고 보이게 좁혀서 효율적으로」) — 현재고 바로 밑 얇은 한 줄. 높이 30→20 · 글자 11.5 · 옅은 파랑 */
+  table.mx tbody tr.stkhq td{ height:25px; padding-top:1px; padding-bottom:1px; font-size:13px; font-weight:700; background:#f3f8fe; color:#1b4f86; }   /* 「조금 크게」(2026-12-17) 20px·11.5 → 25px·13 */
+  table.mx tr.stkhq td.cn, table.mx tr.stkhq td.rt{ background:#e3eefb; } table.mx tr.stkhq td.cn{ padding-left:14px; } table.mx tr.stkhq td.neg{ color:#c0392b; } table.mx tr.stkhq td.z{ color:#a9b7c6; font-weight:400; }
   table.mx tr.sum td{ background:#e2efda; font-weight:800; color:#375623; }
   table.mx tr.sum td.cn, table.mx tr.sum td.rt{ background:#d5e8c6; }
   table.mx tbody td{ height:30px; }
@@ -397,6 +400,7 @@ function somLoad(){
     .then(function(r){ return r.json(); })
     .then(function(j){ if(my!==_somSeq) return; tFetch=performance.now()-t0; RAW=j||{months:[],stock:[]};
       if(_somNpo) RAW.noPoDays=_somNpo;
+      somHqLoad(my);   /* 본사 재고 — 같은 기준일로 따로 받아 도착하면 그 줄만 채운다 (2026-12-17) */
       try{ localStorage.setItem('konetSomMs', String(Math.round(tFetch))); }catch(e){}
       _somEst=Math.max(300, tFetch);
       /* 그리기 전에 글을 바꾸고 한 박자 쉰다 — 그리는 동안 화면이 멈춰도 무엇을 하는 중인지 보이게 */
@@ -409,6 +413,26 @@ function somLoad(){
         var c=document.getElementById('cnt'); if(c && c.innerHTML.indexOf('⏱')<0) c.innerHTML+='<span style="color:#8a98a8;font-weight:600">'+_somTiming+'</span>'; }, 30); })
     .catch(function(e){ if(my!==_somSeq) return; somBusy(false); document.getElementById('card').innerHTML='<div class="empty">조회 실패: '+esc(e.message)+'</div>'; if(typeof window.somVendorFail==='function') window.somVendorFail(e.message); });
 }
+/* ★본사 재고 (2026-12-17 사용자 그림 「여기에 본재고 보이게 좁혀서 효율적으로 구성해줘」)
+     · 현재고 줄 바로 밑에 «얇은» 「└ 본사」 한 줄 — 칸을 늘리지 않고 줄 하나(높이 20)만 더한다.
+     · 값 = 창고별 재고현황과 같은 조회(/prod/whStockList.do)를 현재고와 «같은 기준일»(서버가 알려 준 stockAsOf — 빈 값 = 지금)로 받아 본사 창고(창고 관리 hqYn Y — 없으면 기본창고)만 더한 값.
+     · 현재고가 있는 칸에만 쓴다(0 은 옅게). 합계 = 현재고 합계와 같은 규칙(마이너스 품목 뺌). 못 받으면 줄을 안 그린다. 엑셀(somExcel)에도 같은 줄. */
+var _somHq=null, _somHqNm='', _somHqSet=null;
+function somHqLoad(my){
+  _somHq=null; _somHqNm=''; _somHqSet=null;
+  var as=(RAW && RAW.stockAsOf!==undefined) ? String(RAW.stockAsOf||'') : ((document.getElementById('toDt')||{}).value||'').replace(/-/g,'');
+  fetch(CTX+'/prod/whStockList.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'findData=&asOfDt='+encodeURIComponent(as) })
+    .then(function(x){ if(!x.ok) throw new Error('HTTP '+x.status); return x.json(); })   /* 이 조회는 result 칸이 없다 */
+    .then(function(j){ if(my!==_somSeq) return; var wh=(j&&j.wh)||[], set={}, nm=[];
+      wh.forEach(function(w){ if(w.hqYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm); } });
+      if(!nm.length) wh.forEach(function(w){ if(w.defaultYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm); } });
+      var hq={}; ((j&&j.data)||[]).forEach(function(d){ if(set[d.whCd]){ var k=''+(d.prodCd||''); if(k) hq[k]=(hq[k]||0)+(Number(d.curQty)||0); } });
+      _somHq=hq; _somHqNm=nm.join('·'); _somHqSet=set; if(_somM && _somM.cols && _somM.cols.length) somPaint(true);
+      var a=_somDtlArgs; if(a && DTL_LAST===a.sel){ try{ somDetail(a.sel); }catch(e){} } })   /* 아래 내역도 본사 재고로 (2026-12-17) */
+    .catch(function(){});
+}
+/* 본사 재고 줄 합계 — 현재고 합계와 같은 규칙(보이는 품목 하나당 한 번 · 마이너스 뺌) */
+function somHqTot(m){ var t=0, seen={}; (m.cols||[]).forEach(function(c){ if(seen[c.cd] || m.stock[c.cd]==null) return; seen[c.cd]=1; var v=Math.round(_somHq[c.cd]||0); if(v>0) t+=v; }); return t; }
 /* 품목명 앞의 (브랜드) 가 사업장 이름과 겹치면 뺀다 — 납기현황표 엑셀과 같은 규칙(공백 무시 · 2자 이상 · 서로 포함) */
 function shortNm(nm, biz){
   var m=/^\s*\(([^)]*)\)\s*(.*)$/.exec(nm||''); if(!m) return nm||'';
@@ -649,6 +673,11 @@ function somPaint(force){
   h+='<tr class="stk"><td class="cn" title="'+_stkTip+'">현재고 <small style="font-weight:400;color:#6b7a89">('+_stkLab+')</small></td><td class="rt"'+(m.stkNeg?' title="마이너스 재고 '+num(m.stkNeg)+'품목('+num(m.stkNegSum)+')은 합계에서 뺐습니다 — 칸마다의 빨간 숫자는 그대로"':'')+'>'+(m.stkAny?num(m.stkTot):'')+'</td>'+L;
   cols.forEach(function(c){ var v=m.stock[c.cd]; h+= (v==null) ? '<td class="none'+(c.first?' gs':'')+'"></td>' : cell(v<0?'neg':'', '', c, num(v)); });
   h+=R+'</tr>';
+  if(_somHq){   /* 본사 재고 줄 (2026-12-17) — 얇게 */
+    h+='<tr class="stkhq"><td class="cn" title="본사 창고('+esc(_somHqNm)+') 재고 — 현재고와 같은 기준일. 현재고는 전 창고 합">└ 본사 <small style="font-weight:400;color:#6b7a89">('+esc(_somHqNm||'본사')+')</small></td><td class="rt">'+num(somHqTot(m))+'</td>'+L;
+    cols.forEach(function(c){ if(m.stock[c.cd]==null){ h+='<td class="none'+(c.first?' gs':'')+'"></td>'; return; } var v=Math.round(_somHq[c.cd]||0); h+='<td class="'+(v<0?'neg':(v===0?'z':''))+(c.first?' gs':'')+(c.g==='#ALL'?' al':'')+'">'+num(v)+'</td>'; });
+    h+=R+'</tr>';
+  }
   /* ② 년월 줄 */
   m.yord.forEach(function(ym){
     h+='<tr><td class="cn">'+ymLabel(ym)+'</td><td class="rt">'+num(m.yms[ym])+'</td>'+L;
@@ -737,6 +766,8 @@ function somDetail(sel){
   var box=document.getElementById('dtl'); box.style.display='block';
   document.getElementById('dtlHead').innerHTML='② <b>'+(sel.ym?ymLabel(sel.ym):(dt8(fr)+' ~ '+dt8(to)))+'</b> · 사업장 <b>'+esc(sel.g.nm)+'</b>'+(sel.g.key.charAt(0)==='~'?'':' <span style="color:#6b7a89;font-weight:600">'+(sel.g.key.indexOf('STRX:')===0?'[판매전표 거래처 '+esc(sel.g.key.slice(5))+']':'[매칭코드 '+esc(sel.g.key)+']')+'</span>')+((sel.g.dc && sel.g.dc[sel.it.cd])?' <span class="dcb" title="이 칸에는 DC 입고(물류센터로 나간 출고)가 합쳐져 있습니다 — 아래 출고내역에서 DC 줄을 따로 표시합니다">+ '+esc(Object.keys(sel.g.dc[sel.it.cd].names).join(' · '))+'</span>':'')
     +' · 품목 <b>'+esc(sel.it.cd)+'</b> '+esc(sel.it.nm)
+    +(function(){ var v=(_somM && _somM.stock) ? _somM.stock[sel.it.cd] : null; if(v==null) return ''; v=Math.round(v); return ' <span class="led-tot" style="display:inline-block;margin-left:8px;padding:0 8px;border-radius:10px;background:#fff6dd;border:1px solid #e3c26a;color:#7a5200;font-size:12px;font-weight:700;white-space:nowrap" title="전체 재고(모든 창고) — 위 표 「현재고」 줄과 같은 값">전체 재고 <b style="color:'+(v<0?'#c0392b':'#7a5200')+'">'+num(v)+'</b></span>'; })()   /* (2026-12-17) */
+    +(_somHq ? ' <span class="led-hq" style="display:inline-block;margin-left:4px;padding:0 8px;border-radius:10px;background:#e8f1fb;border:1px solid #b9d2ee;color:#1b4f86;font-size:12px;font-weight:700;white-space:nowrap" title="본사 창고('+esc(_somHqNm)+') 재고 — 위 표 「└ 본사」 줄과 같은 값">본사 재고 <b style="color:'+(Math.round(_somHq[sel.it.cd]||0)<0?'#c0392b':'#1b4f86')+'">'+num(Math.round(_somHq[sel.it.cd]||0))+'</b></span>' : '')   /* (2026-12-17) */
     +'<button class="x" onclick="somDetailClose()">✕ 닫기</button>';
   document.getElementById('dtlOut').innerHTML=qprog('출고내역을 조회하는 중…'); document.getElementById('dtlIn').innerHTML=qprog('입고내역을 조회하는 중…');
   document.getElementById('dtlOutSum').textContent=''; document.getElementById('dtlInSum').textContent='';
@@ -1005,14 +1036,14 @@ function somRunMap(it){
   if(!c.busy && !(c.t && (Date.now()-c.t) < 60000)){
     c.busy=true;
     var done=function(m, wait){
-      var sig=m ? JSON.stringify([m.base, m.tot, m.aft, m.adjSeq, Object.keys(m.seq).length, Object.keys(m.day).length]) : '', chg=(sig!==c.sig);
+      var sig=(m ? JSON.stringify([m.base, m.tot, m.aft, m.adjSeq, Object.keys(m.seq).length, Object.keys(m.day).length]) : '')+((c.raw && c.raw.length) ? '|led'+c.raw.length : ''), chg=(sig!==c.sig);   /* 본사 창고를 알고 원장 줄이 있을 때만 줄 수도 — 조정 없는 품목도 본사 재고 알약 때문에 다시 그린다(그 밖엔 종전 그대로) (2026-12-17) */
       c.m=m; c.sig=sig; c.busy=false; c.t=Date.now()+(wait ? 60000 : 0);
       var a=_somDtlArgs; if(chg && a && DTL_LAST===a.sel){ try{ somDetailRender(a.sel, a.j, a.fr, a.to); somFit(); }catch(e){} }
     };
     try{
       fetch(CTX+'/prod/stockList.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'prodSeq='+encodeURIComponent(seq) })
         .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-        .then(function(d){ if(typeof d==='string'){ d=JSON.parse(d); } done(somRunCalc((d && d.data) || []), false); })
+        .then(function(d){ if(typeof d==='string'){ d=JSON.parse(d); } c.raw=(d && d.data) || []; c.hq=null; done(somRunCalc(c.raw), false); })
         .catch(function(){ done(null, true); });
     }catch(e){ done(null, true); }
   }
@@ -1026,9 +1057,36 @@ function somRunPill(m, v, day){
        +' title="'+(day ? '이 날까지 반영한 재고입니다 (품목 전체).' : '이 줄까지 반영한 재고입니다.')+'&#10;'
        +'최근 조정(수정재고 '+num(m.aft)+(m.base!==m.aft ? ' · 지금 기준 '+num(m.base) : '')+')에서 그 뒤 입고·출고를 차례로 더하고 뺀 값 — 가장 최근 날짜가 지금 현재고('+num(m.tot)+')입니다">재고 '+num(v)+'</span>';
 }
+/* ★본사 재고 알약 (2026-12-17 사용자 그림 「본재고도 구현해줘」 — 아래 출고내역·입고내역의 「재고 n」 옆)
+     · 같은 원장(/prod/stockList.do — somRunMap 이 이미 읽는 것)에서 «본사 창고 줄만»(창고 관리 hqYn Y — somHqLoad 가 받은 _somHqSet) 처음부터 차례로 더한 값.
+       입고내역 = 그 줄까지 · 출고내역 = 그 날 끝까지(그 납기일자의 첫 줄에 하나). 맨 위(가장 최근) 값 = 지금 본사 재고.
+     · 「재고 n」은 최근 조정에서부터 센 값이고 이것은 처음부터 센 값이라 셈이 다르다(본사 창고만 보려는 것). 조정이 없는 품목도 보인다.
+     · 본사 창고를 아직 모르거나 원장을 못 읽었으면 안 붙는다(종전 화면). */
+function somHqRun(it){
+  var seq=it && it.seq ? String(it.seq) : '', c=seq ? _somRun[seq] : null; if(!c || !c.raw || !c.raw.length) return null;
+  var set=(typeof _somHqSet!=='undefined' && _somHqSet) ? _somHqSet : null;
+  if(c.hq && c.hq.set===set) return c.hq;
+  /* on = 본사 창고를 알 때만 본사 값 · tseq/tday = 전체 재고(모든 창고) 누계 — 최근 조정이 없는 품목의 「재고 n」 자리 (2026-12-17 「전체재고는 원래 없었나요 — 추가해줘요」) */
+  var H={ set:set, on:!!set, seq:{}, day:{}, tseq:{}, tday:{} }, acc=0, tot=0, d8=function(v){ return (''+(v||'')).replace(/[^0-9]/g,'').slice(0,8); };
+  for(var i=c.raw.length-1;i>=0;i--){ var x=c.raw[i]; if(!x) continue; var q=(x.ioGb==='O') ? -(Number(x.qty)||0) : (Number(x.qty)||0);
+    tot+=q; if(set && set[''+(x.whCd||'')]) acc+=q;
+    var dk=d8(x.trxDt); if(x.ledgerSeq!=null){ H.tseq[String(x.ledgerSeq)]=Math.round(tot); if(set) H.seq[String(x.ledgerSeq)]=Math.round(acc); } H.tday[dk]=Math.round(tot); if(set) H.day[dk]=Math.round(acc); }
+  c.hq=H; return H;
+}
+function somHqPill(v, day){
+  if(v==null) return '';
+  return '<span class="led-hq" style="display:inline-block;cursor:help;margin-right:6px;padding:0 6px;border-radius:9px;background:'+(v<0 ? '#fdecea' : '#e8f1fb')+';color:'+(v<0 ? '#a6241c' : '#1b4f86')+';border:1px solid '+(v<0 ? '#e7a9a3' : '#b9d2ee')+';font-size:11px;font-weight:700;white-space:nowrap"'
+       +' title="본사 창고('+esc(_somHqNm)+') 재고 — '+(day ? '이 날까지' : '이 줄까지')+' 본사 창고 줄만 처음부터 더한 값">본사 '+num(v)+'</span>';
+}
+/* 「재고 n」(전체) — 최근 조정이 없는 품목은 somRunPill 이 안 붙는다(조정부터 세는 셈이라) ⇒ 원장 전체를 처음부터 더한 값으로 같은 노란 알약 (2026-12-17) */
+function somTotPill(v, day){
+  if(v==null) return '';
+  return '<span class="led-run" style="display:inline-block;cursor:help;margin-right:6px;padding:0 6px;border-radius:9px;background:'+(v<0 ? '#fdecea' : '#fff6dd')+';color:'+(v<0 ? '#a6241c' : '#7a5200')+';border:1px solid '+(v<0 ? '#e7a9a3' : '#e3c26a')+';font-size:11px;font-weight:700;white-space:nowrap"'
+       +' title="'+(day ? '이 날까지 반영한 재고입니다 (품목 전체 · 모든 창고).' : '이 줄까지 반영한 재고입니다 (모든 창고).')+'&#10;최근 조정이 없는 품목이라 원장 전체를 처음부터 더한 값입니다">재고 '+num(v)+'</span>';
+}
 function somDetailRender(sel, j, fr, to){
   _somDtlArgs={ sel:sel, j:j, fr:fr, to:to };
-  var RM=somRunMap(sel.it), runDay={};   /* 최근 조정 뒤 재고 (2026-11-25) — 아직 못 읽었으면 null, 오면 다시 그린다 */   /* 승인 대기 목록이 늦게 오면 이 값으로 다시 그린다 */
+  var RM=somRunMap(sel.it), HR=somHqRun(sel.it), runDay={};   /* HR = 본사 재고 (2026-12-17) */   /* 최근 조정 뒤 재고 (2026-11-25) — 아직 못 읽었으면 null, 오면 다시 그린다 */   /* 승인 대기 목록이 늦게 오면 이 값으로 다시 그린다 */
   /* 출고내역 — 납기일자별·원래 사업장별. 거래처 매칭코드 칸은 주코드와 다를 때만(재고현황 ↳ 줄과 같은 규칙, 2026-09-03 「주코드이면 보여주지 마세요」) */
   /* ★출고 줄마다 «올라온 때» + 「수정재고에 포함」 (2026-11-22 사용자 그림 「여기도 마찬가지로 시간표시」 — 품목별재고현황 수불 내역(logi-oh.js stkLedPre)과 같은 규칙).
        올라온 때(srcDttm) = 그 납기일자의 발주현황표(지나간 차수 포함)·정산서가 처음 등록된 시각(서버 #SOD_F). 원장 일자는 납기일자라, 납기 하루 전에 올라온 출고는
@@ -1078,7 +1136,7 @@ function somDetailRender(sel, j, fr, to){
   if(!out.length && !ds.n && !of.nOut) h='<div class="none">출고가 없습니다.</div>';
   else { h='<table class="fx"><thead><tr><th>납기일자</th><th>사업장 [사업장코드]</th><th>물류센터</th><th>거래처 매칭코드 · 품목명</th><th>원천</th><th>수량</th><th title="그 납기일자의 발주현황표·정산서를 처음 올린 시간 · 뒤의 ↻ = 그 재고 줄이 다시 만들어진 때(정산서 도착·재집계) — 최근 조정보다 먼저 올린 출고는 수량 앞에 「수정재고에 포함」">올린 시간</th><th title="앞 = 그 납기일자의 발주현황표·정산서를 처음 올린 사람 · 뒤의 ↻ = 그 재고 줄을 다시 만든 사람(정산서를 올렸거나 재집계를 돌린 사람)">등록자</th></tr></thead><tbody>'+of.outH+ds.h;
     out.forEach(function(r){ var q=Number(r.qty)||0; os+=q; var s=(''+(r.src||'')); if(r._dc){ dcCnt++; dcQty+=q; }
-      h+='<tr'+(r._dc?' class="dcr"':'')+'><td>'+dt8(r.dlvDt)+'</td><td class="l" title="'+esc(r.bizNm||r.mtNm)+((r.mtNm && r.bizNm && (''+r.mtNm)!==(''+r.bizNm))?(' · '+esc(r.mtNm)):'')+'">'+(r._dc?'<span class="dcb" title="DC 입고 — 매장이 아니라 물류센터로 나간 출고(DC 발주 · 그 날 정산서)">DC</span> ':'')+esc(r.bizNm||r.mtNm)+'</td><td>'+esc(r.dcNm)+'</td><td class="l">'+((r.itemCd && (''+r.itemCd)!==(''+sel.it.cd))?('<span class="xc">↳ '+esc(r.itemCd)+'</span> <span class="xn">'+esc(r.itemNm||'')+'</span>'):'')+'</td><td class="'+srcCls(s)+'">'+srcIco(s)+esc(s)+somOutAct(r, String(sel.it.cd).trim())+'</td><td class="r" style="white-space:nowrap">'+preOf(r)+(function(){ var k=(''+(r.dlvDt||'')).replace(/[^0-9]/g,'').slice(0,8); if(!RM || RM.day[k]==null || runDay[k]) return ''; runDay[k]=1; return somRunPill(RM, RM.day[k], true); })()+partOf(r)+num(q)+'</td><td style="white-space:nowrap">'+tmOf(r)+'</td><td style="white-space:nowrap">'+userOf(r)+'</td></tr>'; });
+      h+='<tr'+(r._dc?' class="dcr"':'')+'><td>'+dt8(r.dlvDt)+'</td><td class="l" title="'+esc(r.bizNm||r.mtNm)+((r.mtNm && r.bizNm && (''+r.mtNm)!==(''+r.bizNm))?(' · '+esc(r.mtNm)):'')+'">'+(r._dc?'<span class="dcb" title="DC 입고 — 매장이 아니라 물류센터로 나간 출고(DC 발주 · 그 날 정산서)">DC</span> ':'')+esc(r.bizNm||r.mtNm)+'</td><td>'+esc(r.dcNm)+'</td><td class="l">'+((r.itemCd && (''+r.itemCd)!==(''+sel.it.cd))?('<span class="xc">↳ '+esc(r.itemCd)+'</span> <span class="xn">'+esc(r.itemNm||'')+'</span>'):'')+'</td><td class="'+srcCls(s)+'">'+srcIco(s)+esc(s)+somOutAct(r, String(sel.it.cd).trim())+'</td><td class="r" style="white-space:nowrap">'+preOf(r)+(function(){ var k=(''+(r.dlvDt||'')).replace(/[^0-9]/g,'').slice(0,8); var a=(RM && RM.day[k]!=null) ? somRunPill(RM, RM.day[k], true) : ((!RM && HR && HR.tday[k]!=null) ? somTotPill(HR.tday[k], true) : ''), b=(HR && HR.on && HR.day[k]!=null) ? somHqPill(HR.day[k], true) : ''; if(!(a||b) || runDay[k]) return ''; runDay[k]=1; return a+b; })()+partOf(r)+num(q)+'</td><td style="white-space:nowrap">'+tmOf(r)+'</td><td style="white-space:nowrap">'+userOf(r)+'</td></tr>'; });
     h+='</tbody></table>'; }
   document.getElementById('dtlOut').innerHTML=h; document.getElementById('dtlOutSum').textContent=(out.length?(out.length+'건 · '+num(os)):'')+(dcCnt?(' (매장 '+(out.length-dcCnt)+'건 · '+num(os-dcQty)+' + DC 입고 '+dcCnt+'건 · '+num(dcQty)+')'):'')+(ds.n?((out.length?' · ':'')+'삭제된 판매전표 '+ds.n+'건'):'')+(of.nOut?(((out.length||ds.n)?' · ':'')+'재고 미적용 '+of.nOut+'건'):'');
   /* 고정 칸 — 둘째 칸(사업장)이 설 자리 = 첫 칸(납기일자)의 실제 폭. 못 재면(숨은 화면·시뮬) CSS 기본값 94px */
@@ -1094,7 +1152,7 @@ function somDetailRender(sel, j, fr, to){
     /* 가장 최근 조정 줄에는 「최근 재고」 표 (2026-11-22 「조정에서 최근 것을 최근재고 표시」 — 품목별재고현황 stkLedQty 와 같은 규칙).
        최근 = 받아 온 원장(j.ledger · 최근 일자부터)에서 전·후 값이 있는 첫 조정 줄 — 고른 달로 걸러 그 줄이 안 보이면 표도 없다 */
     var lastA=null; (j.ledger||[]).some(function(x){ if(x && x.ioGb==='A' && x.adjBef!=null && x.adjAft!=null){ lastA=x; return true; } return false; });
-    var adjQ=function(r, q){ if(r.ioGb!=='A' || r.adjBef==null || r.adjAft==null){ var rv=(RM && r.ledgerSeq!=null) ? RM.seq[String(r.ledgerSeq)] : null; return (rv!=null) ? ('<span style="white-space:nowrap">'+somRunPill(RM, rv, false)+num(q)+'</span>') : num(q); }
+    var adjQ=function(r, q){ if(r.ioGb!=='A' || r.adjBef==null || r.adjAft==null){ var rv=(RM && r.ledgerSeq!=null) ? RM.seq[String(r.ledgerSeq)] : null, tv=(!RM && HR && r.ledgerSeq!=null) ? HR.tseq[String(r.ledgerSeq)] : null, hv=(HR && HR.on && r.ledgerSeq!=null) ? HR.seq[String(r.ledgerSeq)] : null; return (rv!=null || tv!=null || hv!=null) ? ('<span style="white-space:nowrap">'+somRunPill(RM, rv, false)+somTotPill(tv, false)+somHqPill(hv, false)+num(q)+'</span>') : num(q); }
       var top=(r===lastA);
       return '<span style="white-space:nowrap;padding-left:10px">'+(top ? '<span class="led-last" style="display:inline-block;margin-right:3px;padding:0 5px;border-radius:9px;background:#137a6c;color:#fff;font-size:10.5px;font-weight:800;white-space:nowrap" title="최근에 수정한 현재고 '+num(r.adjAft)+' — 이 조정 뒤에 «등록된» 입고·출고를 더하고 빼면 지금 현재고입니다 (일자가 조정일보다 뒤여도 조정할 때 이미 올라와 있던 출고는 「전」 재고에 들어 있습니다)">최근재고</span>' : '')
            +'<span style="display:inline-block;margin-right:4px;padding:0 5px;border-radius:9px;'+(top ? 'background:#d9efe9;color:#0f6b5e;border:1px solid #137a6c' : 'background:#eef4fb;color:#2f5f9e')+';font-size:11.5px;font-weight:700;white-space:nowrap"'
@@ -1255,6 +1313,7 @@ function somExcel(biz){
   var sr=[stLab,''], st=0, any=false, seen={};
   C.forEach(function(c){ var v=m.stock[c.cd]; if(v==null){ sr.push(''); return; } any=true; if(!seen[c.cd]){ seen[c.cd]=1; if(v>0) st+=v; } sr.push(v); });   /* 합계는 마이너스 품목 빼고 (2026-11-26 — 화면과 같게) */
   sr[1]=any?st:''; aoa.push(sr); meta.push('stk');
+  if(_somHq){ var hr=['└ 본사 ('+(_somHqNm||'본사')+')', somHqTot({ cols:C, stock:m.stock })]; C.forEach(function(c){ hr.push(m.stock[c.cd]==null ? '' : Math.round(_somHq[c.cd]||0)); }); aoa.push(hr); meta.push('stkhq'); }   /* 본사 재고 줄 (2026-12-17) */
   m.yord.forEach(function(ym){ var r=[ymLabel(ym), (biz && !YT[ym]) ? '' : YT[ym]]; C.forEach(function(c){ var v=m.cell[ym+'|'+c.g+'|'+c.cd]; r.push(v>0?v:''); }); aoa.push(r); meta.push('body'); });
   var tr=['기간 합계',0], g0=0; C.forEach(function(c){ var t=m.grp[c.g].items[c.cd].tot; tr.push(t); if(c.g!=='#ALL') g0+=t; });   /* 품목 합계 열은 두 번 더하지 않는다 */ tr[1]=g0; aoa.push(tr); meta.push('sum');
   var P=window.parent, fn=(biz ? ('사업장재고_'+somFileNm(bizHead)+'_') : '월별출고현황_')+fr.replace(/-/g,'')+'-'+to.replace(/-/g,'')+'.xlsx';
@@ -1277,7 +1336,10 @@ function somExcel(biz){
         sumN:{ fill:{fgColor:{rgb:'F2F2F2'}}, font:{bold:true,color:{rgb:'1F2A37'},sz:12}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF },
         stkL:{ fill:{fgColor:{rgb:'FFF4E6'}}, font:{bold:true,color:{rgb:'8A5B14'}}, alignment:{horizontal:'left',vertical:'center'}, border:box },
         stkN:{ fill:{fgColor:{rgb:'FFF4E6'}}, font:{bold:true,color:{rgb:'137A6C'},sz:12}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF },
-        stkNeg:{ fill:{fgColor:{rgb:'FFF4E6'}}, font:{bold:true,color:{rgb:'C0392B'},sz:12}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF }
+        stkNeg:{ fill:{fgColor:{rgb:'FFF4E6'}}, font:{bold:true,color:{rgb:'C0392B'},sz:12}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF },
+        hqL:{ fill:{fgColor:{rgb:'E3EEFB'}}, font:{bold:true,color:{rgb:'1B4F86'},sz:11}, alignment:{horizontal:'left',vertical:'center'}, border:box },
+        hqN:{ fill:{fgColor:{rgb:'F3F8FE'}}, font:{bold:true,color:{rgb:'1B4F86'},sz:11}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF },
+        hqNeg:{ fill:{fgColor:{rgb:'F3F8FE'}}, font:{bold:true,color:{rgb:'C0392B'},sz:11}, alignment:{horizontal:'center',vertical:'center'}, border:box, numFmt:NF }
       };
       function put(r,c,s){ var ref=enc({r:r,c:c}); if(!ws[ref]) ws[ref]={t:'s',v:''}; ws[ref].s=s; }
       var rowsH=[];
@@ -1287,6 +1349,7 @@ function somExcel(biz){
         else if(ty==='colhdr'){ for(c=0;c<W;c++) put(r,c,S.colhdr);
           var ln=3; row.forEach(function(v){ var t=''+(v==null?'':v); if(t) ln=Math.max(ln, Math.min(10, Math.ceil(t.length/7))); }); h=Math.max(48, 13*ln+8); }
         else if(ty==='stk'){ put(r,0,S.stkL); put(r,1,S.stkN); for(c=2;c<W;c++){ var sv=row[c]; put(r,c, (sv===''||sv==null) ? S.none : (+sv<0 ? S.stkNeg : S.stkN)); } h=24; }
+        else if(ty==='stkhq'){ put(r,0,S.hqL); put(r,1,S.hqN); for(c=2;c<W;c++){ var hv=row[c]; put(r,c, (hv===''||hv==null) ? S.none : (+hv<0 ? S.hqNeg : S.hqN)); } h=21; }
         else if(ty==='body'){ put(r,0,S.ymL); put(r,1,S.rtot); for(c=2;c<W;c++){ var bv=row[c]; put(r,c, (bv===''||bv==null) ? S.none : S.num); } h=22; }
         else if(ty==='sum'){ put(r,0,S.sumL); for(c=1;c<W;c++) put(r,c,S.sumN); h=24; }
         rowsH.push(h?{hpx:h}:{}); });

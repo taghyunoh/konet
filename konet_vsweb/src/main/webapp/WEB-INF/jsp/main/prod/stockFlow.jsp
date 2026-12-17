@@ -50,7 +50,7 @@
   thead th.nosort{ cursor:default; }
   thead th .ar{ font-size:10px; color:#0f6b5e; margin-left:3px; }
   tbody td{ padding:4px 7px; border:1px solid #e3e8ee; white-space:nowrap; }
-  td.r{ text-align:right; font-variant-numeric:tabular-nums; } td.c{ text-align:center; } td.l{ text-align:left; }
+  td.r{ text-align:right; font-variant-numeric:tabular-nums; } td.r.hq{ color:#1b4f86; background:#f3f8fe; } td.c{ text-align:center; } td.l{ text-align:left; }
   td.nm{ white-space:normal; min-width:200px; }
   td.neg, b.neg{ color:var(--red); font-weight:800; }
   td.dim, span.dim{ color:#9aa7b3; }
@@ -246,15 +246,29 @@ function subBadge(r){
       +(ok?' — 실제 부족이 아닙니다. 재고 관리 ▸ 서브코드 재고 정리에서 합치면 음수가 풀립니다':' — 서브코드 재고 정리에서 합칠 수 있습니다')+'">서브 재고 '+sgn(r.subQty)+' · 합치면 '+fmt(r.famQty)+'</span>'+fixBtn(r.subs[0].cd); }
   return '<span class="fl sub" title="이 코드는 주코드 '+esc(r.mainCd)+' 의 서브코드(매칭코드)인데 재고가 '+fmt(r.curQty)+' 남아 있습니다 — 서브코드 재고 정리에서 주코드로 합칠 수 있습니다">주코드 '+esc(r.mainCd)+'</span>'+fixBtn(r.prodCd);
 }
+/* ★본사 재고 (2026-12-17 사용자 「본사재고 추가」) — 창고별 재고현황과 같은 조회(/prod/whStockList.do)로 기준일자의 창고별 재고를 받아
+     «본사 창고»(창고 관리에서 본사로 표시 — hqYn Y, 없으면 기본창고)만 더한다. 못 받으면 null → 칸이 비고 나머지는 종전대로. */
+var _hqNm='';
+function hqStockLoad(d){
+  return fetch(CTX+'/prod/whStockList.do',{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'findData=&asOfDt='+encodeURIComponent(d||'') })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(function(j){   /* 이 조회는 result 칸이 없어 post() 를 안 쓴다 */
+    var wh=(j&&j.wh)||[], set={}, nm=[];
+    wh.forEach(function(w){ if(w.hqYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm); } });
+    if(!nm.length) wh.forEach(function(w){ if(w.defaultYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm); } });
+    _hqNm=nm.join('·'); var m={};
+    ((j&&j.data)||[]).forEach(function(x){ if(set[x.whCd]){ var k=String(x.prodCd||''); if(k) m[k]=n(m[k])+n(x.curQty); } });
+    return m; }).catch(function(){ _hqNm=''; return null; });
+}
 function load(){
   var d=gel('asOf').value||''; busy(true);
-  Promise.all([post('/prod/stockFlowList.do','asOfDt='+encodeURIComponent(d)), mapLoad()]).then(function(got){ var j=got[0];
+  Promise.all([post('/prod/stockFlowList.do','asOfDt='+encodeURIComponent(d)), mapLoad(), hqStockLoad(d)]).then(function(got){ var j=got[0], HQ=got[2];
     _asOf=String(j.asOfDt||d.replace(/-/g,'')); var base=dms(_asOf);
     ROWS=(j.data||[]).map(function(r){
       var o={ prodCd:String(r.prodCd||''), prodNm:String(r.prodNm||''), vendorCd:String(r.vendorCd||''), vendorNm:String(r.vendorNm||''),
         inQty:n(r.inQty), retQty:n(r.retQty), saleRetQty:n(r.saleRetQty), outQty:n(r.outQty), adjQty:n(r.adjQty), adjAbs:n(r.adjAbs), adjCnt:n(r.adjCnt), curQty:n(r.curQty),
         minBal:n(r.minBal), negDays:n(r.negDays), negCal:n(r.negCalDays), firstNegDt:String(r.firstNegDt||''), lastNegDt:String(r.lastNegDt||''),
         lastInDt:String(r.lastInDt||''), lastOutDt:String(r.lastOutDt||''), firstDt:String(r.firstDt||''), noPriceCnt:n(r.noPriceCnt), trxCnt:n(r.trxCnt) };
+      o.hqQty = HQ ? n(HQ[o.prodCd]) : null;   /* 본사 재고 — 본사 창고 합 (2026-12-17) */
       /* 무출고 일수 — 마지막 출고(없으면 첫 수불일)부터 기준일자까지 */
       var last=dms(o.lastOutDt)||dms(o.firstDt); o.idle = last ? Math.floor((base-last)/86400000) : 0;
       var ln=dms(o.lastNegDt); o.negAgo = ln ? Math.floor((base-ln)/86400000) : 99999;   /* 마지막 음수일부터 며칠 지났나 */
@@ -275,7 +289,7 @@ function view(){
 var COLS=[
   { k:'prodCd', t:'품목코드', w:104 }, { k:'prodNm', t:'품목명' }, { k:'vendorNm', t:'매입처', w:130 },
   { k:'inQty', t:'입고', r:1, w:70 }, { k:'retQty', t:'반품', r:1, w:60 }, { k:'outQty', t:'출고', r:1, w:70 }, { k:'adjQty', t:'조정', r:1, w:86, tip:'조정 합(건수)' },
-  { k:'curQty', t:'현재고', r:1, w:76 }, { k:'minBal', t:'최저 잔고', r:1, w:80, tip:'날짜순으로 쌓은 재고가 가장 낮았을 때' },
+  { k:'curQty', t:'현재고', r:1, w:76 }, { k:'hqQty', t:'본사 재고', r:1, w:76, tip:'본사 창고(창고 관리에서 본사로 표시한 창고) 재고 — 기준일자. 현재고는 전 창고 합' }, { k:'minBal', t:'최저 잔고', r:1, w:80, tip:'날짜순으로 쌓은 재고가 가장 낮았을 때' },
   /* 음수 일수 = 달력 일수 (2026-11-19 사용자 「음수 일수를 달력 기준 일수로」 — 처음엔 수불이 있던 날만 세어 드문 품목이 작게 나왔다). 수불일 수는 말풍선에 */
   { k:'negCal', t:'음수 일수', r:1, w:74, tip:'재고가 0 밑이었던 달력 일수 — 기준일자까지. 칸에 마우스를 올리면 그중 수불이 있던 날 수' }, { k:'firstNegDt', t:'음수 기간', w:176, tip:'처음 음수가 된 날 ~ 마지막으로 음수였던 날' },
   { k:'lastInDt', t:'최근 입고', w:92 }, { k:'lastOutDt', t:'최근 출고', w:92 }, { k:'idle', t:'무출고', r:1, w:64, tip:'마지막 출고부터 기준일자까지 일수' },
@@ -297,6 +311,7 @@ function rowHtml(r, NM, kid){
     +'<td class="r">'+fmt(r.inQty)+'</td><td class="r'+(r.retQty>r.inQty?' neg':'')+'">'+(r.retQty?fmt(r.retQty):'')+'</td><td class="r">'+fmt(r.outQty)+'</td>'
     +'<td class="r">'+(r.adjCnt?fmt(r.adjQty)+' <span class="dim">('+r.adjCnt+')</span>':'')+'</td>'
     +'<td class="r'+(r.curQty<0?' neg':'')+'"><b>'+fmt(r.curQty)+'</b></td>'
+    +'<td class="r hq'+(r.hqQty<0?' neg':'')+'"'+(_hqNm?' title="본사 창고 : '+esc(_hqNm)+'"':'')+'>'+(r.hqQty==null?'':fmt(r.hqQty))+'</td>'
     +'<td class="r'+(r.minBal<0?' neg':'')+'">'+fmt(r.minBal)+'</td>'
     +'<td class="r"'+(r.negCal?' title="음수였던 달력 일수 '+r.negCal.toLocaleString()+'일 · 그중 수불이 있던 날 '+r.negDays+'일"':'')+'>'+(r.negCal?r.negCal.toLocaleString()+'일':'')+'</td>'
     +'<td class="c">'+(r.firstNegDt?d10(r.firstNegDt)+(r.lastNegDt&&r.lastNegDt!==r.firstNegDt?' ~ '+d10(r.lastNegDt).slice(5):''):'')+'</td>'
@@ -439,13 +454,13 @@ function xls(){
   var NM={}; TYPES.forEach(function(t){ NM[t.k]=t.nm; });
   var tn=window._viewNm||'', q=(gel('q').value||'').trim(), o=opt(), QF='#,##0.##';
   var cond='기준일자 : '+d10(_asOf)+'   (유형 '+tn+(q?' · 검색 「'+q+'」':'')+' · 무출고 기준 '+o.dead+'일 · 최근 음수 기준 '+o.past+'일 · 조정 기준 '+o.adjMin+'회)';
-  var T={ i:0, r:0, o:0, a:0, c:0 };
+  var T={ i:0, r:0, o:0, a:0, c:0, h:0 };
   /* ★화면과 같은 차례로 — 주코드 줄 다음에 그 서브코드 줄들 (2026-11-19 사용자 「엑셀에도 서브코드 줄 나오게」).
        · 맨 끝 「구분」 칸 = 주 / 서브 / 서브(수불 없음). 서브 줄은 품목코드 앞에 ↳ 를 붙이고 줄 바탕을 연보라로, 「주코드」 칸에 그 주코드.
        · 합계는 종전대로 «유형·검색에 걸린 품목»만 더한다 — 주코드 밑에 딸려 나온 서브 줄은 합계·품목 수에 넣지 않는다(화면의 건수와 같은 셈) */
-  list.forEach(function(r){ T.i+=r.inQty; T.r+=r.retQty; T.o+=r.outQty; T.a+=r.adjQty; T.c+=r.curQty; });
+  list.forEach(function(r){ T.i+=r.inQty; T.r+=r.retQty; T.o+=r.outQty; T.a+=r.adjQty; T.c+=r.curQty; T.h+=n(r.hqQty); });
   function line(r, kid){ var hasKid=!kid && r.kids && r.kids.length>0;
-    return [(kid?'↳ ':'')+r.prodCd, (r.prodNm||_subNm[r.prodCd]||''), r.vendorNm||r.vendorCd, r.inQty, (r.retQty||''), r.outQty, (r.adjCnt?r.adjQty:''), (r.adjCnt||''), r.curQty, r.minBal, (r.negCal||''), dser(r.firstNegDt), dser(r.lastNegDt), dser(r.lastInDt), dser(r.lastOutDt), ((r.curQty>0||r.outQty>0)?r.idle:''),
+    return [(kid?'↳ ':'')+r.prodCd, (r.prodNm||_subNm[r.prodCd]||''), r.vendorNm||r.vendorCd, r.inQty, (r.retQty||''), r.outQty, (r.adjCnt?r.adjQty:''), (r.adjCnt||''), r.curQty, (r.hqQty==null?'':r.hqQty), r.minBal, (r.negCal||''), dser(r.firstNegDt), dser(r.lastNegDt), dser(r.lastInDt), dser(r.lastOutDt), ((r.curQty>0||r.outQty>0)?r.idle:''),
             r.f.map(function(x){ return NM[x]; }).join(', '), ((r.subs&&r.subs.length)?r.subQty:''), ((r.subs&&r.subs.length)?r.famQty:''), (r.mainCd||''), (kid?'서브':(hasKid?'주':(r.mainCd?'서브':'')))]; }
   var inList={}; list.forEach(function(r){ inList[r.prodCd]=1; });
   var body=[], nKid=0;
@@ -453,13 +468,13 @@ function xls(){
     body.push(line(r, false));
     (r.kids||[]).forEach(function(k){ nKid++;
       if(k.row) body.push(line(k.row, true));
-      else body.push(['↳ '+k.cd, k.nm||'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', r.prodCd, '서브(수불 없음)']); }); });
+      else body.push(['↳ '+k.cd, k.nm||'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', r.prodCd, '서브(수불 없음)']); }); });
   var ws=sheetOf('[재고내용분석 — '+tn+']', cond,
-    ['품목코드','품목명','매입처','입고','반품','출고','조정','조정 횟수','현재고','최저 잔고','음수 일수(달력)','첫 음수일','마지막 음수일','최근 입고','최근 출고','무출고(일)','이상 유형','서브코드 재고','합친 재고','주코드','구분'], body,
-    ['합 계', list.length.toLocaleString()+'품목'+(nKid?' (서브코드 줄 '+nKid+'개는 합계 제외)':''), '', T.i, (T.r||''), T.o, T.a, '', T.c, '', '', '', '', '', '', '', '', '', '', '', ''],
-    { date:[11,12,13,14], num:{ 3:QF, 4:QF, 5:QF, 6:QF, 7:'#,##0', 8:QF, 9:QF, 10:'#,##0', 15:'#,##0', 17:QF, 18:QF }, left:[1,2,16],
-      red:function(a){ var c=[]; if(typeof a[8]==='number' && a[8]<0) c.push(8); if(typeof a[9]==='number' && a[9]<0) c.push(9); return c; },
-      bg:function(a){ return String(a[20]||'').indexOf('서브')===0 && String(a[0]).indexOf('↳')===0 ? 'F3ECFB' : null; } });
+    ['품목코드','품목명','매입처','입고','반품','출고','조정','조정 횟수','현재고','본사 재고','최저 잔고','음수 일수(달력)','첫 음수일','마지막 음수일','최근 입고','최근 출고','무출고(일)','이상 유형','서브코드 재고','합친 재고','주코드','구분'], body,
+    ['합 계', list.length.toLocaleString()+'품목'+(nKid?' (서브코드 줄 '+nKid+'개는 합계 제외)':''), '', T.i, (T.r||''), T.o, T.a, '', T.c, T.h, '', '', '', '', '', '', '', '', '', '', '', ''],
+    { date:[12,13,14,15], num:{ 3:QF, 4:QF, 5:QF, 6:QF, 7:'#,##0', 8:QF, 9:QF, 10:QF, 11:'#,##0', 16:'#,##0', 18:QF, 19:QF }, left:[1,2,17],
+      red:function(a){ var c=[]; if(typeof a[8]==='number' && a[8]<0) c.push(8); if(typeof a[9]==='number' && a[9]<0) c.push(9); if(typeof a[10]==='number' && a[10]<0) c.push(10); return c; },
+      bg:function(a){ return String(a[21]||'').indexOf('서브')===0 && String(a[0]).indexOf('↳')===0 ? 'F3ECFB' : null; } });
   var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '재고흐름');
   /* 둘째 시트 — 열어 둔 품목의 수불 내역 + 잔고 */
   var D=window._dtl;

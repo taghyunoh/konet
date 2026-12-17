@@ -4795,7 +4795,7 @@
     IF OBJECT_ID('tempdb..#SOM_E') IS NOT NULL DROP TABLE #SOM_E;
     IF OBJECT_ID('tempdb..#SLD') IS NOT NULL DROP TABLE #SLD;
     SELECT DISTINCT v.DLV_DT AS D INTO #SLD FROM TBL_SALES_MST v WHERE v.ACTION_YN = 'Y' AND v.DLV_DT >= '20261214' AND v.DLV_DT >= #{frDt}
-       AND v.DLV_DT <= CONVERT(VARCHAR(8), DATEADD(DAY, 10, CONVERT(DATE, CAST(#{toDt} AS VARCHAR(8)), 112)), 112);   /* 끝 날짜 뒤 납기분이 기간 안 출고일자로 옮겨올 수 있다 */
+       AND v.DLV_DT <= CONVERT(VARCHAR(8), DATEADD(DAY, 10, DATEADD(DAY, CAST(RIGHT(CAST(#{toDt} AS VARCHAR(8)), 2) AS INT) - 1, CONVERT(DATE, LEFT(CAST(#{toDt} AS VARCHAR(8)), 6) + '01', 112))), 112);   /* 끝 날짜 뒤 납기분이 기간 안 출고일자로 옮겨올 수 있다 */
 ]]><include refid="settleMoves"/><![CDATA[
     SELECT m.COMP_CD, m.D AS DLV_DT, m.DCK, m.PROD_CD, SUM(m.MQ) AS EQ INTO #SOM_E FROM #SLM m GROUP BY m.COMP_CD, m.D, m.DCK, m.PROD_CD;
     UPDATE l SET VQ = l.VQ - CASE WHEN r.CB >= r.EQ THEN 0 WHEN r.EQ - r.CB >= l.VQ THEN l.VQ ELSE r.EQ - r.CB END
@@ -5180,7 +5180,7 @@
     IF OBJECT_ID('tempdb..#SOD_E') IS NOT NULL DROP TABLE #SOD_E;
     IF OBJECT_ID('tempdb..#SLD') IS NOT NULL DROP TABLE #SLD;
     SELECT DISTINCT v.DLV_DT AS D INTO #SLD FROM TBL_SALES_MST v WHERE v.ACTION_YN = 'Y' AND v.DLV_DT >= '20261214' AND v.DLV_DT >= #{frDt}
-       AND v.DLV_DT <= CONVERT(VARCHAR(8), DATEADD(DAY, 10, CONVERT(DATE, CAST(#{toDt} AS VARCHAR(8)), 112)), 112);   /* 끝 날짜 뒤 납기분이 기간 안 출고일자로 옮겨올 수 있다 */
+       AND v.DLV_DT <= CONVERT(VARCHAR(8), DATEADD(DAY, 10, DATEADD(DAY, CAST(RIGHT(CAST(#{toDt} AS VARCHAR(8)), 2) AS INT) - 1, CONVERT(DATE, LEFT(CAST(#{toDt} AS VARCHAR(8)), 6) + '01', 112))), 112);   /* 끝 날짜 뒤 납기분이 기간 안 출고일자로 옮겨올 수 있다 */
 ]]><include refid="settleMoves"/><![CDATA[
     SELECT m.COMP_CD, m.D AS DLV_DT, m.DCK, m.PROD_CD, SUM(m.MQ) AS EQ INTO #SOD_E FROM #SLM m WHERE m.PROD_CD = #{prodCd} GROUP BY m.COMP_CD, m.D, m.DCK, m.PROD_CD;
     UPDATE l SET VQ = l.VQ - CASE WHEN r.CB >= r.EQ THEN 0 WHEN r.EQ - r.CB >= l.VQ THEN l.VQ ELSE r.EQ - r.CB END

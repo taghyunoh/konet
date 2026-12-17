@@ -97,7 +97,7 @@
   .evtip > .evwhy{ display:none; position:absolute; left:0; top:100%; z-index:20; width:max-content; max-width:760px; margin:4px 0 0; box-shadow:0 6px 18px rgba(0,0,0,.18); }
   .evtip:hover > .evwhy{ display:block; }
   .evwhy{ margin:0 0 8px; font-size:13px; line-height:1.7; background:#fffbe6; border:1px solid #f0e2a8; border-radius:8px; padding:7px 11px; }
-  td.up{ color:#1b6fb0; font-weight:700; } td.dn{ color:#c0392b; font-weight:700; }
+  td.up{ color:#1b6fb0; font-weight:700; } td.dn{ color:#c0392b; font-weight:700; } table.g th.hq{ background:#cfe2f7; } table.g td.hq{ background:#f3f8fe; color:#1b4f86; } table.g td.hq.dn{ color:#c0392b; }   /* 본사 칸 (2026-12-17) */
   .cd{ font-family:Consolas,monospace; font-size:12.5px; }
   table.g tr.tot td{ position:sticky; bottom:0; background:#fcf8e3; font-weight:800; z-index:1; box-shadow:inset 0 1px 0 #9fb6c3; }
   .empty{ text-align:center !important; color:#8a97a4; padding:26px 10px !important; }
@@ -254,6 +254,7 @@ function dtOpen(dt){
   document.getElementById('dt').classList.add('on'); splitApply(splitSaved());
   document.getElementById('dtTtl').textContent=d10(DT_SEL)+' ('+wd(DT_SEL)+')';
   document.getElementById('dtHead').innerHTML=''; document.getElementById('dtBody').innerHTML='<tr><td class="empty">불러오는 중…</td></tr>';
+  hqLoad();   /* 본사 재고 (2026-12-17) — 날짜를 열 때마다 */
   post('/mangr/dayCloseDetail.do', 'dt='+encodeURIComponent(DT_SEL))
     .then(function(j){
       if(my!==_dtSeq) return;
@@ -269,12 +270,36 @@ function dtTab(v){ DT_TAB=v; dtRender(); }
 var SRC_TABS=[['PO','발주현황표'],['DC','DC 발주'],['TD','토더'],['DS','대상'],['DW','동원홈푸드'],['ST','판매 등록(직접판매)']];   /* 「미리 출고 · 이 날 출고」 탭은 뺐다 — 그 줄들은 출고한 날의 발주현황표 탭에 있다(출고·납기일자 파랑) (2026-12-14 「발주현황표에 있으면 제거해도 됨」). 맞춤 줄의 수량(PE·PL)은 그대로 쓴다 */
 /* 현재고 · 마감 후 재고 칸 (2026-12-14 「해당일자 선택하면 현재 재고, 적용일자 재고 표시 — 수량 뒤에」) — 음수는 빨강 */
 /* DT_OPEN = 현재고 칸을 보일지(지금은 늘 true — dtRender) */
-var DT_OPEN=false, STK_E2='<td></td><td></td>';
+var DT_OPEN=false, STK_E2='<td></td><td></td><td></td><td></td>', STK_N=4;   /* 현재고 · 마감 후 재고 · 본사 재고 · 본사 마감 후 (2026-12-17 +2) */
+/* ★본사 재고 · 본사 마감 후 재고 (2026-12-17 사용자 그림 「현재고, 마감후재고 이후 추가 본사재고, 본사마감후재고」)
+     · 본사 재고 = 창고별 재고현황과 같은 조회(/prod/whStockList.do, 기준일 없이 = 지금)에서 «본사 창고»(창고 관리 hqYn Y — 없으면 기본창고)만 더한 값.
+     · 본사 마감 후 = 본사 재고 − 앞선 미마감 몫(PV) − 이 날 마감으로 더 빠질 수량(rem) — 자동 출고는 기본창고(본사 1A)에서 빠지므로 「마감 후 재고」와 같은 수량을 본사에서 뺀다.
+       (판매 등록 전표에서 지사 창고를 고른 줄은 실제로는 지사에서 빠진다 — 그 몫까지 가르지는 않는다. 칸 말풍선에 적음)
+     · 날짜를 열 때마다 다시 읽는다(마감·취소 뒤 재고가 바뀐다). 못 받으면 두 칸이 「—」. */
+var DT_HQ=null, DT_HQNM='', _hqSeq=0;
+function hqLoad(){
+  var my=++_hqSeq;
+  fetch(CTX+'/prod/whStockList.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'findData=&asOfDt=' })
+    .then(function(x){ if(!x.ok) throw new Error('HTTP '+x.status); return x.json(); })   /* 이 조회는 result 칸이 없어 post() 를 안 쓴다 */
+    .then(function(j){ if(my!==_hqSeq) return; var wh=(j&&j.wh)||[], set={}, nm=[];
+      wh.forEach(function(w){ if(w.hqYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm); } });
+      if(!nm.length) wh.forEach(function(w){ if(w.defaultYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm); } });
+      var m={}; ((j&&j.data)||[]).forEach(function(d){ if(set[d.whCd]){ var k=String(d.prodCd||''); if(k) m[k]=(m[k]||0)+n(d.curQty); } });
+      DT_HQ=m; DT_HQNM=nm.join('·'); if(DT_SEL) dtRender(); })
+    .catch(function(){ if(my!==_hqSeq) return; DT_HQ=null; DT_HQNM=''; if(DT_SEL) dtRender(); });
+}
+function hqTds(o){ if(!DT_OPEN) return '';
+  if(!o || !DT_HQ) return '<td class="hq"><span class="dim">—</span></td><td class="hq"><span class="dim">—</span></td>';
+  var hq=Math.round(n(DT_HQ[o.cd])*1000)/1000, af=Math.round((hq-n(o.PV)-n(o.rem))*1000)/1000;
+  var tip=' title="본사 창고('+esc(DT_HQNM)+') 재고에서 앞선 미마감 몫'+(o.PV?' '+fmtq(o.PV):'')+'·이 날 더 빠질 수량'+(o.rem?' '+fmtq(o.rem):'')+'을 뺀 값 — 자동 출고는 기본창고(본사)에서 빠집니다. 판매 등록에서 지사 창고를 고른 줄은 실제로는 지사에서 빠집니다"';
+  return '<td class="hq'+(hq<0?' dn':'')+'">'+fmtq(hq)+'</td><td class="hq'+(af<0?' dn':'')+'"'+tip+' style="font-weight:700">'+fmtq(af)+'</td>'; }
 function stkTh(){ return DT_OPEN ? STK_TH : ''; }
-function stkE2(bg){ return DT_OPEN ? (bg ? '<td style="background:'+bg+'"></td><td style="background:'+bg+'"></td>' : STK_E2) : ''; }
-var STK_TH='<th style="width:86px" title="지금 재고(전 창고 합)">현재고</th><th style="width:96px" title="이 날까지 마감한 뒤의 재고 = 현재고 − 앞선 미마감 날짜의 출고 − 아직 안 빠진 이 날 출고(그 품목 전체)">마감 후 재고</th>';
+function stkE2(bg){ return DT_OPEN ? (bg ? new Array(STK_N+1).join('<td style="background:'+bg+'"></td>') : STK_E2) : ''; }
+var STK_TH='<th style="width:86px" title="지금 재고(전 창고 합)">현재고</th><th style="width:96px" title="이 날까지 마감한 뒤의 재고 = 현재고 − 앞선 미마감 날짜의 출고 − 아직 안 빠진 이 날 출고(그 품목 전체)">마감 후 재고</th>'
+  +'<th class="hq" style="width:86px" title="지금 본사 창고 재고(창고 관리에서 본사로 표시한 창고)">본사재고</th><th class="hq" style="width:104px" title="본사 재고 − 앞선 미마감 날짜의 출고 − 아직 안 빠진 이 날 출고 — 자동 출고는 기본창고(본사)에서 빠집니다">본사 마감 후 재고</th>';
 /* 마감 후 재고 칸 — 앞선 미마감 날짜 몫(pv)이 있으면 작은 글씨로 같이 (예 : 42 (앞 −3)) */
-function aftTd(o){ if(!o || o.aft==null) return stkTd(null); var x=o.PV ? ' <span class="n" title="앞선 미마감 날짜에 아직 안 빠진 출고 '+fmtq(o.PV)+' 를 먼저 뺐습니다">(앞 −'+fmtq(o.PV)+')</span>' : ''; return '<td'+(o.aft<0?' class="dn"':'')+' style="font-weight:700">'+fmtq(o.aft)+x+'</td>'; }
+function aftTd(o){ return aftTd0(o)+hqTds(o); }   /* 마감 후 재고 + 본사 두 칸 (2026-12-17) */
+function aftTd0(o){ if(!o || o.aft==null) return stkTd(null); var x=o.PV ? ' <span class="n" title="앞선 미마감 날짜에 아직 안 빠진 출고 '+fmtq(o.PV)+' 를 먼저 뺐습니다">(앞 −'+fmtq(o.PV)+')</span>' : ''; return '<td'+(o.aft<0?' class="dn"':'')+' style="font-weight:700">'+fmtq(o.aft)+x+'</td>'; }
 function stkTd(v, bold){ if(!DT_OPEN) return ''; if(v==null) return '<td><span class="dim">—</span></td>'; return '<td'+(v<0?' class="dn"':'')+(bold?' style="font-weight:700"':'')+'>'+fmtq(v)+'</td>'; }
 /* 이 품목의 센터별 출고 — 원천 줄 전부(발주현황표·DC·토더·대상·동원·판매 등록)를 품목 → 센터로 모은다. 원천 탭 · 품목별 탭 · 정산서 차이 탭이 같이 쓴다 (2026-12-14 「다른 물류센터도 보여줘」「다른 내용도 적용해줘」) */
 var CTR_TH='<th style="min-width:230px" title="이 품목이 이 날 나가는 곳 전부(센터별 수량) — 현재고에서 마감 후 재고로 줄어드는 수량의 내역입니다. 굵은 글씨 = 이 줄의 센터">이 품목 센터별 출고</th>';
@@ -322,7 +347,7 @@ function dtRender(){
   document.getElementById('dtGapBtn').style.display=(DT_TAB==='G')?'':'none';
   if(DT_TAB==='G'){
     head.innerHTML='<tr><th style="width:150px">구분</th><th style="width:150px">원인</th><th style="width:90px">물류센터</th><th style="width:104px">발주번호</th><th style="width:110px">상품코드</th><th style="min-width:220px">품목명</th><th style="min-width:150px">사업장</th><th style="width:80px">발주수량</th><th style="width:80px">정산수량</th><th style="width:74px">차이<br>(정산−발주)</th>'+CTR_TH+stkTh()+'</tr>';
-    var GN=DT_OPEN?13:11, CTG=dtCenters(), PVG={}; piv.forEach(function(o){ PVG[o.cd]=o; });
+    var GN=DT_OPEN?11+STK_N:11, CTG=dtCenters(), PVG={}; piv.forEach(function(o){ PVG[o.cd]=o; });
     /* 맞춤 줄 (2026-12-14 「그럼 정산서 차이 있지 않나요」) — 목록의 발주현황표(출고일자)와 정산서(납기일자)가 다른 까닭을 한 줄로 */
     var qPO=sumK('PO')+sumK('DC'), qPE=sumK('PE'), qPL=sumK('PL'), qPX=sumK('PX'), qSM=sumK('SM'), dF=Math.round((qSM-qPX)*100)/100;
     var recon=(qPE||qPL||qSM) ? '<tr><td colspan="'+GN+'" style="text-align:left;background:#f1f7fb;white-space:normal;line-height:1.8;padding:7px 12px">'
@@ -354,12 +379,12 @@ function dtRender(){
       +'<th title="마감하면 재고에서 빠질 수량 — 정산서가 있는 품목은 정산서 수량으로">마감 시 출고</th><th title="지금 재고 원장에 들어가 있는 수량">재고 반영</th><th title="판매 등록 줄 중 마감을 기다리는 수량">마감 대기</th>'+stkTh()+'</tr>';
     var onlyDiff=document.getElementById('dtDiff').checked, CTP=dtCenters();
     var l=piv.filter(function(o){ return (!onlyDiff || o.gap!==0) && (!q || [o.cd,o.nm,o.centers].join(' ').toLowerCase().indexOf(q)>=0); });
-    if(!l.length){ body.innerHTML='<tr><td colspan="'+(DT_OPEN?16:14)+'" class="empty">'+(piv.length ? (onlyDiff?'발주와 정산서 수량이 다른 품목이 없습니다 — 「차이 있는 품목만」을 끄면 전체가 보입니다.':'찾는 품목이 없습니다.') : '이 날짜에 출고 자료가 없습니다.')+'</td></tr>'; return; }
+    if(!l.length){ body.innerHTML='<tr><td colspan="'+(DT_OPEN?14+STK_N:14)+'" class="empty">'+(piv.length ? (onlyDiff?'발주와 정산서 수량이 다른 품목이 없습니다 — 「차이 있는 품목만」을 끄면 전체가 보입니다.':'찾는 품목이 없습니다.') : '이 날짜에 출고 자료가 없습니다.')+'</td></tr>'; return; }
     var z=function(v){ return v ? fmtq(v) : '<span class="dim">—</span>'; }, T={PO:0,DC:0,SM:0,TD:0,DS:0,DW:0,ST:0,src:0,LY:0,LP:0,gap:0};
     l.forEach(function(o){
       ['PO','DC','SM','TD','DS','DW','ST','src','LY','LP','gap'].forEach(function(k){ T[k]+=o[k]; });
       var warn=(Math.round((o.LY+o.LP-o.src)*100)/100!==0 && (o.LY!==0 || o.LP!==0));   /* 원장에 든 수량이 원천과 다르다 */
-      h+='<tr'+((o.hasSM||o.hasPO)?' class="ev" title="누르면 근거(발주현황표·정산서 원본 줄)가 펼쳐집니다" onclick="evToggle(this,\''+esc(o.cd)+'\',\'\','+(DT_OPEN?16:14)+')"':'')+'><td class="c cd">'+esc(o.cd)+'</td><td class="l">'+esc(o.nm)+'</td>'+ctrCell(CTP, o.cd, '')
+      h+='<tr'+((o.hasSM||o.hasPO)?' class="ev" title="누르면 근거(발주현황표·정산서 원본 줄)가 펼쳐집니다" onclick="evToggle(this,\''+esc(o.cd)+'\',\'\','+(DT_OPEN?14+STK_N:14)+')"':'')+'><td class="c cd">'+esc(o.cd)+'</td><td class="l">'+esc(o.nm)+'</td>'+ctrCell(CTP, o.cd, '')
         +'<td>'+z(o.PO)+'</td><td>'+z(o.DC)+'</td><td>'+(o.hasSM?fmtq(o.SM):'<span class="dim">없음</span>')+'</td>'+(o.gapOn ? sg(o.gap) : '<td><span class="dim">—</span></td>')
         +'<td>'+z(o.TD)+'</td><td>'+z(o.DS)+'</td><td>'+z(o.DW)+'</td><td>'+z(o.ST)+'</td>'
         +'<td><b>'+z(o.src)+'</b></td><td'+(warn?' class="dn" title="원장 수량이 「마감 시 출고」와 다릅니다 — 소수 수량 반올림이거나, 올린 뒤 원장이 다시 만들어지지 않은 품목입니다"':'')+'>'+z(o.LY)+'</td><td>'+z(o.LP)+'</td>'+stkTd(o.stk)+aftTd(o)+'</tr>';
@@ -372,7 +397,7 @@ function dtRender(){
   head.innerHTML = isST
     ? '<tr><th style="width:110px">전표번호</th><th style="min-width:180px">거래처</th><th style="width:110px">상품코드</th><th style="min-width:240px">품목명</th><th style="min-width:230px" title="이 품목이 이 날 나가는 곳 전부(센터별 수량) — 현재고에서 마감 후 재고로 줄어드는 수량의 내역입니다. 굵은 글씨 = 이 줄의 센터">이 품목 센터별 출고</th><th style="width:90px">재고 수량</th>'+stkTh()+'</tr>'
     : '<tr><th style="width:130px">'+(DT_TAB==='PO'||DT_TAB==='DC'||isX?'물류센터':'출고장')+'</th><th style="min-width:170px">사업장</th><th style="width:110px">상품코드</th><th style="min-width:240px">품목명</th><th style="min-width:230px" title="이 품목이 이 날 나가는 곳 전부(센터별 수량) — 현재고에서 마감 후 재고로 줄어드는 수량의 내역입니다. 굵은 글씨 = 이 줄의 센터">이 품목 센터별 출고</th><th style="width:96px">출고일자</th><th style="width:96px">납기일자</th><th style="width:60px">줄</th><th style="width:90px">수량</th>'+stkTh()+'</tr>';
-  var all=srcRows(DT_TAB), nc=(isST?6:9)+(DT_OPEN?2:0), PV={}; piv.forEach(function(o){ PV[o.cd]=o; });
+  var all=srcRows(DT_TAB), nc=(isST?6:9)+(DT_OPEN?STK_N:0), PV={}; piv.forEach(function(o){ PV[o.cd]=o; });
   /* 이 품목의 센터별 출고 (2026-12-14 「다른 물류센터도 보여줘 그래야 숫자 확인됨 — 지금은 코드로 검색함」) — 원천 줄 전부(발주현황표·DC·토더·대상·동원·판매 등록)를 품목 → 센터로 모은다 */
   var CT=dtCenters(), ctrTd=function(r){ return ctrCell(CT, r.prodCd, isST ? '판매 '+(r.lbl||'') : (r.lbl||'(센터 없음)')); };
   var stk2=function(r){ var o=PV[r.prodCd||'(코드 없음)']; return o ? stkTd(o.stk)+aftTd(o) : stkE2(); };
@@ -382,7 +407,7 @@ function dtRender(){
      .sort(function(a,b){ return (isST ? String(a.docNo||'').localeCompare(String(b.docNo||'')) : 0) || String(a.lbl||'').localeCompare(String(b.lbl||'')) || String(a.bizNm||'').localeCompare(String(b.bizNm||'')) || String(a.prodCd||'').localeCompare(String(b.prodCd||'')); });
   if(!rows.length){ body.innerHTML='<tr><td colspan="'+nc+'" class="empty">'+(all.length?'찾는 줄이 없습니다.':'이 날짜에 '+esc(nmOf)+' 자료가 없습니다.')+'</td></tr>'; return; }
   var tq=0, tc=0, grp=null, gq=0, gc=0, gn=0;
-  var sub=function(){ if(grp!==null && gn>1) h+='<tr style="background:#f3f7fa"><td class="c" colspan="'+(nc-(DT_OPEN?2:0)-(isST?1:2))+'" style="font-weight:700;background:#f3f7fa">'+esc(grp)+' 소계</td>'+(isST?'':'<td style="font-weight:700;background:#f3f7fa">'+gc.toLocaleString()+'</td>')+'<td style="font-weight:700;background:#f3f7fa">'+fmtq(gq)+'</td>'+stkE2('#f3f7fa')+'</tr>'; };
+  var sub=function(){ if(grp!==null && gn>1) h+='<tr style="background:#f3f7fa"><td class="c" colspan="'+(nc-(DT_OPEN?STK_N:0)-(isST?1:2))+'" style="font-weight:700;background:#f3f7fa">'+esc(grp)+' 소계</td>'+(isST?'':'<td style="font-weight:700;background:#f3f7fa">'+gc.toLocaleString()+'</td>')+'<td style="font-weight:700;background:#f3f7fa">'+fmtq(gq)+'</td>'+stkE2('#f3f7fa')+'</tr>'; };
   rows.forEach(function(r){
     var g=isST ? (r.docNo||'')+' '+(r.lbl||'') : (r.lbl||'');
     if(g!==grp){ sub(); grp=g; gq=0; gc=0; gn=0; }
@@ -393,7 +418,7 @@ function dtRender(){
       : '<tr><td class="c">'+esc(r.lbl||'')+'</td><td class="l">'+esc(r.bizNm||'')+'</td><td class="c cd">'+esc(r.prodCd||'')+'</td><td class="l">'+esc(r.prodNm||'')+'</td>'+ctrTd(r)+dts(r)+'<td>'+n(r.cnt).toLocaleString()+'</td><td'+neg+'>'+fmtq(r.qty)+'</td>'+stk2(r)+'</tr>';
   });
   sub();
-  h+='<tr class="tot"><td class="c" colspan="'+(nc-(DT_OPEN?2:0)-(isST?1:2))+'">'+esc(nmOf)+' 합계 '+rows.length.toLocaleString()+'줄</td>'+(isST?'':'<td>'+tc.toLocaleString()+'</td>')+'<td>'+fmtq(tq)+'</td>'+stkE2()+'</tr>';
+  h+='<tr class="tot"><td class="c" colspan="'+(nc-(DT_OPEN?STK_N:0)-(isST?1:2))+'">'+esc(nmOf)+' 합계 '+rows.length.toLocaleString()+'줄</td>'+(isST?'':'<td>'+tc.toLocaleString()+'</td>')+'<td>'+fmtq(tq)+'</td>'+stkE2()+'</tr>';
   body.innerHTML=h;
 }
 /* ── 목록 ↔ 상세 가름 막대 (2026-12-14 「막대표시 축소 확대」) — 높이는 이 브라우저에 기억(localStorage) ── */
