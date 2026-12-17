@@ -186,6 +186,10 @@
   /* 팝업 */
   .pu-pop{ display:none; position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:200; }
   .pu-pop.on{ display:block; }
+  .pu-origck{ display:inline-flex; align-items:center; gap:3px; margin-right:6px; padding:0 6px; border-radius:9px; background:#fff; border:1px solid #9fbfe2; color:#1b4f86; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap; vertical-align:1px; }
+  .pu-origck input{ margin:0; width:13px; height:13px; }
+  .pu-grid tr.orignote td{ background:#e8f1fb; color:#1b4f86; text-align:left; padding:5px 10px; font-size:12.5px; }
+  .pu-grid tr.orig td{ background:#fbfdff; }   /* 📄 원본보기 체크 (2026-12-17) */
   .pu-pop .box{ background:#fff; width:min(940px,96vw); max-height:80vh; margin:6vh auto; border-radius:12px; display:flex; flex-direction:column; box-shadow:0 12px 40px rgba(0,0,0,.3); }
   .pu-pop .hd{ padding:12px 16px; border-bottom:1px solid var(--pu-bd); font-weight:800; display:flex; align-items:center; gap:8px; }
   /* ★padding-top 을 0 으로 (2026-08-03) — sticky 머리글은 이 영역의 '패딩 안쪽' 맨 위에 서기 때문에
@@ -267,7 +271,7 @@
       <table>
         <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:50px"><col style="width:80px"><col style="width:136px"></colgroup>
         <thead><tr>
-          <th>No</th><th title="✖ 이 줄 삭제 · ＋ 이 줄 위에 삽입 · ▲▼ 순서 바꾸기">행(✖/＋/▲▼)</th><th>상품코드</th><th>품명(단가이력조회)</th>
+          <th>No</th><th title="✖ 이 줄 삭제 · ＋ 이 줄 위에 삽입 · ▲▼ 순서 바꾸기">행(✖/＋/▲▼)</th><th>상품코드</th><th><label class="pu-origck" title="체크하면 위 표 자체가 «원본 매입전표» 보기로 바뀝니다 — 창고 때문에 나뉜 줄을 품목당 한 줄로 합치고 줄 끝 창고 칸에 창고별 수량. 보기 전용이라 고치려면 체크를 푸세요"><input type="checkbox" id="puOrigCk" onchange="puOrigToggle(this.checked)">원본보기</label> 품명(단가이력조회)</th>
           <th>[입수량]규격</th><th>BOX수량</th><th>EA수량</th>
           <th>합계수량</th><th>단가</th><th>금액</th>
           <th>DC</th><th>공급가</th><th>부가세</th>
@@ -1238,6 +1242,7 @@ window.konetShown=function(){
 
 /* ── 전표 입력 ────────────────────────────────────────── */
 function puNew(){
+  _origOn=false; (function(c){ if(c) c.checked=false; })(document.getElementById('puOrigCk'));   // 새 전표는 편집 표로 (원본보기 2026-12-17)
   _cur = null; _curNet = 0; _rows = []; _rtRefClosed=''; _poDuePend={};
   var ub=document.getElementById('puUndoBtn'); if(ub) ub.style.display='none';   /* 신규 전표엔 원위치할 반품이 없다 */
   document.getElementById('puVenNm').value=''; document.getElementById('puVenNm').dataset.cd='';
@@ -1364,6 +1369,7 @@ function puGridPager(){
   if (el) { el.innerHTML = ''; el.style.display = 'none'; }
 }
 function puRender(){
+  if (_origOn && puOrigGridRender()) return;   // 📄 원본보기 체크 중이면 위 표 = 합친 보기(보기 전용) (2026-12-17)
   puPoiBtnSync();                         // [📋 발주서] 색 — 연결 발주 있으면 초록(일괄등록과 같은 색), 없으면 흰 단추 (2026-10-30)
   var _keep = puCaptureFocus();          // 다시 그려도 커서가 있던 칸을 유지(2026-08-04 키보드 입력)
   var h = '';
@@ -3826,6 +3832,75 @@ function puPrtOpen(){
   document.getElementById('puPrtPop').classList.add('on'); puPrtSupLoad();
 }
 function puPrtClose(){ document.getElementById('puPrtPop').classList.remove('on'); }
+/* ══ 📄 원본보기 (2026-12-17 사용자 「창고 이동하다보면 원 매입전표 보기가 복잡함 — 원본보기 기능 추가」) ══
+     · 화면 줄(_rows)을 품목당 한 줄로 합쳐 «창고를 나누기 전 매입전표» 모양으로 보여 준다 — 합치는 기준은 거래명세서(puPrtMerge)와 같다
+       (상품·거래구분·단가·입수·발주 연결·비고·행사·규격이 같고 들어가는 창고만 다른 줄). 수량·금액은 더한 값(다시 계산 안 함 — 전표 합계와 1원도 안 어긋나게).
+     · 줄 끝 「창고」 = 그 품목이 들어간 창고별 수량(전표 창고가 앞). 나뉜 줄이면 「(n줄 합침)」.
+     · 보기 전용 — 전표·줄은 그대로다(저장 안 한 고침도 지금 화면 그대로 보인다). 인쇄는 새 창(셸 iframe 이라). */
+function puOrigRows(){
+  var h=puWhCd(), rows=_rows.filter(function(o){ return o && o.prodCd; });
+  var key=function(o){ return [o.prodCd, o.trxGb||'', n(o.unitPrice), n(o.packQty)||1, o.poDtlSeq||'', o.remark||'', o.eventYn||'N', o.spec||''].join('\u0001'); };
+  var g={}, ord=[]; rows.forEach(function(o){ var k=key(o); if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(o); });
+  return ord.map(function(k){ var l=g[k], o=l[0], m={}; Object.keys(o).forEach(function(p){ m[p]=o[p]; });
+    var wq={}, wo=[];
+    l.forEach(function(x){ var c=(x.whCd ? String(x.whCd) : '')||h; if(wq[c]==null){ wq[c]=0; wo.push(c); } wq[c]+=n(x.qty); });
+    if(l.length > 1){
+      ['boxQty','eaQty','qty','amt','dcAmt','supplyAmt','vatAmt','totAmt','serviceQty'].forEach(function(p){ var v=0; l.forEach(function(x){ v+=n(x[p]); }); m[p]=Math.round(v*1000)/1000; });
+      var pk=n(m.packQty)||1; if(pk>1 && m.eaQty>=pk){ var up=Math.floor(m.eaQty/pk); m.boxQty+=up; m.eaQty=Math.round((m.eaQty-up*pk)*1000)/1000; } }
+    wo.sort(function(a,b){ return (b===h?1:0)-(a===h?1:0); });
+    m._lines=l.length; m._parts=wo.map(function(c){ return { lab:puLwLab(c)||'기본창고', q:Math.round(wq[c]*1000)/1000, head:c===h }; });
+    return m; });
+}
+function puOrigTable(rows, forPrint){
+  var t=puPrtCalc(rows), th='<tr><th>No</th><th>상품코드</th><th>품명</th><th>규격</th><th>거래구분</th><th>BOX</th><th>EA</th><th>합계수량</th><th>단가</th><th>금액</th><th>DC</th><th>공급가</th><th>부가세</th><th>매입금액</th><th>서비스</th><th>창고</th></tr>';
+  var td=function(v, cls){ return '<td class="r'+(cls?' '+cls:'')+'">'+v+'</td>'; };
+  var body=rows.map(function(o,i){ var sg=isRtn(o.trxGb)?-1:1, neg=sg<0?' style="color:#c0392b"':'';
+    var wh=o._parts.map(function(p){ return '<span style="white-space:nowrap;'+(p.head?'':'color:#8a5a00;font-weight:700')+'">'+esc(p.lab)+' '+fmtQ(p.q)+'</span>'; }).join(' · ')
+      +(o._lines>1 ? ' <span style="color:#7a8896;font-size:11px">('+o._lines+'줄 합침)</span>' : '');
+    return '<tr'+neg+'><td style="text-align:center">'+(i+1)+'</td><td>'+esc(o.prodCd)+'</td><td style="text-align:left">'+esc(o.prodNm||'')+'</td><td style="text-align:left">'+esc(o.spec||'')+'</td><td style="text-align:center">'+esc(o.trxGb||'')+'</td>'
+      +td(fmtQ(o.boxQty))+td(fmtQ(o.eaQty))+td(fmtQ(o.qty),'b')+td(fmt(o.unitPrice))+td(fmt(o.amt))+td(fmt(o.dcAmt))+td(fmt(o.supplyAmt))+td(fmt(o.vatAmt))+td(fmt(o.totAmt),'b')+td(fmtQ(o.serviceQty))
+      +'<td style="text-align:left">'+wh+'</td></tr>'; }).join('');
+  var tot='<tr class="tot"><td colspan="5" style="text-align:center">합 계 ('+rows.length+'품목)</td>'+td(fmtQ(t.box))+td(fmtQ(t.ea))+td(fmtQ(t.qty))+'<td></td>'+td(fmt(t.amt))+td(fmt(t.dc))+td(fmt(t.sup))+td(fmt(t.vat))+td(fmt(t.tot))+td(fmtQ(t.svc))+'<td></td></tr>';
+  return '<table class="pu-orig"><thead>'+th+'</thead><tbody>'+body+'</tbody><tfoot>'+tot+'</tfoot></table>';
+}
+function puOrigHeadTxt(){ return document.getElementById('puDt').value+' · 전표 '+(document.getElementById('puNo').value||'(새 전표)')+' · '+(document.getElementById('puVenNm').value||'거래처 없음')+' · 담당 '+(document.getElementById('puMgrNm').value||'-')+' · 전표 창고 '+(puWhNmTxt()||'-'); }
+/* ★원본보기 = 위 표 자체를 바꾼다 (같은 날 사용자 「상단자체를 원본보기 체크로 보기하면 안될까요」 — 처음엔 따로 뜨는 창이었다)
+     · [입수량]규격 머리의 「원본보기」 체크 → _origOn · puRender 가 첫머리에서 puOrigGridRender 로 넘어간다.
+     · 칸은 편집 표와 같은 19칸(머리·합계 줄 그대로) — 다만 입력칸·행 단추가 없는 글자뿐. 줄 끝 「창고」 = 창고별 수량.
+     · 상품이 하나도 없으면(신규 전표 등) 저절로 풀고 편집 표로 — 빈 표에서 입력할 길이 없어지면 안 된다. */
+var _origOn=false;
+function puOrigToggle(on){ _origOn=!!on; var c=document.getElementById('puOrigCk'); if(c) c.checked=_origOn; puRender(); }
+function puOrigGridRender(){
+  var rows=puOrigRows();
+  if(!rows.length){ _origOn=false; var c=document.getElementById('puOrigCk'); if(c) c.checked=false; return false; }
+  var lines=_rows.filter(function(o){ return o && o.prodCd; }).length, merged=rows.filter(function(o){ return o._lines>1; }).length;
+  var h='<tr class="orignote"><td colspan="19">📄 <b>원본보기</b> — 화면 '+lines+'줄 → <b>'+rows.length+'품목</b>'+(merged ? ' (창고로 나뉜 '+merged+'품목을 한 줄로 합침)' : ' (나뉜 줄 없음)')
+    +' · 보기 전용입니다 — 고치려면 <span class="lnk" onclick="puOrigToggle(false)">원본보기 끄기</span> · <span class="lnk" onclick="puOrigPrint()">🖨 인쇄</span></td></tr>';
+  rows.forEach(function(o,i){ var sg=isRtn(o.trxGb)?-1:1;
+    var wh=o._parts.map(function(p){ return '<span style="white-space:nowrap;'+(p.head?'':'color:#8a5a00;font-weight:700')+'">'+esc(p.lab)+' '+fmtQ(p.q*sg)+'</span>'; }).join(' · ');
+    h+='<tr class="orig'+(sg<0?' ret':'')+'"><td class="no">'+(i+1)+'</td><td class="txt" style="color:#7a8896;font-size:11.5px;text-align:center">'+(o._lines>1 ? o._lines+'줄 합침' : '')+'</td>'
+      +'<td class="txt">'+esc(o.prodCd)+'</td><td class="txt">'+esc(o.prodNm||'')+'</td><td class="txt">'+(o.packQty?'['+fmt(o.packQty)+']':'')+esc(o.spec||'')+'</td>'
+      +'<td class="num">'+fmtQ(n(o.boxQty)*sg)+'</td><td class="num">'+fmtQ(n(o.eaQty)*sg)+'</td><td class="num" style="font-weight:800">'+fmtQ(n(o.qty)*sg)+'</td>'
+      +'<td class="num">'+fmtP(o.unitPrice)+'</td><td class="num">'+fmt(n(o.amt)*sg)+'</td><td class="num">'+fmtP(o.dcAmt)+'</td>'
+      +'<td class="num">'+fmt(n(o.supplyAmt)*sg)+'</td><td class="num">'+fmt(n(o.vatAmt)*sg)+'</td><td class="num" style="font-weight:800">'+fmt(n(o.totAmt)*sg)+'</td><td class="num">'+fmtQ(n(o.serviceQty)*sg)+'</td>'
+      +'<td class="txt">'+esc(o.remark||'')+'</td><td style="text-align:center">'+(o.eventYn==='Y'?'✔':'')+'</td><td style="text-align:center">'+esc(o.trxGb||'')+'</td><td class="txt">'+wh+'</td></tr>'; });
+  document.getElementById('puBody').innerHTML=h;
+  var pg=document.getElementById('puGridPager'); if(pg) pg.innerHTML='';
+  puLwSumRender(); puCalc();
+  return true;
+}
+function puOrigPrint(){
+  var rows=puOrigRows(); if(!rows.length) return;
+  var w=window.open('', '_blank'); if(!w){ _alertBox('팝업이 막혀 있습니다 — 이 사이트의 팝업을 허용해 주세요.',{icon:'⚠️'}); return; }
+  w.document.open(); w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>원본 매입전표</title><style>'
+    +'@page{ size:A4 landscape; margin:10mm; } body{ font-family:"맑은 고딕","Malgun Gothic",sans-serif; font-size:11px; color:#111; }'
+    +'h2{ margin:0 0 4px; font-size:17px; } .hd{ margin-bottom:8px; color:#333; } table{ width:100%; border-collapse:collapse; }'
+    +'th,td{ border:1px solid #444; padding:3px 5px; } th{ background:#d9edf7; } td.r{ text-align:right; } td.b{ font-weight:700; } tfoot td{ background:#fcf8e3; font-weight:700; }'
+    +'</style></head><body><h2>원본 매입전표</h2><div class="hd">'+esc(puOrigHeadTxt())+'</div>'+puOrigTable(rows, true)
+    +(document.getElementById('puRemark').value ? '<div style="margin-top:6px">메모 : '+esc(document.getElementById('puRemark').value)+'</div>' : '')
+    +'</body></html>');
+  w.document.close(); setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} }, 300);
+}
 /* 찍을 줄 — 「반품 줄만」이면 반품·불량반품 줄만. 합계는 그 줄들로 다시 센다(puCalc 는 전표 전체라서) */
 function puPrtRows(){ var only=document.getElementById('prtOnlyRtn').checked;
   return puPrtMerge(_rows.filter(function(o){ return o.prodCd && (!only || isRtn(o.trxGb)); })); }
