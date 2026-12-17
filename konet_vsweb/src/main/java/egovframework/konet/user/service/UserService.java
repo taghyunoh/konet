@@ -444,6 +444,7 @@ public interface UserService {
 	/** 판매·매입 전표 수정이력 (2026-11-16) — kind = sales | purch */
 	java.util.List<java.util.Map<String,Object>> selectTrxEditHist(String kind, java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectTrxHistLines(String kind, java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPurchaseWhHist(java.util.Map<String,Object> p) throws Exception;   // 매입 전표의 창고 이력 (2026-12-17)
 	java.util.List<java.util.Map<String,Object>> selectPoDtl(java.util.Map<String,Object> p) throws Exception;
 	/* 발주내역서 엑셀 (2026-12-10) */
 	java.util.List<java.util.Map<String,Object>> selectPoLineList(java.util.Map<String,Object> p) throws Exception;

@@ -382,7 +382,7 @@
     <div class="lwrow"><label>품목</label><div id="cvLwProd"></div></div>
     <div class="lwrow"><label>이번 입고</label><div id="cvLwQty"></div></div>
     <div class="lwrow"><label>보낼 창고</label><select id="cvLwWh" onchange="cvLwPrev()" style="min-width:210px;font-weight:800;color:#1b4f86"></select></div>
-    <div class="lwrow"><label>수량</label>
+    <div class="lwrow" style="display:none"><label>수량</label> <%-- 2026-12-17 「낱개 창고도 지정하게 수량은 무시하고」 — 줄 창고는 «줄 전체»만. 전체/일부 고르기는 감춘다(늘 전체) — 수량을 나누는 것은 「창고 이동」 화면 --%>
       <label style="flex:0 0 auto;font-weight:600;color:#1f2d3a;cursor:pointer"><input type="radio" name="cvLwMode" id="cvLwAll" checked onchange="cvLwPrev()" style="flex:0 0 auto;height:auto"> 전체</label>
       <label style="flex:0 0 auto;font-weight:600;color:#1f2d3a;cursor:pointer"><input type="radio" name="cvLwMode" id="cvLwPart" onchange="cvLwPrev()" style="flex:0 0 auto;height:auto"> 일부만</label>
     </div>
@@ -428,7 +428,7 @@ function cvWhLoad(){
       _cvWh=(j&&j.data)||[]; var e=document.getElementById('cvWh'); if(!e) return;
       var cur=e.value;
       /* 사업장이 있으면 사업장별로 묶는다 (2026-12-16 「여기 구분되게」) — 본사 / 어비리 / 장서리. 기본창고에는 ★ */
-      var one=function(w){ return '<option value="'+esc(w.whCd)+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+esc(w.whNm)+(w.defaultYn==='Y'?' ★':'')+'</option>'; };
+      var one=function(w){ return '<option value="'+esc(w.whCd)+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+esc(w.whNm)+'</option>'; };
       if(_cvWh.some(function(w){ return w.siteNm; })){ var g={}, ord=[]; _cvWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
         e.innerHTML=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join(''); }
       else e.innerHTML=_cvWh.map(one).join('');
@@ -463,9 +463,19 @@ function cvLwRest(r, parts){
   if(b<0 || e<0){ b=Math.floor(q/r.packQty); e=Math.round((q-b*r.packQty)*1000)/1000; }
   return { box:b, ea:e, qty:q };
 }
+/* ★줄 창고 = 콤보 (2026-12-17 사용자 「1번처럼 2번도 콤보로 (수량조정은 없으니)」) — 줄 전체가 고른 창고로. 위 입고 창고와 같으면 «따로 지정 없음». 예전에 일부 수량으로 나눠 둔 줄만 종전 꼬리표(누르면 창) */
+function cvLwOpts(sel){
+  var one=function(w){ return '<option value="'+esc(w.whCd)+'"'+(w.whCd===sel?' selected':'')+'>'+esc(w.whNm)+'</option>'; };
+  if(!_cvWh.some(function(w){ return w.siteNm; })) return _cvWh.map(one).join('');
+  var g={}, ord=[]; _cvWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
+  return ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join('');
+}
+function cvLwSel(i, v){ var r=_cv[i]; if(!r) return; r.wh=(!v || v===cvWhCd()) ? null : [{ cd:v, all:true }]; cvRender(); }
 function cvLwTd(r,i){
   if(!(r.qty>0)) return '<td class="c"><span class="dim">—</span></td>';
   var h=cvWhCd(), parts=cvLwParts(r);
+  if(parts.length<=1 && !(parts.length && cvLwRest(r, parts).qty>0)){ var cur=parts.length ? parts[0].cd : h, dif=cur!==h;
+    return '<td class="c" style="padding:2px 4px">'+'<select tabindex="-1" onchange="cvLwSel('+i+',this.value)" onclick="event.stopPropagation()" title="이 품목이 들어갈 창고 — 줄 전체가 이 창고로 들어갑니다" style="width:128px;height:26px;font-size:12.5px;font-weight:500;border-radius:6px;padding:0 4px;'+(dif?'color:#b45309;background:#fff1dd;border:1px solid #e0a04a':'color:#1b4f86;background:#e8f1fb;border:1px solid #9fbfe2')+'">'+cvLwOpts(cur)+'</select>'+'</td>'; }
   if(!parts.length) return '<td class="c"><span class="cvlw" onclick="cvLwOpen('+i+')" title="위에서 고른 창고('+esc(cvLwLab(h))+')로 들어갑니다 — 누르면 이 줄만 다른 창고로(전체 또는 일부 수량)">'+esc(cvLwLab(h)||'창고')+'</span></td>';
   var rest=cvLwRest(r, parts);
   return '<td class="cvlwtd" onclick="cvLwOpen('+i+')" style="cursor:pointer" title="누르면 바꾸기"><span class="dim">'+esc(h)+' →</span> '
@@ -1720,7 +1730,7 @@ function cvOpen(){ if(!_cur){ toast('먼저 발주서를 저장하세요.','⚠�
     return { poDtlSeq:o.poDtlSeq, prodCd:o.prodCd, prodNm:o.prodNm, packQty:pack, poQty:n(o.qty), inQty:inq, remain:rem, closeYn:o.closeYn||'N', box:box, ea:ea, qty:q, due:(lineDueOwn(o)||hdDue()), due0:(lineDueOwn(o)||hdDue()) }; });   /* due = 남는 수량의 입고예정일(고친 줄만 보낸다, 2026-12-09) */
   document.getElementById('cvInfo').innerHTML='<b>'+esc(_cur.vendorNm)+'</b> · 발주 '+d8(_cur.poDt)+'-'+esc(_cur.poNo)+' · 품목 '+_cv.length+'종';
   document.getElementById('cvDt').value=today();
-  if(_cur.whCd) cvWhSet(_cur.whCd, _cur.whNm||'');   /* 발주서에 정한 입고 창고로 시작(2026-12-16) — 없으면 고르던 대로 */
+  cvWhSet(_cur.whCd||'', _cur.whNm||'');   /* 발주서에 정한 입고 창고로, 없으면 «기본창고»로 시작 (2026-12-17 「기본으로 보여주고 창고이동해서 진행하게」 — 종전엔 없으면 앞에 고르던 창고가 남았다) */   /* 발주서에 정한 입고 창고로 시작(2026-12-16) — 없으면 고르던 대로 */
   cvWhNote();
   cvRender(); document.getElementById('cvPop').classList.add('on'); }
 function cvRender(){ var h='', tq=0, cnt=0, lwOn=cvLwOn();
@@ -1785,6 +1795,10 @@ function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value;
     +'<div style="margin-top:10px;font-size:13px;color:#3d4d5c">매입일자 '+esc(dt)+' · 품목 '+_cv.filter(function(r){ return r.qty>0; }).length+'종'+(items.length>_cv.filter(function(r){ return r.qty>0; }).length ? ' (전표 '+items.length+'줄)' : '')+' · 수량 '+fmtQ(tq)+'</div>'
     +(over ? '<div style="margin-top:6px;color:#c0392b;font-size:13px">잔량보다 많이 넣은 줄이 <b>'+over+'개</b> 있습니다(초과 입고)</div>' : '')
     +'<div style="margin-top:10px;font-weight:700">'+(split ? '창고별 수량이 맞습니까?' : '창고가 맞습니까?')+'</div>';
+  /* 2026-12-17 창고를 안 고르므로 «창고가 맞습니까» 는 묻지 않는다 — 잔량보다 많이 넣었을 때만 한 번 */
+  if(false){ if(!over){ run(); return; }   /* 같은 날 되돌림 — 창고 확인창은 종전대로 늘 묻는다 */
+    var om='잔량보다 많이 넣은 줄이 <b>'+over+'개</b> 있습니다(초과 입고).<br><span style="font-size:13px;color:#3d4d5c">매입일자 '+esc(dt)+' · 수량 '+fmtQ(tq)+'</span><br>그대로 만들까요?';
+    if(window._confirmBox) _confirmBox({ msg:om, icon:'⚠️', okText:'그대로 만들기', okColor:'red', onOk:run }); else confirmBox(om, run); return; }
   if(window._confirmBox) _confirmBox({ msg:msg, icon:'🏬', okText:split ? '이대로 만들기' : '이 창고로 만들기', okColor:'blue', onOk:run });
   else confirmBox(msg, run); }
 /* ── 시작 ── */

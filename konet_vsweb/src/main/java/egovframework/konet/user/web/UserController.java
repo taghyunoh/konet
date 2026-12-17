@@ -5175,6 +5175,8 @@ public class UserController {
 			Map<String,Object> p = new HashMap<String,Object>();
 			p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); p.put("seq", seq);
 			res.put("data", svc.selectTrxHistLines("purch".equals(kind) ? "purch" : "sales", p));
+			/* 매입 전표의 창고 이력 (2026-12-17 「최초 창고에 대한 변경 이력은 관리필요」) — 원장에서 읽는다. 못 읽어도 이력 창은 뜬다 */
+			if ("purch".equals(kind)) { try { res.put("whHist", svc.selectPurchaseWhHist(p)); } catch (Exception e) { log.error(" trxHistLines whHist ERROR : " + e.getMessage()); } }
 			res.put("result", "OK");
 			return res;
 		}
@@ -6061,6 +6063,12 @@ public class UserController {
 		public String whMng(HttpSession session) {
 			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";
 			return ".raw/main/prod/whMng";
+		}
+		/* ★창고 이동 (품목별) (2026-12-17 사용자 「매입발생은 처음 창고지정으로 끝나고 그 후 창고이동은 별도 화면 관리로 · 품목별 관리」) — 저장·취소·조회는 기존 stockMove*.do · whStockList.do · whStockHist.do */
+		@RequestMapping(value="/prod/whMove.do")
+		public String whMove(HttpSession session) {
+			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";
+			return ".raw/main/prod/whMove";
 		}
 		@RequestMapping(value="/prod/whStock.do")
 		public String whStock(HttpSession session) {

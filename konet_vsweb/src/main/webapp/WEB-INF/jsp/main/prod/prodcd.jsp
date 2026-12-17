@@ -688,14 +688,15 @@
         <table>
           <thead><tr>
             <th>입수수량</th>
-            <th>BOX재고</th><th>EA재고</th><th>합계재고</th>
+            <th style="background:#fbe3c6 !important;color:#8a4c0d !important;font-weight:800" title="모든 창고를 더한 재고">전체재고</th><th>BOX재고</th><th>EA재고</th><th id="s_curTh" style="background:#cfe2f7 !important;color:#1b4f86 !important;font-weight:800" title="조정은 이 창고(기본창고) 재고를 고칩니다">본사재고</th>
             <th>수정BOX재고</th><th>수정EA재고</th><th>증감</th>
           </tr></thead>
           <tbody><tr>
             <td class="c" id="s_pkTd"></td>
+            <td class="r" id="s_tot" style="background:#fdf3e4;font-weight:700">-</td>
             <td class="r" id="s_vb">-</td>
             <td class="r" id="s_ve">-</td>
-            <td class="r" id="s_cur">-</td>
+            <td class="r" id="s_cur" style="background:#e8f1fb;font-weight:700">-</td>
             <td class="c"><input id="s_bx" type="number" oninput="pcStkChg()" title="BOX 단위 재고 — 입수수량(BOX당 EA)으로 환산해 합계가 계산됩니다"></td>
             <td class="c"><input id="s_ea" type="number" oninput="pcStkChg()" title="낱개(EA) 재고"></td>
             <td class="r" id="s_df"><span class="dim">-</span></td>
@@ -1175,23 +1176,27 @@ function pcStkOpen(o){
   if(!o){ pf.appendChild(pi); pf.style.display=''; box.style.display='none'; return; }
   document.getElementById('s_pkTd').appendChild(pi); pf.style.display='none';
   box.style.display='block';
-  ['s_vb','s_ve','s_cur'].forEach(function(id){ var el=document.getElementById(id); el.textContent='…'; el.className='r'; });
+  ['s_tot','s_vb','s_ve','s_cur'].forEach(function(id){ var el=document.getElementById(id); el.textContent='…'; el.className='r'; });
   document.getElementById('s_df').innerHTML='<span class="dim">-</span>';
   ['s_bx','s_ea'].forEach(function(id){ var el=document.getElementById(id); el.value=''; el.disabled=true; });
   pcStkHisLoad(o);                                     // 이 상품의 조정 이력 — 재고와 나란히 읽는다
-  fetch(CTX+'/prod/stockQtyMap.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'' })
+  /* ★전체재고 + 기본창고(본사) 재고 (2026-12-17 「상품등록에도 마찬가지로」) — 종전엔 전 창고 합계를 보여 주고 조정은 기본창고로 들어가 창고가 여럿이면 헷갈렸다.
+     /prod/whStockList.do(이 코드만) = 창고별 재고 → 전체재고 = 합, 재고 칸·조정 = 기본창고 것. */
+  fetch(CTX+'/prod/whStockList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'findData='+encodeURIComponent(o.prodCd) })
     .then(function(r){ return r.json(); })
     .then(function(j){
       if(_stkSeq!==String(o.prodSeq)) return;          // 그 사이 다른 상품을 열었다 — 옛 응답은 버린다
-      var cur=0;
-      ((j&&j.data)||[]).some(function(x){ if(String(x.prodCd)===String(o.prodCd)){ cur=Number(x.curQty)||0; return true; } return false; });
-      _stk={ curQty:cur };
+      var cur=0, tot=0, whs=(j&&j.wh)||[], def=whs.filter(function(w){ return w.defaultYn==='Y'; })[0]||null;
+      ((j&&j.data)||[]).forEach(function(x){ if(String(x.prodCd)!==String(o.prodCd)) return; var q=Number(x.curQty)||0; tot+=q; if(!def || String(x.whCd)===String(def.whCd)) cur+=q; });
+      _stk={ curQty:cur, whCd:def?def.whCd:'' };
+      var tt=document.getElementById('s_tot'); tt.textContent=tot; tt.className='r'+(tot<0?' neg':'');
+      document.getElementById('s_curTh').textContent=def?(def.whNm+' 재고'):'합계재고';
       ['s_bx','s_ea'].forEach(function(id){ document.getElementById(id).disabled=false; });
       pcStkSplit();
     })
     .catch(function(){
       if(_stkSeq!==String(o.prodSeq)) return;
-      ['s_vb','s_ve','s_cur'].forEach(function(id){ document.getElementById(id).textContent='?'; });
+      ['s_tot','s_vb','s_ve','s_cur'].forEach(function(id){ document.getElementById(id).textContent='?'; });
       toast('현재고를 불러오지 못했습니다 — 재고 칸은 이번 저장에서 빠집니다.','warn');
     });
 }
@@ -1327,7 +1332,7 @@ function pcSave(){
       if(!stkDiff){ pcClose(); toast(okmsg,'ok'); pcLoad(); return; }
       /* 재고 조정 — 재고 일괄조정의 저장 엔드포인트 그대로. 차이만큼 조정행(A)+이력이 남는다. */
       fetch(CTX+'/prod/stockAdjSave.do', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin',
-          body: JSON.stringify({ baseDt:_todayYmd(), remark:gv('s_rmk')||'상품코드등록에서 조정', src:'prodcd',
+          body: JSON.stringify({ baseDt:_todayYmd(), remark:gv('s_rmk')||'상품코드등록에서 조정', src:'prodcd', whCd:(_stk.whCd||''),
             rows:[{ prodSeq:Number(seq), prodCd:cd, prodNm:gv('f_nm'), packQty:pcStkPack(),   /* prodNm = 승인 요청 목록 표시용 (2026-11-25 — 빠져서 재고 일괄조정의 승인 요청에 상품명이 비었다) */
                     befQty:_stk.curQty, befBox:_stk.box, befEa:_stk.ea,
                     aftBox:Number(gv('s_bx'))||0, aftEa:Number(gv('s_ea'))||0 }] }) })

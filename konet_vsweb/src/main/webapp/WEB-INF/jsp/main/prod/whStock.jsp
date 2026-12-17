@@ -178,7 +178,7 @@ function whCols(){
 function whSelFill(){
   var e=document.getElementById('whSel'); if(!e) return;
   var cols=whCols(), keep=e.value, g={}, ord=[], h='<option value="">전체 창고</option>';
-  var one=function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+(w.defaultYn==='Y'?' ★':'')+'</option>'; };
+  var one=function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+'</option>'; };
   if(cols.some(function(w){ return w.siteNm; })){
     cols.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
     h+=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+(k && g[k].length>1 ? '<option value="S:'+esc(k)+'">'+esc(k)+' 전체 ('+g[k].length+'개 창고)</option>' : '')+g[k].map(one).join('')+'</optgroup>'; }).join('');
@@ -396,7 +396,7 @@ function render(){
   var ub=document.getElementById('safeUndoBtn'); if(ub) ub.style.display=nd?'':'none';
   var extra=(_hqOk?4:3);   /* 합계 뒤 칸 수 : 전체 적정 · 본사 재고 [· 본사 적정] · 추천 (추천은 본사 칸이 없어도 「발주」를 보여야 하므로 늘 둔다) */
   document.getElementById('head').innerHTML='<tr><th style="width:120px">품목코드</th><th style="min-width:220px">품목명</th><th style="width:110px">규격</th>'
-    +vc.map(function(w){ return '<th style="width:110px"'+(H.set[w.whCd]?' class="hqc"':'')+' title="'+esc(w.whCd)+(H.set[w.whCd]?' · 본사 창고':'')+'">'+esc(w.whNm)+(w.defaultYn==='Y'?' ★':'')+'</th>'; }).join('')
+    +vc.map(function(w){ return '<th style="width:110px"'+(H.set[w.whCd]?' class="hqc"':'')+' title="'+esc(w.whCd)+(H.set[w.whCd]?' · 본사 창고':'')+'">'+esc(w.whNm)+'</th>'; }).join('')
     +'<th style="width:110px"'+(vs?' title="전 창고 합계 — 창고를 골라 봐도 합계·적정·추천은 전 창고 기준입니다"':'')+'>'+(vs?'전체 합계':'합계')+'</th>'
     +'<th style="width:90px" title="전체 적정재고(상품마스터) — 「합계 + 입고예정」이 여기에 못 미치면 합계 칸이 빨강 · 추천에 「발주」. 칸을 누르면 고칩니다.">전체 적정</th>'
     +'<th style="width:100px" class="hqc" title="본사 창고 재고 합 — '+esc(H.nm.join(' · '))+'. 옆의 「+숫자」 = 본사로 들어올 입고예정(발주서 입고 창고가 본사이거나 정하지 않은 발주의 잔량) — 본사 적정과 견줄 때 더합니다.">본사 재고</th>'

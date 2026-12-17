@@ -3618,6 +3618,7 @@ public class UserServiceImpl implements UserService {
 	/* 판매·매입 전표 수정이력 (2026-11-16) — 조회만 */
 	@Override public java.util.List<java.util.Map<String,Object>> selectTrxEditHist(String kind, java.util.Map<String,Object> p) throws Exception {
 		return "purch".equals(kind) ? mapper.selectPurchaseEditHist(p) : mapper.selectSalesTrxEditHist(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPurchaseWhHist(java.util.Map<String,Object> p) throws Exception { return mapper.selectPurchaseWhHist(p); }   // 매입 전표의 창고 이력 (2026-12-17)
 	@Override public java.util.List<java.util.Map<String,Object>> selectTrxHistLines(String kind, java.util.Map<String,Object> p) throws Exception {
 		if (!"purch".equals(kind)) return mapper.selectSalesTrxHistLines(p);
 		java.util.List<java.util.Map<String,Object>> rows = mapper.selectPurchaseHistLines(p);

@@ -304,9 +304,10 @@
           <th style="width:130px">유형</th>
           <%-- ★[2026-08-19 요청] 상품코드등록처럼 중지일도 보여 준다 --%>
           <th class="c" style="width:95px" title="거래중지 시작일 — 이 날짜부터 매입·판매에서 막힙니다">중지일</th>
+          <th class="r" style="width:90px;background:#fbe3c6 !important;color:#8a4c0d !important;font-weight:800" title="모든 창고를 더한 재고 (품목별재고현황의 현재고와 같은 값)">전체재고</th>
           <th class="r" style="width:90px">BOX재고</th>
           <th class="r" style="width:80px">EA재고</th>
-          <th class="r" style="width:95px">합계재고</th>
+          <th class="r" id="thCur" style="width:105px;background:#cfe2f7 !important;color:#1b4f86 !important;font-weight:800" title="위에서 고른 창고의 재고 — 조정은 이 창고 재고를 고칩니다">합계재고</th>
           <th class="c" style="width:95px">수정BOX재고</th>
           <th class="c" style="width:95px">수정EA재고</th>
           <th class="r" style="width:90px">증감</th>
@@ -315,7 +316,7 @@
         </tr>
       </thead>
       <tbody id="body">
-        <tr><td colspan="13" class="c dim" style="padding:26px">[리스트조회] 를 눌러 주세요.</td></tr>
+        <tr><td colspan="14" class="c dim" style="padding:26px">[리스트조회] 를 눌러 주세요.</td></tr>
       </tbody>
     </table>
   </div>
@@ -684,9 +685,10 @@ function load(){
       _td = _nw.getFullYear() + '-' + ('0'+(_nw.getMonth()+1)).slice(-2) + '-' + ('0'+_nw.getDate()).slice(-2);
   p.append('asOfDt',    (_bd && _bd < _td) ? _bd : '');
   _pastDt = (_bd && _bd < _td) ? _bd : ''; _nowQ = null; pastNote();   /* 지난 날짜 조정 안내 (2026-11-23) */
+  totLoad(p.get('asOfDt'));                                 /* 전체재고 칸 · 창고 이름 머리글 (2026-12-17) */
   p.append('whCd',      gel('adjWh').value || '');          /* 창고(2026-09-16 P3) — 비면 전 창고 합계 */
 
-  gel('body').innerHTML = '<tr><td colspan="13" class="c dim" style="padding:26px">불러오는 중…</td></tr>';
+  gel('body').innerHTML = '<tr><td colspan="14" class="c dim" style="padding:26px">불러오는 중…</td></tr>';
 
   busy(true, '목록을 조회하는 중입니다…');           /* ★모래시계 — 문구는 '조회'(2026-08-19 지적: 재고집계 아님) */
   loadAux();                                         /* 보조자료(중지·매칭·마스터명)도 새로 — 2026-09-17 */
@@ -701,11 +703,26 @@ function load(){
     .catch(function(){ busy(false); alertBox('목록을 불러오지 못했습니다.', '⚠️'); });
 }
 
+/* ★전체재고 칸 (2026-12-17 사용자 「헷갈리니 재고 일괄조정에 전체재고 표시하고 본사재고로」) — 창고를 고르면 BOX·EA·재고 칸은 «그 창고» 것이라
+   품목별재고현황의 현재고(전 창고 합)와 달라 보였다. 전체재고 = /prod/stockQtyMap.do(같은 기준일), 재고 칸 머리글 = 고른 창고 이름 */
+var _totQ = null, _totSeq = 0;
+function totVal(r){ if (!gel('adjWh').value) return nvl(r.curQty); return _totQ ? nvl(_totQ[String(r.prodCd)]) : null; }
+function totTxt(r){ var v = totVal(r); if (v == null) return '<span class="dim">…</span>'; return v < 0 ? '<span class="neg">' + v + '</span>' : String(v); }
+function totPaint(){ for (var i = 0; i < ROWS.length; i++){ var e = gel('vt'+i); if (e) e.innerHTML = totTxt(ROWS[i]); } }
+function whHead(){ var w = gel('adjWh'), t = gel('thCur'); if (t) t.textContent = (w && w.value && w.options[w.selectedIndex]) ? w.options[w.selectedIndex].text + ' 재고' : '합계재고'; }
+function totLoad(asOf){
+  _totQ = null; whHead(); var my = ++_totSeq; if (!gel('adjWh').value) return;
+  var p = new URLSearchParams(); p.append('asOfDt', asOf || '');
+  fetch(CTX + '/prod/stockQtyMap.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:p.toString() })
+    .then(function(x){ return x.json(); })
+    .then(function(d){ if (my !== _totSeq) return; var m = {}; ((d && d.data) || []).forEach(function(x){ m[String(x.prodCd)] = Number(x.curQty) || 0; }); _totQ = m; totPaint(); })
+    .catch(function(){});
+}
 function render(){
   ROWS.forEach(function(r){ r._bef = null; r._dayCk = null; });   /* 다시 그리면 수량 칸이 풀리므로 실사 시점 선택도 (2026-11-23) */
   var _ua = gel('undoAll'); if (_ua) _ua.classList.remove('on');   /* 새로 그리면 고친 것이 없다 — [입력 모두 되돌리기] 감춤 */
   if (!ROWS.length){
-    gel('body').innerHTML = '<tr><td colspan="13" class="c dim" style="padding:26px">자료가 없습니다.</td></tr>';
+    gel('body').innerHTML = '<tr><td colspan="14" class="c dim" style="padding:26px">자료가 없습니다.</td></tr>';
     gel('cnt').textContent = '0건';
     gel('chgCnt').textContent = '0';
     return;
@@ -749,9 +766,10 @@ function render(){
       + '<td>' + esc(r.typeNm) + '</td>'
       /* 중지일 — 중지된 상품만 적힌다(2026-08-19) */
       + '<td class="c">' + (stopped ? esc(fmtDt8(st.stopFrDt)) : '') + '</td>'
+      + '<td class="r" id="vt'+i+'" style="background:#fdf3e4;font-weight:700;color:#8a4c0d">' + totTxt(r) + '</td>'   /* 전체재고 (2026-12-17) */
       + '<td class="r" id="vb'+i+'">' + nvl(r.boxQty) + '</td>'
       + '<td class="r" id="ve'+i+'">' + nvl(r.eaQty) + '</td>'
-      + '<td class="r' + (cur < 0 ? ' neg' : '') + '">' + cur + '</td>'
+      + '<td class="r' + (cur < 0 ? ' neg' : '') + '" style="background:#e8f1fb;font-weight:700">' + cur + '</td>'
       + '<td class="c"><input class="ed" id="bx'+i+'" value="' + nvl(r.boxQty) + '"'
       +     ' oninput="chg(' + i + ')"></td>'
       + '<td class="c"><input class="ed' + (nvl(r.packQty) <= 1 ? ' lk" readonly tabindex="-1" title="' + EA_LOCK_TIP : '') + '" id="ea'+i+'" value="' + nvl(r.eaQty) + '"'
@@ -777,29 +795,29 @@ function render(){
 function adjExcel(){
   var list=_FLT.length?_FLT:ROWS; if(!list.length){ alertBox("출력할 자료가 없습니다 — 먼저 [리스트조회]를 누르세요.","⚠️"); return; }
   var idx={}; ROWS.forEach(function(r,i){ idx[String(r.prodSeq)+"|"+String(r.prodCd)]=i; });
-  var head=["상품코드","구분","주코드","상품명","규격","입수수량","유형","제조사","중지일","BOX재고","EA재고","합계재고","수정BOX재고","수정EA재고","증감","조정 후 재고"];
+  var head=["상품코드","구분","주코드","상품명","규격","입수수량","유형","제조사","중지일","전체재고","BOX재고","EA재고",(gel("thCur")?gel("thCur").textContent:"합계재고"),"수정BOX재고","수정EA재고","증감","조정 후 재고"];
   var aoa=[head].concat(list.map(function(r){
     var st=_pm[r.prodSeq]||{}, sb=_subOf[String(r.prodCd)], i=idx[String(r.prodSeq)+"|"+String(r.prodCd)];
     var bx="", ea="", df="", af="";
     if(i!=null && gel("bx"+i)){ bx=nvl(gel("bx"+i).value); ea=nvl(gel("ea"+i).value); var pk=nvl(gel("pk"+i)?gel("pk"+i).value:r.packQty)||1;
       df=(bx*pk+ea)-befOf(r); af=bx*pk+ea; }
     return [r.prodCd, sb?"서브":"", sb?sb.prodCd:"", r.prodNm, r.spec, nvl(r.packQty), r.typeNm||"", r.makerNm||"",
-            st.stopYn==="Y"?fmtDt8(st.stopFrDt):"", nvl(r.boxQty), nvl(r.eaQty), nvl(r.curQty), bx, ea, df, af];
+            st.stopYn==="Y"?fmtDt8(st.stopFrDt):"", (totVal(r)==null?"":totVal(r)), nvl(r.boxQty), nvl(r.eaQty), nvl(r.curQty), bx, ea, df, af];
   }));
   var wh=gel("adjWh"), whNm=wh&&wh.options[wh.selectedIndex]?wh.options[wh.selectedIndex].text:"전체", bd=gel("baseDt").value||"";
   var fn="재고일괄조정_"+(bd||"전체")+(whNm&&whNm!=="전체"?"_"+whNm:"")+".xlsx";
   var P=window.parent;
   function byLib(LIB){
     var ws=LIB.utils.aoa_to_sheet(aoa);
-    ws["!cols"]=[{wch:14},{wch:6},{wch:14},{wch:44},{wch:22},{wch:9},{wch:16},{wch:14},{wch:11},{wch:9},{wch:9},{wch:9},{wch:11},{wch:11},{wch:8},{wch:12}];
+    ws["!cols"]=[{wch:14},{wch:6},{wch:14},{wch:44},{wch:22},{wch:9},{wch:16},{wch:14},{wch:11},{wch:9},{wch:9},{wch:9},{wch:12},{wch:11},{wch:11},{wch:8},{wch:12}];
     /* ★머리글 고정 + 색 (2026-09-23 「헤더 고정으로 하고 색깔 틀리게」) — 첫 줄을 화면 표 머리글과 같은 청록 칠·흰 글자·굵게, 스크롤해도 남게 고정.
        색은 스타일본(xlsx-js-style)일 때만 먹고 원본 SheetJS 면 조용히 무시된다(s 칸을 안 읽는다). 수정BOX/EA 두 칸은 입력칸이라 노랑으로 갈라 둔다 */
     ws["!freeze"]={xSplit:0, ySplit:1, topLeftCell:"A2", activePane:"bottomLeft", state:"frozen"};
-    ws["!autofilter"]={ref:"A1:O"+aoa.length};
+    ws["!autofilter"]={ref:"A1:P"+aoa.length};
     var bd={style:"thin",color:{rgb:"B7C9C3"}}, BD={top:bd,bottom:bd,left:bd,right:bd};
     var HS={fill:{fgColor:{rgb:"137A6C"}},font:{bold:true,color:{rgb:"FFFFFF"}},alignment:{horizontal:"center",vertical:"center"},border:BD};
     var HE={fill:{fgColor:{rgb:"E9A23B"}},font:{bold:true,color:{rgb:"FFFFFF"}},alignment:{horizontal:"center",vertical:"center"},border:BD};
-    for(var c=0;c<head.length;c++){ var a=LIB.utils.encode_cell({r:0,c:c}); if(ws[a]) ws[a].s=(c===12||c===13)?HE:HS; }
+    for(var c=0;c<head.length;c++){ var a=LIB.utils.encode_cell({r:0,c:c}); if(ws[a]) ws[a].s=(c===13||c===14)?HE:HS; }
     ws["!rows"]=[{hpt:22}];
     var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb,ws,"재고일괄조정"); LIB.writeFile(wb,fn);
     toast("📥 엑셀 저장 완료 · "+list.length+"건"+(list.length>ROWS.length?" (화면 밖 "+(list.length-ROWS.length)+"건 포함)":"")); }

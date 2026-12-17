@@ -526,6 +526,7 @@ public interface UserMapper {
 	int deleteWhMst(java.util.Map<String,Object> p) throws Exception;   // 창고 삭제 (2026-12-16) — 한 번도 안 쓴 창고만(0 = 이력 있음·기본창고)
 	java.util.List<java.util.Map<String,Object>> selectPurchaseDtlWh(java.util.Map<String,Object> p) throws Exception;   // 매입 줄별 창고 (2026-12-16) — 칸이 없으면 오류(서비스가 감싼다)
 	int updatePurchaseDtlWh(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPurchaseWhHist(java.util.Map<String,Object> p) throws Exception;   // 매입 전표의 창고 이력 — 원장에서 (2026-12-17)
 	java.util.List<java.util.Map<String,Object>> selectPurchaseDtlWhHist(java.util.Map<String,Object> p) throws Exception;   // 수정이력 — 모든 판의 줄 창고 (2026-12-16)
 	java.util.List<java.util.Map<String,Object>> selectSafeStockSuggest(java.util.Map<String,Object> p) throws Exception;   // 적정재고 자동 산출 자료(2026-09-17) — compCd·frDt·toDt                                             // 적정재고 일괄 입력 — 품목코드 한 줄
 	java.util.List<java.util.Map<String,Object>> selectPoLinkedPurch(java.util.Map<String,Object> p) throws Exception;    // 이 발주서를 보고 있는 매입전표들

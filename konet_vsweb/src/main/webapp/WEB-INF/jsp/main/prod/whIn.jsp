@@ -140,7 +140,7 @@ function whCols(){
 }
 function whSelFill(){
   var e=document.getElementById('whSel'), cols=whCols(), keep=e.value, g={}, ord=[], h='<option value="">전체 창고</option>';
-  var one=function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+(w.defaultYn==='Y'?' ★':'')+'</option>'; };
+  var one=function(w){ return '<option value="'+esc(w.whCd)+'">'+esc(w.whNm)+'</option>'; };
   if(cols.some(function(w){ return w.siteNm; })){
     cols.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
     h+=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+(k && g[k].length>1 ? '<option value="S:'+esc(k)+'">'+esc(k)+' 전체 ('+g[k].length+'개 창고)</option>' : '')+g[k].map(one).join('')+'</optgroup>'; }).join('');
@@ -209,7 +209,7 @@ function prodGroups(rows){
 }
 function renderProd(rows, cols, vs){
   var vc=vs ? cols.filter(function(w){ return vs[w.whCd]; }) : cols, G=prodGroups(rows); _shown=G;
-  document.getElementById('head').innerHTML='<tr><th>품목코드</th><th>품목명</th><th>규격</th>'+vc.map(function(w){ return '<th>'+esc(w.whNm)+(w.defaultYn==='Y'?' ★':'')+'</th>'; }).join('')+'<th>합계 수량</th><th>금액</th><th>입고 횟수</th></tr>';
+  document.getElementById('head').innerHTML='<tr><th>품목코드</th><th>품목명</th><th>규격</th>'+vc.map(function(w){ return '<th>'+esc(w.whNm)+'</th>'; }).join('')+'<th>합계 수량</th><th>금액</th><th>입고 횟수</th></tr>';
   var nc=6+vc.length;
   if(!G.length){ document.getElementById('body').innerHTML='<tr><td class="empty" colspan="'+nc+'">이 기간·조건에 입고가 없습니다.</td></tr>'; return; }
   var T={}, tt=0, ta=0, tc=0; G.forEach(function(g){ vc.forEach(function(w){ T[w.whCd]=(T[w.whCd]||0)+(g.q[w.whCd]||0); }); tt+=g.tot; ta+=g.amt; tc+=g.cnt; });

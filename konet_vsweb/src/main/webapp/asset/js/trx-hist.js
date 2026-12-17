@@ -163,6 +163,20 @@
            판 머리에는 「창고 지정 n줄」, 앞 판과 창고 배정이 달라졌으면 「창고 배정 바뀜」 — 금액이 같아도 창고만 옮긴 수정이 드러나게. */
       var whSig = function (ls) { return (ls || []).filter(function (l) { return l.whCd; }).map(function (l) { return [l.prodCd || '', l.whCd, n(l.qty), l.trxGb || ''].join('|'); }).sort().join(','); };
       var h = '', prev = null, prevSig = null;
+      /* ★창고 이력 (2026-12-17 사용자 「최초 창고에 대한 변경 이력은 관리필요」 · 매입만) — 서버가 재고 원장에서 «저장한 때 × 창고»로 묶어 준다(j.whHist).
+           저장 때마다 한 묶음 → 창고 구성이 앞 저장과 달라진 때만 남겨 「처음 창고 → 바뀐 창고」 차례로 보인다. */
+      (function () {
+        var wr = (j && j.whHist) || []; if (!wr.length) return;
+        var byT = {}, ord = [];
+        wr.forEach(function (r) { var t = String(r.regDttm || ''); if (!byT[t]) { byT[t] = { t: t, u: r.regUser || '', ws: [] }; ord.push(t); } byT[t].ws.push(r); });
+        var steps = [], last = null;
+        ord.sort().forEach(function (t) { var g = byT[t], sig = g.ws.map(function (r) { return r.whCd + ':' + n(r.qty); }).sort().join(','), names = g.ws.map(function (r) { return r.whCd; }).sort().join(',');
+          if (last !== null && last === names) return; last = names; steps.push(g); });
+        var lab = function (g) { return g.ws.map(function (r) { return '<b>' + esc(r.whNm || r.whCd || '(창고 없음)') + '</b>' + (g.ws.length > 1 ? ' ' + fq(r.qty) : ''); }).join(' · '); };
+        h += '<tr class="ver"><td colspan="10" class="k" style="background:#f1f6fc">🏬 <b>창고 이력</b> &nbsp;'
+          + steps.map(function (g, i) { return (i === 0 ? '<span class="tag t-new">처음</span> ' : '<span class="tag t-edit">변경</span> ') + lab(g) + ' <span class="dim">' + esc(g.t.slice(5)) + ' ' + esc(g.u) + '</span>'; }).join(' &nbsp;→&nbsp; ')
+          + (steps.length === 1 ? ' <span class="dim">— 창고 변경 없음</span>' : '') + '</td></tr>';
+      })();
       s.vers.forEach(function (v, i) {
         var vls = by[v.vk] || [], sig = whSig(vls), whN = vls.filter(function (l) { return l.whCd; }).length;
         var kind = i === 0 ? '<span class="tag t-new">등록</span>' : '<span class="tag t-edit">수정 ' + i + '</span>';
