@@ -2274,6 +2274,7 @@ public class UserServiceImpl implements UserService {
 		return n;
 	}
 	@Override public java.util.List<java.util.Map<String,Object>> selectStockMoveList(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockMoveList(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectWhInList(java.util.Map<String,Object> p) throws Exception { return mapper.selectWhInList(p); }   // 창고별 입고현황 (2026-12-17)
 	@Override public java.util.Map<String,Object> selectWhStockHist(java.util.Map<String,Object> p) throws Exception {
 		java.util.Map<String,Object> r = new java.util.HashMap<String,Object>();
 		r.put("rows", mapper.selectWhStockHist(p));

@@ -3857,7 +3857,7 @@
            남은 것 = 실제로 쓰는 「창고 관리」·「창고별 재고현황」 둘 → 머리 이름의 「(예정·데모)」 꼬리표도 뗐다. --%>
       <%-- 창고 관리는 「기준정보관리」 묶음으로 옮겼다 (2026-12-16 사용자 「창고관리는 기준 정보로 이동」) — 여기 있던 자리 --%>
       <%-- 2026-09-16 : 데모(제1·2·3창고 숫자 박아 둔 panel-stock)가 아니라 진짜 화면(whStock)으로 — 재고 관리 메뉴와 같은 곳 --%>
-      <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a>
+      <a class="mi" data-key="whStock"  onclick="logiFrame('whStock','${pageContext.request.contextPath}/prod/whStock.do', this)"><span class="ic">📊</span>창고별 재고현황</a><a class="mi" data-key="whIn" onclick="logiFrame('whIn','${pageContext.request.contextPath}/prod/whIn.do', this)"><span class="ic">📥</span>창고별 입고현황</a><%-- 창고별 입고현황 (2026-12-17 사용자 「창고별 입고현황 메뉴추가」) — 줄 수를 늘리지 않으려고 같은 줄에 --%>
     </div>
 
     <%-- 직원 소통 (2026-09-22 신설) — 직원 공지사항(관리자 작성·전원 읽기) · 직원 메신저(1:1 + 그룹, 글만).
@@ -5589,7 +5589,7 @@
     <%-- 창고 (2026-09-16 P3) — 메뉴 logiFrame('whStock'/'whMng',…) 의 짝 --%>
     <section id="panel-whStock" class="panel" style="padding:0;">
       <iframe id="if-whStock" src="" title="창고별 재고현황" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
-    </section>
+    </section><section id="panel-whIn" class="panel" style="padding:0;"><iframe id="if-whIn" src="" title="창고별 입고현황" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe></section>
     <section id="panel-whMng" class="panel" style="padding:0;">
       <iframe id="if-whMng" src="" title="창고 관리" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>

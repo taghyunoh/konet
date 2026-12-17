@@ -6067,6 +6067,28 @@ public class UserController {
 			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";
 			return ".raw/main/prod/whStock";
 		}
+		/* ★창고별 입고현황 (2026-12-17 사용자 「창고별 입고현황 메뉴추가」) — 창고별재고관리 메뉴. 기간 안 매입 입고·반품(+ 고르면 창고 이동 입고)을 창고별로 */
+		@RequestMapping(value="/prod/whIn.do")
+		public String whIn(HttpSession session) {
+			if (session.getAttribute("s_comp_cd") == null) return ".login/base_login";
+			return ".raw/main/prod/whIn";
+		}
+		@RequestMapping(value="/prod/whInList.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> whInList(@RequestParam(value="frDt") String frDt, @RequestParam(value="toDt") String toDt,
+				@RequestParam(value="inclMove", required=false) String inclMove, HttpSession session) throws Exception {
+			Map<String,Object> r = new HashMap<String,Object>();
+			if (session.getAttribute("s_comp_cd") == null) { r.put("result", "LOGIN"); return r; }
+			String compCd = String.valueOf(session.getAttribute("s_comp_cd"));
+			String fr = frDt == null ? "" : frDt.replace("-", "").trim(), to = toDt == null ? "" : toDt.replace("-", "").trim();
+			if (!fr.matches("\\d{8}") || !to.matches("\\d{8}")) { r.put("result", "FAIL"); r.put("msg", "기간을 YYYY-MM-DD 로 넣어 주세요."); return r; }
+			Map<String,Object> p = new HashMap<String,Object>();
+			p.put("compCd", compCd); p.put("frDt", fr); p.put("toDt", to); p.put("inclMove", "Y".equalsIgnoreCase(inclMove) ? "Y" : "N");
+			r.put("wh", svc.selectWhList(compCd, false));
+			r.put("data", svc.selectWhInList(p));
+			r.put("result", "OK");
+			return r;
+		}
 		/* 창고 목록 — useOnly=Y 면 사용 중인 창고만(전표 셀렉트용). qty = 창고별 현재고 합(창고 관리 표시·사용 끄기 가드) */
 		@RequestMapping(value="/prod/whList.do", method = RequestMethod.POST)
 		@ResponseBody

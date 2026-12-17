@@ -259,6 +259,7 @@ public interface UserMapper {
 	java.util.List<java.util.Map<String,Object>> selectStockByWh(egovframework.konet.user.model.StockMstDTO dto) throws Exception;   // 품목 × 창고 현재고
 	int insertStockMoveLedger(java.util.Map<String,Object> p) throws Exception;                                      // 이동 = A 행 한 쌍(2행)
 	java.util.List<java.util.Map<String,Object>> selectStockMoveList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectWhInList(java.util.Map<String,Object> p) throws Exception;   // 창고별 입고현황 (2026-12-17)
 	java.util.List<java.util.Map<String,Object>> selectWhStockHist(java.util.Map<String,Object> p) throws Exception;      /* 창고별 재고현황 일자별 입·출고 (2026-12-16) */
 	java.util.List<java.util.Map<String,Object>> selectWhStockHistBal(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<String> selectWhStockHistClosed(java.util.Map<String,Object> p) throws Exception;

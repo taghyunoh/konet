@@ -145,8 +145,8 @@
   .pd-i{ cursor:default; }
   /* ★머리줄 (같은 날 사용자 가비아 공지 목록 캡처 「이런식으로 헤더 구분」) — 위 굵은 선 · 옅은 회색 바탕 · 가운데 글자 · 아래 가는 선. 줄 사이도 가는 선.
        스크롤해도 위에 붙어 있다(sticky). 칸 너비는 줄과 같은 격자(.pd-i, .pd-hd / .nt-h, .nt-hd 를 한 규칙으로) — 따로 두면 어긋난다 */
-  .pd-hd, .nt-hd{ position:sticky; top:0; z-index:2; margin-top:8px; border-top:2px solid #4a5563; border-bottom:1px solid #dfe3e8; background:#f7f8fa;
-                  font-size:13.5px; font-weight:700; color:#48606f; cursor:default; border-radius:0; }
+  .pd-hd, .nt-hd{ position:sticky; top:0; z-index:2; margin-top:8px; border-top:2px solid #4a5563; border-bottom:1px solid #c9d0d8; background:#eef1f5;
+                  font-size:13.5px; font-weight:800; color:#1f2d3a; cursor:default; border-radius:0; }   /* 머리줄 글자 진하게(2026-12-17 「헤더 지금 진하게」 — 종전 700·#48606f 회청색이라 흐렸다) */
   .pd-hd > span, .nt-hd > span{ text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pd-hd{ padding:9px 8px; } .nt-hd{ padding:10px 8px; }
   .pd-i{ border-radius:0; border-bottom:1px solid #eef1f4; }

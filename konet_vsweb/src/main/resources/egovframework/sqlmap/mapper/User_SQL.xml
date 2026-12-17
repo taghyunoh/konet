@@ -3586,6 +3586,25 @@
 	   ORDER BY l.TRX_DT DESC, l.REF_NO DESC
 	</select>
 
+	<!-- ★창고별 입고현황 (2026-12-17 사용자 「창고별 입고현황 메뉴추가」) — 기간 안 매입 입고(PURCH I)·매입 반품(PURCH R, 수량 음수) + 고르면 창고 이동으로 들어온 쪽(MOVE, 수량 양수).
+	     금액 = 반품은 음수로 돌려준다(원장 AMT 는 양수) · 거래처 = 원장 VENDOR_NM 이 비면 거래처 마스터 · 이동은 보낸 창고(fromWh)를 같은 REF_NO 의 음수 줄에서. 품목은 원장 PROD_SEQ(전부 채워져 있음 — 확인) -->
+	<select id="selectWhInList" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT l.LEDGER_SEQ AS seq, l.TRX_DT AS trxDt, ISNULL(l.WH_CD,'') AS whCd, l.IO_GB AS ioGb, ISNULL(l.REF_GB,'') AS refGb, ISNULL(l.REF_NO,'') AS refNo,
+	         l.PROD_CD AS prodCd, ISNULL(p.PROD_NM,'') AS prodNm, ISNULL(p.SPEC,'') AS spec,
+	         l.QTY AS qty, ISNULL(l.UNIT_PRICE,0) AS unitPrice,
+	         CASE WHEN l.IO_GB = 'R' THEN -ABS(ISNULL(l.AMT,0)) ELSE ISNULL(l.AMT,0) END AS amt,
+	         ISNULL(NULLIF(l.VENDOR_NM,''), (SELECT MAX(v.VENDOR_NM) FROM TBL_VENDOR_MST v WHERE v.VENDOR_CD = l.VENDOR_CD AND v.ACTION_YN = 'Y' AND v.COMP_CD = l.COMP_CD)) AS vendorNm,
+	         CASE WHEN l.REF_GB = 'MOVE' THEN (SELECT MAX(m.WH_CD) FROM TBL_STOCK_LEDGER m WHERE m.REF_GB = 'MOVE' AND m.REF_NO = l.REF_NO AND m.ACTION_YN = 'Y' AND m.QTY < 0 AND m.COMP_CD = l.COMP_CD) ELSE '' END AS fromWh,
+	         ISNULL(l.REMARK,'') AS remark
+	    FROM TBL_STOCK_LEDGER l
+	    LEFT JOIN TBL_PROD_MST p ON p.PROD_SEQ = l.PROD_SEQ
+	   WHERE l.ACTION_YN = 'Y'
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND l.TRX_DT >= REPLACE(#{frDt},'-','') AND l.TRX_DT <= REPLACE(#{toDt},'-','')
+	     AND ( (l.REF_GB = 'PURCH' AND l.IO_GB IN ('I','R')) OR (#{inclMove} = 'Y' AND l.REF_GB = 'MOVE' AND l.QTY > 0) )
+	   ORDER BY l.TRX_DT DESC, l.REF_NO DESC, l.LEDGER_SEQ
+	]]></select>
+
 	<update id="cancelStockMove" parameterType="java.util.Map"><![CDATA[
 	  UPDATE TBL_STOCK_LEDGER
 	     SET ACTION_YN = 'N', UPD_DTTM = CONVERT(VARCHAR(19),GETDATE(),120), UPD_USER = #{updUser,jdbcType=NVARCHAR}, UPD_IP = #{updIp,jdbcType=NVARCHAR}
