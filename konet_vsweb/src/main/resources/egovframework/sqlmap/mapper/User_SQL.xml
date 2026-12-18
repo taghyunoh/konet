@@ -3515,7 +3515,8 @@
 	<select id="selectStockByWh" parameterType="egovframework.konet.user.model.StockMstDTO" resultType="java.util.HashMap">
 	  SELECT l.PROD_CD AS prodCd, MAX(ISNULL(p.PROD_NM,'')) AS prodNm, MAX(ISNULL(p.SPEC,'')) AS spec, l.WH_CD AS whCd,
 	         SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY ELSE -l.QTY END) AS curQty,
-	         MAX(ISNULL(p.SAFE_STOCK,0)) AS safeStock   /* 적정재고 (2026-09-16) — 품목 단위라 창고 줄마다 같은 값. 화면은 합계로 판정 */
+	         MAX(ISNULL(p.SAFE_STOCK,0)) AS safeStock,   /* 적정재고 (2026-09-16) — 품목 단위라 창고 줄마다 같은 값. 화면은 합계로 판정 */
+	         MAX(l.TRX_DT) AS lastDt   /* 최근 발생일 (2026-12-18) — 그 창고의 마지막 원장 일자. 화면이 창고 중 가장 늦은 날을 쓴다 */
 	    FROM TBL_STOCK_LEDGER l
 	    LEFT JOIN TBL_PROD_MST p ON p.PROD_SEQ = (SELECT MAX(p2.PROD_SEQ) FROM TBL_PROD_MST p2 WHERE p2.PROD_CD = l.PROD_CD AND p2.ACTION_YN='Y' AND p2.COMP_CD = l.COMP_CD)
 	   WHERE l.ACTION_YN = 'Y'
