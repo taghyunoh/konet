@@ -1505,6 +1505,12 @@ function poSave(){
   if(!document.getElementById('poDt').value){ toast('발주일자를 선택하세요.','⚠️'); return; }
   if(!venCd){ toast('거래처를 선택하세요.','⚠️'); return; }
   var items=_rows.filter(function(o){ return o.prodCd; }); if(!items.length){ toast('상품을 한 줄 이상 넣으세요.','⚠️'); return; }
+  /* 입고 창고 필수 (2026-12-18) — 위 입고 창고가 비어 있으면, 줄마다 창고를 정한 경우가 아니면 저장하지 않는다 */
+  var pwE=document.getElementById('poWh');
+  if(pwE && _cvWhOk && !pwE.value){
+    var noWh=items.filter(function(o){ return !lineWhOwn(o); });
+    if(noWh.length){ toast('입고 창고를 정하세요.<br><span style="font-size:12.5px;color:#3d4d5c">위 「입고 창고」를 고르거나 줄마다 입고창고를 고른 뒤 저장할 수 있습니다'+(noWh.length<items.length?' · 창고가 빈 줄 '+noWh.length+'개':'')+'.</span>','⚠️'); try{ pwE.focus(); }catch(e){} return; }
+  }
   var dueV=document.getElementById('dueDt').value||'';   /* 입고예정일 (2026-12-08) — 비워도 된다 */
   if(dueV && dueV<document.getElementById('poDt').value){ toast('입고예정일이 발주일자보다 빠릅니다.<br><span style="font-size:12.5px;color:#3d4d5c">발주일자 '+esc(document.getElementById('poDt').value)+' · 입고예정일 '+esc(dueV)+'</span>','⚠️'); return; }
   /* 줄별 입고예정일 (2026-12-09) — 머리와 같은 날은 따로 안 적는다(빈 값 = 머리를 따른다). 발주일자보다 빠른 줄은 저장이 안 된다(머리와 같은 규칙) */

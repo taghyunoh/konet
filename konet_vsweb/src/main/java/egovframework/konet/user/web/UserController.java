@@ -3426,6 +3426,8 @@ public class UserController {
 							if (!whKnown.contains(lw)) return ResponseEntity.status(400).body(lineWh.size() + 1 + "번째 줄의 입고 창고 " + lw + " 을(를) 창고 목록에서 찾지 못했습니다.");
 							if (hasWh && lw.equals(poWh)) lw = "";
 						}
+						/* 입고 창고 필수 (2026-12-18) — 위 입고 창고도, 그 줄의 창고도 비어 있으면 저장하지 않는다 */
+						if (hasWh && poWh.isEmpty() && lw.isEmpty()) return ResponseEntity.status(400).body("입고 창고를 정하세요 — " + (lineWh.size() + 1) + "번째 줄의 입고 창고가 비어 있습니다.");
 						lineWh.add(lw);
 					}
 					if (!im.containsKey("dueDt")) { lineDue.add(null); lineKeep = true; continue; }
