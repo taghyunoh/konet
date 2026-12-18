@@ -146,6 +146,8 @@
                font-size:12.5px; color:#8a4c0d; font-weight:700; line-height:1.6; }
   .pu-prcwarn .one{ display:inline-block; margin-right:12px; cursor:pointer; text-decoration:underline; }
   .pu-prcwarn .one:hover{ color:#c0392b; }
+  .pu-mvnote{ margin:6px 2px 0; padding:7px 10px; border:1px solid #e6b3ad; background:#fdf1ef; border-radius:8px; font-size:13px; color:#8a2d22; line-height:1.6; }
+  .pu-mvnote b{ color:#c0392b; } .pu-mvnote a{ color:#1b4f86; font-weight:700; cursor:pointer; text-decoration:underline; margin-left:6px; }
   /* 입수가 마스터와 다른 줄 — 입수 칸 옆 ↻ (2026-10-31) */
   .packdiff{ display:inline-block; margin:0 4px 0 2px; padding:0 5px; border-radius:6px; background:#fdebd9; color:#b45309; font-weight:800; font-size:11px; cursor:pointer; }
   .packdiff:hover{ background:#f6cfa8; }
@@ -299,6 +301,7 @@
          — 줄이 없으면 자리째 숨는다(puPrcWarnRender). 저장을 막지 않는다. --%>
     <div id="puLwSum" class="pu-lwsum" style="display:none"></div>
     <div id="puPrcWarn" class="pu-prcwarn" style="display:none"></div>
+    <div id="puMvNote" class="pu-mvnote" style="display:none"></div>
     <%-- 입수가 상품마스터와 다른 줄 안내 (2026-10-31 사용자 「입수수량 수정하고 이 내용 수정하는데 합계수량이 변경 안 되네요」) —
          전표 줄은 저장 때 입수를 따로 들고 있어 마스터를 고쳐도 옛 전표는 그대로다. [마스터 입수로 맞추기]를 누르면 BOX × 새 입수 + EA 로 합계수량·금액이 다시 계산된다(저장은 사람이). --%>
     <div id="puPackWarn" class="pu-prcwarn" style="display:none"></div>
@@ -1486,6 +1489,7 @@ function puRender(){
   puGridBind(); puGridPager();
   puCalc();
   puPrcWarnRender();                     // 이전 단가와 다른 줄 안내 (2026-09-13 되살림)
+  try{ puMvNoteRender(); }catch(e){}     // 반품·수량 축소 + 창고 이동 있는 품목 안내 (2026-12-18)
   puPackWarnRender();                    // 입수가 마스터와 다른 줄 안내 (2026-10-31)
   puRtnRefSoon();                        // 🔎 반품 대사 패널 (2026-10-16)
   puRestoreFocus(_keep);                 // _focusNext 가 있으면 그 칸으로, 없으면 있던 칸 그대로
@@ -1817,8 +1821,25 @@ function puMvBtnSync(){
   var b=document.getElementById('puMvBtn'); if(!b) return; var my=++_puMvSeq;
   var paint=function(k){ b.innerHTML='🔁 창고이동'+(k?' <b>'+k+'</b>':''); b.style.background=k?'#fff1dc':''; b.style.borderColor=k?'#e0a04a':''; b.style.color=k?'#b45309':''; b.style.fontWeight=k?'800':''; };
   var saved=!!(_cur && _cur.purchSeq), cds=saved ? _rows.filter(function(o){ return o.prodCd; }).map(function(o){ return o.prodCd; }).filter(function(c,i,a){ return a.indexOf(c)===i; }) : [];
-  if(!cds.length){ paint(0); return; }
-  puMvFor(cds, fmtDt(String(_cur.purchDt||'').replace(/[^0-9]/g,''))).then(function(list){ if(my===_puMvSeq) paint(list.length); });
+  if(!cds.length){ paint(0); _puMvList=[]; puMvNoteRender(); return; }
+  puMvFor(cds, fmtDt(String(_cur.purchDt||'').replace(/[^0-9]/g,''))).then(function(list){ if(my===_puMvSeq){ paint(list.length); _puMvList=list; puMvNoteRender(); } });
+}
+/* 그리드 밑 안내 (2026-12-18 사용자 「반품·수량 축소일 때 창고 이동 있으면 메시지 밑에 — 간결하게」)
+   저장된 전표에서 수량이 줄었거나(반품 줄 포함) 뺀 품목 가운데 창고 이동이 있는 것만 한 줄씩 */
+var _puMvList=[];
+function puMvNoteRender(){
+  var box=document.getElementById('puMvNote'); if(!box) return;
+  var hide=function(){ box.style.display='none'; box.innerHTML=''; };
+  if(!(_cur && _cur.purchSeq) || !_puMvList.length) return hide();
+  var old=_cur._fixQ||{}, now=puFixSum(_rows), mv={};
+  _puMvList.forEach(function(m){ (mv[m.prodCd]=mv[m.prodCd]||[]).push(m); });
+  var lines=Object.keys(mv).filter(function(c){ return old[c]!=null && (now[c]||0) < old[c]-0.0001; }).map(function(c){
+    var m=mv[c], nm=String(m[0].prodNm||c).slice(0,24), a=old[c], b=now[c]||0;
+    return '<b>'+esc(nm)+'</b> '+fmt(a)+' → '+fmt(b)+(b<=0?' (빠짐)':'')+' · 이동 '+m.map(function(x){ return esc(puMvWhNm(x.fromWh))+'→'+esc(puMvWhNm(x.toWh))+' '+fmt(x.qty); }).join(', ');
+  });
+  if(!lines.length) return hide();
+  box.style.display='';
+  box.innerHTML='🔁 창고 이동이 있는 품목입니다 — 저장 뒤 이동 수량을 맞추세요<a onclick="puMvGoStock()">창고별 재고현황</a><br>'+lines.join('<br>');
 }
 (function(){ var a0=puApply, n0=puNew;
   puApply=function(){ var r=a0.apply(this, arguments); try{ puMvBtnSync(); }catch(e){} return r; };
@@ -1827,11 +1848,11 @@ function puMvGoStock(){ var P=window.parent; if(!P || P===window || typeof P.log
   puMvClose(); P.logiFrame('whStock', CTX+'/prod/whStock.do', P.document.querySelector('a.mi[data-key="whStock"]')); }
 function puMvWarnHtml(list){
   if(!list || !list.length) return '';
-  return '<div style="margin-top:10px;padding:8px 10px;border:1px solid #e6b3ad;background:#fdf1ef;border-radius:8px;text-align:left;font-size:12.5px;line-height:1.55">'
-    +'<b style="color:#c0392b">🔁 창고 이동이 있는 품목입니다 — 창고별 수량을 확인하세요</b><br>'
-    +list.slice(0,6).map(function(m){ return '· '+esc(fmtDt(m.trxDt))+' '+esc(m.prodCd)+' '+esc(String(m.prodNm||'').slice(0,22))+' : <b>'+esc(puMvWhNm(m.fromWh))+' → '+esc(puMvWhNm(m.toWh))+' '+fmt(m.qty)+'</b>'; }).join('<br>')
-    +(list.length>6 ? '<br>· 외 '+(list.length-6)+'건' : '')
-    +'<br><span style="color:#5a6b7a">이미 옮긴 수량은 그대로 남습니다 — 매입 수량을 줄이거나 지우면 처음 들어온 창고가 마이너스가 될 수 있습니다. 저장한 뒤 창고별 재고현황에서 이동을 맞추세요.</span></div>';
+  return '<div style="margin-top:10px;padding:8px 10px;border:1px solid #e6b3ad;background:#fdf1ef;border-radius:8px;text-align:left;font-size:13px;line-height:1.6">'
+    +'<b style="color:#c0392b">🔁 창고 이동이 있습니다</b><br>'
+    +list.slice(0,4).map(function(m){ return esc(String(m.prodNm||m.prodCd).slice(0,20))+' · '+esc(puMvWhNm(m.fromWh))+'→'+esc(puMvWhNm(m.toWh))+' <b>'+fmt(m.qty)+'</b>'; }).join('<br>')
+    +(list.length>4 ? '<br>외 '+(list.length-4)+'건' : '')
+    +'<br><span style="color:#5a6b7a">이동은 자동으로 안 바뀝니다 — 창고별 재고현황에서 맞추세요.</span></div>';
 }
 /* 저장 관문 — 저장된 전표에서 수량이 달라졌거나 뺀 품목, 그리고 반품 줄의 품목에 창고 이동이 있으면 한 번 묻는다(막지 않는다) */
 function puMvGuard(items){
