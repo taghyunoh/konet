@@ -558,12 +558,12 @@ function histLabel(r){
 function histBuild(h){
   var eff=function(r){ return (r.ioGb==='I'||r.ioGb==='R'||r.ioGb==='A') ? n(r.qty) : -n(r.qty); };
   var by={}, order=[], closed={}; (h.closed||[]).forEach(function(d){ closed[String(d)]=1; });
-  h.rows.forEach(function(r){ var d=String(r.trxDt||''); if(!by[d]){ by[d]={ d:d, ins:{}, outs:{}, mv:{}, pu:[], adj:{}, pd:{}, net:0, delta:{} }; order.push(d); }
+  h.rows.forEach(function(r){ var d=String(r.trxDt||''); if(!by[d]){ by[d]={ d:d, ins:{}, outs:{}, mv:{}, pu:[], adj:{}, pd:{}, net:0, delta:{}, rows:[] }; order.push(d); }
     var x=by[d], q=eff(r), w=r.whCd||'', pend=(r.actYn==='P');
     if(pend){ var kp=w+'|'+histLabel(r); x.pd[kp]=x.pd[kp]||{ wh:w, lb:histLabel(r), q:0 }; x.pd[kp].q+=n(r.qty); return; }
-    x.net+=q; x.delta[w]=n(x.delta[w])+q;
-    if(r.refGb==='MOVE'){ var m=x.mv[r.refNo]=x.mv[r.refNo]||{ fr:'', to:'', q:0, rm:'' }; if(r.remark && !m.rm) m.rm=r.remark; if(q<0) m.fr=w; else { m.to=w; m.q+=q; } return; }
-    if(r.refGb==='PURCH' && !whIsDef(w)) x.pu.push({ wh:w, q:q, rtn:(r.ioGb==='R'), vn:r.vendorNm||'', no:r.refNo||'' });
+    x.net+=q; x.delta[w]=n(x.delta[w])+q; x.rows.push(r);
+    if(r.refGb==='MOVE'){ var m=x.mv[r.refNo]=x.mv[r.refNo]||{ fr:'', to:'', q:0, rm:'', s:n(r.seq) }; if(n(r.seq)<m.s) m.s=n(r.seq); if(r.remark && !m.rm) m.rm=r.remark; if(q<0) m.fr=w; else { m.to=w; m.q+=q; } return; }
+    if(r.refGb==='PURCH' && !whIsDef(w)) x.pu.push({ wh:w, q:q, rtn:(r.ioGb==='R'), vn:r.vendorNm||'', no:r.refNo||'', s:n(r.seq) });
     /* 입고·출고는 «재고가 늘었나 줄었나»로 가른다 — 매입 반품(PURCH R)은 수량이 음수로 저장돼 재고를 줄이므로 출고 쪽에 선다 */
     var bucket = r.ioGb==='A' ? x.adj : (q<0 ? x.outs : x.ins), lb = r.ioGb==='A' ? '재고조정' : histLabel(r), k=w+'|'+lb;
     bucket[k]=bucket[k]||{ wh:w, lb:lb, q:0 }; bucket[k].q += (r.ioGb==='A' ? q : Math.abs(q)); });
@@ -585,25 +585,32 @@ function histRender(){
   /* ★머리글 칸으로 나눔 (2026-12-18 사용자 「이것도 헤더 구분으로 보여줘요」) — 한 줄 = 이동 한 건 / 지사 매입 한 건.
      칸 = 일자 · 구분 · 보낸 창고 · 받은 창고 · 수량 · 보낸 창고 재고 · 받은 창고 재고 · 메모 · 작업. 재고는 그날 기준(이동 전 → 그날 끝) */
   var html='<table class="hg hmv2"><thead><tr><th style="width:96px">일자</th><th style="width:74px">구분</th><th style="width:220px">어디서 (보낸 곳)</th><th style="width:170px">어디로 (받은 곳)</th><th style="width:84px">수량</th>'
-    +'<th style="width:150px" title="보낸 창고의 재고 — 그날 이동 전 → 그날 끝">보낸 창고 재고</th><th style="width:150px" title="받은 창고의 재고 — 그날 이동 전 → 그날 끝">받은 창고 재고</th><th>메모</th><th style="width:110px">작업</th></tr></thead><tbody>';
+    +'<th style="width:150px" title="보낸 창고의 재고 — 이 일 바로 앞 → 바로 뒤">보낸 창고 재고</th><th style="width:150px" title="받은 창고의 재고 — 이 일 바로 앞 → 바로 뒤">받은 창고 재고</th><th>메모</th><th style="width:110px">작업</th></tr></thead><tbody>';
   days.forEach(function(x){
     var mvs=Object.keys(x.mv).map(function(k){ x.mv[k].no=k; return x.mv[k]; });
     mvs.forEach(function(m){ cnt++; var rk=whNmOf(m.fr)+' → '+whNmOf(m.to); route[rk]=n(route[rk])+m.q; });
-    var md={}; mvs.forEach(function(m){ md[m.fr]=n(md[m.fr])-m.q; md[m.to]=n(md[m.to])+m.q; });
-    x.pu.forEach(function(p){ puCnt++; md[p.wh]=n(md[p.wh])+p.q; puWh[whNmOf(p.wh)]=n(puWh[whNmOf(p.wh)])+p.q; });   /* md = 그날 이동·지사 매입으로 바뀐 수량 — 이동 전 = 그날 끝 − md */
-    var bal=function(w){ if(!w) return '<td class="c" style="color:#c5ced6">-</td>'; var q=n(x.end[w]), b=q-n(md[w]);
-      return '<td class="r" title="'+esc(whNmOf(w))+' — 그날 이동 전 '+fmt(b)+' → 그날 끝 '+fmt(q)+'"><span style="color:#6b7a89">'+fmt(b)+' → </span><b'+(q<0?' class="neg"':'')+'>'+fmt(q)+'</b></td>'; };
+    x.pu.forEach(function(p){ puCnt++; puWh[whNmOf(p.wh)]=n(puWh[whNmOf(p.wh)])+p.q; });
+    /* ★줄마다 «그 일 바로 앞 → 바로 뒤» 재고 (2026-12-18 사용자 「상단은 100 → 75 · 매입은 받은 창고 재고 100」) — 그날 시작 재고에서 원장 줄을 차례(LEDGER_SEQ)대로 쌓는다.
+       종전엔 «그날 시작 → 그날 끝»이라 같은 날 매입 100 · 이동 25 가 둘 다 0 → 75 로 보였다 */
+    var cur={}, ev={}, effR=function(r){ return (r.ioGb==='I'||r.ioGb==='R'||r.ioGb==='A') ? n(r.qty) : -n(r.qty); };
+    Object.keys(x.end).forEach(function(w){ cur[w]=n(x.end[w])-n(x.delta[w]); });
+    x.rows.slice().sort(function(a,b){ return n(a.seq)-n(b.seq); }).forEach(function(r){ var w=r.whCd||'', b=n(cur[w]); cur[w]=b+effR(r);
+      var key=r.refGb==='MOVE' ? 'M'+r.refNo : ((r.refGb==='PURCH' && !whIsDef(w)) ? 'P'+n(r.seq) : ''); if(key){ ev[key]=ev[key]||{}; ev[key][w]=[b,cur[w]]; } });
+    var bal=function(w, key){ if(!w) return '<td class="c" style="color:#c5ced6">-</td>'; var e=(ev[key]||{})[w]; if(!e) return '<td class="c" style="color:#c5ced6">-</td>'; var b=e[0], q=e[1];
+      return '<td class="r" title="'+esc(whNmOf(w))+' — 이 일 바로 앞 '+fmt(b)+' → 바로 뒤 '+fmt(q)+'"><span style="color:#6b7a89">'+fmt(b)+' → </span><b'+(q<0?' class="neg"':'')+'>'+fmt(q)+'</b></td>'; };
     var whTd=function(w){ return w ? '<td><b>'+esc(whNmOf(w))+'</b></td>' : '<td class="c" style="color:#c5ced6">-</td>'; };
     var venTd=function(v){ return '<td style="color:#37475a;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+esc(v||'')+' (매입처)">'+(v?esc(v)+' <small style="color:#8a97a5">(매입처)</small>':'매입처')+'</td>'; };
     var first=true, dTd=function(){ var t='<td class="d">'+(first?dShow(x.d):'')+'</td>'; first=false; return t; };
+    var out=[];   /* 줄 차례 = 나중에 일어난 것이 위(원장 LEDGER_SEQ 거꾸로 — 날짜도 최근이 위와 같은 규칙, 2026-12-18) */
     mvs.forEach(function(m){
-      html+='<tr>'+dTd()+'<td class="c"><span class="hc mv"><em>이동</em></span></td>'+whTd(m.fr)+whTd(m.to)+'<td class="r"><b>'+fmt(m.q)+'</b></td>'+bal(m.fr)+bal(m.to)
-        +'<td>'+esc(m.rm||'')+'</td><td class="c"><a href="javascript:void(0)" onclick="mvCancel(\''+esc(m.no)+'\')" title="이 창고 이동을 취소합니다 — 두 창고 수량이 이동 전으로 돌아갑니다" style="font-size:12.5px;color:#c0392b;font-weight:700">취소</a></td></tr>'; });
+      out.push({ s:n(m.s), h:'<tr>'+'@@D@@'+'<td class="c"><span class="hc mv"><em>이동</em></span></td>'+whTd(m.fr)+whTd(m.to)+'<td class="r"><b>'+fmt(m.q)+'</b></td>'+bal(m.fr,'M'+m.no)+bal(m.to,'M'+m.no)
+        +'<td>'+esc(m.rm||'')+'</td><td class="c"><a href="javascript:void(0)" onclick="mvCancel(\''+esc(m.no)+'\')" title="이 창고 이동을 취소합니다 — 두 창고 수량이 이동 전으로 돌아갑니다" style="font-size:12.5px;color:#c0392b;font-weight:700">취소</a></td></tr>' }); });
     x.pu.forEach(function(p){
-      html+='<tr>'+dTd()+'<td class="c"><span class="hc pu" title="매입등록에서 이 창고로 바로 받은 것(창고 이동 아님)"><em>'+(p.rtn?'매입 반품':'매입')+'</em></span></td>'
-        +(p.rtn ? whTd(p.wh)+venTd(p.vn) : venTd(p.vn)+whTd(p.wh))+'<td class="r"><b'+(p.q<0?' class="neg"':'')+'>'+fmt(p.q)+'</b></td>'+(p.rtn ? bal(p.wh)+bal('') : bal('')+bal(p.wh))
+      out.push({ s:n(p.s), h:'<tr>'+'@@D@@'+'<td class="c"><span class="hc pu" title="매입등록에서 이 창고로 바로 받은 것(창고 이동 아님)"><em>'+(p.rtn?'매입 반품':'매입')+'</em></span></td>'
+        +(p.rtn ? whTd(p.wh)+venTd(p.vn) : venTd(p.vn)+whTd(p.wh))+'<td class="r"><b'+(p.q<0?' class="neg"':'')+'>'+fmt(p.q)+'</b></td>'+(p.rtn ? bal(p.wh,'P'+p.s)+bal('') : bal('')+bal(p.wh,'P'+p.s))
         +'<td>매입전표 '+esc(p.no)+(p.vn?' · '+esc(p.vn):'')+'</td>'
-        +'<td class="c">'+(/^\d{8}-/.test(p.no) ? '<button type="button" class="btn" onclick="goPurch(\''+esc(p.no)+'\')" title="매입 등록 화면에서 이 전표를 엽니다" style="padding:2px 9px;min-width:0;font-size:12px;white-space:nowrap">📝 매입등록</button>' : '')+'</td></tr>'; }); });
+        +'<td class="c">'+(/^\d{8}-/.test(p.no) ? '<button type="button" class="btn" onclick="goPurch(\''+esc(p.no)+'\')" title="매입 등록 화면에서 이 전표를 엽니다" style="padding:2px 9px;min-width:0;font-size:12px;white-space:nowrap">📝 매입등록</button>' : '')+'</td></tr>' }); });
+    out.sort(function(a,b){ return b.s-a.s; }).forEach(function(o){ html+=o.h.replace('@@D@@', dTd()); }); });
   html+='</tbody></table>';
   box.innerHTML=html;
   document.getElementById('histSum').innerHTML=dShow(h.frDt)+' ~'+(cnt ? ' · 이동 <b>'+cnt+'</b>건' : '')+' &nbsp; '+Object.keys(route).map(function(k){ return '<span class="hw">'+esc(k)+' <b style="color:#1b4f86">'+fmt(route[k])+'</b></span>'; }).join('')
