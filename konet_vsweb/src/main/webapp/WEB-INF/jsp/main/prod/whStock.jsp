@@ -57,6 +57,9 @@
   table.g tbody tr.rsel td{ background:#dceafa !important; color:#14324f !important; font-weight:700; border-top:1px solid #7fa3cc; border-bottom:1px solid #7fa3cc; }   /* 「조금만 흐르게」(2026-12-16) — 종전 #bcd8f5·2px 남색·800 에서 한 단계 옅게 */
   table.g tbody tr.rsel td:first-child{ box-shadow:inset 4px 0 0 #4a78ad; }
   table.g tbody tr[data-cd]{ cursor:pointer; }
+  table.g tbody tr.mvsub td{ background:#f4f9fd; border-top:0; padding:3px 8px 5px; font-size:12.5px; color:#2c4a63; text-align:left; }
+  table.g tbody tr.mvsub .mvc{ display:inline-block; margin:1px 8px 1px 0; padding:1px 8px; border:1px solid #b9d3ea; border-radius:10px; background:#fff; white-space:nowrap; }
+  table.g tbody tr.mvsub .mvc b{ color:#0e5f8a; }
   table.g tr.tot td{ background:#eef4f2; font-weight:800; position:sticky; top:37px; z-index:1; }
   td.neg{ color:var(--red); font-weight:800; }
   /* 적정재고 전체·본사 (2026-12-16) — 칸을 눌러 고친다 · 추천 꼬리표 */
@@ -149,6 +152,7 @@
     <button class="btn btn-teal" id="safeSaveBtn" style="display:none" onclick="safeSave()">💾 적정재고 저장</button>
     <%-- 저장 전 되돌리기 (2026-12-16 사용자 「원위치기능도 저장전에」) — 고친 칸 전부를 원래 값으로. 한 칸만은 노란 칸의 ↩ --%>
     <button class="btn" id="safeUndoBtn" style="display:none" onclick="safeUndoAll()" title="아직 저장하지 않은 고침을 모두 원래 값으로 되돌립니다 (한 칸만 되돌리려면 노란 칸의 ↩)">↩ 원래대로</button>
+    <label class="ck" style="color:#0e5f8a;font-weight:700" title="켜면 품목 줄 바로 밑에 그 품목의 창고 이동 내역(아래 칸 「최근 n일」 기간)을 같이 보여 줍니다"><input type="checkbox" id="mvAlso" checked onchange="mvAlsoTog()"> 창고이동 같이조회</label>
     <button class="btn" onclick="excel()">📥 엑셀</button>
     <span class="cnt" id="cnt">—</span>
   </div>
@@ -175,9 +179,32 @@ function load(){
   document.getElementById('body').innerHTML='<tr><td class="empty">조회 중…</td></tr>';
   post('/prod/whStockList.do','findData=&asOfDt='+encodeURIComponent(document.getElementById('asOf').value||''))
     .then(function(r){ return r.json(); })
-    .then(function(j){ _wh=(j&&j.wh)||[]; _rows=(j&&j.data)||[]; group(); whSelFill(); render(); pendLoad(); hqLoad(); if(_histCd) histLoad();   /* 기준일이 바뀌면 아래 일자별도 */
+    .then(function(j){ _wh=(j&&j.wh)||[]; _rows=(j&&j.data)||[]; group(); whSelFill(); render(); pendLoad(); hqLoad(); mvAlsoLoad(); if(_histCd) histLoad();   /* 기준일이 바뀌면 아래 일자별도 */
       if(qText() && _qKey) qFind(0, true); })   /* 찾는 글자가 있으면 다시 조회한 뒤에도 그 줄로 */
     .catch(function(e){ document.getElementById('body').innerHTML='<tr><td class="empty" style="color:#c0392b">조회 오류 — '+esc(e.message)+'</td></tr>'; });
+}
+/* ★창고이동 같이조회 (2026-12-18 사용자 「창고이동같이조회 체크하면 상단 창고이동내역 같이보이게」)
+     · 켜면 /prod/stockMoveList.do 를 한 번 읽어(기간 = 아래 칸 「최근 n일」, 기준일이 있으면 그날까지) 품목별로 묶고, 품목 줄 바로 밑에 이동 줄을 붙인다(최근 이동이 앞).
+     · 저장된 목록·재고는 안 바꾼다(보기만). 이동 저장·취소 뒤 load() 가 다시 읽는다. 꺼 두면 묻지 않는다. */
+var _mvAll=null, _mvSeq=0;
+function mvAlsoOn(){ var e=document.getElementById('mvAlso'); return !!(e && e.checked); }
+function mvAlsoTog(){ if(mvAlsoOn()){ _mvAll=null; mvAlsoLoad(); } render(); }
+function mvAlsoLoad(){
+  if(!mvAlsoOn()) return;
+  var my=++_mvSeq, d=parseInt((document.getElementById('histPrd')||{}).value,10)||90, a=(document.getElementById('asOf')||{}).value||'';
+  var base=a ? new Date(a.replace(/-/g,'/')) : new Date(); var fr=new Date(base.getTime()-(d-1)*86400000);
+  var ymd=function(x){ return x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2); };
+  post('/prod/stockMoveList.do','fromDt='+ymd(fr)+'&toDt='+encodeURIComponent(a))
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if(my!==_mvSeq) return; var m={}; ((j&&j.data)||[]).forEach(function(x){ (m[x.prodCd]=m[x.prodCd]||[]).push(x); }); _mvAll=m; render(); })
+    .catch(function(){ if(my!==_mvSeq) return; _mvAll={}; render(); });
+}
+function mvAlsoRow(g, span){
+  if(!mvAlsoOn()) return '';
+  if(!_mvAll) return '<tr class="mvsub"><td></td><td colspan="'+span+'">🔁 창고 이동 불러오는 중…</td></tr>';
+  var l=_mvAll[g.prodCd]; if(!l || !l.length) return '';
+  return '<tr class="mvsub"><td></td><td colspan="'+span+'">🔁 '+l.map(function(x){ var dt=String(x.trxDt||''); dt=dt.length===8?dt.slice(0,4)+'-'+dt.slice(4,6)+'-'+dt.slice(6):dt;
+      return '<span class="mvc" title="'+esc((x.remark?x.remark+' · ':'')+'등록 '+(x.regUser||'')+' '+String(x.regDttm||'').slice(0,16))+'">'+esc(dt)+' '+esc(whNmOf(x.fromWh))+' → <b>'+esc(whNmOf(x.toWh))+'</b> '+fmt(x.qty)+'</span>'; }).join('')+'</td></tr>';
 }
 /* 창고 열 = 사용 중인 창고 + 원장에 실제로 있는 창고(사용을 껐어도 재고가 남아 있으면 보여야 한다) */
 function whCols(){
@@ -437,7 +464,7 @@ function render(){
         +edc(g,'s',safeOf(g)).replace('class="r ed','class="k2 r ed')
         +'<td class="r hqq k3"'+((_hqOk || x.neg) && x.short>0?' style="color:'+(x.neg?'#c0392b':'#1b4f86')+';font-weight:800;background:'+(x.neg?'#fff5f5':'#f1f6fd')+'" title="'+(x.neg?'본사 재고가 마이너스 — 자동 출고는 본사에서 빠집니다. ':'본사 적정재고 미달 — ')+(x.safe>0?'적정 '+fmt(x.safe)+' · ':'')+'본사 재고 '+fmt(x.hq)+(x.pend>0?' + 입고예정 '+fmt(x.pend):'')+' · 부족 '+fmt(x.short)+'"':(x.neg?' style="color:#c0392b;font-weight:800"':(x.pend>0?' title="본사 재고 '+fmt(x.hq)+' + 본사로 들어올 입고예정 '+fmt(x.pend)+' = '+fmt(x.hq+x.pend)+'"':'')))+'>'+(x.hq===0?'<span style="color:#b8c2cc">-</span>':fmt(x.hq))+(x.pend>0?' <span class="hqp">+'+fmt(x.pend)+'</span>':'')+((_hqOk || x.neg) && x.short>0?' <span style="font-size:11px">▼'+fmt(x.short)+'</span>':'')+'</td>'
         +(_hqOk ? edc(g,'h',hqSafeOf(g)).replace('class="r ed','class="k4 r ed') : '')
-        +'<td class="l rcs">'+rc+'</td><td class="c" style="white-space:nowrap;color:#3d4d5c">'+ldTxt(g.last)+'</td></tr>'; }).join('');
+        +'<td class="l rcs">'+rc+'</td><td class="c" style="white-space:nowrap;color:#3d4d5c">'+ldTxt(g.last)+'</td></tr>'+mvAlsoRow(g, vc.length+3+extra); }).join('');
   rowMark();
   if(_qHits.length){ var tq=qText(), was=_qHits[_qIdx]; _qHits=tq ? l.filter(function(g){ return qMatch(g,tq); }).map(function(g){ return g.prodCd; }) : []; _qIdx=_qHits.indexOf(was); if(_qIdx<0 && _qHits.length) _qIdx=0; qMark(); }   /* 다시 그려도 찾기 표시 유지 */
 }
@@ -721,7 +748,7 @@ function histFit(){ var b=document.getElementById('histBody'); if(!b) return; va
   document.addEventListener('mouseup', function(){ if(!on) return; on=false; bar.classList.remove('drag'); document.body.style.userSelect=''; topSet(c.getBoundingClientRect().height, true); });
   bar.addEventListener('dblclick', function(){ try{ localStorage.removeItem(TOPK); }catch(e){} topSet(topDef(), false); });
   window.addEventListener('resize', function(){ var s=0; try{ s=+localStorage.getItem(TOPK)||0; }catch(e){} topSet(s||topDef(), false); });
-  document.getElementById('histPrd').addEventListener('change', function(){ if(_histCd) histLoad(); });
+  document.getElementById('histPrd').addEventListener('change', function(){ if(_histCd) histLoad(); if(mvAlsoOn()){ _mvAll=null; mvAlsoLoad(); render(); } });
 })();
 /* 저장 안 한 고침이 있으면 다시 불러오지 않는다(탭을 다녀오면 고친 값이 사라지던 것을 막는다) */
 window.konetShown=function(){ if(Object.keys(_dirty).length) return; load(); dcNote(); };
