@@ -3527,6 +3527,9 @@
 	  <if test="findData != null and findData != ''">
 	     AND ( l.PROD_CD LIKE '%' + #{findData} + '%' OR ISNULL(p.PROD_NM,'') LIKE '%' + #{findData} + '%' )
 	  </if>
+	  <if test="prodCd != null and prodCd != ''">
+	     AND l.PROD_CD = #{prodCd}   /* 한 품목만 (2026-12-19 상품코드등록 수정 창 — 부분 일치는 원장을 다 훑어 0.3초+, 같은 코드는 수 ms) */
+	  </if>
 	   GROUP BY l.PROD_CD, l.WH_CD
 	   ORDER BY l.PROD_CD, l.WH_CD
 	</select>
@@ -6159,8 +6162,78 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	  SET NOCOUNT OFF;
 	]]></sql>
 
+	<!-- ★본사 재고 순서 출고 (2026-12-19 「출고는 a1->a2->a3 · a1 없으면 a2,a3 · 마이너스는 a1」 · 「12월18일부터」)
+	     자동 출고(발주현황표 SHIPOUT · 정산서 SALES)는 기본창고(본사 A1)에 O 행으로 들어간다. 그 뒤 A1 재고가 마이너스이고 다른 본사 창고(HQ_YN=Y · 순서 SORT_ORD)에
+	     재고가 있으면, 12-18 이후 날짜의 그 O 행에서 모자란 만큼을 그 창고로 옮긴다(행 수량을 줄이고 같은 REF_GB·REF_NO 로 새 행 — 지우기 열쇠가 같아 재동기화 때 같이 지워진다).
+	     · 최근 것부터(TRX_DT·LEDGER_SEQ 내림차순) · 여러 창고면 순서대로 나눠서 · 다 모자라면 남는 부족분은 A1 마이너스 그대로.
+	     · 수정재고 고정(adjAnchorKeep) 이 있는 품목은 본사 창고들의 고정 날짜 이후 행만 옮긴다(그 앞 행은 현재고에 영향이 없어 옮기면 합계가 틀어진다).
+	     · 판매등록(SALE) 줄은 전표에서 고른 창고 그대로(안 옮긴다). recalcStockMst(All) 맨 앞, adjAnchorKeep 뒤에 돈다. -->
+	<sql id="hqOutSpread"><![CDATA[
+	  SET NOCOUNT ON;
+	  DECLARE @HS_C VARCHAR(10), @HS_P BIGINT, @HS_1 VARCHAR(20);
+	  SELECT @HS_C = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), @HS_P = #{prodSeq,jdbcType=BIGINT};
+	  SELECT TOP 1 @HS_1 = w.WH_CD FROM TBL_WH_MST w
+	   WHERE w.COMP_CD = @HS_C AND w.DEFAULT_YN = 'Y' AND w.USE_YN = 'Y' AND ISNULL(w.HQ_YN,'N') = 'Y' ORDER BY w.SORT_ORD, w.WH_CD;
+	  IF OBJECT_ID('tempdb..#HSW') IS NOT NULL DROP TABLE #HSW;
+	  IF OBJECT_ID('tempdb..#HSN') IS NOT NULL DROP TABLE #HSN;
+	  IF OBJECT_ID('tempdb..#HSR') IS NOT NULL DROP TABLE #HSR;
+	  IF @HS_1 IS NOT NULL
+	  BEGIN
+	    SELECT s.PROD_SEQ, s.WH_CD, s.Q,
+	           SUM(s.Q) OVER (PARTITION BY s.PROD_SEQ ORDER BY s.ORD, s.WH_CD ROWS UNBOUNDED PRECEDING) - s.Q AS U,
+	           SUM(s.Q) OVER (PARTITION BY s.PROD_SEQ ORDER BY s.ORD, s.WH_CD ROWS UNBOUNDED PRECEDING) AS V
+	      INTO #HSW
+	      FROM ( SELECT l.PROD_SEQ, l.WH_CD, MAX(ISNULL(w.SORT_ORD, 9999)) AS ORD,
+	                    SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY WHEN l.IO_GB = 'O' THEN -l.QTY ELSE 0 END) AS Q
+	               FROM TBL_STOCK_LEDGER l
+	               JOIN TBL_WH_MST w ON w.COMP_CD = l.COMP_CD AND w.WH_CD = l.WH_CD AND ISNULL(w.HQ_YN,'N') = 'Y' AND w.USE_YN = 'Y'
+	              WHERE l.COMP_CD = @HS_C AND l.ACTION_YN = 'Y' AND l.WH_CD <> @HS_1 AND ( @HS_P IS NULL OR l.PROD_SEQ = @HS_P )
+	              GROUP BY l.PROD_SEQ, l.WH_CD
+	             HAVING SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY WHEN l.IO_GB = 'O' THEN -l.QTY ELSE 0 END) > 0 ) s;
+	    SELECT p.PROD_SEQ, CASE WHEN -p.Q1 < c.CAP THEN -p.Q1 ELSE c.CAP END AS M, ISNULL(ad.AD,'') AS AD
+	      INTO #HSN
+	      FROM ( SELECT l.PROD_SEQ, SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY WHEN l.IO_GB = 'O' THEN -l.QTY ELSE 0 END) AS Q1
+	               FROM TBL_STOCK_LEDGER l
+	              WHERE l.COMP_CD = @HS_C AND l.ACTION_YN = 'Y' AND l.WH_CD = @HS_1 AND l.PROD_SEQ IN (SELECT PROD_SEQ FROM #HSW)
+	              GROUP BY l.PROD_SEQ
+	             HAVING SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY WHEN l.IO_GB = 'O' THEN -l.QTY ELSE 0 END) < 0 ) p
+	      JOIN ( SELECT PROD_SEQ, MAX(V) AS CAP FROM #HSW GROUP BY PROD_SEQ ) c ON c.PROD_SEQ = p.PROD_SEQ
+	      OUTER APPLY ( SELECT MAX(a.TRX_DT) AS AD
+	                      FROM ( SELECT l2.TRX_DT, h.FRZ_QTY, ROW_NUMBER() OVER (PARTITION BY l2.WH_CD ORDER BY l2.LEDGER_SEQ DESC) AS rn
+	                               FROM TBL_STOCK_LEDGER l2
+	                               JOIN TBL_STOCK_ADJ_HIS h ON h.LEDGER_SEQ = l2.LEDGER_SEQ AND h.COMP_CD = l2.COMP_CD AND h.ACTION_YN = 'Y'
+	                               JOIN TBL_WH_MST w2 ON w2.COMP_CD = l2.COMP_CD AND w2.WH_CD = l2.WH_CD AND ISNULL(w2.HQ_YN,'N') = 'Y'
+	                              WHERE l2.COMP_CD = @HS_C AND l2.PROD_SEQ = p.PROD_SEQ AND l2.ACTION_YN = 'Y' AND l2.IO_GB = 'A' ) a
+	                     WHERE a.rn = 1 AND a.FRZ_QTY IS NOT NULL ) ad;
+	    SELECT r.LEDGER_SEQ, r.PROD_SEQ, r.C0 AS A, CASE WHEN r.C1 > r.M THEN r.M ELSE r.C1 END AS B
+	      INTO #HSR
+	      FROM ( SELECT l.LEDGER_SEQ, l.PROD_SEQ, n.M,
+	                    SUM(l.QTY) OVER (PARTITION BY l.PROD_SEQ ORDER BY l.TRX_DT DESC, l.LEDGER_SEQ DESC ROWS UNBOUNDED PRECEDING) - l.QTY AS C0,
+	                    SUM(l.QTY) OVER (PARTITION BY l.PROD_SEQ ORDER BY l.TRX_DT DESC, l.LEDGER_SEQ DESC ROWS UNBOUNDED PRECEDING) AS C1
+	               FROM TBL_STOCK_LEDGER l JOIN #HSN n ON n.PROD_SEQ = l.PROD_SEQ
+	              WHERE l.COMP_CD = @HS_C AND l.ACTION_YN = 'Y' AND l.IO_GB = 'O' AND l.QTY > 0 AND l.WH_CD = @HS_1
+	                AND l.REF_GB IN ('SHIPOUT','SALES') AND l.TRX_DT >= '20261218' AND l.TRX_DT >= n.AD ) r
+	     WHERE r.C0 < r.M;
+	    INSERT INTO TBL_STOCK_LEDGER
+	      (COMP_CD, PROD_SEQ, PROD_CD, TRX_DT, IO_GB, QTY, UNIT_PRICE, AMT, VENDOR_CD, VENDOR_NM, BIZ_CD, REF_GB, REF_NO, REMARK, WH_CD, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
+	    SELECT l.COMP_CD, l.PROD_SEQ, l.PROD_CD, l.TRX_DT, l.IO_GB, x.QQ, l.UNIT_PRICE,
+	           CASE WHEN l.AMT IS NULL OR l.QTY = 0 THEN l.AMT ELSE ROUND(l.AMT * x.QQ / l.QTY, 2) END,
+	           l.VENDOR_CD, l.VENDOR_NM, l.BIZ_CD, l.REF_GB, l.REF_NO,
+	           LEFT(ISNULL(l.REMARK,'') + N' · 본사 재고 순서(' + @HS_1 + N' 부족)', 500), x.WH_CD, 'Y', l.REG_DTTM, l.REG_USER, l.REG_IP
+	      FROM #HSR r JOIN TBL_STOCK_LEDGER l ON l.LEDGER_SEQ = r.LEDGER_SEQ
+	     CROSS APPLY ( SELECT w.WH_CD, (CASE WHEN r.B < w.V THEN r.B ELSE w.V END) - (CASE WHEN r.A > w.U THEN r.A ELSE w.U END) AS QQ
+	                     FROM #HSW w WHERE w.PROD_SEQ = r.PROD_SEQ ) x
+	     WHERE x.QQ > 0;
+	    UPDATE l SET l.AMT = CASE WHEN l.AMT IS NULL OR l.QTY = 0 THEN l.AMT ELSE ROUND(l.AMT * (l.QTY - (r.B - r.A)) / l.QTY, 2) END,
+	                 l.QTY = l.QTY - (r.B - r.A)
+	      FROM TBL_STOCK_LEDGER l JOIN #HSR r ON r.LEDGER_SEQ = l.LEDGER_SEQ;
+	    DELETE l FROM TBL_STOCK_LEDGER l JOIN #HSR r ON r.LEDGER_SEQ = l.LEDGER_SEQ WHERE l.QTY = 0;
+	  END
+	  SET NOCOUNT OFF;
+	]]></sql>
+
 	<!-- (A) 전체 품목 현재고 재집계 (원장 누계 기준, set-based MERGE) -->
-	<update id="recalcStockMstAll" parameterType="egovframework.konet.user.model.StockLedgerDTO"><include refid="stockChkKeep"/><include refid="adjAnchorKeep"/><![CDATA[
+	<update id="recalcStockMstAll" parameterType="egovframework.konet.user.model.StockLedgerDTO"><include refid="stockChkKeep"/><include refid="adjAnchorKeep"/><include refid="hqOutSpread"/><![CDATA[
 	  MERGE TBL_STOCK_MST AS t
 	  USING (
 	    SELECT PROD_SEQ, MAX(PROD_CD) AS PROD_CD,
@@ -6211,7 +6284,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	]]></update>
 
 	<!-- 원장 누계로 현재고 재집계 (INSERT/DELETE 후 호출). 없으면 생성(MERGE) -->
-	<update id="recalcStockMst" parameterType="egovframework.konet.user.model.StockLedgerDTO"><include refid="stockChkKeep"/><include refid="adjAnchorKeep"/><![CDATA[
+	<update id="recalcStockMst" parameterType="egovframework.konet.user.model.StockLedgerDTO"><include refid="stockChkKeep"/><include refid="adjAnchorKeep"/><include refid="hqOutSpread"/><![CDATA[
 	  MERGE TBL_STOCK_MST AS t
 	  USING (
 	    SELECT
@@ -9572,7 +9645,9 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	         AND ( ISNULL(#{asOfDt,jdbcType=NVARCHAR},'') = ''
 	               OR TRX_DT &lt;= REPLACE(#{asOfDt,jdbcType=NVARCHAR},'-','') )
-	  <if test="whCd != null and whCd != ''"> AND WH_CD = #{whCd} </if>   <!-- 조정 창고(2026-09-16 P3) — 비면 전 창고 합계 -->
+	  <if test="whCd != null and whCd != '' and whCd != 'HQ'.toString() and !whCd.startsWith('G:')"> AND WH_CD = #{whCd} </if>   <!-- 조정 창고(2026-09-16 P3) — 비면 전 창고 합계 -->
+	  <if test="whCd == 'HQ'.toString()"> AND WH_CD IN (SELECT hw.WH_CD FROM TBL_WH_MST hw WHERE hw.COMP_CD = #{compCd,jdbcType=VARCHAR} AND hw.HQ_YN = 'Y') </if>
+	  <if test="whCd != null and whCd.startsWith('G:')"> AND WH_CD IN (SELECT gw.WH_CD FROM TBL_WH_MST gw WHERE gw.COMP_CD = #{compCd,jdbcType=VARCHAR} AND gw.SITE_NM = SUBSTRING(#{whCd,jdbcType=VARCHAR},3,100)) </if>   <!-- 사업장 전체(어비리·장서리 — 2026-12-19) -->   <!-- 본사 전체 = 본사 창고 모두(A1·A2·A3) (2026-12-19) -->
 	       GROUP BY PROD_SEQ
 	    ) l ON l.PROD_SEQ = p.PROD_SEQ
 	   WHERE p.ACTION_YN = 'Y'
@@ -9739,7 +9814,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	         h.PACK_QTY AS packQty, h.LEDGER_SEQ AS ledgerSeq, h.REMARK AS remark,
 	         h.REG_DTTM AS regDttm, h.REG_USER AS regUser,
 	         h.ACTION_YN AS actionYn, h.UPD_DTTM AS updDttm, h.UPD_USER AS updUser,
-	         ISNULL(ur.USER_NM,'') AS regUserNm, ISNULL(uu.USER_NM,'') AS updUserNm
+	         ISNULL(ur.USER_NM,'') AS regUserNm, ISNULL(uu.USER_NM,'') AS updUserNm,
+	         lw.WH_CD AS whCd, ISNULL(lw.WH_NM, lw.WH_CD) AS whNm   /* 조정한 창고 = 원장 조정행의 창고 (2026-12-19) */
 	    FROM TBL_STOCK_ADJ_HIS h
 	    LEFT JOIN TBL_PROD_MST p ON p.PROD_SEQ = h.PROD_SEQ AND p.COMP_CD = h.COMP_CD
 	    OUTER APPLY (SELECT TOP 1 u.USER_NM FROM TBL_USER_MST u
@@ -9748,6 +9824,9 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	    OUTER APPLY (SELECT TOP 1 u.USER_NM FROM TBL_USER_MST u
 	                  WHERE u.COMP_CD = h.COMP_CD AND LTRIM(RTRIM(u.USER_ID)) = LTRIM(RTRIM(h.UPD_USER))
 	                  ORDER BY CASE WHEN u.ACTION_YN = 'Y' THEN 0 ELSE 1 END, u.START_DT DESC, u.JOB_SEQ DESC) uu
+	    OUTER APPLY (SELECT TOP 1 l.WH_CD, w.WH_NM FROM TBL_STOCK_LEDGER l
+	                   LEFT JOIN TBL_WH_MST w ON w.COMP_CD = l.COMP_CD AND w.WH_CD = l.WH_CD
+	                  WHERE l.LEDGER_SEQ = h.LEDGER_SEQ) lw
 	   WHERE ( h.ACTION_YN = 'Y'
 	  <if test='inclCancel != null and inclCancel == "Y"'>
 	           OR h.ACTION_YN = 'N'
@@ -11942,7 +12021,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	   WHERE l.ACTION_YN = 'Y' AND l.COMP_CD = #{compCd,jdbcType=VARCHAR}
 	     AND l.PROD_CD = #{prodCd,jdbcType=VARCHAR}
 	     AND l.TRX_DT <= #{asOfDt,jdbcType=VARCHAR}
-	     AND ( ISNULL(#{whCd,jdbcType=VARCHAR},'') = '' OR l.WH_CD = #{whCd,jdbcType=VARCHAR} )
+	     AND ( ISNULL(#{whCd,jdbcType=VARCHAR},'') = '' OR l.WH_CD = #{whCd,jdbcType=VARCHAR} OR (#{whCd,jdbcType=VARCHAR} = 'HQ' AND l.WH_CD IN (SELECT hw.WH_CD FROM TBL_WH_MST hw WHERE hw.COMP_CD = l.COMP_CD AND hw.HQ_YN = 'Y'))
+	          OR (LEFT(#{whCd,jdbcType=VARCHAR},2) = 'G:' AND l.WH_CD IN (SELECT gw.WH_CD FROM TBL_WH_MST gw WHERE gw.COMP_CD = l.COMP_CD AND gw.SITE_NM = SUBSTRING(#{whCd,jdbcType=VARCHAR},3,100))) )
 	   ORDER BY l.TRX_DT, CASE WHEN l.IO_GB = 'O' THEN 1 ELSE 0 END, l.LEDGER_SEQ
 	]]></select>
 

@@ -179,6 +179,10 @@ $(document).on('init.dt', function(e, settings) {
   try{ if(window.jQuery) jQuery(document).on('draw.dt init.dt', function(){ setTimeout(kFit,0); }); }catch(e){}
 })();
 </script>
+<style>/* 2026-12-19 「공통코드도」 — 대표코드·상세코드 표 글자 한 단계 크게 */
+  table.dataTable thead th{ font-size:14px !important; }
+  table.dataTable tbody td{ font-size:14px !important; }
+</style>
 </head>
 <body>
 <div class="dashboard-wrapper">

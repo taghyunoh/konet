@@ -95,6 +95,10 @@
   thead th{ background:#d9edf7 !important; color:#1f2a37 !important; font-weight:700; font-size:12.5px; border:1px solid #9fb6c3 !important; padding:6px 6px !important; box-shadow:inset 0 -1px 0 #9fb6c3, inset 0 1px 0 #9fb6c3 !important; }
   tbody td{ border:1px solid #c9d3dc !important; }   /* !important : 공용 ui-concept.css(.card tbody td) 가 덮어서 */
   tbody tr.sel td{ box-shadow:none !important; }
+  /* 2026-12-19 「여기도 한단계 크게」 — 거래처 목록 표 (다른 CSS 가 덮어 !important) */
+  table{ font-size:14px !important; }
+  tbody td{ font-size:14px !important; }
+  thead th{ font-size:14px !important; }
 </style>
 <%-- 노트북(1366×768·1440×900) 대응 공통 CSS — 2026-08-02 추가.
      이 한 줄만 빼면 종전 데스크탑 화면 그대로다(파일 안에서 폭·높이 조건으로만 동작). --%>

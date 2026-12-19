@@ -102,7 +102,7 @@
   tbody tr.stopped:hover td{ background:#ffe7e3; }
   tbody tr.stopped.sel td{ background:#fbd5cf !important; }
   td.code{ font-family:Consolas,monospace; }
-  td.nm{ white-space:normal; min-width:220px; max-width:340px; }
+  td.nm{ white-space:normal; min-width:330px; max-width:420px; }   /* 2026-12-19 「상품코드등록도」 — 규격·유형을 줄이고 상품명을 넓힘 (종전 220~340) */
   /* ★[2026-08-17 요청 「거래처명이 제조사에 너무 붙어 있음 — 좌측으로 2.5cm」]
        원인 : `table{width:100%}` 인데 폭을 정해 둔 칸이 상품명뿐이라 ***남는 폭을 규격이 다 먹었다.***
               그래서 규격 칸이 넓게 벌어지고 거래처명이 오른쪽 끝(제조사 옆)까지 밀렸다.
@@ -118,8 +118,9 @@
        ⇒ 넘치면 **`…` 으로 자른다**(overflow:hidden + text-overflow:ellipsis).
        ★잘린 전체 값은 **마우스를 올리면** 보인다(행을 만들 때 title 을 함께 넣는다).
        ⚠td 에서 ellipsis 가 듣게 하려면 **max-width 가 반드시 있어야 한다** — 위 max-width 가 그 몫이다. */
-  .card table th:nth-child(3), .card table td:nth-child(3){ min-width:300px; max-width:320px;
-       overflow:hidden; text-overflow:ellipsis; }  /* 규격 */
+  .card table th:nth-child(3), .card table td:nth-child(3){ min-width:200px; max-width:220px;
+       overflow:hidden; text-overflow:ellipsis; }  /* 규격 (2026-12-19 300~320 → 200~220) */
+  .card table th:nth-child(5), .card table td:nth-child(5){ min-width:120px; max-width:150px; overflow:hidden; text-overflow:ellipsis; }  /* 유형 — 넘치면 … , 전체는 마우스 (2026-12-19) */
   /* ★[2026-08-20] 거래처명 칸 삭제로 nth-child(4) 폭 규칙(2026-08-18 「제조사·유형 우측으로」 180px)도
        걷어냈다 — 남겨 두면 이제 4번째가 된 제조사가 애꿎게 넓어진다. */
   td.num{ text-align:right; }
@@ -415,6 +416,10 @@
        머리줄 하늘(#d9edf7)+회청 테두리(#9fb6c3) · 칸 테두리 #c9d3dc · 합계 줄 크림(#fcf8e3). !important = 공용 ui-concept.css(.card thead th) 가 덮지 않게. 그 밖의 줄 색·표시는 그대로 */
   thead th, #mc thead th{ background:#d9edf7 !important; color:#1f2a37 !important; font-weight:700; font-size:12.5px; border:1px solid #9fb6c3 !important; padding:6px 6px; box-shadow:inset 0 -1px 0 #9fb6c3, inset 0 1px 0 #9fb6c3 !important; }
   tbody td{ border:1px solid #c9d3dc; }
+  /* 상품 목록 글자 한 단계 크게 (2026-12-19 「상품등록 그리드 글자 폰트 한단계 확대 · 헤더도」) — 목록 표만 */
+  table[data-colrz="prodcd-list"]{ font-size:14px !important; }
+  table[data-colrz="prodcd-list"] thead th{ font-size:13.5px !important; }
+  table[data-colrz="prodcd-list"] tbody td{ font-size:14px !important; }
 </style>
 <%-- 노트북(1366×768·1440×900) 대응 공통 CSS — 2026-08-02 추가.
      이 한 줄만 빼면 종전 데스크탑 화면 그대로다(파일 안에서 폭·높이 조건으로만 동작). --%>
@@ -669,7 +674,8 @@
       <div class="fld"><label>입고단가</label><input id="f_in" type="number" step="0.01" value="0"></div>
       <div class="fld"><label>판매단가</label><input id="f_sale" type="number" step="0.01" value="0"></div>
       <div class="fld"><label>도매단가</label><input id="f_whole" type="number" step="0.01" value="0"></div>
-      <div class="fld"><label>적정재고</label><input id="f_safe" type="number" value="0"></div>
+      <div class="fld"><label title="전 창고 합계 기준 적정재고 — 발주 추천에 씁니다">적정재고(전체)</label><input id="f_safe" type="number" value="0"></div>
+      <div class="fld" id="f_safehqFld"><label title="본사 창고(A1·A2·A3) 합계 기준 적정재고 — 창고별 재고현황의 본사로 이동 추천에 씁니다">본사 적정재고</label><input id="f_safehq" type="number" value="" placeholder="비우면 없음"></div>
       <div class="fld"><label>판매기본수량</label><input id="f_base" type="number" value="0"></div>
       <div class="fld"><label>낱개바코드</label><input id="f_ubc"></div>
       <div class="fld"><label>박스바코드</label><input id="f_bbc"></div>
@@ -681,24 +687,26 @@
              재고 일괄조정 화면의 [조정 이력]에서 똑같이 보이고 되돌릴 수 있다. --%>
       <div class="stk" id="stkBox" style="display:none">
         <%-- 괄호 안내(재고 일괄조정과 같은 방식…)는 뺐다 — 2026-08-20 요청 「표시삭제」 --%>
-        <div class="cap">📦 재고수량 — 수정BOX·수정EA 를 고치면 <b>차이만큼 조정</b>으로 저장됩니다</div>
+        <div class="cap">📦 재고수량 — 수정BOX·EA 칸(본사)이나 어비리·장서리 칸을 누르면 <b>창고별로 실사 수량</b>을 넣고, 창고마다 <b>차이만큼 조정</b>으로 저장됩니다</div>
         <%-- ★입수수량이 **제일 앞** (2026-08-20 요청) — 재고 일괄조정의 칸 순서(입수수량 → 재고들)와 같다.
                이 칸은 비어 있다가 수정 창을 열 때 위 상품 항목의 입수수량 입력칸(f_pack)이 **통째로 옮겨 들어온다**
                (pcStkOpen) — 같은 값을 두 칸에 두고 동기화하는 중복을 없앤 것(2026-08-20 「변수 중복」 지적). --%>
         <table>
           <thead><tr>
             <th>입수수량</th>
-            <th style="background:#fbe3c6 !important;color:#8a4c0d !important;font-weight:800" title="모든 창고를 더한 재고">전체재고</th><th>BOX재고</th><th>EA재고</th><th id="s_curTh" style="background:#cfe2f7 !important;color:#1b4f86 !important;font-weight:800" title="조정은 이 창고(기본창고) 재고를 고칩니다">본사재고</th>
-            <th>수정BOX재고</th><th>수정EA재고</th><th>증감</th>
+            <th style="background:#fbe3c6 !important;color:#8a4c0d !important;font-weight:800" title="모든 창고를 더한 재고 — 마우스를 올리면 창고별 수량">전체재고</th>
+            <th>BOX재고</th><th>EA재고</th>
+            <th id="s_curTh" style="background:#cfe2f7 !important;color:#1b4f86 !important;font-weight:800" title="본사 창고(본사 A1·A2·A3 …)를 모두 더한 재고 — BOX·EA 재고와 수정 칸이 이 기준입니다">본사재고</th>
+            <th>수정BOX재고</th><th>수정EA재고</th><th id="s_dfTh">증감</th>
           </tr></thead>
-          <tbody><tr>
+          <tbody><tr id="s_tr">
             <td class="c" id="s_pkTd"></td>
             <td class="r" id="s_tot" style="background:#fdf3e4;font-weight:700">-</td>
             <td class="r" id="s_vb">-</td>
             <td class="r" id="s_ve">-</td>
             <td class="r" id="s_cur" style="background:#e8f1fb;font-weight:700">-</td>
-            <td class="c"><input id="s_bx" type="number" oninput="pcStkChg()" title="BOX 단위 재고 — 입수수량(BOX당 EA)으로 환산해 합계가 계산됩니다"></td>
-            <td class="c"><input id="s_ea" type="number" oninput="pcStkChg()" title="낱개(EA) 재고"></td>
+            <td class="c"><input id="s_bx" type="number" readonly onmousedown="event.preventDefault();pcStkPop('HQ',this)" onfocus="pcStkPop('HQ',this)" title="누르면 본사 창고별(BOX · EA)로 실사 수량을 넣는 창이 뜹니다" style="cursor:pointer"></td>
+            <td class="c"><input id="s_ea" type="number" readonly onmousedown="event.preventDefault();pcStkPop('HQ',this)" onfocus="pcStkPop('HQ',this)" title="누르면 본사 창고별(BOX · EA)로 실사 수량을 넣는 창이 뜹니다" style="cursor:pointer"></td>
             <td class="r" id="s_df"><span class="dim">-</span></td>
           </tr></tbody>
         </table>
@@ -710,11 +718,11 @@
           <div class="hgrid">
             <table>
               <thead><tr>
-                <th>기준일자</th><th class="r">전</th><th class="r">후</th><th class="r">증감</th>
+                <th>기준일자</th><th>창고</th><th class="r">전</th><th class="r">후</th><th class="r">증감</th>
                 <th class="r">입수</th><th>사유</th><th>등록자</th><th>등록일시</th><th class="c">되돌리기</th>
               </tr></thead>
               <tbody id="s_hisBody">
-                <tr><td colspan="9" class="c dim" style="padding:10px">-</td></tr>
+                <tr><td colspan="10" class="c dim" style="padding:10px">-</td></tr>
               </tbody>
             </table>
           </div>
@@ -886,7 +894,7 @@ function pcRowHtml(o){
            → 중지일 → 매칭 → 기본수량 → 낱개BC → 박스BC
          ★거래처명 칸은 뺐다(2026-08-20 요청) — 값(VENDOR_CD/NM)은 마스터에 그대로, 수정 창에서 본다. */
       +'<td title="'+esc(o.spec)+'">'+esc(o.spec)+'</td>'   /* 잘려도 마우스로 전체를 본다 */
-      +'<td>'+esc(o.makerNm)+'</td><td>'+esc(o.typeNm)+'</td>'
+      +'<td>'+esc(o.makerNm)+'</td><td title="'+esc(o.typeNm)+'">'+esc(o.typeNm)+'</td>'
       +'<td class="num">'+num(o.safeStock)+(o.safeStockSrc==='A'?' <sup style="color:#137a6c;font-weight:800" title="자동 산출값(품목별재고현황 ▸ 적정재고 산출). 여기서 고쳐 저장하면 수기가 됩니다">A</sup>':'')+'</td>'   /* 출처 배지(2026-09-17) */
       +'<td><span class="tx" style="background:'+c+'">'+esc(o.taxGb||'-')+'</span></td>'
       +'<td class="num">'+num(o.packQty)+'</td><td class="num">'+num(o.inPrice)+'</td>'
@@ -1130,6 +1138,7 @@ function pcOpen(seq, copy){
   _set('f_sale', o?(o.salePrice!=null?o.salePrice:0):0);
   _set('f_whole', o?(o.wholePrice!=null?o.wholePrice:0):0);
   _set('f_safe', o?(o.safeStock!=null?o.safeStock:0):0);
+  pcHqSafeFill(o && !copy ? o.prodCd : null);   /* 본사 적정재고 (2026-12-19) */
   _set('f_base', o?(o.saleBaseQty!=null?o.saleBaseQty:0):0);
   _set('f_ubc', o?o.unitBarcode:''); _set('f_bbc', o?o.boxBarcode:'');
   /* ★거래처 코드 묶음 (2026-08-17) — **추가할 때만** 쓴다. 수정은 아래 패널에서 목록을 보며 고친다. */
@@ -1165,32 +1174,52 @@ function pcClose(){ document.getElementById('ov').classList.remove('on'); pcAcCl
    ★BOX/EA 분해 = 현재고를 입수수량으로 나눈 표시일 뿐(음수는 부호 유지 — stockAdj 와 동일).
      입수수량 칸(f_pack)을 고치면 그 자리에서 다시 나눈다(수정칸도 같이 맞춰 증감 0).
    ★저장 = /prod/stockAdjSave.do 재사용 — 차이만큼 조정행(A)+이력. 되돌리기는 재고 일괄조정의 [조정 이력]. */
-var _stk=null, _stkSeq=null;   /* _stk = {curQty,box,ea} — null 이면 아직 못 읽음(재고 저장은 건너뜀) */
+var _stk=null, _stkSeq=null;   /* 2026-12-19 창고별 — _stk = {wq:{창고:지금 수량}, nm:{창고:이름}, grps:[{k,nm,whs}], ed:{창고:{bef,aft}}} · null 이면 아직 못 읽음(재고 저장은 건너뜀) */
+function pcStkG(k){ return (_stk && _stk.grps.filter(function(g){ return g.k===k; })[0]) || null; }
+function pcStkBef(k){ var g=pcStkG(k), t=0; if(g) g.whs.forEach(function(w){ t+=(_stk.wq[w]||0); }); return t; }
+function pcStkSum(k){ var g=pcStkG(k), t=0; if(g) g.whs.forEach(function(w){ t+=(_stk.ed[w] ? _stk.ed[w].aft : (_stk.wq[w]||0)); }); return t; }
+function pcStkTip(k){ var g=pcStkG(k); if(!g) return ''; return g.whs.map(function(w){ var b=_stk.wq[w]||0, a=_stk.ed[w]?_stk.ed[w].aft:b; return _stk.nm[w]+' : '+b+(a!==b?' → '+a:''); }).join('\n'); }
+/* ★창고별 재고 (2026-12-19 사용자 「상품코드등록도 재고수정 수정해줘요」 — 재고 일괄조정과 같은 방식)
+   본사재고(본사 창고 모두) = BOX·EA 재고와 수정 칸의 기준 · 그 밖 사업장(어비리·장서리…)은 뒤 칸 — 칸을 누르면 창고별 BOX · EA 창.
+   저장하면 바뀐 창고마다 stockAdjSave.do 를 따로 부른다(창고마다 차이만큼 조정 · 직원이면 창고마다 승인 요청). */
 function pcStkOpen(o){
   var box=document.getElementById('stkBox');
   _stk=null; _stkSeq=o?String(o.prodSeq):null;
   document.getElementById('s_rmk').value='';
-  /* ★입수수량 입력칸(f_pack)은 하나뿐 — 수정 창에서는 재고 표 첫 칸으로 옮겨 달고 위 자리는 숨긴다.
-     추가 창에서는 원래 자리(packFld)로 되돌린다. 값이 두 군데 살지 않으니 동기화가 필요 없다. */
+  /* ★입수수량 입력칸(f_pack)은 하나뿐 — 수정 창에서는 재고 표 첫 칸으로 옮겨 달고 위 자리는 숨긴다. 추가 창에서는 원래 자리(packFld)로 되돌린다. */
   var pf=document.getElementById('packFld'), pi=document.getElementById('f_pack');
   if(!o){ pf.appendChild(pi); pf.style.display=''; box.style.display='none'; return; }
   document.getElementById('s_pkTd').appendChild(pi); pf.style.display='none';
   box.style.display='block';
-  ['s_tot','s_vb','s_ve','s_cur'].forEach(function(id){ var el=document.getElementById(id); el.textContent='…'; el.className='r'; });
+  Array.prototype.forEach.call(document.querySelectorAll('#stkBox .s_gx'), function(x){ x.parentNode.removeChild(x); });
+  ['s_tot','s_vb','s_ve','s_cur'].forEach(function(id){ var el=document.getElementById(id); el.textContent='…'; el.className='r'; el.title=''; });
   document.getElementById('s_df').innerHTML='<span class="dim">-</span>';
   ['s_bx','s_ea'].forEach(function(id){ var el=document.getElementById(id); el.value=''; el.disabled=true; });
   pcStkHisLoad(o);                                     // 이 상품의 조정 이력 — 재고와 나란히 읽는다
-  /* ★전체재고 + 기본창고(본사) 재고 (2026-12-17 「상품등록에도 마찬가지로」) — 종전엔 전 창고 합계를 보여 주고 조정은 기본창고로 들어가 창고가 여럿이면 헷갈렸다.
-     /prod/whStockList.do(이 코드만) = 창고별 재고 → 전체재고 = 합, 재고 칸·조정 = 기본창고 것. */
-  fetch(CTX+'/prod/whStockList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'findData='+encodeURIComponent(o.prodCd) })
+  fetch(CTX+'/prod/whStockList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'prodCd='+encodeURIComponent(o.prodCd)+'&findData='+encodeURIComponent(o.prodCd) })
     .then(function(r){ return r.json(); })
     .then(function(j){
       if(_stkSeq!==String(o.prodSeq)) return;          // 그 사이 다른 상품을 열었다 — 옛 응답은 버린다
-      var cur=0, tot=0, whs=(j&&j.wh)||[], def=whs.filter(function(w){ return w.defaultYn==='Y'; })[0]||null;
-      ((j&&j.data)||[]).forEach(function(x){ if(String(x.prodCd)!==String(o.prodCd)) return; var q=Number(x.curQty)||0; tot+=q; if(!def || String(x.whCd)===String(def.whCd)) cur+=q; });
-      _stk={ curQty:cur, whCd:def?def.whCd:'' };
-      var tt=document.getElementById('s_tot'); tt.textContent=tot; tt.className='r'+(tot<0?' neg':'');
-      document.getElementById('s_curTh').textContent=def?(def.whNm+' 재고'):'합계재고';
+      var whs=((j&&j.wh)||[]).filter(function(w){ return w.useYn!=='N'; }), wq={}, nm={}, tot=0, def=whs.filter(function(w){ return w.defaultYn==='Y'; })[0]||null;
+      ((j&&j.data)||[]).forEach(function(x){ if(String(x.prodCd)!==String(o.prodCd)) return; var q=Number(x.curQty)||0; wq[x.whCd]=(wq[x.whCd]||0)+q; tot+=q; });
+      ((j&&j.wh)||[]).forEach(function(w){ nm[w.whCd]=w.whNm; });
+      /* 묶음 = 본사(본사 창고 모두 — 없으면 기본창고) → 사업장 이름 차례 · 꺼진 창고에 재고가 남아 있으면 「기타」로 (고칠 수 있게) */
+      var hq=whs.filter(function(w){ return w.hqYn==='Y'; }).map(function(w){ return w.whCd; }); if(!hq.length && def) hq=[def.whCd];
+      var grps=[{ k:'HQ', nm:'본사', whs:hq }], seen={}; hq.forEach(function(w){ seen[w]=1; });
+      whs.forEach(function(w){ if(seen[w.whCd]) return; var sn=w.siteNm||w.whNm, g=grps.filter(function(x){ return x.k===sn; })[0]; if(!g){ g={ k:sn, nm:sn, whs:[] }; grps.push(g); } g.whs.push(w.whCd); seen[w.whCd]=1; });
+      var etc=Object.keys(wq).filter(function(k){ return !seen[k] && wq[k]; }); if(etc.length) grps.push({ k:'기타', nm:'기타', whs:etc });
+      Object.keys(wq).forEach(function(k){ if(!nm[k]) nm[k]=k; });
+      _stk={ wq:wq, nm:nm, grps:grps, ed:{}, tot:tot };
+      var tt=document.getElementById('s_tot'); tt.textContent=tot; tt.className='r'+(tot<0?' neg':''); tt.style.cursor='help';
+      tt.title=Object.keys(nm).filter(function(k){ return wq[k]!=null || whs.some(function(w){ return w.whCd===k; }); }).map(function(k){ return nm[k]+' : '+(wq[k]||0); }).join('\n')||'창고 없음';
+      document.getElementById('s_cur').style.cursor='help';
+      /* 다른 사업장 칸 — 수정EA 뒤, 증감 앞 */
+      var thR=document.getElementById('s_dfTh'), tdR=document.getElementById('s_df');
+      grps.forEach(function(g){ if(g.k==='HQ') return;
+        var th=document.createElement('th'); th.className='s_gx'; th.style.cssText='background:#e3edd6 !important;color:#3d5a1f !important;font-weight:800'; th.textContent=g.nm+'재고';
+        th.title=g.nm+' 창고('+g.whs.map(function(w){ return nm[w]; }).join(' · ')+') 합 — 칸을 눌러 창고별로 고칩니다'; thR.parentNode.insertBefore(th, thR);
+        var td=document.createElement('td'); td.className='r s_gx'; td.setAttribute('data-k', g.k); td.style.cssText='cursor:pointer;background:#f4f7f0;font-weight:700;color:#3d5a1f';
+        td.onclick=function(){ pcStkPop(g.k); }; tdR.parentNode.insertBefore(td, tdR); });
       ['s_bx','s_ea'].forEach(function(id){ document.getElementById(id).disabled=false; });
       pcStkSplit();
     })
@@ -1201,34 +1230,75 @@ function pcStkOpen(o){
     });
 }
 function pcStkPack(){ var v=Number(gv('f_pack')||0); return v<1?1:v; }
+function pcStkSpl(q){ var pk=pcStkPack(), g=q<0?-1:1, bb=g*Math.floor(Math.abs(q)/pk); return [bb, q-bb*pk]; }
 function pcStkSplit(){
   if(!_stk) return;
-  var pack=pcStkPack(), cur=_stk.curQty, sign=cur<0?-1:1;
-  var box=sign*Math.floor(Math.abs(cur)/pack), ea=sign*(Math.abs(cur)%pack);
-  _stk.box=box; _stk.ea=ea;
-  document.getElementById('s_vb').textContent=box;
-  document.getElementById('s_ve').textContent=ea;
-  var c=document.getElementById('s_cur'); c.textContent=cur; c.className='r'+(cur<0?' neg':'');
-  document.getElementById('s_bx').value=box;           // 수정칸 = 현재값 → 증감 0 에서 시작
-  document.getElementById('s_ea').value=ea;
-  /* ★입수수량 1 이면 수정EA 칸을 잠근다 (2026-11-22 「입수 1이면 EA 칸 잠그게」 — 재고 일괄조정 eaLock 과 같은 규칙).
-     입수 1 이면 현재고가 전부 BOX 칸에 있어 EA 칸에 치면 더해진다. Enter 이동(pcNext)은 readOnly 칸을 건너뛴다. */
-  var se=document.getElementById('s_ea'), lk=(pack<=1);
-  se.readOnly=lk; se.tabIndex=lk?-1:0; se.style.background=lk?'#eef1f4':''; se.style.color=lk?'#9aa8b2':''; se.style.cursor=lk?'not-allowed':'';
-  se.title=lk?'입수수량이 1이라 EA 칸은 잠겨 있습니다 — 수량은 수정BOX 칸에 넣으세요 (입수수량을 2 이상으로 고치면 열립니다)':'낱개(EA) 재고';
+  var pack=pcStkPack(), cur=pcStkBef('HQ'), now=pcStkSum('HQ'), cs=pcStkSpl(cur), ns=pcStkSpl(now);
+  document.getElementById('s_vb').textContent=cs[0];
+  document.getElementById('s_ve').textContent=cs[1];
+  var c=document.getElementById('s_cur'); c.textContent=cur; c.className='r'+(cur<0?' neg':''); c.title=pcStkTip('HQ');
+  var bx=document.getElementById('s_bx'), se=document.getElementById('s_ea'), hc=(now!==cur);
+  bx.value=ns[0]; se.value=ns[1];
+  [bx,se].forEach(function(e){ e.style.background=hc?'#fff3c4':'#fff'; e.style.color='#1f2d3a'; e.style.fontWeight=hc?'800':'600'; });
+  /* 입수 1 이면 EA 칸은 잠긴 모양(누르면 안내) — 재고 일괄조정과 같은 규칙 */
+  var lk=(pack<=1); se.style.color=lk?'#9aa8b2':''; if(lk) se.style.background='#eef1f4'; se.style.cursor=lk?'not-allowed':'pointer';
+  se.title=lk?'입수수량이 1이라 EA 칸은 잠겨 있습니다 — 수정BOX 칸을 누르세요':'누르면 본사 창고별(BOX · EA)로 실사 수량을 넣는 창이 뜹니다';
+  Array.prototype.forEach.call(document.querySelectorAll('#stkBox td.s_gx'), function(td){ var k=td.getAttribute('data-k'), a=pcStkSum(k), b=pcStkBef(k);
+    var ch=(a!==b);   /* 상자 모양 (2026-12-19 「어비리, 장서리 박스 표시」) — 수정 칸처럼 눌러서 고치는 칸으로 보이게 */
+    td.innerHTML='<span style="display:inline-block;min-width:66px;height:28px;line-height:26px;padding:0 8px;box-sizing:border-box;text-align:right;border:1px solid '+(ch?'#d4a017':'#9fbf7a')+';border-radius:6px;background:'+(ch?'#fff3c4':'#fff')+';font-weight:'+(ch?'800':'700')+'">'+(a<0?'<span class="neg">'+a+'</span>':a)+'</span>';
+    td.title=pcStkTip(k)+'\n— 칸을 눌러 창고별로 고칩니다'; td.style.background='#f4f7f0'; td.style.textAlign='center'; });
   pcStkChg();
 }
-function pcStkDiff(){
-  if(!_stk) return 0;
-  var aft=(Number(gv('s_bx'))||0)*pcStkPack()+(Number(gv('s_ea'))||0);
-  return aft-_stk.curQty;
-}
+function pcStkDiff(){ if(!_stk) return 0; var d=0; Object.keys(_stk.ed).forEach(function(w){ d+=_stk.ed[w].aft-_stk.ed[w].bef; }); return d; }
+function pcStkN(){ return _stk ? Object.keys(_stk.ed).length : 0; }
 function pcStkChg(){
   var td=document.getElementById('s_df');
-  if(!_stk){ td.innerHTML='<span class="dim">-</span>'; return; }
+  if(!_stk || !pcStkN()){ td.innerHTML='<span class="dim">-</span>'; td.title=''; return; }
   var d=pcStkDiff();
-  td.innerHTML = d===0 ? '<span class="dim">-</span>'
-    : '<span class="diff '+(d>0?'up':'dn')+'">'+(d>0?'+':'')+d+'</span>';
+  td.innerHTML=(d===0?'<b>0</b>':'<span class="diff '+(d>0?'up':'dn')+'">'+(d>0?'+':'')+d+'</span>')+' <span style="font-size:11px;color:#8a6d1f">창고별</span>';
+  td.title=Object.keys(_stk.ed).map(function(w){ var e=_stk.ed[w]; return _stk.nm[w]+' : '+e.bef+' → '+e.aft; }).join('\n');
+}
+/* 창고별 BOX · EA 창 — 재고 일괄조정 whAdjOpen 과 같은 모양 (k = 'HQ' 본사 · 사업장 이름) */
+function pcStkPop(k, el){
+  if(el && el.id==='s_ea' && pcStkPack()<=1){ el.blur(); toast('입수수량이 1이라 EA 칸은 잠겨 있습니다 — 수정BOX 칸에서 수량을 조정하세요.','warn');
+    var b0=document.getElementById('s_bx'); b0.style.outline='2px solid #e67e22'; setTimeout(function(){ b0.style.outline=''; }, 1600); return; }
+  if(el) el.blur();
+  if(!_stk){ toast('창고별 재고를 불러오는 중입니다 — 잠시 뒤 다시 눌러 주세요.','warn'); return; }
+  var g=pcStkG(k); if(!g) return;
+  if(!g.whs.length){ toast('이 묶음에 쓰는 창고가 없습니다.','warn'); return; }
+  var pk=pcStkPack(), spl=pcStkSpl;
+  var IST='height:32px;text-align:right;font-size:14px;border:1px solid #9fbfe2;border-radius:6px;padding:0 8px';
+  var row=function(w){ var b=_stk.wq[w]||0, a=_stk.ed[w]?_stk.ed[w].aft:b, bs=spl(b), as=spl(a);
+    return '<tr class="war" data-k="'+esc(w)+'" data-b="'+b+'"><td style="text-align:left;padding:6px 10px;font-weight:700">'+esc(_stk.nm[w])+'</td>'
+      +'<td style="text-align:right;padding:6px 10px">'+b.toLocaleString()+(pk>1?'<div style="font-size:11.5px;color:#7a8a99">BOX '+bs[0]+' · EA '+bs[1]+'</div>':'')+'</td>'
+      +'<td style="padding:4px 6px"><input type="number" class="wab" value="'+as[0]+'" style="width:80px;'+IST+'"></td>'
+      +'<td style="padding:4px 6px"><input type="number" class="wae" value="'+as[1]+'"'+(pk>1?'':' readonly tabindex="-1" title="입수수량이 1이라 EA 칸은 잠겨 있습니다 — BOX 칸에 넣으세요"')+' style="width:70px;'+IST+(pk>1?'':';background:#eef1f4;color:#9aa8b2')+'"></td>'
+      +'<td class="waq" style="text-align:right;padding:6px 10px;font-weight:700"></td>'
+      +'<td class="wd" style="text-align:right;padding:6px 10px;min-width:60px"></td></tr>'; };
+  var rowQ=function(tr){ return Math.round(Number(tr.querySelector('.wab').value)||0)*pk+Math.round(Number(tr.querySelector('.wae').value)||0); };
+  var h='<div style="text-align:left">'
+    +'<div style="font-weight:800;margin-bottom:4px">'+esc(gv('f_cd')||'')+' '+esc(gv('f_nm')||'')+'</div>'
+    +'<div style="font-size:12.5px;color:#5b6b7a;margin-bottom:8px">창고마다 실사 BOX · EA 를 넣으세요'+(pk>1?' · 입수 '+pk+' (실사 = BOX × '+pk+' + EA)':' · 입수 1 (BOX 하나 = 1개)')+' — 저장하면 창고마다 따로 조정됩니다.</div>'
+    +'<table id="waTbl" style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#eef4f2"><th style="padding:6px 10px;text-align:left">창고</th><th style="padding:6px 10px;text-align:right">지금 재고</th><th style="padding:6px 8px">실사 BOX</th><th style="padding:6px 8px">실사 EA</th><th style="padding:6px 10px;text-align:right">실사 합계</th><th style="padding:6px 10px;text-align:right">증감</th></tr></thead><tbody>'
+    +g.whs.map(row).join('')+'</tbody><tfoot><tr style="border-top:2px solid #9fbfe2;font-weight:800"><td style="padding:6px 10px;text-align:left">'+esc(g.nm)+'재고</td><td id="waB" style="padding:6px 10px;text-align:right"></td><td></td><td></td><td id="waA" style="padding:6px 10px;text-align:right"></td><td id="waD" style="padding:6px 10px;text-align:right"></td></tr></tfoot></table></div>';
+  _confirmBox({ msg:h, icon:'🏬', okText:'이 수량으로', okColor:'blue', onOk:function(){
+    Array.prototype.forEach.call(document.querySelectorAll('#waTbl tr.war'), function(tr){ var w=tr.getAttribute('data-k'), b=Number(tr.getAttribute('data-b'))||0, a=rowQ(tr);
+      if(a!==b) _stk.ed[w]={ bef:b, aft:a }; else delete _stk.ed[w]; });
+    pcStkSplit();
+  } });
+  var cb=document.querySelector('.cfm-box'); if(cb){ cb.style.width='min(680px,96vw)'; cb.style.maxWidth='min(680px,96vw)';
+    var bd0=cb.parentNode; if(bd0 && window.MutationObserver){ var mo=new MutationObserver(function(){ if(bd0.style.display==='none'){ cb.style.width=''; cb.style.maxWidth=''; mo.disconnect(); } }); mo.observe(bd0, { attributes:true, attributeFilter:['style'] }); } }
+  var calc=function(){ var B=0, A=0;
+    Array.prototype.forEach.call(document.querySelectorAll('#waTbl tr.war'), function(tr){ var b=Number(tr.getAttribute('data-b'))||0, a=rowQ(tr), dd=a-b; B+=b; A+=a;
+      tr.querySelector('.waq').textContent=a.toLocaleString(); var t=tr.querySelector('.wd'); t.innerHTML=dd?'<b style="color:'+(dd>0?'#1b7a3a':'#c0392b')+'">'+(dd>0?'+':'')+dd.toLocaleString()+'</b>':'<span style="color:#aab4bd">-</span>'; });
+    var D=A-B; document.getElementById('waB').textContent=B.toLocaleString(); document.getElementById('waA').textContent=A.toLocaleString();
+    document.getElementById('waD').innerHTML=D?'<span style="color:'+(D>0?'#1b7a3a':'#c0392b')+'">'+(D>0?'+':'')+D.toLocaleString()+'</span>':'-'; };
+  var norm=function(tr){ if(pk<=1) return; var sp=spl(rowQ(tr)); tr.querySelector('.wab').value=sp[0]; tr.querySelector('.wae').value=sp[1]; };
+  Array.prototype.forEach.call(document.querySelectorAll('#waTbl input.wab, #waTbl input.wae'), function(e){ e.addEventListener('input', calc); e.addEventListener('focus', function(){ e.select(); });
+    if(pk>1) e.addEventListener('change', function(){ var tr=e.closest('tr'), ev=Math.round(Number(tr.querySelector('.wae').value)||0);
+      if(ev>=pk || ev<0){ norm(tr); calc(); toast('EA 가 입수수량('+pk+') 이상이라 BOX 로 올렸습니다.'); } }); });
+  if(pk>1) Array.prototype.forEach.call(document.querySelectorAll('#waTbl input.wae'), function(e){ e.setAttribute('max', pk-1); e.title='EA 는 0 ~ '+(pk-1)+' (입수수량 '+pk+' — 넘으면 BOX 로 올립니다)'; });
+  calc(); var f0=document.querySelector('#waTbl input.wab'); if(f0) setTimeout(function(){ f0.focus(); }, 30);
 }
 /* 입수수량을 고치면 BOX/EA 를 그 자리에서 다시 나눈다 — 안 하면 옛 BOX 숫자가 새 입수수량으로
    곱해져 건드리지도 않은 재고가 바뀐 것처럼 잡힌다(stockAdj packChg 와 같은 이유).
@@ -1239,23 +1309,26 @@ function _todayYmd(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMo
 /* ── 이 상품의 조정 이력 — stockAdj 하단 [조정 이력]의 축소판 ─────────────────
    조회는 같은 엔드포인트(stockAdjHisList.do)에 prodSeq 만 얹는다(SQL 이 이미 받는다 — 서버 무변경).
    되돌리기도 stockAdj 와 같은 묶음(BATCH_NO) 단위 — 한 저장에 여러 상품이 섞였으면 전부 함께 내려간다. */
+/* 조정 이력 전·후 밑 BOX · EA (2026-12-19 「조정이력도 변경」) — 입수 1 이면 안 쓴다 */
+function pcHisBe(h,w){ var pk=Number(h.packQty)||0; if(pk<=1) return ''; var b=h[w+'Box'], e=h[w+'Ea']; if(b==null&&e==null){ var q=Number(h[w+'Qty'])||0, g=q<0?-1:1; b=g*Math.floor(Math.abs(q)/pk); e=q-b*pk; } return '<div style="font-size:11px;color:#7a8a99;font-weight:400;white-space:nowrap">BOX '+(b||0)+' · EA '+(e||0)+'</div>'; }
 function pcStkHisLoad(o){
   var tb=document.getElementById('s_hisBody');
-  tb.innerHTML='<tr><td colspan="9" class="c dim" style="padding:10px">불러오는 중…</td></tr>';
+  tb.innerHTML='<tr><td colspan="10" class="c dim" style="padding:10px">불러오는 중…</td></tr>';
   fetch(CTX+'/prod/stockAdjHisList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'},
       credentials:'same-origin', body:'prodSeq='+encodeURIComponent(o.prodSeq) })
     .then(function(r){ return r.json(); })
     .then(function(j){
       if(_stkSeq!==String(o.prodSeq)) return;          // 그 사이 다른 상품을 열었다
       var rows=(j&&j.data)||[];
-      if(!rows.length){ tb.innerHTML='<tr><td colspan="9" class="c dim" style="padding:10px">조정 이력이 없습니다.</td></tr>'; return; }
+      if(!rows.length){ tb.innerHTML='<tr><td colspan="10" class="c dim" style="padding:10px">조정 이력이 없습니다.</td></tr>'; return; }
       tb.innerHTML=rows.map(function(h){
         var d=Number(h.diffQty)||0, bd=String(h.baseDt||'');
         if(bd.length===8) bd=bd.slice(0,4)+'-'+bd.slice(4,6)+'-'+bd.slice(6,8);
         return '<tr>'
           + '<td class="c">'+esc(bd)+'</td>'
-          + '<td class="r">'+(h.befQty==null?'':h.befQty)+'</td>'
-          + '<td class="r">'+(h.aftQty==null?'':h.aftQty)+'</td>'
+          + '<td class="c" style="white-space:nowrap">'+(h.whNm?esc(h.whNm):'<span class="dim">-</span>')+'</td>'
+          + '<td class="r">'+(h.befQty==null?'':h.befQty)+pcHisBe(h,'bef')+'</td>'
+          + '<td class="r">'+(h.aftQty==null?'':h.aftQty)+pcHisBe(h,'aft')+'</td>'
           + '<td class="r"><span class="diff '+(d>0?'up':'dn')+'">'+(d>0?'+':'')+d+'</span></td>'
           + '<td class="r">'+(h.packQty==null?'':h.packQty)+'</td>'
           + '<td>'+esc(h.remark)+'</td>'
@@ -1267,7 +1340,7 @@ function pcStkHisLoad(o){
     })
     .catch(function(){
       if(_stkSeq!==String(o.prodSeq)) return;
-      tb.innerHTML='<tr><td colspan="9" class="c dim" style="padding:10px">이력을 불러오지 못했습니다.</td></tr>';
+      tb.innerHTML='<tr><td colspan="10" class="c dim" style="padding:10px">이력을 불러오지 못했습니다.</td></tr>';
     });
 }
 function pcStkUndo(batchNo){
@@ -1287,6 +1360,29 @@ function pcStkUndo(batchNo){
     }, '되돌리기', '⚠️');
 }
 
+/* ★본사 적정재고 (2026-12-19 「적정재고는 전체재고, 본사재고 적정재고 입력하게」) — TBL_PROD_MST.SAFE_STOCK_HQ
+     읽기 /prod/safeHqMap.do(한 번 받아 둠) · 쓰기 /prod/safeHqSave.do(창고별 재고현황과 같은 길). 칸이 없는 DB(ok≠Y)면 칸을 숨긴다. */
+var _hqSafeMap=null, _hqSafeOrg='';
+function pcHqSafeFill(cd){
+  var el=document.getElementById('f_safehq'); if(!el) return; _hqSafeOrg=''; el.value='';
+  var put=function(){ if(!_hqSafeMap){ document.getElementById('f_safehqFld').style.display='none'; return; }
+    document.getElementById('f_safehqFld').style.display='';
+    var v=(cd && _hqSafeMap[String(cd)]!=null && Number(_hqSafeMap[String(cd)])>0) ? String(_hqSafeMap[String(cd)]) : '';
+    el.value=v; _hqSafeOrg=v; };
+  if(_hqSafeMap){ put(); return; }
+  fetch(CTX+'/prod/safeHqMap.do', { method:'POST', credentials:'same-origin' }).then(function(r){ return r.json(); })
+    .then(function(j){ _hqSafeMap=(j && j.ok==='Y') ? (j.data||{}) : null; put(); }).catch(function(){ _hqSafeMap=null; put(); });
+}
+function pcHqSafeSave(cd){
+  var el=document.getElementById('f_safehq'); if(!el || !_hqSafeMap) return;
+  var v=String(el.value||'').trim(); if(v===_hqSafeOrg) return;
+  var q=v==='' ? 0 : Math.round(Number(v)); if(isNaN(q) || q<0){ toast('본사 적정재고는 0 이상 숫자로 넣으세요 — 저장 안 됨','warn'); return; }
+  fetch(CTX+'/prod/safeHqSave.do', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body:JSON.stringify({ rows:[{ prodCd:cd, safeHq:q }] }) })
+    .then(function(r){ return r.text().then(function(t){ return {ok:r.ok, t:t}; }); })
+    .then(function(r){ if(!r.ok){ toast('본사 적정재고 저장 실패 : '+(r.t||'').slice(0,100),'err'); return; }
+      if(q>0) _hqSafeMap[String(cd)]=q; else delete _hqSafeMap[String(cd)]; })
+    .catch(function(){ toast('본사 적정재고 저장 실패 (통신오류)','err'); });
+}
 function pcSave(){
   var seq=gv('f_seq'), cd=gv('f_cd'), nm=gv('f_nm');
   if(!cd){ toast('상품코드를 입력하세요.','warn'); return; }
@@ -1316,7 +1412,7 @@ function pcSave(){
   /* ★재고 증감 — 수정 창에서 재고 칸을 고쳤으면 상품 저장 **뒤에** 조정을 보낸다.
        (stockAdj 와 같은 순서 : 입수수량이 먼저 저장돼야 조정 이력에 새 입수수량이 박힌다)
      ★재고는 잘못 건드리면 티가 안 나므로, 0 이 아니면 저장 전에 한 번 묻는다. */
-  var stkDiff=(seq&&_stk)?pcStkDiff():0;
+  var stkDiff=(seq&&_stk)?pcStkDiff():0, stkN=(seq&&_stk)?pcStkN():0;   /* 창고별 — 합이 0 이어도(창고끼리 맞바꿈) 바뀐 창고가 있으면 조정 */
 
   var go=function(){
   fetch(CTX+url, { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body:JSON.stringify(dto) })
@@ -1326,33 +1422,35 @@ function pcSave(){
       var sm=/\|(\d+)/.exec(r.t||''); if(sm) okmsg+=' · 매칭 상품 '+sm[1]+'개 입고단가도 같이 변경';
       /* ★새 코드로 이미 올라와 있던 출고를 서버가 붙였다 (2026-11-22) — 응답 "건수|R날짜수". 재고가 그만큼 빠진 채로 시작하므로 알림창으로 알린다
            (토스트는 금방 사라진다 — 곧바로 재고를 맞추는 사람이 「전」이 왜 마이너스인지 알아야 한다) */
+      pcHqSafeSave(cd);   /* 본사 적정재고 — 바뀐 때만 따로 저장 (2026-12-19) */
       var rm=/\|R(\d+)/.exec(r.t||'');
       if(rm && Number(rm[1])>0){ pcClose(); pcLoad();
         alertBox('＋ 등록 완료<br><span style="font-size:13px;color:#3d4d5c;line-height:1.7">이 코드(<b>'+esc(cd)+'</b>)로 이미 올라와 있던 <b>지난 출고 '+rm[1]+'일치</b>를 이 상품에 붙였습니다.<br>재고가 그만큼 빠진 채로 시작합니다 — 품목별재고현황에서 확인한 뒤 재고를 맞추세요.</span>', '✅'); return; }
-      if(!stkDiff){ pcClose(); toast(okmsg,'ok'); pcLoad(); return; }
-      /* 재고 조정 — 재고 일괄조정의 저장 엔드포인트 그대로. 차이만큼 조정행(A)+이력이 남는다. */
-      fetch(CTX+'/prod/stockAdjSave.do', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin',
-          body: JSON.stringify({ baseDt:_todayYmd(), remark:gv('s_rmk')||'상품코드등록에서 조정', src:'prodcd', whCd:(_stk.whCd||''),
-            rows:[{ prodSeq:Number(seq), prodCd:cd, prodNm:gv('f_nm'), packQty:pcStkPack(),   /* prodNm = 승인 요청 목록 표시용 (2026-11-25 — 빠져서 재고 일괄조정의 승인 요청에 상품명이 비었다) */
-                    befQty:_stk.curQty, befBox:_stk.box, befEa:_stk.ea,
-                    aftBox:Number(gv('s_bx'))||0, aftEa:Number(gv('s_ea'))||0 }] }) })
-        .then(function(res){ return res.json(); })
-        .then(function(d){
-          /* REQ = 관리자가 아니라 승인 요청으로 쌓였다(2026-11-18) — 재고는 총괄관리자·부관리자가 재고 일괄조정 [⏳ 승인 요청]에서 승인해야 바뀐다 */
-          if(d&&d.result==='REQ'){ alertBox('상품은 저장했습니다.<br><b>재고 조정('+(stkDiff>0?'+':'')+stkDiff+')은 승인 요청</b>으로 올렸습니다.<br><span style="font-size:13px;color:#5b6b7a">총괄관리자·부관리자가 [재고 일괄조정] 화면에서 승인하면 반영됩니다(재고는 아직 그대로).</span>','⏳'); }
-          else if(!d||d.result!=='OK'){ alertBox('상품은 저장됐지만 <b>재고 조정은 실패</b>했습니다.<br>'+esc((d&&d.message)||''),'⚠️'); }
-          else toast('💾 수정 + 재고 조정('+(stkDiff>0?'+':'')+stkDiff+') 완료','ok');
-          pcClose(); pcLoad();
-        })
-        .catch(function(e){ alertBox('상품은 저장됐지만 <b>재고 조정은 실패</b>했습니다.<br>'+esc(e&&e.message||''),'⚠️'); pcClose(); pcLoad(); });
+      if(!stkN){ pcClose(); toast(okmsg,'ok'); pcLoad(); return; }
+      /* 재고 조정 — 바뀐 창고마다 재고 일괄조정의 저장 엔드포인트를 따로 (2026-12-19 창고별). 창고마다 차이만큼 조정행(A)+이력 · 직원이면 창고마다 승인 요청 */
+      var wks=Object.keys(_stk.ed), pk=pcStkPack(), res=[];
+      var one=function(i){ if(i>=wks.length) return Promise.resolve();
+        var w=wks[i], e=_stk.ed[w], bs=pcStkSpl(e.bef), as=pcStkSpl(e.aft);
+        return fetch(CTX+'/prod/stockAdjSave.do', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin',
+            body: JSON.stringify({ baseDt:_todayYmd(), remark:gv('s_rmk')||'상품코드등록에서 조정', src:'prodcd', whCd:w,
+              rows:[{ prodSeq:Number(seq), prodCd:cd, prodNm:gv('f_nm'), packQty:pk, befQty:e.bef, befBox:bs[0], befEa:bs[1], aftBox:as[0], aftEa:as[1] }] }) })
+          .then(function(r2){ return r2.json(); })
+          .then(function(d){ res.push({ w:w, d:d }); return one(i+1); }, function(er){ res.push({ w:w, d:{ result:'FAIL', message:(er&&er.message)||'통신오류' } }); return one(i+1); }); };
+      one(0).then(function(){
+        var req=res.filter(function(x){ return x.d && x.d.result==='REQ'; }), bad=res.filter(function(x){ return !x.d || (x.d.result!=='OK' && x.d.result!=='REQ'); });
+        if(bad.length) alertBox('상품은 저장됐지만 <b>재고 조정 '+bad.length+'건은 실패</b>했습니다.<br>'+bad.map(function(x){ return esc(_stk.nm[x.w]||x.w)+' : '+esc((x.d&&x.d.message)||''); }).join('<br>'),'⚠️');
+        else if(req.length) alertBox('상품은 저장했습니다.<br><b>재고 조정 '+req.length+'건(창고별)은 승인 요청</b>으로 올렸습니다.<br><span style="font-size:13px;color:#5b6b7a">총괄관리자·부관리자가 [재고 일괄조정] 화면에서 승인하면 반영됩니다(재고는 아직 그대로).</span>','⏳');
+        else toast('💾 수정 + 재고 조정 '+res.length+'건(창고별) 완료','ok');
+        pcClose(); pcLoad();
+      });
     })
     .catch(function(e){ toast('통신오류: '+e.message,'err'); });
   };
 
-  if(stkDiff){
-    var aft=(Number(gv('s_bx'))||0)*pcStkPack()+(Number(gv('s_ea'))||0);
-    confirmBox('재고를 <b>'+_stk.curQty+' → '+aft+'</b> (증감 <b>'+(stkDiff>0?'+':'')+stkDiff+'</b>) 로 조정합니다.<br>'
-             + '차이만큼 조정 이력이 남고, 재고 일괄조정의 [조정 이력]에서 되돌릴 수 있습니다.', go, '저장', '💾');
+  if(stkN){
+    var lst=Object.keys(_stk.ed).map(function(w){ var e=_stk.ed[w], dd=e.aft-e.bef; return '<div>'+esc(_stk.nm[w])+' : <b>'+e.bef+' → '+e.aft+'</b> ('+(dd>0?'+':'')+dd+')</div>'; }).join('');
+    confirmBox('재고를 창고마다 조정합니다 (증감 합 <b>'+(stkDiff>0?'+':'')+stkDiff+'</b>).<div style="margin:6px 0;text-align:left;display:inline-block">'+lst+'</div><br>'
+             + '창고마다 조정 이력이 남고, 재고 일괄조정의 [조정 이력]에서 되돌릴 수 있습니다.', go, '저장', '💾');
     return;
   }
   go();
@@ -2456,9 +2554,9 @@ function pcInMc(t){ var el=document.getElementById('mc'); return !!(el && t && e
    ★수정 창은 입수수량(f_pack)이 아래 재고 표 첫 칸으로 옮겨 가므로 순서도 그 자리다 —
      한 배열로 쓰면 Enter 가 유형명 → (아래 표) 입수수량 → (다시 위로) 조회순서 로 널뛴다. */
 var PC_FLOW_ADD =['f_cd','f_tax','f_nm','f_spec','f_maker','f_type','f_pack','f_sort',
-                  'f_in','f_sale','f_whole','f_safe','f_base','f_ubc','f_bbc'];
+                  'f_in','f_sale','f_whole','f_safe','f_safehq','f_base','f_ubc','f_bbc'];
 var PC_FLOW_EDIT=['f_cd','f_tax','f_nm','f_spec','f_maker','f_type','f_sort',
-                  'f_in','f_sale','f_whole','f_safe','f_base','f_ubc','f_bbc',
+                  'f_in','f_sale','f_whole','f_safe','f_safehq','f_base','f_ubc','f_bbc',
                   'f_pack','s_bx','s_ea','s_rmk'];         // 재고 표 = 입수수량 → 수정BOX → 수정EA → 사유(마지막 = 저장)
 function pcFlow(){ return document.getElementById('stkBox').style.display==='none' ? PC_FLOW_ADD : PC_FLOW_EDIT; }
 function pcNext(id){

@@ -24,7 +24,8 @@ public class StockAdjHisDTO {
     private String  prodNm;        // 조인
     private String  spec;          // 조인
     private String  baseDt;        // 기준일자(YYYYMMDD) = 조정행 거래일자
-    private String  whCd;          // 조정 창고 — 비영속(원장 조정행에만 실린다, 2026-09-16 P3)
+    private String  whCd;          // 조정 창고 — 비영속(원장 조정행에만 실린다, 2026-09-16 P3) · 조회 때는 원장 조정행에서 읽는다
+    private String  whNm;          // 조회 전용 — 창고 이름 (2026-12-19 조정 이력에 창고 칸)
 
     private Integer befQty;        // 변경 전 재고 (EA 환산)
     private Integer aftQty;        // 변경 후 재고 (EA 환산)
@@ -76,6 +77,8 @@ public class StockAdjHisDTO {
     public void    setBaseDt(String v)    { this.baseDt = v; }
     public String  getWhCd()      { return whCd; }
     public void    setWhCd(String v)      { this.whCd = v; }
+    public String  getWhNm()      { return whNm; }
+    public void    setWhNm(String v)      { this.whNm = v; }
 
     public Integer getBefQty()    { return befQty; }
     public void    setBefQty(Integer v)   { this.befQty = v; }

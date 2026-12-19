@@ -201,6 +201,10 @@
   tbody td{ border:1px solid #c9d3dc; }
   /* 고른 줄의 두꺼운 선 제거 (2026-10-21 사용자 「두꺼운 선 제거」) — 바탕색만 남기고 위·아래·왼쪽 굵은 선은 뺀다 */
   tbody tr.sel td{ box-shadow:none !important; border:1px solid #c9d3dc !important; }
+  /* 2026-12-19 「그리드 상하 폰트 한단계 크게」 — 위 상품 목록 · 아래 이력/재고 표 (다른 CSS 가 덮어 !important) */
+  table:not(.xrp-tb){ font-size:14px !important; }
+  table:not(.xrp-tb) tbody td{ font-size:14px !important; }
+  table:not(.xrp-tb) thead th{ font-size:14.5px !important; }
 </style>
 <%-- 노트북(1366×768·1440×900) 대응 공통 CSS — 2026-08-02 추가.
      이 한 줄만 빼면 종전 데스크탑 화면 그대로다(파일 안에서 폭·높이 조건으로만 동작). --%>

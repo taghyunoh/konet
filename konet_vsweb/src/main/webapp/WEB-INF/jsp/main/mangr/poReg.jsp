@@ -110,6 +110,7 @@
   /* 현재고·적정·최근발주 칸 (2026-09-16) — 빨강 = 적정재고 미달·0 이하 / 14일 안 발주(아직 매입 안 됨). 팝업의 현재고 칸도 같은 색 */
   table.g td.rcnt{ font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
   table.g td.rcv{ font-size:12px; white-space:nowrap; }
+  table.g td.stk, table.g td.hqs{ cursor:help; }   /* 마우스를 올리면 창고별 수량 (2026-12-19) */
   table.g td.stk.low, table.g td.rcnt.warn, table.g td.pend.warn, .pb td.low{ color:#c0392b; font-weight:800; background:#fff5f5; }
   table.g td .low, .pb td .low{ color:#c0392b; font-weight:800; }
   table.g td .dim, .pb td .dim{ color:#8a98a8; font-weight:400; }
@@ -641,9 +642,15 @@ function loadHqStock(){
   post('/prod/whStockList.do','findData=&asOfDt=').then(function(r){return r.json();}).then(function(j){ var wh=(j&&j.wh)||[], set={}, nm=[];
     wh.forEach(function(w){ if(w.hqYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm||w.whCd); } });
     if(!nm.length) wh.forEach(function(w){ if(w.defaultYn==='Y'){ set[w.whCd]=1; nm.push(w.whNm||w.whCd); } });
-    var m={}; ((j&&j.data)||[]).forEach(function(s){ if(s.prodCd==null || !set[s.whCd]) return; var k=String(s.prodCd); m[k]=(m[k]||0)+n(s.curQty); });
+    var m={}, by={}, ord={}; wh.forEach(function(w,i){ ord[w.whCd]=i; });
+    ((j&&j.data)||[]).forEach(function(s){ if(s.prodCd==null) return; var k=String(s.prodCd), q=n(s.curQty);
+      if(q){ (by[k]=by[k]||[]).push({cd:s.whCd, nm:s.whNm||s.whCd, q:q, hq:!!set[s.whCd]}); }   /* 창고별 수량 — 말풍선용 (2026-12-19) */
+      if(!set[s.whCd]) return; m[k]=(m[k]||0)+q; });
+    Object.keys(by).forEach(function(k){ by[k].sort(function(a,b){ return (ord[a.cd]==null?999:ord[a.cd])-(ord[b.cd]==null?999:ord[b.cd]); }); }); _whBy=by;
     _hqStock=m; _hqNm=nm.join(' · '); var th=document.getElementById('thHq'); if(th) th.title='본사 창고의 재고 합 — '+(_hqNm||'본사 창고 없음')+' (창고별 재고현황의 본사 재고와 같은 숫자)'; stkPaint(); }).catch(function(){});
 }
+var _whBy=null;   // 품목별 창고별 재고 {prodCd:[{nm,q,hq}]} — 현재고·본사재고 말풍선 (2026-12-19)
+function whTip(cd, hqOnly){ if(!_whBy) return ''; var L=(_whBy[String(cd)]||[]).filter(function(x){ return !hqOnly || x.hq; }); if(!L.length) return '\n창고별 : 재고 있는 창고 없음'; return '\n창고별'+L.map(function(x){ return '\n · '+x.nm+' : '+fmtQ(x.q); }).join(''); }
 var _poRemain={};   // 품목별 미입고(다른 발주서 잔량 합) — {prodCd:{remainQty,lineCnt,oldestDt}} (2026-09-16 P1-b)
 function loadStockInfo(){
   loadHqStock();
@@ -904,10 +911,10 @@ function stkPaint(){
     var s=stkInfo(o.prodCd);
     a.innerHTML = (s.cur==null) ? '<span class="dim">—</span>' : fmtQ(s.cur);
     a.className = 'ro c stk'+(s.low?' low':'');
-    a.title = (s.cur==null) ? '재고 원장에 기록이 없는 품목' : ('현재고 '+fmtQ(s.cur)+(s.safe?' · 적정 '+fmtQ(s.safe):'')+(s.low?' — 적정재고 미달':''));
+    a.title = (s.cur==null) ? '재고 원장에 기록이 없는 품목' : ('현재고 '+fmtQ(s.cur)+(s.safe?' · 적정 '+fmtQ(s.safe):'')+(s.low?' — 적정재고 미달':'')+whTip(o.prodCd,false));
     var hq=tr.querySelector('td.hqs'); if(hq){ var hv=(_hqStock && _hqStock[String(o.prodCd)]!=null) ? _hqStock[String(o.prodCd)] : null;   /* 본사재고 — 원장에 본사 창고 줄이 없으면 0(자료는 받았을 때) */
       if(_hqStock && hv==null && s.cur!=null) hv=0;
-      hq.innerHTML=(hv==null) ? '<span class="dim">—</span>' : fmtQ(hv); hq.style.color=(hv!=null && hv<0)?'#c0392b':''; hq.title=(hv==null)?'':('본사재고 '+fmtQ(hv)+(_hqNm?' ('+_hqNm+')':'')+(s.cur!=null?' · 전체 '+fmtQ(s.cur):''));
+      hq.innerHTML=(hv==null) ? '<span class="dim">—</span>' : fmtQ(hv); hq.style.color=(hv!=null && hv<0)?'#c0392b':''; hq.title=(hv==null)?'':('본사재고 '+fmtQ(hv)+(_hqNm?' ('+_hqNm+')':'')+(s.cur!=null?' · 전체 '+fmtQ(s.cur):'')+whTip(o.prodCd,true));
       var hs=tr.querySelector('td.hqsafe'); if(hs){ var sv=_hqSafe ? n(_hqSafe[String(o.prodCd)]) : 0, lowH=(sv>0 && hv!=null && hv<sv);
         hs.innerHTML = sv>0 ? fmtQ(sv) : '<span class="dim">—</span>'; hs.title = sv>0 ? ('본사 적정 '+fmtQ(sv)+(hv!=null?' · 본사재고 '+fmtQ(hv):'')+(lowH?' — 본사 적정 미달':'')) : '';
         if(lowH){ hq.style.color='#c0392b'; hq.style.fontWeight='800'; } else hq.style.fontWeight=''; } }
