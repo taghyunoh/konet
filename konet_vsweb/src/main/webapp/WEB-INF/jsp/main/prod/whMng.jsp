@@ -212,7 +212,7 @@ function dcLoad(){
           +(nMap ? ' · 출고장 <b>'+nMap+'</b>곳은 아래에서 고른 창고' : ' · 아래에서 따로 고른 출고장 없음')
           +(function(){ var hq=use.filter(function(w){ return w.hqYn==='Y'; }); if(!defW || defW.hqYn!=='Y' || hq.length<2) return '';
               var od=[defW].concat(hq.filter(function(w){ return w.whCd!==defW.whCd; })).map(function(w){ return esc(w.whNm); }).join(' → ');
-              return '<br><span style="color:#1b4f86" title="12-18 출고분부터 — 기본창고 재고가 모자라면 모자란 만큼 다음 본사 창고에서 뺍니다. 본사 창고가 다 모자라면 남는 부족분은 기본창고가 마이너스로 남습니다. 판매 등록은 전표에서 고른 창고 그대로입니다.">본사 창고 출고 순서 : <b>'+od+'</b> <span style="color:#6b7a89">(앞 창고 재고가 없으면 다음 창고에서 · 다 없으면 '+esc(defW.whNm)+' 마이너스)</span></span>'; })()
+              return '<br><span style="color:#1b4f86" title="12-18 출고분부터 — 기본창고 재고가 모자라면 모자란 만큼 다음 본사 창고에서 뺍니다. 본사 창고가 다 모자라 남는 마이너스는 그 품목이 마지막으로 정상 출고된 창고에서 빼고, 그 창고가 기본창고이거나 출고 기록이 없을 때만 기본창고가 마이너스가 됩니다. 판매 등록은 전표에서 고른 창고 그대로입니다.">본사 창고 출고 순서 : <b>'+od+'</b> <span style="color:#6b7a89">(앞 창고 재고가 없으면 다음 창고에서 · 다 없으면 '+esc(defW.whNm)+' 마이너스)</span></span>'; })()
           +(defW && anyHq && defW.hqYn!=='Y' ? ' <span style="color:#c0392b;font-weight:700">⚠ 기본창고가 본사 창고가 아닙니다 — 위 창고 표에서 본사 창고를 「기본」으로 두세요</span>' : '')
           +(!defW ? ' <span style="color:#c0392b;font-weight:700">⚠ 사용 중인 기본창고가 없습니다 — 위 창고 표에서 「기본」을 정하세요</span>' : ''); }
       if(!rows.length){ tb.innerHTML='<tr><td colspan="5" class="empty">출고장 표(TBL_DC_MST)가 비어 있습니다 — docs/sql/20260916_parcel_print_dc.sql 씨앗을 확인하세요.</td></tr>'; return; }

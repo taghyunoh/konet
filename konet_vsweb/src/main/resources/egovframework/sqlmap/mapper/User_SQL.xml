@@ -6168,7 +6168,8 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     재고가 있으면, 12-18 이후 날짜의 그 O 행에서 모자란 만큼을 그 창고로 옮긴다(행 수량을 줄이고 같은 REF_GB·REF_NO 로 새 행 — 지우기 열쇠가 같아 재동기화 때 같이 지워진다).
 	     · 최근 것부터(TRX_DT·LEDGER_SEQ 내림차순) · 여러 창고면 순서대로 나눠서 · 다 모자라면 남는 부족분은 A1 마이너스 그대로.
 	     · 수정재고 고정(adjAnchorKeep) 이 있는 품목은 본사 창고들의 고정 날짜 이후 행만 옮긴다(그 앞 행은 현재고에 영향이 없어 옮기면 합계가 틀어진다).
-	     · 판매등록(SALE) 줄은 전표에서 고른 창고 그대로(안 옮긴다). recalcStockMst(All) 맨 앞, adjAnchorKeep 뒤에 돈다. -->
+	     · 판매등록(SALE) 줄은 전표에서 고른 창고 그대로(안 옮긴다). recalcStockMst(All) 맨 앞, adjAnchorKeep 뒤에 돈다.
+	     · [같은 날 고침] 다 모자라 남는 마이너스는 «마지막 정상 출고 창고»(마이너스 몫을 뺀 가장 최근 본사 출고 행의 창고)로 — 근거가 없거나 그 창고가 기본창고면 A1 그대로. -->
 	<sql id="hqOutSpread"><![CDATA[
 	  SET NOCOUNT ON;
 	  DECLARE @HS_C VARCHAR(10), @HS_P BIGINT, @HS_1 VARCHAR(20);
@@ -6229,6 +6230,59 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	                 l.QTY = l.QTY - (r.B - r.A)
 	      FROM TBL_STOCK_LEDGER l JOIN #HSR r ON r.LEDGER_SEQ = l.LEDGER_SEQ;
 	    DELETE l FROM TBL_STOCK_LEDGER l JOIN #HSR r ON r.LEDGER_SEQ = l.LEDGER_SEQ WHERE l.QTY = 0;
+	    /* ── 남은 마이너스 = «마지막 정상 출고 창고»로 (2026-12-19 「마지막 정상 출고 자료 어디에서 했는지 기준으로 마이너스 차감 · 근거 없을 때만 본사 A1」)
+	       위 순서 출고를 다 하고도 기본창고가 마이너스면(본사 창고가 다 모자람), 그 마이너스 몫의 출고 행(기본창고의 최근 자동 출고부터 N 만큼)을
+	       «그 몫을 뺀 가장 최근의 본사 출고 행»이 있던 창고로 옮긴다. 그 창고가 기본창고이거나 출고 기록이 없으면 그대로(기본창고 마이너스).
+	       옮기는 행 = 12-18 이후 · 고정 날짜 이후만. 비고 「· 본사 재고 순서(마지막 출고 창고)」 ── */
+	    IF OBJECT_ID('tempdb..#HSM') IS NOT NULL DROP TABLE #HSM;
+	    IF OBJECT_ID('tempdb..#HSL') IS NOT NULL DROP TABLE #HSL;
+	    IF OBJECT_ID('tempdb..#HST') IS NOT NULL DROP TABLE #HST;
+	    SELECT l.PROD_SEQ, -SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY WHEN l.IO_GB = 'O' THEN -l.QTY ELSE 0 END) AS N
+	      INTO #HSM
+	      FROM TBL_STOCK_LEDGER l
+	     WHERE l.COMP_CD = @HS_C AND l.ACTION_YN = 'Y' AND l.WH_CD = @HS_1 AND ( @HS_P IS NULL OR l.PROD_SEQ = @HS_P )
+	     GROUP BY l.PROD_SEQ
+	    HAVING SUM(CASE WHEN l.IO_GB IN ('I','R','A') THEN l.QTY WHEN l.IO_GB = 'O' THEN -l.QTY ELSE 0 END) < 0;
+	    SELECT l.LEDGER_SEQ, l.PROD_SEQ, l.TRX_DT, m.N,
+	           SUM(l.QTY) OVER (PARTITION BY l.PROD_SEQ ORDER BY l.TRX_DT DESC, l.LEDGER_SEQ DESC ROWS UNBOUNDED PRECEDING) - l.QTY AS C0,
+	           SUM(l.QTY) OVER (PARTITION BY l.PROD_SEQ ORDER BY l.TRX_DT DESC, l.LEDGER_SEQ DESC ROWS UNBOUNDED PRECEDING) AS C1
+	      INTO #HSL
+	      FROM TBL_STOCK_LEDGER l JOIN #HSM m ON m.PROD_SEQ = l.PROD_SEQ
+	     WHERE l.COMP_CD = @HS_C AND l.ACTION_YN = 'Y' AND l.IO_GB = 'O' AND l.QTY > 0 AND l.WH_CD = @HS_1 AND l.REF_GB IN ('SHIPOUT','SALES');
+	    SELECT m.PROD_SEQ, t.WH_CD AS T, ISNULL(ad.AD,'') AS AD
+	      INTO #HST
+	      FROM #HSM m
+	     CROSS APPLY ( SELECT TOP 1 l.WH_CD
+	                     FROM TBL_STOCK_LEDGER l
+	                     JOIN TBL_WH_MST w ON w.COMP_CD = l.COMP_CD AND w.WH_CD = l.WH_CD AND ISNULL(w.HQ_YN,'N') = 'Y' AND w.USE_YN = 'Y'
+	                    WHERE l.COMP_CD = @HS_C AND l.PROD_SEQ = m.PROD_SEQ AND l.ACTION_YN = 'Y' AND l.IO_GB = 'O' AND l.QTY > 0
+	                      AND l.REF_GB IN ('SHIPOUT','SALES','SALE')
+	                      AND NOT EXISTS ( SELECT 1 FROM #HSL x WHERE x.LEDGER_SEQ = l.LEDGER_SEQ AND x.C1 <= x.N )
+	                    ORDER BY l.TRX_DT DESC, l.LEDGER_SEQ DESC ) t
+	     OUTER APPLY ( SELECT MAX(a.TRX_DT) AS AD
+	                     FROM ( SELECT l2.TRX_DT, h.FRZ_QTY, ROW_NUMBER() OVER (PARTITION BY l2.WH_CD ORDER BY l2.LEDGER_SEQ DESC) AS rn
+	                              FROM TBL_STOCK_LEDGER l2
+	                              JOIN TBL_STOCK_ADJ_HIS h ON h.LEDGER_SEQ = l2.LEDGER_SEQ AND h.COMP_CD = l2.COMP_CD AND h.ACTION_YN = 'Y'
+	                              JOIN TBL_WH_MST w2 ON w2.COMP_CD = l2.COMP_CD AND w2.WH_CD = l2.WH_CD AND ISNULL(w2.HQ_YN,'N') = 'Y'
+	                             WHERE l2.COMP_CD = @HS_C AND l2.PROD_SEQ = m.PROD_SEQ AND l2.ACTION_YN = 'Y' AND l2.IO_GB = 'A' ) a
+	                    WHERE a.rn = 1 AND a.FRZ_QTY IS NOT NULL ) ad
+	     WHERE t.WH_CD <> @HS_1;
+	    DELETE x FROM #HSL x
+	     WHERE x.C0 >= x.N OR x.TRX_DT < '20261218'
+	        OR NOT EXISTS ( SELECT 1 FROM #HST t WHERE t.PROD_SEQ = x.PROD_SEQ AND x.TRX_DT >= t.AD );
+	    INSERT INTO TBL_STOCK_LEDGER
+	      (COMP_CD, PROD_SEQ, PROD_CD, TRX_DT, IO_GB, QTY, UNIT_PRICE, AMT, VENDOR_CD, VENDOR_NM, BIZ_CD, REF_GB, REF_NO, REMARK, WH_CD, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
+	    SELECT l.COMP_CD, l.PROD_SEQ, l.PROD_CD, l.TRX_DT, l.IO_GB, y.QQ, l.UNIT_PRICE,
+	           CASE WHEN l.AMT IS NULL OR l.QTY = 0 THEN l.AMT ELSE ROUND(l.AMT * y.QQ / l.QTY, 2) END,
+	           l.VENDOR_CD, l.VENDOR_NM, l.BIZ_CD, l.REF_GB, l.REF_NO,
+	           LEFT(ISNULL(l.REMARK,'') + N' · 본사 재고 순서(마지막 출고 창고)', 500), t.T, 'Y', l.REG_DTTM, l.REG_USER, l.REG_IP
+	      FROM #HSL x JOIN TBL_STOCK_LEDGER l ON l.LEDGER_SEQ = x.LEDGER_SEQ JOIN #HST t ON t.PROD_SEQ = x.PROD_SEQ
+	     CROSS APPLY ( SELECT (CASE WHEN x.C1 > x.N THEN x.N ELSE x.C1 END) - x.C0 AS QQ ) y
+	     WHERE y.QQ > 0;
+	    UPDATE l SET l.AMT = CASE WHEN l.AMT IS NULL OR l.QTY = 0 THEN l.AMT ELSE ROUND(l.AMT * (l.QTY - ((CASE WHEN x.C1 > x.N THEN x.N ELSE x.C1 END) - x.C0)) / l.QTY, 2) END,
+	                 l.QTY = l.QTY - ((CASE WHEN x.C1 > x.N THEN x.N ELSE x.C1 END) - x.C0)
+	      FROM TBL_STOCK_LEDGER l JOIN #HSL x ON x.LEDGER_SEQ = l.LEDGER_SEQ;
+	    DELETE l FROM TBL_STOCK_LEDGER l JOIN #HSL x ON x.LEDGER_SEQ = l.LEDGER_SEQ WHERE l.QTY = 0;
 	  END
 	  SET NOCOUNT OFF;
 	]]></sql>
