@@ -175,13 +175,13 @@
   <div class="vsp" id="vsp" title="끌어서 위 표 · 아래 일자별 내역 크기 조절 — 두 번 누르면 처음 크기"><span></span></div>
   <div class="hist" id="hist">
     <div class="hh">
-      <span class="htabs"><button type="button" class="htab on" id="htabProd" onclick="histTab('prod')" title="위 표에서 고른 품목의 창고 이동 등록 · 이동 내역 · 지사 입고">🔁 품목별 이동 · 지사 입고</button><button type="button" class="htab" id="htabAll" onclick="histTab('all')" title="시작일 ~ 종료일 사이의 전체 품목 창고 이동 내역">📋 기간별 조회</button></span>
+      <span class="htabs"><button type="button" class="htab on" id="htabProd" onclick="histTab('prod')" title="위 표에서 고른 품목의 창고 이동 등록 · 이동 내역 (기본창고가 아닌 창고로 바로 받은 매입도 함께)">🔁 품목별 창고이동</button><button type="button" class="htab" id="htabAll" onclick="histTab('all')" title="시작일 ~ 종료일 사이의 전체 품목 창고 이동 내역">📋 기간별 조회</button></span>
       <b id="histTitle"></b>
       <select id="histPrd" title="볼 기간 — 기준일(비면 오늘)부터 거꾸로"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 180일</option><option value="365">최근 1년</option></select>
-      <span id="histRange" style="display:none; align-items:center; gap:6px">이동일자 <input type="date" id="histFr" max="9999-12-31"> ~ <input type="date" id="histTo" max="9999-12-31"> <button type="button" class="btn btn-teal" style="height:28px; padding:0 14px; font-size:12.5px" onclick="histLoad()">조회</button> <button type="button" class="btn" style="height:28px; padding:0 12px; font-size:12.5px" onclick="histAllExcel()" title="지금 조회한 기간의 전체 품목 창고 이동 내역을 엑셀로">📥 엑셀</button> <button type="button" class="btn" style="height:28px; padding:0 12px; font-size:12.5px" onclick="histAllPrint()" title="지금 조회한 기간의 전체 품목 창고 이동 내역을 인쇄 (새 창 · A4 가로)">🖨 인쇄</button></span>
+      <span id="histRange" style="display:none; align-items:center; gap:6px">이동일자 <input type="date" id="histFr" max="9999-12-31"> ~ <input type="date" id="histTo" max="9999-12-31"> <input type="text" id="histQ" placeholder="품목코드 · 품목명" autocomplete="off" style="height:28px; width:170px; border:1px solid var(--bd); border-radius:6px; font-size:12.5px; padding:0 8px" title="품목코드나 품목명 일부 — 치는 대로 걸러집니다 (띄어 쓰면 모두 들어간 것 · Enter = 다시 조회)" oninput="histAllPaint()" onkeydown="if(event.key==='Enter'){ histLoad(); }"> <button type="button" class="btn btn-teal" style="height:28px; padding:0 14px; font-size:12.5px" onclick="histLoad()">조회</button> <button type="button" class="btn" style="height:28px; padding:0 12px; font-size:12.5px" onclick="histAllExcel()" title="지금 조회한 기간의 전체 품목 창고 이동 내역을 엑셀로">📥 엑셀</button> <button type="button" class="btn" style="height:28px; padding:0 12px; font-size:12.5px" onclick="histAllPrint()" title="지금 조회한 기간의 전체 품목 창고 이동 내역을 인쇄 (새 창 · A4 가로)">🖨 인쇄</button></span>
       <span class="hsum" id="histSum"></span></div>
     <div id="mvBox" style="display:none; border-bottom:2px solid #d6e1ec"></div>
-    <div class="hb" id="histBody"><div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고 이동 등록</b>(창고마다 한 줄 — 옮길 창고·수량)과 <b>창고끼리 이동 내역</b>·<b>지사 창고로 바로 받은 매입</b>이 여기 나옵니다. 매입·출고는 품목별재고현황 수불내역에서 봅니다.</div></div>
+    <div class="hb" id="histBody"><div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고 이동 등록</b>(창고마다 한 줄 — 옮길 창고·수량)과 <b>창고끼리 이동 내역</b>·<b>기본창고가 아닌 창고로 바로 받은 매입</b>이 여기 나옵니다. 매입·출고는 품목별재고현황 수불내역에서 봅니다.</div></div>
   </div>
 </div>
 <script>
@@ -577,6 +577,26 @@ function whIsDef(cd){ var w=_wh.filter(function(x){ return x.whCd===cd; })[0]; r
 function whNmOf(cd){ var w=_wh.filter(function(x){ return x.whCd===cd; })[0]; return w ? w.whNm : (cd||'창고 없음'); }
 /* ── 품목을 안 골랐을 때 = 기간별 «전체 품목» 창고 이동 목록 (2026-12-19 「창고별 재고현황에 기간별 전체 이동 목록」 — 창고 관리의 창고 이동 칸을 내린 자리)
    기간 = 옆 「최근 n일」(기준일이 있으면 그날까지) · 자료 = /prod/stockMoveList.do(창고이동 같이조회와 같은 조회) · 줄을 누르면 그 품목을 고른다 · [취소] = mvCancel ── */
+/* 기간별 조회 — 품목코드·품목명 거르기 (2026-12-19 「품목코드, 품목명조회 추가」) : 받아 둔 목록(_histAllSrc)을 화면에서 거른다(다시 조회 안 함). 엑셀·인쇄는 거른 목록(_histAllRows) 그대로 */
+var _histAllSrc=null;
+function histAllPaint(){
+  if(_histTab!=='all' || !_histAllSrc) return;
+  var box=document.getElementById('histBody'), all=_histAllSrc.rows, frS=_histAllSrc.fr, toS=_histAllSrc.to;
+  var q=(document.getElementById('histQ').value||'').trim(), ws=q.toLowerCase().split(/\s+/).filter(function(x){ return x; });
+  var rows=ws.length ? all.filter(function(r){ var t=(String(r.prodCd||'')+' '+String(r.prodNm||'')).toLowerCase(); return ws.every(function(w){ return t.indexOf(w)>=0; }); }) : all, tot=0;
+  rows.forEach(function(r){ tot+=n(r.qty); });
+  _histAllRows={ fr:frS, to:toS, rows:rows, q:q };
+      document.getElementById('histSum').innerHTML='이동 <b>'+rows.length+'</b>건 · 수량 <b>'+fmt(tot)+'</b>'+(q ? ' <span style="color:#b45309">(전체 '+all.length+'건 중)</span>' : '')+' <span style="color:#8a98a8">· 줄을 누르면 그 품목의 이동 등록(첫 탭)으로</span>';
+      if(!rows.length){ box.innerHTML='<div class="hint">'+(q && all.length ? '「'+esc(q)+'」에 맞는 품목의 창고 이동이 없습니다 (이 기간 전체 '+all.length+'건).' : '이 기간에 창고 이동이 없습니다.')+'</div>'; histFit(); return; }
+      box.innerHTML='<table class="hg hall"><thead><tr><th style="width:104px">이동일자</th><th style="width:112px">품목코드</th><th>품목명</th><th style="width:140px">어디서 (보낸 곳)</th><th style="width:140px">어디로 (받은 곳)</th><th style="width:80px">수량</th><th style="width:22%">비고</th><th style="width:150px">등록</th><th style="width:64px">작업</th></tr></thead><tbody>'
+        +rows.map(function(r){ var d=String(r.trxDt||''); d=d.length===8 ? d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8) : d;
+          return '<tr data-p="'+esc(r.prodCd)+'" onclick="histPick(this.getAttribute(\'data-p\'))" title="눌러서 이 품목 고르기"><td class="c">'+esc(d)+'</td><td class="c"><b>'+esc(r.prodCd)+'</b></td><td>'+esc(r.prodNm||'')+'</td>'
+            +'<td class="c">'+esc(whNmOf(r.fromWh))+'</td><td class="c"><b style="color:#1b4f86">'+esc(whNmOf(r.toWh))+'</b></td><td class="r"><b>'+fmt(r.qty)+'</b></td><td>'+esc(r.remark||'')+'</td>'
+            +'<td class="c" style="color:#6b7a8a;font-size:12.5px">'+esc(String(r.regDttm||'').slice(0,16))+' '+esc(r.regUser||'')+'</td>'
+            +'<td class="c"><a href="javascript:void(0)" style="color:#c0392b;font-weight:700" data-ref="'+esc(r.refNo)+'" onclick="event.stopPropagation(); mvCancel(this.getAttribute(\'data-ref\'))">취소</a></td></tr>'; }).join('')
+        +'</tbody></table>';
+      histFit();
+}
 function histAll(seq){
   var box=document.getElementById('histBody'); _hist=null;
   var fe=document.getElementById('histFr'), te=document.getElementById('histTo');
@@ -587,19 +607,9 @@ function histAll(seq){
   document.getElementById('histSum').innerHTML='';
   box.innerHTML='<div class="hint">불러오는 중…</div>';
   post('/prod/stockMoveList.do','fromDt='+encodeURIComponent(frS)+'&toDt='+encodeURIComponent(toS)).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-    .then(function(j){ if(seq!==_histSeq) return; var rows=(j&&j.data)||[], tot=0;
-      rows.forEach(function(r){ tot+=n(r.qty); });
-      _histAllRows={ fr:frS, to:toS, rows:rows };
-      document.getElementById('histSum').innerHTML='이동 <b>'+rows.length+'</b>건 · 수량 <b>'+fmt(tot)+'</b> <span style="color:#8a98a8">· 줄을 누르면 그 품목의 이동 등록(첫 탭)으로</span>';
-      if(!rows.length){ box.innerHTML='<div class="hint">이 기간에 창고 이동이 없습니다.</div>'; histFit(); return; }
-      box.innerHTML='<table class="hg hall"><thead><tr><th style="width:104px">이동일자</th><th style="width:112px">품목코드</th><th>품목명</th><th style="width:140px">어디서 (보낸 곳)</th><th style="width:140px">어디로 (받은 곳)</th><th style="width:80px">수량</th><th style="width:22%">비고</th><th style="width:150px">등록</th><th style="width:64px">작업</th></tr></thead><tbody>'
-        +rows.map(function(r){ var d=String(r.trxDt||''); d=d.length===8 ? d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8) : d;
-          return '<tr data-p="'+esc(r.prodCd)+'" onclick="histPick(this.getAttribute(\'data-p\'))" title="눌러서 이 품목 고르기"><td class="c">'+esc(d)+'</td><td class="c"><b>'+esc(r.prodCd)+'</b></td><td>'+esc(r.prodNm||'')+'</td>'
-            +'<td class="c">'+esc(whNmOf(r.fromWh))+'</td><td class="c"><b style="color:#1b4f86">'+esc(whNmOf(r.toWh))+'</b></td><td class="r"><b>'+fmt(r.qty)+'</b></td><td>'+esc(r.remark||'')+'</td>'
-            +'<td class="c" style="color:#6b7a8a;font-size:12.5px">'+esc(String(r.regDttm||'').slice(0,16))+' '+esc(r.regUser||'')+'</td>'
-            +'<td class="c"><a href="javascript:void(0)" style="color:#c0392b;font-weight:700" data-ref="'+esc(r.refNo)+'" onclick="event.stopPropagation(); mvCancel(this.getAttribute(\'data-ref\'))">취소</a></td></tr>'; }).join('')
-        +'</tbody></table>';
-      histFit(); })
+    .then(function(j){ if(seq!==_histSeq) return;
+      _histAllSrc={ fr:frS, to:toS, rows:(j&&j.data)||[] };
+      histAllPaint(); })
     .catch(function(e){ if(seq!==_histSeq) return; box.innerHTML='<div class="hint" style="color:#c0392b">창고 이동 내역을 못 불러왔습니다 — '+esc(e.message)+'</div>'; histFit(); });
 }
 /* 기간별 조회 탭 엑셀 (2026-12-19 「기간별 조회 탭에도 엑셀출력」) — 마지막으로 조회한 목록 그대로 · 창고별 재고현황 엑셀과 같은 서식(xlSheet) */
@@ -611,7 +621,7 @@ function histAllExcel(){
   var dt=function(x){ x=String(x||''); return x.length===8 ? x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8) : x; };
   var head=['이동일자','품목코드','품목명','어디서 (보낸 곳)','어디로 (받은 곳)','수량','비고','등록일시','등록자'], tot=0;
   var body=d.rows.map(function(r){ tot+=n(r.qty); return [dt(r.trxDt), String(r.prodCd||''), r.prodNm||'', whNmOf(r.fromWh), whNmOf(r.toWh), n(r.qty), r.remark||'', String(r.regDttm||'').slice(0,16), r.regUser||'']; });
-  var ws=xlSheet(LIB, '[창고 이동 내역]', '이동일자 '+(d.fr||'처음')+' ~ '+(d.to||'끝')+' · 전체 품목 · '+d.rows.length+'건', head, body, ['합계 '+d.rows.length+'건','','','','',tot,'','',''], { num:{5:'#,##0'}, left:[2,6] });
+  var ws=xlSheet(LIB, '[창고 이동 내역]', '이동일자 '+(d.fr||'처음')+' ~ '+(d.to||'끝')+' · '+(d.q ? '품목 「'+d.q+'」' : '전체 품목')+' · '+d.rows.length+'건', head, body, ['합계 '+d.rows.length+'건','','','','',tot,'','',''], { num:{5:'#,##0'}, left:[2,6] });
   var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb, ws, '창고이동');
   LIB.writeFile(wb, '창고이동내역_'+(d.fr||'').replace(/-/g,'')+'-'+(d.to||'').replace(/-/g,'')+'.xlsx');
 }
@@ -629,7 +639,7 @@ function histAllPrint(){
     + 'td.c{ text-align:center; white-space:nowrap; } td.r{ text-align:right; white-space:nowrap; } tr.tot td{ background:#fcf8e3; font-weight:700; }'
     + 'th,tr.tot td{ -webkit-print-color-adjust:exact; print-color-adjust:exact; } .bar{ margin-bottom:8px; text-align:right; } @media print{ .bar{ display:none; } }'
     + '</style></head><body><div class="bar"><button onclick="window.print()">🖨 인쇄</button> <button onclick="window.close()">닫기</button></div>'
-    + '<h1>창고 이동 내역</h1><div class="cond"><span>이동일자 '+esc(d.fr||'처음')+' ~ '+esc(d.to||'끝')+' · 전체 품목 · '+d.rows.length+'건</span><span>출력 '+now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes())+'</span></div>'
+    + '<h1>창고 이동 내역</h1><div class="cond"><span>이동일자 '+esc(d.fr||'처음')+' ~ '+esc(d.to||'끝')+' · '+(d.q ? '품목 「'+esc(d.q)+'」' : '전체 품목')+' · '+d.rows.length+'건</span><span>출력 '+now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes())+'</span></div>'
     + '<table><thead><tr><th>No</th><th>이동일자</th><th>품목코드</th><th>품목명</th><th>어디서 (보낸 곳)</th><th>어디로 (받은 곳)</th><th>수량</th><th>비고</th><th>등록일시</th><th>등록자</th></tr></thead><tbody>'
     + body + '<tr class="tot"><td class="c" colspan="6">합계 '+d.rows.length+'건</td><td class="r">'+fmt(tot)+'</td><td colspan="3"></td></tr></tbody></table>'
     + '<scr'+'ipt>window.onload=function(){ setTimeout(function(){ window.print(); }, 300); };</scr'+'ipt></body></html>';
@@ -645,7 +655,7 @@ function histPick(cd){
 function histPickNone(){ _rowSel=''; rowMark(); }
 /* 아래 칸 탭 둘 (2026-12-19 「탭 두개로 — 기존것 첫번째 · 두번째 기간별조회(시작일·종료일·조회)」) : prod = 고른 품목의 이동 등록·내역(기존) / all = 기간별 전체 품목 이동 목록 */
 var _histTab='prod';
-var HIST_HINT='<div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고 이동 등록</b>(창고마다 한 줄 — 옮길 창고·수량)과 <b>창고끼리 이동 내역</b>·<b>지사 창고로 바로 받은 매입</b>이 여기 나옵니다. 전체 품목의 이동은 <b>📋 기간별 조회</b> 탭에서 봅니다.</div>';
+var HIST_HINT='<div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고 이동 등록</b>(창고마다 한 줄 — 옮길 창고·수량)과 <b>창고끼리 이동 내역</b>·<b>기본창고가 아닌 창고로 바로 받은 매입</b>이 여기 나옵니다. 전체 품목의 이동은 <b>📋 기간별 조회</b> 탭에서 봅니다.</div>';
 function histTab(t){ _histTab=(t==='all')?'all':'prod'; histLoad(); }
 function histTabUi(){ var all=_histTab==='all';
   document.getElementById('htabProd').classList.toggle('on', !all); document.getElementById('htabAll').classList.toggle('on', all);
@@ -698,7 +708,7 @@ function histBuild(h){
 function histRender(){
   var h=_hist, box=document.getElementById('histBody');
   var days=histBuild(h).filter(function(x){ return Object.keys(x.mv).length || x.pu.length; });
-  if(!days.length){ box.innerHTML='<div class="hint">이 기간('+dShow(h.frDt)+' ~ )에 이 품목의 <b>창고 이동</b>·<b>지사 매입 입고</b>가 없습니다. 위 「최근 …」에서 기간을 늘려 보세요. 위 줄에서 옮길 창고·수량을 넣고 [이동]을 누르면 됩니다.</div>';
+  if(!days.length){ box.innerHTML='<div class="hint">이 기간('+dShow(h.frDt)+' ~ )에 이 품목의 <b>창고 이동</b>·<b>창고 지정 매입</b>이 없습니다. 위 「최근 …」에서 기간을 늘려 보세요. 위 줄에서 옮길 창고·수량을 넣고 [이동]을 누르면 됩니다.</div>';
     document.getElementById('histSum').innerHTML=''; histFit(); return; }
   var route={}, cnt=0, puCnt=0, puWh={};
   /* 칸을 왼쪽으로 모은다(표 폭 = 내용만큼) · 재고 = 「이동 전 → 이동 뒤」 (2026-12-16 사용자 「좌측으로 조금 이동하고 이동뒤재고는 몇개에서 몇개로」) */
@@ -735,7 +745,7 @@ function histRender(){
   html+='</tbody></table>';
   box.innerHTML=html;
   document.getElementById('histSum').innerHTML=dShow(h.frDt)+' ~'+(cnt ? ' · 이동 <b>'+cnt+'</b>건' : '')+' &nbsp; '+Object.keys(route).map(function(k){ return '<span class="hw">'+esc(k)+' <b style="color:#1b4f86">'+fmt(route[k])+'</b></span>'; }).join('')
-    +(puCnt ? ' &nbsp;· 지사 매입 <b>'+puCnt+'</b>건 &nbsp; '+Object.keys(puWh).map(function(k){ return '<span class="hw">'+esc(k)+' <b style="color:#137a6c">'+fmt(puWh[k])+'</b></span>'; }).join('') : '');
+    +(puCnt ? ' &nbsp;· 창고 지정 매입 <b>'+puCnt+'</b>건 &nbsp; '+Object.keys(puWh).map(function(k){ return '<span class="hw">'+esc(k)+' <b style="color:#137a6c">'+fmt(puWh[k])+'</b></span>'; }).join('') : '');
   histFit();
 }
 /* 매입 줄의 [📝 매입등록] (2026-12-18 사용자 「표시에 버튼추가로 매입등록으로(해당자료로) 가게」) — 셸의 매입 등록을 열고, 그 화면이 준비되면
