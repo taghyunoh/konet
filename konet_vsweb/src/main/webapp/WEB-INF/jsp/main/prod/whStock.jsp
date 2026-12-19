@@ -156,9 +156,16 @@
     <button class="btn" id="safeUndoBtn" style="display:none" onclick="safeUndoAll()" title="아직 저장하지 않은 고침을 모두 원래 값으로 되돌립니다 (한 칸만 되돌리려면 노란 칸의 ↩)">↩ 원래대로</button>
     <label class="ck" style="color:#0e5f8a;font-weight:700" title="켜면 품목 줄 바로 밑에 그 품목의 창고 이동 내역(아래 칸 「최근 n일」 기간)을 같이 보여 줍니다"><input type="checkbox" id="mvAlso" checked onchange="mvAlsoTog()"> 창고이동 같이조회</label>
     <button class="btn" onclick="excel()">📥 엑셀</button>
+    <button class="btn" id="kpiTog" onclick="kpiFold()" title="창고별 수량 카드 줄을 펼치거나 접습니다 (이 PC 에 기억)">▾ 창고 카드</button>
     <span class="cnt" id="cnt">—</span>
   </div>
-  <div class="kpis" id="kpis"></div>
+  <div class="kpis" id="kpis" style="display:none"></div>
+  <script>
+  /* 창고 카드 줄 = 처음엔 접힘 (2026-12-19 「표시 기본은 접기」) — 펼친 것만 이 PC 에 기억 */
+  function kpiFoldApply(){ var on=false; try{ on=(localStorage.getItem("konet.whStock.kpiOpen")==="Y"); }catch(e){} var k=document.getElementById("kpis"), b=document.getElementById("kpiTog"); if(k) k.style.display=on?"":"none"; if(b) b.textContent=(on?"▴ 창고 카드 접기":"▾ 창고 카드"); try{ window.dispatchEvent(new Event("resize")); }catch(e){} }
+  function kpiFold(){ var on=false; try{ on=(localStorage.getItem("konet.whStock.kpiOpen")==="Y"); localStorage.setItem("konet.whStock.kpiOpen", on?"N":"Y"); }catch(e){} kpiFoldApply(); }
+  kpiFoldApply();
+  </script>
   <div class="card" id="gridCard"><table class="g" id="grid"><thead id="head"></thead><tbody id="body"><tr><td class="empty">조회 중…</td></tr></tbody></table></div>
   <div class="vsp" id="vsp" title="끌어서 위 표 · 아래 일자별 내역 크기 조절 — 두 번 누르면 처음 크기"><span></span></div>
   <div class="hist" id="hist">
