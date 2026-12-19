@@ -3552,6 +3552,7 @@
 	<select id="selectWhStockHist" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT l.LEDGER_SEQ AS seq, l.TRX_DT AS trxDt, l.IO_GB AS ioGb, l.QTY AS qty, ISNULL(l.WH_CD,'') AS whCd,
 	         ISNULL(l.REF_GB,'') AS refGb, ISNULL(l.REF_NO,'') AS refNo, l.ACTION_YN AS actYn, ISNULL(l.REMARK,'') AS remark,
+	         CONVERT(VARCHAR(19), l.REG_DTTM, 120) AS regDttm,
 	         (SELECT MAX(v.VENDOR_NM) FROM TBL_VENDOR_MST v WHERE v.VENDOR_CD = l.VENDOR_CD AND v.ACTION_YN = 'Y' AND v.COMP_CD = l.COMP_CD) AS vendorNm
 	    FROM TBL_STOCK_LEDGER l
 	   WHERE l.PROD_CD = #{prodCd} AND l.ACTION_YN IN ('Y','P')

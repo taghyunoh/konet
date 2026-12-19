@@ -1030,6 +1030,16 @@ function somRunCalc(raw){
   for(i=L-1;i>=0;i--){ var y=raw[i]; if(!y || pre[i]) continue; acc+=sg(y); if(y.ledgerSeq!=null) m.seq[String(y.ledgerSeq)]=Math.round(acc); m.day[d8(y.trxDt)]=Math.round(acc); }   /* 옛 줄부터 올라오므로 day 에는 그 날의 마지막(맨 위) 값이 남는다 */
   return m;
 }
+/* 같은 날 줄의 차례 = 올린 시각(처음 올린 때 → 없으면 등록 시각) → 장부 번호, 최근이 앞 (2026-12-19 「월별도 시간순으로」).
+   출고 줄은 재집계 때 다시 만들어져 장부 번호가 뒤로 가므로, 번호로만 세면 먼저 빠진 출고가 같은 날 창고 이동·조정 뒤로 밀려 「재고 n」·「본사 n」이 어긋났다. 날짜 차례는 그대로 */
+function somTimeSort(arr){
+  var d8=function(v){ return (''+(v||'')).replace(/[^0-9]/g,'').slice(0,8); }, tk=function(x){ return ''+(x.srcDttm||x.regDttm||''); };
+  return (arr||[]).map(function(x,i){ return { x:x, i:i }; }).sort(function(a,b){
+    var da=d8(a.x&&a.x.trxDt), db=d8(b.x&&b.x.trxDt); if(da!==db) return a.i-b.i;
+    var ta=tk(a.x||{}), tb=tk(b.x||{}); if(ta && tb && ta!==tb) return ta<tb ? 1 : -1;
+    var sa=Number(a.x&&a.x.ledgerSeq)||0, sb=Number(b.x&&b.x.ledgerSeq)||0; if(sa!==sb) return sb-sa;
+    return a.i-b.i; }).map(function(o){ return o.x; });
+}
 function somRunMap(it){
   var seq=it && it.seq ? String(it.seq) : ''; if(!seq) return null;
   var c=_somRun[seq] || (_somRun[seq]={ t:0, m:null, busy:false, sig:'' });
@@ -1043,7 +1053,7 @@ function somRunMap(it){
     try{
       fetch(CTX+'/prod/stockList.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'prodSeq='+encodeURIComponent(seq) })
         .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-        .then(function(d){ if(typeof d==='string'){ d=JSON.parse(d); } c.raw=(d && d.data) || []; c.hq=null; done(somRunCalc(c.raw), false); })
+        .then(function(d){ if(typeof d==='string'){ d=JSON.parse(d); } c.raw=somTimeSort((d && d.data) || []); c.hq=null; done(somRunCalc(c.raw), false); })
         .catch(function(){ done(null, true); });
     }catch(e){ done(null, true); }
   }
@@ -1067,11 +1077,22 @@ function somHqRun(it){
   var set=(typeof _somHqSet!=='undefined' && _somHqSet) ? _somHqSet : null;
   if(c.hq && c.hq.set===set) return c.hq;
   /* on = 본사 창고를 알 때만 본사 값 · tseq/tday = 전체 재고(모든 창고) 누계 — 최근 조정이 없는 품목의 「재고 n」 자리 (2026-12-17 「전체재고는 원래 없었나요 — 추가해줘요」) */
-  var H={ set:set, on:!!set, seq:{}, day:{}, tseq:{}, tday:{} }, acc=0, tot=0, d8=function(v){ return (''+(v||'')).replace(/[^0-9]/g,'').slice(0,8); };
+  var H={ set:set, on:!!set, seq:{}, day:{}, tseq:{}, tday:{}, wday:{} }, acc=0, tot=0, d8=function(v){ return (''+(v||'')).replace(/[^0-9]/g,'').slice(0,8); };
   for(var i=c.raw.length-1;i>=0;i--){ var x=c.raw[i]; if(!x) continue; var q=(x.ioGb==='O') ? -(Number(x.qty)||0) : (Number(x.qty)||0);
     tot+=q; if(set && set[''+(x.whCd||'')]) acc+=q;
-    var dk=d8(x.trxDt); if(x.ledgerSeq!=null){ H.tseq[String(x.ledgerSeq)]=Math.round(tot); if(set) H.seq[String(x.ledgerSeq)]=Math.round(acc); } H.tday[dk]=Math.round(tot); if(set) H.day[dk]=Math.round(acc); }
+    var dk=d8(x.trxDt);
+    /* wday = 그 날짜의 출고가 빠진 창고별 수량 (2026-12-19 「출고내역에도 창고 보이게」) — sp = 본사 재고 순서(A1 부족)로 다음 창고에서 뺀 줄 */
+    if(x.ioGb==='O' && (Number(x.qty)||0)>0 && x.whCd){ var wd=H.wday[dk]||(H.wday[dk]={ ks:[], m:{} }), wk=''+x.whCd; if(!wd.m[wk]){ wd.m[wk]={ nm:(x.whNm||wk), q:0, sp:false }; wd.ks.push(wk); } wd.m[wk].q+=(Number(x.qty)||0); if(/본사 재고 순서/.test(''+(x.remark||''))) wd.m[wk].sp=true; }
+    if(x.ledgerSeq!=null){ H.tseq[String(x.ledgerSeq)]=Math.round(tot); if(set) H.seq[String(x.ledgerSeq)]=Math.round(acc); } H.tday[dk]=Math.round(tot); if(set) H.day[dk]=Math.round(acc); }
   c.hq=H; return H;
+}
+/* 출고가 빠진 창고 (2026-12-19) — 그 납기일자 첫 줄에 하나. 한 창고면 이름만, 여럿이면 창고마다 수량. 주황 ↪ = 본사 A1 이 모자라 다음 본사 창고에서 뺀 것 */
+function somWhPill(wd){
+  if(!wd || !wd.ks.length) return '';
+  var ks=wd.ks.slice().sort(), one=ks.length===1, sp=ks.some(function(k){ return wd.m[k].sp; });
+  var txt=ks.map(function(k){ var o=wd.m[k]; return esc(o.nm)+(one?'':' '+num(o.q))+(o.sp?' ↪':''); }).join(' · ');
+  return '<span class="led-wh" style="display:inline-block;cursor:help;margin-right:6px;padding:0 6px;border-radius:9px;background:'+(sp?'#fff1dc':'#eef4f2')+';color:'+(sp?'#a85a00':'#27554c')+';border:1px solid '+(sp?'#f0c88a':'#cfe0da')+';font-size:11px;font-weight:700;white-space:nowrap"'
+       +' title="이 날 출고가 빠진 창고(품목 전체 · 재고 장부 기준)'+(sp?'&#10;↪ = 본사 A1 재고가 모자라 본사 창고 순서(A1 → A2 → A3)대로 다음 창고에서 뺀 것':'')+'">🏬 '+txt+'</span>';
 }
 function somHqPill(v, day){
   if(v==null) return '';
@@ -1136,13 +1157,13 @@ function somDetailRender(sel, j, fr, to){
   if(!out.length && !ds.n && !of.nOut) h='<div class="none">출고가 없습니다.</div>';
   else { h='<table class="fx"><thead><tr><th>납기일자</th><th>사업장 [사업장코드]</th><th>물류센터</th><th>거래처 매칭코드 · 품목명</th><th>원천</th><th>수량</th><th title="그 납기일자의 발주현황표·정산서를 처음 올린 시간 · 뒤의 ↻ = 그 재고 줄이 다시 만들어진 때(정산서 도착·재집계) — 최근 조정보다 먼저 올린 출고는 수량 앞에 「수정재고에 포함」">올린 시간</th><th title="앞 = 그 납기일자의 발주현황표·정산서를 처음 올린 사람 · 뒤의 ↻ = 그 재고 줄을 다시 만든 사람(정산서를 올렸거나 재집계를 돌린 사람)">등록자</th></tr></thead><tbody>'+of.outH+ds.h;
     out.forEach(function(r){ var q=Number(r.qty)||0; os+=q; var s=(''+(r.src||'')); if(r._dc){ dcCnt++; dcQty+=q; }
-      h+='<tr'+(r._dc?' class="dcr"':'')+'><td>'+dt8(r.dlvDt)+'</td><td class="l" title="'+esc(r.bizNm||r.mtNm)+((r.mtNm && r.bizNm && (''+r.mtNm)!==(''+r.bizNm))?(' · '+esc(r.mtNm)):'')+'">'+(r._dc?'<span class="dcb" title="DC 입고 — 매장이 아니라 물류센터로 나간 출고(DC 발주 · 그 날 정산서)">DC</span> ':'')+esc(r.bizNm||r.mtNm)+'</td><td>'+esc(r.dcNm)+'</td><td class="l">'+((r.itemCd && (''+r.itemCd)!==(''+sel.it.cd))?('<span class="xc">↳ '+esc(r.itemCd)+'</span> <span class="xn">'+esc(r.itemNm||'')+'</span>'):'')+'</td><td class="'+srcCls(s)+'">'+srcIco(s)+esc(s)+somOutAct(r, String(sel.it.cd).trim())+'</td><td class="r" style="white-space:nowrap">'+preOf(r)+(function(){ var k=(''+(r.dlvDt||'')).replace(/[^0-9]/g,'').slice(0,8); var a=(RM && RM.day[k]!=null) ? somRunPill(RM, RM.day[k], true) : ((!RM && HR && HR.tday[k]!=null) ? somTotPill(HR.tday[k], true) : ''), b=(HR && HR.on && HR.day[k]!=null) ? somHqPill(HR.day[k], true) : ''; if(!(a||b) || runDay[k]) return ''; runDay[k]=1; return a+b; })()+partOf(r)+num(q)+'</td><td style="white-space:nowrap">'+tmOf(r)+'</td><td style="white-space:nowrap">'+userOf(r)+'</td></tr>'; });
+      h+='<tr'+(r._dc?' class="dcr"':'')+'><td>'+dt8(r.dlvDt)+'</td><td class="l" title="'+esc(r.bizNm||r.mtNm)+((r.mtNm && r.bizNm && (''+r.mtNm)!==(''+r.bizNm))?(' · '+esc(r.mtNm)):'')+'">'+(r._dc?'<span class="dcb" title="DC 입고 — 매장이 아니라 물류센터로 나간 출고(DC 발주 · 그 날 정산서)">DC</span> ':'')+esc(r.bizNm||r.mtNm)+'</td><td>'+esc(r.dcNm)+'</td><td class="l">'+((r.itemCd && (''+r.itemCd)!==(''+sel.it.cd))?('<span class="xc">↳ '+esc(r.itemCd)+'</span> <span class="xn">'+esc(r.itemNm||'')+'</span>'):'')+'</td><td class="'+srcCls(s)+'">'+srcIco(s)+esc(s)+somOutAct(r, String(sel.it.cd).trim())+'</td><td class="r" style="white-space:nowrap">'+preOf(r)+(function(){ var k=(''+(r.dlvDt||'')).replace(/[^0-9]/g,'').slice(0,8); var a=(RM && RM.day[k]!=null) ? somRunPill(RM, RM.day[k], true) : ((!RM && HR && HR.tday[k]!=null) ? somTotPill(HR.tday[k], true) : ''), b=(HR && HR.on && HR.day[k]!=null) ? somHqPill(HR.day[k], true) : '', w=(HR && HR.wday && HR.wday[k]) ? somWhPill(HR.wday[k]) : ''; if(!(a||b||w) || runDay[k]) return ''; runDay[k]=1; return w+a+b; })()+partOf(r)+num(q)+'</td><td style="white-space:nowrap">'+tmOf(r)+'</td><td style="white-space:nowrap">'+userOf(r)+'</td></tr>'; });
     h+='</tbody></table>'; }
   document.getElementById('dtlOut').innerHTML=h; document.getElementById('dtlOutSum').textContent=(out.length?(out.length+'건 · '+num(os)):'')+(dcCnt?(' (매장 '+(out.length-dcCnt)+'건 · '+num(os-dcQty)+' + DC 입고 '+dcCnt+'건 · '+num(dcQty)+')'):'')+(ds.n?((out.length?' · ':'')+'삭제된 판매전표 '+ds.n+'건'):'')+(of.nOut?(((out.length||ds.n)?' · ':'')+'재고 미적용 '+of.nOut+'건'):'');
   /* 고정 칸 — 둘째 칸(사업장)이 설 자리 = 첫 칸(납기일자)의 실제 폭. 못 재면(숨은 화면·시뮬) CSS 기본값 94px */
   try{ var fxT=document.getElementById('dtlOut').querySelector('table.fx'), fxW=fxT && fxT.rows[0] && fxT.rows[0].cells[0].offsetWidth; if(fxW>0) fxT.style.setProperty('--c1w', fxW+'px'); }catch(e){}
   /* 입고내역 — 원장에서 출고(O) 뺀 행, 년월로 거른다 */
-  var led=(j.ledger||[]).filter(function(r){ var d=''+(r.trxDt||''), y6=d.replace(/-/g,'').slice(0,6);
+  var led=somTimeSort(j.ledger||[]).filter(function(r){ var d=''+(r.trxDt||''), y6=d.replace(/-/g,'').slice(0,6);
     if((''+(r.ioGb||''))==='O') return false; var d8=d.replace(/-/g,'').slice(0,8); return (d8>=fr && d8<=to) && (!sel.ym || y6===sel.ym); });
   var gb={I:'입고',R:'반품입고',A:'조정'}, is=0, h2='', pd=somPendRows(sel.it), dl=somDelRows(sel, fr, to, j.ledger);   /* pd = 승인 대기 줄 · dl = 삭제된 입고 줄(둘 다 맨 위 · 합계에는 안 든다) */
   if(!led.length && !pd.n && !dl.n && !of.nIn) h2='<div class="none">입고가 없습니다.</div>';
@@ -1165,10 +1186,21 @@ function somDetailRender(sel, j, fr, to){
                     +'조정한 뒤에 그 앞 날짜의 입고·출고가 바뀐 것입니다.&#10;'
                     +'실물과 다르면 재고 일괄조정으로 다시 맞추세요.">변동 '+(df>0?'+':'')+num(df)+' → '+num(RM.base)+'</span>'; })()
            +'</span>'; };
+    /* 창고 이동 줄 = 「이동입고 / 이동출고」 + 「본사 A3 ← 본사 A1」, 다른 줄은 그 줄의 창고 (2026-12-19 「여기도 이동 표시」).
+       이 표의 자료(j.ledger)에는 창고가 없어, 「재고 n」용으로 이미 받아 둔 원장 전체(_somRun 의 raw — 줄 번호로 찾음)에서 가져온다. 아직 못 받았으면 글자만 */
+    var whRaw=(function(){ var c=_somRun[String((sel.it&&sel.it.seq)||'')]; return (c && c.raw) || []; })(), whBy={}, mvBy={};
+    whRaw.forEach(function(x){ if(!x) return; if(x.ledgerSeq!=null) whBy[String(x.ledgerSeq)]=x; if((''+(x.refGb||''))==='MOVE'){ var k=''+(x.refNo||''); (mvBy[k]||(mvBy[k]=[])).push(x); } });
+    var whTag=function(txt, mv, tip){ return ' <span class="led-wh" title="'+tip+'" style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:'+(mv?'#e8f1fb':'#eef4f2')+';color:'+(mv?'#1b4f86':'#27554c')+';border:1px solid '+(mv?'#b9d2ee':'#cfe0da')+';font-size:11px;font-weight:700;white-space:nowrap">'+txt+'</span>'; };
+    var gbCell=function(r, q){
+      var me=(r.ledgerSeq!=null) ? whBy[String(r.ledgerSeq)] : null, nm=me ? (me.whNm||me.whCd||'') : '';
+      if((''+(r.refGb||''))==='MOVE'){ var out=(q<0), other=null; (mvBy[''+(r.refNo||'')]||[]).forEach(function(x){ if(!other && x!==me && ((Number(x.qty)||0)<0)!==out) other=x; });
+        var on=other ? (other.whNm||other.whCd||'') : '';
+        return '<span style="color:#1b4f86;font-weight:700;white-space:nowrap">'+(out?'이동출고':'이동입고')+'</span>'+(nm ? whTag(esc(nm)+(on ? ((out?' → ':' ← ')+esc(on)) : ''), true, out ? '창고 이동 — 이 창고에서 나가 다른 창고로 옮겨졌습니다(전체 재고는 그대로)' : '창고 이동 — 다른 창고에서 이 창고로 들어왔습니다(전체 재고는 그대로)') : ''); }
+      return ((r.ioGb==='I'&&q<0)?'<span style="color:#c0392b;font-weight:700" title="매입 반품 — 음수 수량 입고">반품</span>':esc(gb[r.ioGb]||r.ioGb))+(nm ? whTag(esc(nm), false, '이 줄의 창고') : ''); };
     led.forEach(function(r){ var q=Number(r.qty)||0; is+=q;
       var rt=(r.ioGb==='A' && r.regDttm) ? (''+r.regDttm) : '';   /* 조정을 저장한 때 — 일자(기준일자)와 날이 다르면 날짜까지 */
       var rtx=rt ? (' <span style="color:#7b8b97;font-size:12px;white-space:nowrap" title="이 조정을 저장한 때 '+esc(rt)+'">'+esc(rt.slice(0,10).replace(/-/g,'')===(''+r.trxDt).replace(/-/g,'') ? rt.slice(11,16) : rt.slice(5,16))+'</span>') : '';
-      h2+='<tr><td style="white-space:nowrap">'+dt8(r.trxDt)+rtx+'</td><td>'+((r.ioGb==='I'&&q<0)?'<span style="color:#c0392b;font-weight:700" title="매입 반품 — 음수 수량 입고">반품</span>':esc(gb[r.ioGb]||r.ioGb))+'</td><td class="r">'+adjQ(r, q)+'</td><td class="l">'+esc(r.vendorNm||r.bizCd||'')+'</td><td>'+somRef(r)+'</td><td class="l">'+somKeepTag(r)+esc(r.remark||'')+somInAct(r, String(sel.it.cd).trim())+'</td></tr>'; });
+      h2+='<tr><td style="white-space:nowrap">'+dt8(r.trxDt)+rtx+'</td><td style="white-space:nowrap">'+gbCell(r, q)+'</td><td class="r">'+adjQ(r, q)+'</td><td class="l">'+esc(r.vendorNm||r.bizCd||'')+'</td><td>'+somRef(r)+'</td><td class="l">'+somKeepTag(r)+esc(r.remark||'')+somInAct(r, String(sel.it.cd).trim())+'</td></tr>'; });
     h2+='</tbody></table>'; }
   /* ★머리 합계 뒤에 «수정재고» (2026-11-22 사용자 「월별 출고현황에도 수정재고 표시해줘」 — 품목별재고현황 달 합계 줄(logi-oh.js stkLedMonHead adjOf)과 같은 글자).
        「1건 · 58」만 있으면 58 이 재고처럼 읽힌다 ⇒ 보이는 조정 줄(전·후 값 있는 것)의 증감 합 + 「(전 -53 → 수정재고 5)」, 여럿이면 「(n회 · 마지막 수정재고 b)」.

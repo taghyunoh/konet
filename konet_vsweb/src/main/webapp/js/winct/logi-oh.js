@@ -7093,9 +7093,21 @@ function ssOutQty(o){
   function stkLedIo(l){ var m=stkLedMove(l); if(m) return m==='out' ? '이동출고' : '이동입고';
     return (typeof _ioLbl==='function') ? _ioLbl(l) : String((l&&l.ioGb)||''); }
   function stkLedWhNm(l){ return String((l && (l.whNm || l.whCd)) || ''); }
+  /* 같은 날 줄의 차례 = 올린 시각(처음 올린 때 srcDttm → 없으면 등록 시각) → 장부 번호, 최근이 앞 (2026-12-19 「수불 내역도 시각순으로」).
+     출고 줄은 재집계 때 다시 만들어져 장부 번호가 뒤로 가므로, 번호 순서로는 먼저 빠진 출고가 같은 날 창고 이동·조정 위(나중)로 올라가 「재고 n」이 어긋났다. 날짜 차례는 서버가 준 그대로.
+     월별 출고현황 somTimeSort 와 같은 규칙 — 고치면 둘 다 */
+  function stkLedTimeSort(arr){
+    var d8=function(v){ return String(v||'').replace(/[^0-9]/g,'').slice(0,8); }, tk=function(x){ return String(x.srcDttm||x.regDttm||''); };
+    return (arr||[]).map(function(x,i){ return { x:x, i:i }; }).sort(function(a,b){
+      var da=d8(a.x&&a.x.trxDt), db=d8(b.x&&b.x.trxDt); if(da!==db) return a.i-b.i;
+      var ta=tk(a.x||{}), tb=tk(b.x||{}); if(ta && tb && ta!==tb) return ta<tb ? 1 : -1;
+      var sa=Number(a.x&&a.x.ledgerSeq)||0, sb=Number(b.x&&b.x.ledgerSeq)||0; if(sa!==sb) return sb-sa;
+      return a.i-b.i; }).map(function(o){ return o.x; }); }
   function stkLedWhOn(raw){ var seen={}, n=0, off=false;
     (raw||[]).forEach(function(l){ var c=String((l&&l.whCd)||''); if(!c) return; if(!seen[c]){ seen[c]=1; n++; } if(String(l.whDef||'')!=='Y') off=true; });
     return n>1 || off; }
+  /* 줄의 창고 꼬리표는 창고가 하나뿐이어도 늘 보인다 (2026-12-19 — 본사 A1→A2→A3 순서 출고 뒤로 어느 창고에서 빠졌는지 봐야 한다). 머리 줄 창고별 재고(stkLedWhBal)는 종전대로 stkLedWhOn */
+  function stkLedTagOn(raw){ return (raw||[]).some(function(l){ return !!(l && l.whCd); }); }
   function stkLedWhTag(l, raw){
     var e=(typeof _cesc==='function') ? _cesc : function(v){ return String(v); }, nm=stkLedWhNm(l); if(!nm) return '';
     var mv=stkLedMove(l), txt=e(nm), tip='이 줄의 창고';
@@ -7103,6 +7115,9 @@ function ssOutQty(o){
       if(other){ txt = (mv==='out') ? (e(nm)+' → '+e(stkLedWhNm(other))) : (e(nm)+' ← '+e(stkLedWhNm(other))); }
       tip = (mv==='out') ? '창고 이동 — 이 창고에서 나가 다른 창고로 옮겨졌습니다(전체 재고는 그대로)' : '창고 이동 — 다른 창고에서 이 창고로 들어왔습니다(전체 재고는 그대로)'; }
     else if(l.ioGb==='I' && !((+l.qty||0)<0)) tip='이 입고가 처음 들어온 창고';
+    else if(l.ioGb==='O'){ var sp=/본사 재고 순서/.test(String(l.remark||''));   /* 출고 줄 — 어느 창고에서 빠졌나 (2026-12-19) */
+      tip = sp ? '이 창고에서 빠졌습니다 — 기본창고 재고가 모자라 본사 창고 순서(A1 → A2 → A3)대로 이 창고에서 뺐습니다' : '이 창고에서 빠졌습니다';
+      return ' <span class="led-wh'+(sp?' led-whsp':'')+'" title="'+tip+'" style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:'+(sp?'#fff1dc':'#eef4f2')+';color:'+(sp?'#a85a00':'#27554c')+';border:1px solid '+(sp?'#f0c88a':'#cfe0da')+';font-size:11px;font-weight:700;white-space:nowrap">'+txt+(sp?' ↪':'')+'</span>'; }
     return ' <span class="led-wh" title="'+tip+'" style="display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:'+(mv?'#e8f1fb':'#eef4f2')+';color:'+(mv?'#1b4f86':'#27554c')+';border:1px solid '+(mv?'#b9d2ee':'#cfe0da')+';font-size:11px;font-weight:700;white-space:nowrap">'+txt+'</span>'; }
   /* ② 머리 줄 「본사 재고」 (2026-12-17) — 원장을 본사 창고 줄만 더한 값(창고가 하나뿐이어도 늘 보인다) */
   function stkLedHqOf(raw){ var H=(typeof stkHq==='function') ? stkHq() : null; if(!H || !H.set) return null; var q=0, any=false;

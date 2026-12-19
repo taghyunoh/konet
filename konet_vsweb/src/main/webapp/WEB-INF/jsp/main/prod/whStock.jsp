@@ -75,6 +75,8 @@
   .rc.lk{ background:#fff4e0; color:#8a5a00; border:1px solid #f0d49a; }
   th.hqc{ background:#cbdff5 !important; color:#143f6e !important; }
   /* 합계 · 전체 적정 · 본사 재고 · 본사 적정 네 칸 색 구분 (2026-12-18 사용자 「표시 네개는 색깔구분」) — 주황 · 노랑 · 파랑 · 연보라 */
+  /* 묶음 경계선 둘 — 창고 칸 시작(규격 뒤) · 합계재고 앞 — 한 단계 진하게 (2026-12-19) */
+  table.g thead th:nth-child(4), table.g tbody tr[data-cd] > td:nth-child(4), table.g tr.tot > td:nth-child(2), table.g th.k1, table.g td.k1{ border-left:1px solid #94a7b7 !important; box-shadow:inset 1px 0 0 #94a7b7; }
   table.g th.k1{ background:#fbe3c6 !important; color:#8a4c0d !important; }  table.g td.k1{ background:#fdf3e4; }
   table.g th.k2{ background:#fbf0b8 !important; color:#6b5600 !important; }  table.g td.k2{ background:#fefae3; }
   table.g th.k3{ background:#cfe2f7 !important; color:#1b4f86 !important; }  table.g td.k3{ background:#eaf2fc; }
@@ -621,7 +623,8 @@ function histRender(){
        종전엔 «그날 시작 → 그날 끝»이라 같은 날 매입 100 · 이동 25 가 둘 다 0 → 75 로 보였다 */
     var cur={}, ev={}, effR=function(r){ return (r.ioGb==='I'||r.ioGb==='R'||r.ioGb==='A') ? n(r.qty) : -n(r.qty); };
     Object.keys(x.end).forEach(function(w){ cur[w]=n(x.end[w])-n(x.delta[w]); });
-    x.rows.slice().sort(function(a,b){ return n(a.seq)-n(b.seq); }).forEach(function(r){ var w=r.whCd||'', b=n(cur[w]); cur[w]=b+effR(r);
+    /* 같은 날 줄의 차례 = 등록 시각 → 장부 번호 (2026-12-19) — 출고 줄은 재집계 때 다시 만들어져 장부 번호가 뒤로 가지만 등록 시각은 원래 올린 때 그대로다. 번호로만 세면 「이동 12 → 1」처럼 먼저 빠진 출고가 이동 뒤로 밀렸다 */
+    x.rows.slice().sort(function(a,b){ var ta=String(a.regDttm||''), tb=String(b.regDttm||''); return (ta && tb && ta!==tb) ? (ta<tb?-1:1) : (n(a.seq)-n(b.seq)); }).forEach(function(r){ var w=r.whCd||'', b=n(cur[w]); cur[w]=b+effR(r);
       var key=r.refGb==='MOVE' ? 'M'+r.refNo : ((r.refGb==='PURCH' && !whIsDef(w)) ? 'P'+n(r.seq) : ''); if(key){ ev[key]=ev[key]||{}; ev[key][w]=[b,cur[w]]; } });
     var bal=function(w, key){ if(!w) return '<td class="c" style="color:#c5ced6">-</td>'; var e=(ev[key]||{})[w]; if(!e) return '<td class="c" style="color:#c5ced6">-</td>'; var b=e[0], q=e[1];
       return '<td class="r" title="'+esc(whNmOf(w))+' — 이 일 바로 앞 '+fmt(b)+' → 바로 뒤 '+fmt(q)+'"><span style="color:#6b7a89">'+fmt(b)+' → </span><b'+(q<0?' class="neg"':'')+'>'+fmt(q)+'</b></td>'; };
