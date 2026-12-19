@@ -178,7 +178,7 @@
       <span class="htabs"><button type="button" class="htab on" id="htabProd" onclick="histTab('prod')" title="위 표에서 고른 품목의 창고 이동 등록 · 이동 내역 · 지사 입고">🔁 품목별 이동 · 지사 입고</button><button type="button" class="htab" id="htabAll" onclick="histTab('all')" title="시작일 ~ 종료일 사이의 전체 품목 창고 이동 내역">📋 기간별 조회</button></span>
       <b id="histTitle"></b>
       <select id="histPrd" title="볼 기간 — 기준일(비면 오늘)부터 거꾸로"><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 180일</option><option value="365">최근 1년</option></select>
-      <span id="histRange" style="display:none; align-items:center; gap:6px">이동일자 <input type="date" id="histFr" max="9999-12-31"> ~ <input type="date" id="histTo" max="9999-12-31"> <button type="button" class="btn btn-teal" style="height:28px; padding:0 14px; font-size:12.5px" onclick="histLoad()">조회</button> <button type="button" class="btn" style="height:28px; padding:0 12px; font-size:12.5px" onclick="histAllExcel()" title="지금 조회한 기간의 전체 품목 창고 이동 내역을 엑셀로">📥 엑셀</button></span>
+      <span id="histRange" style="display:none; align-items:center; gap:6px">이동일자 <input type="date" id="histFr" max="9999-12-31"> ~ <input type="date" id="histTo" max="9999-12-31"> <button type="button" class="btn btn-teal" style="height:28px; padding:0 14px; font-size:12.5px" onclick="histLoad()">조회</button> <button type="button" class="btn" style="height:28px; padding:0 12px; font-size:12.5px" onclick="histAllExcel()" title="지금 조회한 기간의 전체 품목 창고 이동 내역을 엑셀로">📥 엑셀</button> <button type="button" class="btn" style="height:28px; padding:0 12px; font-size:12.5px" onclick="histAllPrint()" title="지금 조회한 기간의 전체 품목 창고 이동 내역을 인쇄 (새 창 · A4 가로)">🖨 인쇄</button></span>
       <span class="hsum" id="histSum"></span></div>
     <div id="mvBox" style="display:none; border-bottom:2px solid #d6e1ec"></div>
     <div class="hb" id="histBody"><div class="hint">위 표에서 품목 줄을 누르면 그 품목의 <b>창고 이동 등록</b>(창고마다 한 줄 — 옮길 창고·수량)과 <b>창고끼리 이동 내역</b>·<b>지사 창고로 바로 받은 매입</b>이 여기 나옵니다. 매입·출고는 품목별재고현황 수불내역에서 봅니다.</div></div>
@@ -614,6 +614,28 @@ function histAllExcel(){
   var ws=xlSheet(LIB, '[창고 이동 내역]', '이동일자 '+(d.fr||'처음')+' ~ '+(d.to||'끝')+' · 전체 품목 · '+d.rows.length+'건', head, body, ['합계 '+d.rows.length+'건','','','','',tot,'','',''], { num:{5:'#,##0'}, left:[2,6] });
   var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb, ws, '창고이동');
   LIB.writeFile(wb, '창고이동내역_'+(d.fr||'').replace(/-/g,'')+'-'+(d.to||'').replace(/-/g,'')+'.xlsx');
+}
+/* 기간별 조회 탭 인쇄 (2026-12-19 「기간별 조회 탭에 인쇄도」) — 엑셀과 같은 목록·같은 칸. 셸 iframe 이라 여기서 print() 하면 셸이 찍힌다 → 새 창에 표만 그려 그 창이 찍는다 */
+function histAllPrint(){
+  var d=_histAllRows; if(!d || !d.rows.length){ _alertBox('인쇄할 창고 이동 내역이 없습니다 — 기간을 넣고 [조회]를 먼저 하세요.',{icon:'⚠️'}); return; }
+  var dt=function(x){ x=String(x||''); return x.length===8 ? x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8) : x; };
+  var tot=0, p2=function(x){ return ('0'+x).slice(-2); }, now=new Date();
+  var body=d.rows.map(function(r,i){ tot+=n(r.qty);
+    return '<tr><td class="c">'+(i+1)+'</td><td class="c">'+esc(dt(r.trxDt))+'</td><td class="c">'+esc(r.prodCd||'')+'</td><td>'+esc(r.prodNm||'')+'</td><td class="c">'+esc(whNmOf(r.fromWh))+'</td><td class="c">'+esc(whNmOf(r.toWh))+'</td><td class="r">'+fmt(r.qty)+'</td><td>'+esc(r.remark||'')+'</td><td class="c">'+esc(String(r.regDttm||'').slice(0,16))+'</td><td class="c">'+esc(r.regUser||'')+'</td></tr>'; }).join('');
+  var html='<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>창고 이동 내역</title><style>'
+    + '@page{ size:A4 landscape; margin:0; } *{ box-sizing:border-box; } body{ margin:0; padding:10mm 9mm; font-family:"맑은 고딕","Malgun Gothic",sans-serif; font-size:11px; color:#000; }'
+    + 'h1{ font-size:19px; text-align:center; margin:0 0 6px; } .cond{ display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:5px; }'
+    + 'table{ width:100%; border-collapse:collapse; } thead{ display:table-header-group; } th,td{ border:1px solid #333; padding:3px 5px; } th{ background:#cfe3dd; font-weight:700; text-align:center; } tr{ page-break-inside:avoid; }'
+    + 'td.c{ text-align:center; white-space:nowrap; } td.r{ text-align:right; white-space:nowrap; } tr.tot td{ background:#fcf8e3; font-weight:700; }'
+    + 'th,tr.tot td{ -webkit-print-color-adjust:exact; print-color-adjust:exact; } .bar{ margin-bottom:8px; text-align:right; } @media print{ .bar{ display:none; } }'
+    + '</style></head><body><div class="bar"><button onclick="window.print()">🖨 인쇄</button> <button onclick="window.close()">닫기</button></div>'
+    + '<h1>창고 이동 내역</h1><div class="cond"><span>이동일자 '+esc(d.fr||'처음')+' ~ '+esc(d.to||'끝')+' · 전체 품목 · '+d.rows.length+'건</span><span>출력 '+now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes())+'</span></div>'
+    + '<table><thead><tr><th>No</th><th>이동일자</th><th>품목코드</th><th>품목명</th><th>어디서 (보낸 곳)</th><th>어디로 (받은 곳)</th><th>수량</th><th>비고</th><th>등록일시</th><th>등록자</th></tr></thead><tbody>'
+    + body + '<tr class="tot"><td class="c" colspan="6">합계 '+d.rows.length+'건</td><td class="r">'+fmt(tot)+'</td><td colspan="3"></td></tr></tbody></table>'
+    + '<scr'+'ipt>window.onload=function(){ setTimeout(function(){ window.print(); }, 300); };</scr'+'ipt></body></html>';
+  var w=window.open('', '_blank');
+  if(!w){ _alertBox('인쇄 창이 막혔습니다 — 브라우저의 팝업 차단을 풀고 다시 눌러 주세요.',{icon:'⚠️'}); return; }
+  w.document.open(); w.document.write(html); w.document.close();
 }
 function histPick(cd){
   if(!_gmap[cd]){ if(window._toast) _toast(cd+' — 지금 재고 목록에 없는 품목입니다', 'warn'); return; }
