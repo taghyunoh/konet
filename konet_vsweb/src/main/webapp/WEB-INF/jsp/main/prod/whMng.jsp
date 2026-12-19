@@ -64,7 +64,7 @@
 <div class="wrap">
   <h2>🏬 창고 관리</h2>
   <div class="sub"><b>기본창고</b> = 출고 자동연동(발주현황표·정산서)과 창고를 안 고른 전표가 쓰는 창고. 매입·판매 전표와 재고 일괄조정은 전표마다 창고를 고릅니다.
-    창고 사이에 물건을 옮기면 아래 <b>창고 이동</b>으로 — 전체 재고는 그대로, 창고별 숫자만 옮겨집니다.<br>
+    창고 사이에 물건을 옮기는 것은 <b>창고별재고관리 ▸ 창고별 재고현황</b>에서 품목 줄을 눌러 아래 칸으로 — 전체 재고는 그대로, 창고별 숫자만 옮겨집니다.<br>
     <b>사업장</b>(본사 · 어비리 · 장서리 …)으로 창고를 묶습니다. 물건이 <b>처음 들어온 창고</b>는 매입 전표에서 고른 창고로 남고, 지사에서 본사로 보낼 때는 창고 이동으로 옮깁니다(지사 −, 본사 +).</div>
 
   <div class="card">
@@ -88,7 +88,8 @@
     </table>
   </div>
 
-  <div class="card">
+  <%-- 창고 이동 칸은 내렸다 (2026-12-19 「여기는 기준정보」) — 이동 등록·취소는 창고별재고관리 ▸ 창고별 재고현황 아래 칸. 마크업·함수는 그대로(되살리려면 display:none 과 moveList 첫 줄만 뺀다) --%>
+  <div class="card" id="mvCard" style="display:none">
     <div class="hd">🔁 창고 이동 <small>— 보내는 창고에서 빼고 받는 창고에 더합니다(원장 A 행 한 쌍, REF_GB=MOVE)</small></div>
     <div class="bar">
       <div class="fld"><label>이동일자</label><input type="date" id="mvDt"></div>
@@ -282,6 +283,7 @@ function moveSave(){
     .catch(function(e){ b.disabled=false; err('이동하지 못했습니다.<br><span style="font-size:13px">'+esc(e.message)+'</span>'); });
 }
 function moveList(){
+  if(document.getElementById("mvCard").style.display==="none") return;   /* 내린 칸 — 조회 안 함 */
   var fr=document.getElementById('mvFr').value||'', to=document.getElementById('mvToDt').value||'';
   post('/prod/stockMoveList.do','fromDt='+encodeURIComponent(fr)+'&toDt='+encodeURIComponent(to)).then(function(r){ return r.json(); })
     .then(function(j){
