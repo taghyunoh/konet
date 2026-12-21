@@ -441,13 +441,13 @@ function hnNextPoHtml(cd, x, q, lf){
   var y = N[0], due = String(y.dueDt || ''), tip = '남은 '+num(lf)+' 과 같은 품목이 뒤 날짜 발주에 있습니다\n'
     + N.map(function(z){ return ymd(z.poDt)+' '+(z.poNo || '')+' · 잔량 '+num(z.remainQty)+(z.dueDt ? ' · 입고예정 '+ymd(z.dueDt) : ''); }).join('\n')
     + '\n남은 수량을 새 발주에 넣었으면 이 줄을 발주서 관리에서 마감하세요(입고예정이 겹쳐 세어집니다)';
-  return '<br><span class="nx" title="'+esc(tip)+'">↪ '+(due ? esc(ymd(due))+' 예정 ' : esc(ymd(y.poDt))+' 발주 ')+num(y.remainQty)+(N.length > 1 ? ' 외 '+(N.length-1) : '')+' <span class="lk">마감 필요</span></span>';
+  return '<br><span class="nx" title="'+esc(tip)+'">↪ '+(due ? esc(ymd(due))+' 예정 ' : esc(ymd(y.poDt))+' 발주 ')+num(y.remainQty)+(N.length > 1 ? ' 외 '+(N.length-1) : '')+(due && due < hnYmd(0) ? ' <span class="lk">마감 필요</span>' : '')+'</span>';   /* 미래 일자면 꼬리표 없음 (2026-12-21 「미래일자는 마감 필요 제거」) */
 }
 function hnPrevPoHtml(cd, x){
   if(!cd) return '<span class="pv"></span>';
   var P = hnPrevPo(cd, x), q = P.reduce(function(a, y){ return a + (Number(y.remainQty) || 0); }, 0);
   if(!q) return '<span class="pv"></span>';
-  var tip = '이전 날짜 발주 중 미입고\n' + P.map(function(y){ var yd = String(y.poDt || ''); return yd.slice(0,4)+'-'+yd.slice(4,6)+'-'+yd.slice(6,8)+' '+(y.poNo || '')+' 잔량 '+num(y.remainQty)+(Number(y.inQty) > 0 ? ' ('+num(y.qty)+' 중 '+num(y.inQty)+' 입고 — 마감 필요)' : ' (미입고'+(y.dueDt ? ' · 예정 '+String(y.dueDt).slice(4,6)+'-'+String(y.dueDt).slice(6,8) : '')+((y.dueDt ? String(y.dueDt) < hnYmd(0) : true) ? ' — 마감 필요' : '')+')'); }).join('\n');
+  var tip = '이전 날짜 발주 중 미입고\n' + P.map(function(y){ var yd = String(y.poDt || ''); return yd.slice(0,4)+'-'+yd.slice(4,6)+'-'+yd.slice(6,8)+' '+(y.poNo || '')+' 잔량 '+num(y.remainQty)+(Number(y.inQty) > 0 ? ' ('+num(y.qty)+' 중 '+num(y.inQty)+' 입고 — 마감 필요)' : ' (미입고'+(y.dueDt ? ' · 예정 '+String(y.dueDt).slice(0,4)+'-'+String(y.dueDt).slice(4,6)+'-'+String(y.dueDt).slice(6,8) : '')+((y.dueDt ? String(y.dueDt) < hnYmd(0) : true) ? ' — 마감 필요' : '')+')'); }).join('\n');
   return '<span class="pv" title="'+esc(tip)+'">'+num(q)+'</span>';
 }
 function hnPoItems(x, cnt){
@@ -603,7 +603,7 @@ function hnPoPaint(){
 
   /* 본문 — 지난 것(켰을 때) → 오늘 이후, 날짜별로 묶는다. 맨 위 머리줄 한 번(줄이 하나라도 있을 때) */
   var h = (fut.length || (showPast && past.length))
-    ? '<div class="pd-hd"><span class="no">발주일 · 번호</span><span class="vn">거래처</span><span class="pn"><span class="hcd">품목코드</span><span class="hnm">품목명</span></span><span class="iq">수량</span><span class="pv" title="이 발주보다 앞선 날짜의 같은 품목 발주 중 아직 안 들어온 수량">미입고</span><span class="tq">합계수량</span><span class="am">금액</span><span class="wh">입고예정지</span><span class="rm">비고</span><span class="tg">상태</span></div>'
+    ? '<div class="pd-hd"><span class="no">발주일 · 번호</span><span class="vn">거래처</span><span class="pn"><span class="hcd">품목코드</span><span class="hnm">품목명</span></span><span class="iq">발주수량</span><span class="pv" title="이 발주보다 앞선 날짜의 같은 품목 발주 중 아직 안 들어온 수량">미입고</span><span class="tq">합계발주수량</span><span class="am">금액</span><span class="wh">입고예정지</span><span class="rm">비고</span><span class="tg">상태</span></div>'
     : '';
   var bn = hnBlinkN();
   function group(list, isPast){
@@ -851,9 +851,9 @@ function hnStkTipHtml(cd, nmFb, me){
   var td = (function(){ var t = new Date(); return t.getFullYear()+('0'+(t.getMonth()+1)).slice(-2)+('0'+t.getDate()).slice(-2); })(),
       d30 = (function(){ var t = new Date(); t.setDate(t.getDate()-30); return t.getFullYear()+('0'+(t.getMonth()+1)).slice(-2)+('0'+t.getDate()).slice(-2); })();
   function line(x){ var d = String(x.poDt||''), part = Number(x.inQty) > 0, due = String(x.dueDt||''), late = due ? due < td : true;   /* 예정일을 안 적은 앞선 발주 = 언제 올지 모르는 발주 → 마감 확인 대상 */
-    var why = part ? '일부만 들어온 발주' : (due ? '입고 예정일('+due.slice(4,6)+'-'+due.slice(6,8)+')이 지났는데 하나도 안 들어온 발주' : '입고 예정일을 적지 않은 채 하나도 안 들어온 발주');
+    var why = part ? '일부만 들어온 발주' : (due ? '입고 예정일('+due.slice(0,4)+'-'+due.slice(4,6)+'-'+due.slice(6,8)+')이 지났는데 하나도 안 들어온 발주' : '입고 예정일을 적지 않은 채 하나도 안 들어온 발주');
     return '<div style="font-size:12.5px;margin:1px 0 0 12px">'+esc(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8))+' '+esc(x.poNo||'')+' 잔량 <b>'+num(x.remainQty)+'</b>'
-      + (part ? ' <span class="dim">('+num(x.qty)+' 중 '+num(x.inQty)+' 입고)</span>' : ' <span class="dim">(미입고'+(due ? ' · 예정 '+due.slice(4,6)+'-'+due.slice(6,8) : '')+')</span>')
+      + (part ? ' <span class="dim">('+num(x.qty)+' 중 '+num(x.inQty)+' 입고)</span>' : ' <span class="dim">(미입고'+(due ? ' · 예정 '+due.slice(0,4)+'-'+due.slice(4,6)+'-'+due.slice(6,8) : '')+')</span>')
       + ((part || late) ? ' <span class="lk" title="'+esc(why)+' — 더 들어올 일이 없으면 발주서 관리에서 그 줄을 마감하세요">마감 필요</span>' : '')+'</div>'; }
   h += '<div style="margin-top:7px;padding-top:5px;border-top:1px dashed #c9d3dc;font-size:12.5px"><b>입고예정 '+num(ap)+'</b> 나눔</div>'
      + '<div style="font-size:12.5px;margin-left:6px">· 이 발주 <b>'+num(mine)+'</b>'+(me && me.wh ? ' <span class="dim">('+esc(me.wh)+')</span>' : '')+'</div>';
