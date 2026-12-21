@@ -137,7 +137,7 @@
     <label style="margin-left:6px" title="조정이 이 횟수 이상이면 「조정 잦음」">조정 기준</label><input type="number" id="adjMin" value="3" min="1" max="99" style="width:52px;text-align:right" onchange="render()"> <span class="dim" style="font-size:12.5px">회</span>
     <span class="sp"></span>
     <input type="search" id="q" placeholder="🔎 품목코드 / 품목명 / 매입처" style="width:260px" oninput="render()" onkeydown="if(event.key==='Escape'){ this.value=''; render(); }">
-    <button type="button" class="btn ghost" onclick="xls()" title="지금 보는 유형·검색 그대로 엑셀 파일로 — 아래 수불 내역이 열려 있으면 둘째 시트로 함께">📥 엑셀</button>
+    <button type="button" class="btn ghost" onclick="xls()" title="지금 보는 유형·검색 그대로 엑셀 파일로 — 아래 수불 내역이 열려 있으면 둘째 시트로 함께">📥 엑셀출력</button>
     <button type="button" class="btn ghost" onclick="window.print()" title="지금 보는 목록(과 열려 있는 수불 내역)을 인쇄합니다 — A4 가로">🖨 인쇄</button>
   </div>
   <div class="chips noprint" id="chips"></div>

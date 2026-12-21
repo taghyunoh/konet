@@ -4917,7 +4917,7 @@
             <button class="btn-line" data-m="3"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(3)">3개월</button>
             <button class="btn-line" data-m="6"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(6)">6개월</button>
             <button class="btn-line" data-m="12" style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(12)">12개월</button>
-            <button class="btn-teal" data-m="0"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(0)" title="이 품목의 전 기간 수불 내역">전체</button><button class="btn-line logi-xls" style="padding:0 9px;height:26px;font-size:12px;margin-left:8px" onclick="stkLedXls()" title="지금 보이는 수불 내역(기간·달 합계·해당월재고·본사 재고 포함)을 엑셀로 (2026-12-17)">📥 엑셀</button><button class="btn-line" style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedPrint()" title="지금 보이는 수불 내역을 인쇄합니다 — A4 가로 (2026-12-17)">🖨 인쇄</button>
+            <button class="btn-teal" data-m="0"  style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedMon(0)" title="이 품목의 전 기간 수불 내역">전체</button><button class="btn-line logi-xls" style="padding:0 9px;height:26px;font-size:12px;margin-left:8px" onclick="stkLedXls()" title="지금 보이는 수불 내역(기간·달 합계·해당월재고·본사 재고 포함)을 엑셀로 (2026-12-17)">📥 엑셀출력</button><button class="btn-line" style="padding:0 9px;height:26px;font-size:12px" onclick="stkLedPrint()" title="지금 보이는 수불 내역을 인쇄합니다 — A4 가로 (2026-12-17)">🖨 인쇄</button>
           </div>
         </div>
         <div id="stkLedgerBody" tabindex="0" style="max-height:210px; overflow:auto; outline:none"></div>

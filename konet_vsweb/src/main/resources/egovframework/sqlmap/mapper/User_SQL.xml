@@ -10188,6 +10188,23 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     · 셈은 selectPoRemainByProd 와 똑같다(마감 안 된 줄의 잔량 > 0). 발주서 입고 창고(TBL_PO_MST.WH_CD)로 한 번 더 가른 것뿐 — 창고를 다 더하면 그 숫자와 같다.
 	     · whCd = '' 은 입고 창고를 정하지 않은 발주서 — 화면이 기본창고로 들어오는 것으로 본다(매입전환 창의 처음 창고와 같은 규칙).
 	     · WH_CD 칸을 보는 문장이라 따로 뗐다(칸이 없는 DB 면 컨트롤러가 ok='N' 으로 돌려주고 화면은 전부 '' 로 본다). -->
+	<!-- 한 품목의 미입고 발주 줄 (2026-12-21 업무 알림판 말풍선 「다른 발주 몫 — 날짜 표시 · 미입고 마감 처리」) — 위 두 조회와 같은 잔량 식, 줄마다 발주일·번호·입고 수량 -->
+	<select id="selectPoRemainLines" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT D.PROD_CD AS prodCd, M.PO_SEQ AS poSeq, M.PO_DT AS poDt, M.PO_NO AS poNo, ISNULL(M.WH_CD,'') AS whCd, ISNULL(M.DUE_DT,'') AS dueDt,
+	         ISNULL(D.QTY,0) AS qty, ISNULL(R.inQty,0) AS inQty, ISNULL(D.QTY,0) - ISNULL(R.inQty,0) AS remainQty
+	    FROM TBL_PO_DTL D
+	    JOIN TBL_PO_MST M ON M.PO_SEQ = D.PO_SEQ AND M.ACTION_YN = 'Y' AND M.COMP_CD = D.COMP_CD
+	    OUTER APPLY ( SELECT SUM(CASE WHEN P.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(P.QTY,0) ELSE ISNULL(P.QTY,0) END) AS inQty
+	                    FROM TBL_PURCHASE_DTL P
+	                    JOIN TBL_PURCHASE_MST PM ON PM.PURCH_SEQ = P.PURCH_SEQ AND PM.ACTION_YN = 'Y'
+	                   WHERE P.PO_DTL_SEQ = D.PO_DTL_SEQ AND P.ACTION_YN = 'Y' ) R
+	   WHERE D.ACTION_YN = 'Y' AND ISNULL(D.CLOSE_YN,'N') = 'N' AND ISNULL(D.PROD_CD,'') <> ''
+	     AND ISNULL(D.QTY,0) - ISNULL(R.inQty,0) > 0
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR D.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	]]>
+	  <if test="prodCd != null and prodCd != ''"> AND D.PROD_CD = #{prodCd} </if>   <!-- 비면 전 품목 (2026-12-21 알림판 「이전 날짜 건 미입고」 칸) -->
+	   ORDER BY D.PROD_CD, M.PO_DT, M.PO_NO
+	</select>
 	<select id="selectPoRemainByProdWh" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
 	  SELECT D.PROD_CD AS prodCd, ISNULL(M.WH_CD,'') AS whCd, SUM(ISNULL(D.QTY,0) - ISNULL(R.inQty,0)) AS remainQty
 	    FROM TBL_PO_DTL D
@@ -11685,9 +11702,9 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     · selectSafeHqMap   = 본사 적정재고가 있는 상품(코드 → 수량)
 	     · updateSafeStockHq = 그 상품코드의 본사 적정재고(0 = 지움). 전체 적정재고(updateSafeStockByCd)와 같은 범위(그 코드의 살아 있는 줄 전부) -->
 	<select id="selectSafeHqMap" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
-	  SELECT PROD_CD AS prodCd, MAX(ISNULL(SAFE_STOCK_HQ,0)) AS safeHq
+	  SELECT PROD_CD AS prodCd, MAX(ISNULL(SAFE_STOCK_HQ,0)) AS safeHq, MAX(ISNULL(SAFE_STOCK,0)) AS safeAll   /* 전체 적정 함께 (2026-12-21 알림판 — 창고 기록 없는 품목의 합계적정) */
 	    FROM TBL_PROD_MST
-	   WHERE ACTION_YN = 'Y' AND ISNULL(SAFE_STOCK_HQ,0) > 0
+	   WHERE ACTION_YN = 'Y' AND ( ISNULL(SAFE_STOCK_HQ,0) > 0 OR ISNULL(SAFE_STOCK,0) > 0 )
 	     AND COMP_CD = #{compCd,jdbcType=VARCHAR}
 	   GROUP BY PROD_CD
 	]]></select>

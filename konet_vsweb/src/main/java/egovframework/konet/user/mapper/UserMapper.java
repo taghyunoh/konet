@@ -506,6 +506,7 @@ public interface UserMapper {
 	java.util.List<java.util.Map<String,Object>> selectPoRecentByProd(java.util.Map<String,Object> p) throws Exception;   // 품목별 최근 발주 한 줄 (2026-09-16)
 	java.util.List<java.util.Map<String,Object>> selectPoHistByProd(java.util.Map<String,Object> p) throws Exception;     // 품목 발주이력 — 그 품목이 든 발주서 줄 전부 (2026-11-05)
 	/* 발주 잔량·부분입고 (2026-09-16 P1-b) — 입고는 저장하지 않고 연결된 매입 명세 합으로 센다 */
+	java.util.List<java.util.Map<String,Object>> selectPoRemainLines(java.util.Map<String,Object> p) throws Exception;   // 한 품목의 미입고 발주 줄 (2026-12-21)
 	java.util.List<java.util.Map<String,Object>> selectPoRemainByProdWh(java.util.Map<String,Object> p) throws Exception;   // 품목 × 입고 창고 별 입고예정 (2026-12-16)
 	java.util.List<java.util.Map<String,Object>> selectPoRemainByProd(java.util.Map<String,Object> p) throws Exception;   // 품목별 미입고(잔량 합) = 입고예정
 	java.util.List<java.util.Map<String,Object>> selectSafeStockShort(java.util.Map<String,Object> p) throws Exception;   // 적정재고 미달 목록 = 추천 발주 (2026-09-16 P1-c 후반)

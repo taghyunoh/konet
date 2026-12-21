@@ -3934,6 +3934,16 @@ public class UserController {
 		}
 		/** 품목 × 입고 창고 별 입고예정 (2026-12-16 「본사 재고에 입고예정도 반영해줘요」) — 창고별 재고현황의 본사 재고가 쓴다.
 		 *  발주서 입고 창고 칸(TBL_PO_MST.WH_CD)이 없는 DB 면 ok='N' — 화면은 전부 «창고 정하지 않음»(= 기본창고)으로 본다. */
+		/* 한 품목의 미입고 발주 줄 (2026-12-21 업무 알림판 말풍선 — 다른 발주 몫의 발주일·번호·입고 수량) */
+		@RequestMapping(value="/mangr/poRemainLines.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poRemainLines(@RequestParam(value="prodCd", required=false) String prodCd, HttpSession session) throws Exception {
+			Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", session.getAttribute("s_comp_cd")); p.put("prodCd", prodCd == null ? "" : prodCd.trim());   /* 비면 전 품목 */
+			Map<String,Object> res = new HashMap<String,Object>();
+			try { res.put("data", svc.selectPoRemainLines(p)); res.put("ok", "Y"); }
+			catch (Exception e) { res.put("data", new java.util.ArrayList<Object>()); res.put("ok", "N"); }
+			return res;
+		}
 		@RequestMapping(value="/mangr/poRemainByProdWh.do", method = RequestMethod.POST)
 		@ResponseBody
 		public Map<String,Object> poRemainByProdWh(HttpSession session) throws Exception {
@@ -4069,7 +4079,10 @@ public class UserController {
 			if (session.getAttribute("s_comp_cd") == null) { r.put("login", "N"); return r; }
 			try {
 				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
-				for (Map<String,Object> x : svc.selectSafeHqMap(p)) { if (x != null && x.get("prodCd") != null) m.put(String.valueOf(x.get("prodCd")), x.get("safeHq")); }
+				Map<String,Object> sa = new HashMap<String,Object>(); r.put("safe", sa);   /* 전체 적정(상품코드 적정재고) 도 함께 — 알림판 창고별재고 말풍선 (2026-12-21) */
+				for (Map<String,Object> x : svc.selectSafeHqMap(p)) { if (x == null || x.get("prodCd") == null) continue; String k = String.valueOf(x.get("prodCd"));
+					if (x.get("safeHq") != null && new java.math.BigDecimal(String.valueOf(x.get("safeHq"))).signum() > 0) m.put(k, x.get("safeHq"));
+					if (x.get("safeAll") != null && new java.math.BigDecimal(String.valueOf(x.get("safeAll"))).signum() > 0) sa.put(k, x.get("safeAll")); }
 				r.put("ok", "Y");
 			} catch (Exception e) { log.error(" safeHqMap ERROR (DDL 20261216_safe_stock_hq.sql 실행 전이면 정상) : " + e.getMessage()); }
 			return r;
