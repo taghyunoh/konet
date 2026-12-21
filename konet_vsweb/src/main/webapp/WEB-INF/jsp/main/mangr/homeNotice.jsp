@@ -485,7 +485,7 @@ function hnPoRow(x){
         return it.indexOf('pn ls mul') >= 0 ? it
           : it + '<span class="tq"><b>'+num(x.totQty)+'</b></span>'   /* 덜 들어온 것은 같은 줄 수량 칸에 「입고 n · 남음 m」로 이미 보인다 */
                + '<span class="am"><b>'+num(x.totAmt)+'</b>원</span>'; })()
-    + '<span class="wh'+(x.whNm?'':' no')+'" title="'+esc(x.whNm ? '입고 창고 '+x.whNm : '입고 창고를 정하지 않은 발주서')+'">'+esc(x.whNm||'—')+'</span>'
+    + '<span class="wh'+(x.whNm?'':' no')+'" title="'+esc(x.whNm ? '입고 창고 '+x.whNm : '입고 창고 미지정 발주서')+'">'+esc(x.whNm||'미지정')+'</span>'
     /* 비고 — 첫 줄 상태 앞(칸은 늘 둔다 — 비어도 상태가 제자리에 오게). 길면 … 으로 줄이고 마우스를 올리면 전부 */
     + '<span class="rm" title="'+esc((x.mgrNm ? '담당 '+x.mgrNm : '')+(x.mgrNm && x.remark ? ' · ' : '')+(x.remark||''))+'">'
     +   (x.mgrNm ? '<span class="mg">담당 '+esc(x.mgrNm)+'</span>' : '')+(x.mgrNm && x.remark ? '<span class="mg"> · </span>' : '')+esc(x.remark||'')+'</span>'

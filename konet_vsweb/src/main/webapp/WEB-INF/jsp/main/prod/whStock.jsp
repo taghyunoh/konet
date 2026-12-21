@@ -465,7 +465,7 @@ function render(){
     +vc.map(function(w){ return '<th style="width:84px"'+(H.set[w.whCd]?' class="hqc"':'')+' title="'+esc(w.whCd)+(H.set[w.whCd]?' · 본사 창고':'')+'">'+esc(w.whNm)+'</th>'; }).join('')
     +'<th class="k1" style="width:110px"'+(vs?' title="전 창고 합계 — 창고를 골라 봐도 합계·적정·추천은 전 창고 기준입니다"':'')+'>'+(vs?'전체 합계재고':'합계재고')+'</th>'
     +'<th class="k2" style="width:90px" title="전체 적정재고(상품마스터) — 「합계 + 입고예정」이 여기에 못 미치면 합계 칸이 빨강 · 추천에 「발주」. 칸을 누르면 고칩니다.">전체 적정</th>'
-    +'<th style="width:100px" class="k3" title="본사 창고 재고 합 — '+esc(H.nm.join(' · '))+'. 옆의 「+숫자」 = 본사로 들어올 입고예정(발주서 입고 창고가 본사이거나 정하지 않은 발주의 잔량) — 본사 적정과 견줄 때 더합니다.">본사 재고</th>'
+    +'<th style="width:100px" class="k3" title="본사 창고 재고 합 — '+esc(H.nm.join(' · '))+'. 옆의 「+숫자」 = 본사로 들어올 입고예정(발주서 입고 창고가 본사이거나 미지정인 발주의 잔량) — 본사 적정과 견줄 때 더합니다.">본사 재고</th>'
     +(_hqOk ? '<th style="width:90px" class="k4" title="본사 적정재고 — 「본사 창고 재고 + 본사 입고예정」이 여기에 못 미치면 본사 재고 칸이 파랑 · 추천에 「본사로 이동」. 칸을 누르면 고칩니다.">본사 적정</th>' : '')
     +'<th style="min-width:150px" title="발주 = 전체가 모자람(발주서 관리 [⚠ 추천 발주]) · 본사로 이동 = 본사가 모자라고 지사에 재고가 있음(창고 관리 ▸ 창고 이동) · 본사 부족 = 지사에도 없음">추천</th><th style="width:110px" title="그 품목의 마지막 입고·출고·이동·조정 일자(전 창고 중 가장 늦은 날 · 내일 납기로 이미 올라온 출고면 내일 날짜일 수 있습니다)">최근 발생일</th></tr>';
   if(!l.length){ document.getElementById('body').innerHTML='<tr><td colspan="'+(vc.length+4+extra)+'" class="empty">'+(_grp.length?(vs?'고른 창고에 재고가 있는 품목이 없습니다 — 「재고 0 품목 숨김」을 풀거나 창고를 「전체 창고」로 바꿔 보세요.':'조건에 맞는 품목이 없습니다 — 체크를 풀어 보세요.'):'재고 원장에 자료가 없습니다.')+'</td></tr>'; _qHits=[]; _qIdx=-1; qMark(); return; }
