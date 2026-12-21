@@ -828,12 +828,24 @@ function hnStkTipHtml(cd, nmFb, me){
        「다른 발주」는 뒤 날짜 발주까지 섞여 목록의 「미입고」 칸(앞선 날짜만)과 숫자가 달랐다.
        ⇒ 칸 = 지금 재고 | 입고예정 | 입고 후, 적정 줄은 「입고 후」 기준 부족 ▼. 아래 입고예정 나눔 = 이 발주 · 미입고(앞선 날짜 — 목록 칸과 같은 수) · 이후 발주 */
   var pw = {}, pm = (HN_WS_PEND.byWh || {})[cd] || {}, defW = ((HN_WS.wh || []).filter(function(w){ return w.defaultYn === 'Y'; })[0] || HN_WS.wh[0] || {}).whCd;
+  /* ★입고예정 = 이 발주 + 앞선 날짜 발주만 (2026-12-21 「입고예정에 일자 이후는 합치지 말게」) — 뒤 날짜 발주는 아래 나눔에 따로만 보인다.
+       발주 줄(HN_PO_LINES)을 아직 못 받았으면 종전대로 전부 */
+  var L = HN_PO_LINES[cd], key = me && me.po, d0 = key ? key.split('-')[0] : '', n0o = key ? key.split('-')[1] : '', mineL = null, prev = [], next = [];
+  (L || []).forEach(function(x){ var k = String(x.poDt||'')+'-'+String(x.poNo||''); if(k === key){ mineL = x; return; }
+    var yd = String(x.poDt||''), yn = String(x.poNo||''); (yd < d0 || (yd === d0 && yn < n0o) ? prev : next).push(x); });
+  var cut = !!(L && key);
+  if(cut){ pm = {}; prev.concat(mineL ? [mineL] : []).forEach(function(x){ var w = String(x.whCd || ''); pm[w] = (pm[w] || 0) + (Number(x.remainQty) || 0); }); }
   Object.keys(pm).forEach(function(w){ var k = (w === '' ? defW : w); pw[k] = (pw[k] || 0) + pm[w]; });
+  var hqsM = HN_WS.hqs || {}, defHqY = (HN_WS.wh || []).some(function(w){ return w.defaultYn === 'Y' && w.hqYn === 'Y'; }) || !(HN_WS.wh || []).some(function(w){ return w.defaultYn === 'Y'; });
   function n0(v){ return v ? num(v) : '<span class="dim">-</span>'; }
   function row(cls, nm, now, p){ return '<tr'+(cls ? ' class="'+cls+'"' : '')+'><td>'+nm+'</td><td class="v"'+(now < 0 ? ' style="color:#c0392b"' : '')+'>'+(now ? num(now) : '<span class="dim">0</span>')+'</td>'
       + '<td class="v pd">'+(p ? '+'+num(p) : '')+'</td><td class="v">'+num(now + (p || 0))+'</td></tr>'; }
   var rows = HN_WS.wh.filter(function(w){ return (g.q[w.whCd] || 0) !== 0 || pw[w.whCd]; }).map(function(w){ return row('', esc(w.whNm || w.whCd), g.q[w.whCd] || 0, pw[w.whCd] || 0); }).join('');
-  var tl = hnWsTotLack(g), hs = hnWsHqSafe(g.cd), hl = hnWsLack(g), hp = hnWsPend(g.cd), ap = hnWsPendAll(g.cd);
+  var hs = hnWsHqSafe(g.cd), hp, ap, tl, hl;
+  if(cut){ ap = Object.keys(pm).reduce(function(a, w){ return a + pm[w]; }, 0);
+    hp = Object.keys(pm).reduce(function(a, w){ return a + ((w === '' ? defHqY : !!hqsM[w]) ? pm[w] : 0); }, 0);
+    tl = g.safe > 0 ? Math.max(0, g.safe - (g.tot + ap)) : 0; hl = hs > 0 ? Math.max(0, hs - (g.hq + hp)) : 0; }
+  else { tl = hnWsTotLack(g); hl = hnWsLack(g); hp = hnWsPend(g.cd); ap = hnWsPendAll(g.cd); }
   function safeRow(cls, nm, sv, lack){ return '<tr class="'+cls+'"><td>'+nm+'</td><td class="v">'+n0(sv)+'</td><td></td><td class="v">'+(sv ? (lack ? '<span class="lk" style="margin:0">▼'+num(lack)+' 부족</span>' : '<span style="color:#137a6c;font-size:12px">충분</span>') : '')+'</td></tr>'; }
   var h = '<div class="h">'+esc(g.cd)+' '+esc(g.nm)+'</div><table>'
     + '<tr class="tiph"><td></td><td class="v">지금 재고</td><td class="v">입고예정</td><td class="v">입고 후</td></tr>'
@@ -841,11 +853,8 @@ function hnStkTipHtml(cd, nmFb, me){
     + row('sp k1', '<b>합계재고</b>', g.tot, ap) + safeRow('k1', '합계적정', g.safe, tl)
     + row('k3', '<b>본사재고</b>', g.hq, hp) + safeRow('k4', '본사적정', hs, hl) + '</table>';
   if(!ap) return h;
-  /* 입고예정 나눔 — 목록 줄 칸과 같은 말 : 이 발주(수량 칸 남은 수량) · 미입고(앞선 날짜 = 목록 「미입고」 칸) · 이후 발주 */
-  var L = HN_PO_LINES[cd], key = me && me.po, d0 = key ? key.split('-')[0] : '', n0o = key ? key.split('-')[1] : '';
-  var mine = Math.max(0, Math.min(ap, Number(me && me.lf) || 0)), prev = [], next = [];
-  (L || []).forEach(function(x){ var k = String(x.poDt||'')+'-'+String(x.poNo||''); if(k === key) return;
-    var yd = String(x.poDt||''), yn = String(x.poNo||''); (yd < d0 || (yd === d0 && yn < n0o) ? prev : next).push(x); });
+  /* 입고예정 나눔 — 이 발주(수량 칸 남은 수량) · 미입고(앞선 날짜 = 목록 「미입고」 칸). 뒤 날짜 발주는 입고예정에 안 넣고 따로 */
+  var mine = mineL ? (Number(mineL.remainQty) || 0) : Math.max(0, Math.min(ap, Number(me && me.lf) || 0));
   function sum(A){ return A.reduce(function(t, x){ return t + (Number(x.remainQty) || 0); }, 0); }
   /* 「마감 필요」 (2026-12-21 「이것은 왜 마감 필요가 아닌지」) — 종전엔 일부만 들어온 줄만 붙였다. 하나도 안 들어왔어도 **입고 예정일이 지났거나 예정일을 안 적었으면** 붙인다 */
   var td = (function(){ var t = new Date(); return t.getFullYear()+('0'+(t.getMonth()+1)).slice(-2)+('0'+t.getDate()).slice(-2); })(),
@@ -859,7 +868,7 @@ function hnStkTipHtml(cd, nmFb, me){
      + '<div style="font-size:12.5px;margin-left:6px">· 이 발주 <b>'+num(mine)+'</b>'+(me && me.wh ? ' <span class="dim">('+esc(me.wh)+')</span>' : '')+'</div>';
   if(!L){ if(ap > mine) h += '<div class="dim" style="font-size:12px;margin-left:6px">· 다른 발주 '+num(ap - mine)+' (불러오는 중…)</div>'; return h; }
   if(prev.length) h += '<div style="font-size:12.5px;margin-left:6px">· 미입고 <b style="color:#b45309">'+num(sum(prev))+'</b> <span class="dim">— 이 발주보다 앞선 날짜</span></div>' + prev.map(line).join('');
-  if(next.length) h += '<div style="font-size:12.5px;margin-left:6px">· 이후 발주 <b>'+num(sum(next))+'</b> <span class="dim">— 이 발주보다 뒤 날짜</span></div>' + next.map(line).join('');
+  /* 뒤 날짜 발주는 말풍선에 안 보인다 (2026-12-21 「여기에서 미래 것은 제거」) — 수량 칸 아래 「↪ 2027-01-04 예정 80」이 그 몫 */
   return h;
 }
 (function(){
