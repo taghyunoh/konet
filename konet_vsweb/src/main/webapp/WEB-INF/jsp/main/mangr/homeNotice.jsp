@@ -43,6 +43,7 @@
   .hn-ch{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; background:#f2f6fc; border-bottom:1px solid var(--bd); }
   .hn-ch b.t{ font-size:16.5px; color:var(--navy); }
   .hn-ch .sp{ flex:1; }
+  .hn-ch .dv{ flex:0 0 1px; align-self:stretch; margin:2px 4px; background:#b9c6d4; }   /* 구분 선 (2026-12-21 「구분 표시」 — 안내 글·찾기·체크 사이) */
   .hn-ch label{ display:inline-flex; align-items:center; gap:5px; font-size:14px; color:#37475a; cursor:pointer; user-select:none; }
   /* 거래처 검색 칸 (2026-12-09) — 글자가 들어 있으면(.on) 파란 테두리로 «걸러 보는 중»임을 알린다 */
   .hn-ch input.hn-ven{ height:30px; width:190px; padding:0 10px; border:1px solid var(--bd); border-radius:7px; font-size:14px; font-family:inherit; background:#fff; color:#22303c; }
@@ -203,19 +204,19 @@
   .hn-tab.on .n{ background:rgba(255,255,255,.22); }
   .hn-tab .nw{ font-size:12px; font-weight:800; padding:0 6px; border-radius:8px; background:#e74c3c; color:#fff; }
   .hn-card[data-tab]{ display:none; } .hn-card[data-tab].on{ display:block; }
-  /* 🔁 창고이동 (2026-12-21) — 줄 격자 = 머리줄과 같은 규칙 */
-  .mv-i, .mv-hd{ display:grid; grid-template-columns:118px 112px minmax(200px,1fr) 130px 140px 70px 120px 120px minmax(100px,200px) 150px; gap:10px; align-items:center; padding:7px 8px; font-size:14.5px; border-bottom:1px solid #eef1f4; }
-  .mv-i{ cursor:pointer; } .mv-i:hover{ background:#eaf2fc; }   /* 줄 클릭 = 고른 줄 표시만(화면 이동 없음 — 2026-12-21 「클릭하면 창고이동 가는 것 제외」) */
-  .mv-i.sel{ background:#dceafa; box-shadow:inset 4px 0 0 #2a5298, inset 0 1px 0 #7fa3cc, inset 0 -1px 0 #7fa3cc; font-weight:700; }   /* 고른 줄 진하게 (2026-12-21 「선택표시 진하게」 — 창고별 재고현황 고른 줄과 같은 색) */
-  .mv-i.sel .nm, .mv-i.sel .fr{ color:#1f2d3a; }
-  .mv-hd{ position:sticky; top:0; z-index:2; border-top:1px solid #9fb6c3; border-bottom:1px solid #9fb6c3; background:#d9edf7; font-size:14px; font-weight:700; color:#1f2a37; cursor:default; }
-  .mv-hd > span{ text-align:center; white-space:nowrap; }
-  .mv-i .dt{ color:#37475a; font-variant-numeric:tabular-nums; white-space:nowrap; } .mv-i .cd{ font-weight:700; color:#1b4f86; white-space:nowrap; }
-  .mv-i .nm, .mv-i .rm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .mv-i .rm{ color:#6b7a89; font-size:13.5px; }
-  .mv-i .fr{ color:#48606f; white-space:nowrap; } .mv-i .to{ font-weight:800; color:#1b4f86; white-space:nowrap; }
-  .mv-i .q{ text-align:right; font-weight:800; font-variant-numeric:tabular-nums; } .mv-i .rg{ color:#6b7a89; font-size:13px; white-space:nowrap; text-align:center; }
-  .mv-i .bl{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; } .mv-i .bl .a{ color:#8794a1; } .mv-i .bl b{ color:#1f2d3a; } .mv-i .bl b.neg{ color:#c0392b; }
-  .mv-d{ margin:10px 0 2px; font-size:14px; font-weight:800; color:#48606f; }
+  /* 🏬 창고별 재고 (2026-12-21 사용자 「창고이동이 아닌 창고별재고현황으로 변경 구성」) — 창고 수가 바뀌므로 격자 대신 표 */
+  table.ws{ width:100%; border-collapse:collapse; font-size:14.5px; }
+  table.ws th{ position:sticky; top:0; z-index:2; background:#d9edf7; color:#1f2a37; font-weight:700; font-size:14px; padding:8px 6px; border-top:1px solid #9fb6c3; border-bottom:1px solid #9fb6c3; white-space:nowrap; text-align:center; }
+  table.ws th.hq{ background:#c9e0f3; } table.ws th.tot{ background:#fde6c8; }
+  table.ws td{ padding:7px 6px; border-bottom:1px solid #eef1f4; white-space:nowrap; }
+  table.ws td.cd{ font-weight:700; color:#1b4f86; } table.ws td.nm{ white-space:normal; min-width:240px; }
+  table.ws td.q{ text-align:right; font-variant-numeric:tabular-nums; } table.ws td.q.z{ color:#c5ced6; } table.ws td.q.neg{ color:#c0392b; font-weight:700; }
+  table.ws td.tot{ text-align:right; font-weight:800; background:#fff7ec; font-variant-numeric:tabular-nums; } table.ws td.hqv{ text-align:right; font-weight:800; color:#1b4f86; background:#f1f7fd; font-variant-numeric:tabular-nums; }
+  table.ws tbody tr{ cursor:pointer; } table.ws tbody tr:hover td{ background:#eaf2fc; }
+  table.ws tbody tr.sel td{ background:#dceafa; font-weight:700; } table.ws tbody tr.sel td:first-child{ box-shadow:inset 4px 0 0 #2a5298; }
+  table.ws td.md{ color:#37475a; font-variant-numeric:tabular-nums; } table.ws td.mv{ color:#48606f; font-size:13.5px; }
+  table.ws td.mv b{ color:#1b4f86; } table.ws td.mv .more{ color:#8794a1; font-size:12.5px; margin-left:4px; }
+  table.ws tfoot td{ position:sticky; bottom:0; background:#f4f6f9; font-weight:800; border-top:2px solid #9fb6c3; padding:7px 6px; }
   /* 공지사항 */
   .nt-i{ border-bottom:1px solid #eef1f4; }
   .nt-h, .nt-hd{ display:grid; grid-template-columns:52px 132px minmax(0,1fr) 120px 70px; gap:10px; align-items:center; padding:9px 8px; cursor:pointer; font-size:14.5px; border-radius:7px; }
@@ -250,7 +251,7 @@
   <div class="hn-tabs" id="hnTabs">
     <button type="button" class="hn-tab" data-tab="po">📦 입고예정 <span class="n" id="hnTabPoN">…</span></button>
     <button type="button" class="hn-tab" data-tab="nt">📢 공지사항 <span class="n" id="hnTabNtN">…</span><span class="nw" id="hnTabNtNew" style="display:none"></span></button>
-    <button type="button" class="hn-tab" data-tab="mv">🔁 창고이동 <span class="n" id="hnTabMvN">…</span></button>
+    <button type="button" class="hn-tab" data-tab="ws">🏬 창고별재고 <span class="n" id="hnTabWsN">…</span></button>
   </div>
 
   <div id="hnCards">
@@ -289,18 +290,22 @@
       <div class="hn-b" id="hnNtBody"></div>
     </section>
 
-    <%-- ③ 최근 창고 이동 (2026-12-21 사용자 「업무알림판에 최근 창고이동내역 구성해줘」) — 창고 관리 ▸ 창고 이동과 같은 자료(/prod/stockMoveList.do), 최근 것부터 --%>
-    <section class="hn-card" id="hnMv" data-tab="mv">
+    <%-- ③ 창고별 재고 (2026-12-21 사용자 「창고이동이 아닌 창고별재고현황으로 변경 구성」 — 처음엔 최근 창고 이동이었다) — 창고별 재고현황(/prod/whStockList.do)과 같은 자료, 지금 재고 --%>
+    <section class="hn-card" id="hnWs" data-tab="ws">
       <div class="hn-ch">
-        <b class="t">🔁 최근 창고 이동</b>
-        <span style="font-size:13.5px; color:#6b7a89">창고끼리 옮긴 내역 · 최근 것부터</span>
-        <span style="font-size:13.5px;font-weight:800;color:#48606f">기간</span><input type="date" id="hnMvFr" class="btn" style="height:30px" max="9999-12-31" title="시작일"> ~ <input type="date" id="hnMvTo" class="btn" style="height:30px" max="9999-12-31" title="종료일">
-        <input id="hnMvQ" class="btn" style="height:30px;width:200px;text-align:left;cursor:text" placeholder="🔍 품목코드 · 품목명 · 창고">
+        <b class="t">🏬 창고별재고</b>
+        <span style="font-size:13.5px; color:#6b7a89; white-space:nowrap">품목마다 창고별 지금 재고 · 본사 재고 = 본사 창고 합</span>
+        <span class="dv"></span>
+        <input id="hnWsQ" class="btn" style="height:30px;width:220px;flex:0 0 220px;text-align:left;cursor:text" placeholder="🔍 품목코드 · 품목명">
+        <span class="dv"></span>
+        <label style="font-size:13.5px;color:#37475a;cursor:pointer"><input type="checkbox" id="hnWsZero" checked> 재고 0 품목 숨김</label>
+        <label style="font-size:13.5px;color:#37475a;cursor:pointer"><input type="checkbox" id="hnWsMulti"> 본사 외 창고에 있는 품목만</label>
+        <label style="font-size:13.5px;color:#37475a;cursor:pointer"><input type="checkbox" id="hnWsMvOnly"> 창고 이동 있는 품목만</label>
         <span class="sp"></span>
-        <button type="button" class="btn btn-navy" id="hnGoMv" title="왼쪽 메뉴 「창고별 재고현황」을 엽니다 — 거기서 이동·취소">📊 창고별 재고현황으로 →</button>
+        <button type="button" class="btn btn-navy" id="hnGoWs" title="왼쪽 메뉴 「창고별 재고현황」을 엽니다 — 적정재고·이동·엑셀">📊 창고별 재고현황으로 →</button>
       </div>
-      <div class="hn-sum" id="hnMvSum" style="display:none"></div>   <%-- 요약 줄(이동 n건 · 수량 · 경로별 합) 숨김 (2026-12-21 「표시 제거」) --%>
-      <div class="hn-b" id="hnMvBody"></div>
+      <div class="hn-sum" id="hnWsSum" style="display:none"></div>
+      <div class="hn-b" id="hnWsBody"></div>
     </section>
   </div>
 </div>
@@ -665,58 +670,68 @@ document.getElementById('hnNtBody').addEventListener('click', function(e){
 });
 document.getElementById('hnGoNt').addEventListener('click', function(){ hnGoNt(0); });
 
-/* ── 🔁 최근 창고 이동 (2026-12-21) ── */
-var HN_MV = [], HN_WH = {}, HN_MV_SEL = '';
-function hnMvYmd(dt){ return dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2); }
-function hnWhNm(cd){ return HN_WH[cd] || cd || '-'; }
-function hnRegTxt(v){ if(v==null || v==='') return ''; if(typeof v==='number'){ var d=new Date(v); return hnMvYmd(d)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); } return String(v).replace('T',' ').slice(0,16); }
-/* 기간 = 시작일 ~ 종료일 (2026-12-21 사용자 「기간도 시작일, 종료일로」) · 처음 = 30일 전 ~ 오늘 */
-function hnMvLoad(){
-  var fe = document.getElementById('hnMvFr'), te = document.getElementById('hnMvTo');
-  if(!fe.value && !te.value){ var t = new Date(), a = new Date(); a.setDate(a.getDate() - 29); fe.value = hnMvYmd(a); te.value = hnMvYmd(t); }
-  if(fe.value && te.value && fe.value > te.value){ var sw = fe.value; fe.value = te.value; te.value = sw; }
-  var wh = Object.keys(HN_WH).length ? Promise.resolve() : post('/prod/whList.do', '').then(function(j){ ((j && j.data) || []).forEach(function(w){ HN_WH[w.whCd] = w.whNm || w.whCd; }); }).catch(function(){});
-  return wh.then(function(){ return post('/prod/stockMoveBoard.do', 'fromDt='+encodeURIComponent(fe.value)+'&toDt='+encodeURIComponent(te.value)); })
-    .then(function(j){ HN_MV = (j && j.data) || []; hnMvPaint(); })
-    .catch(function(e){ HN_MV = []; document.getElementById('hnTabMvN').textContent = '!'; document.getElementById('hnMvBody').innerHTML = '<div class="hn-e" style="color:#b23b3b">창고 이동 내역을 못 불러왔습니다 — '+esc(e.message)+'</div>'; });
+/* ── 🏬 창고별 재고 (2026-12-21) ── 창고별 재고현황과 같은 자료(/prod/whStockList.do — 품목×창고 줄 + 창고 목록). 품목으로 묶어 창고마다 한 칸 */
+var HN_WS = { wh:[], grp:[] }, HN_WS_SEL = '', HN_WS_MV = {};
+/* 최근 이동 (2026-12-21 사용자 「창고이동처럼 최근 이동 내용도 보여줘 · 최근 이동일자하고」) — 품목마다 가장 최근 창고 이동 한 건 + 건수. 창고 관리 ▸ 창고 이동과 같은 자료(/prod/stockMoveList.do, 기간 없이 전부 — 이동은 드물다) */
+function hnWsMvLoad(){
+  return post('/prod/stockMoveList.do', '').then(function(j){
+    var m = {};
+    ((j && j.data) || []).forEach(function(x){ var k = String(x.prodCd || ''); if(!k) return; var a = m[k] || (m[k] = { list:[] }); a.list.push(x); });
+    Object.keys(m).forEach(function(k){ m[k].list.sort(function(a, b){ var p = String(a.trxDt||'')+String(a.regDttm||''), q = String(b.trxDt||'')+String(b.regDttm||''); return p < q ? 1 : (p > q ? -1 : 0); }); });
+    HN_WS_MV = m;
+  }).catch(function(){ HN_WS_MV = {}; });
 }
-function hnMvPaint(){
-  var q = String(document.getElementById('hnMvQ').value || '').trim().toLowerCase();
-  var list = HN_MV.filter(function(m){ return !q || [m.prodCd, m.prodNm, hnWhNm(m.fromWh), hnWhNm(m.toWh), m.remark].join(' ').toLowerCase().indexOf(q) >= 0; });
-  document.getElementById('hnTabMvN').textContent = String(HN_MV.length);
-  var tot = list.reduce(function(a, m){ return a + (Number(m.qty) || 0); }, 0), route = {};
-  list.forEach(function(m){ var k = hnWhNm(m.fromWh)+' → '+hnWhNm(m.toWh); route[k] = (route[k] || 0) + (Number(m.qty) || 0); });
-  document.getElementById('hnMvSum').innerHTML = '이동 <b>'+list.length+'</b>건 · 수량 <b>'+num(tot)+'</b>'+(q ? ' <span style="color:#8794a1">(「'+esc(q)+'」 · 전체 '+HN_MV.length+'건)</span>' : '')
-    + (Object.keys(route).length ? ' &nbsp; '+Object.keys(route).slice(0, 6).map(function(k){ return '<span style="margin-left:8px;color:#48606f">'+esc(k)+' <b style="color:#1b4f86">'+num(route[k])+'</b></span>'; }).join('') : '');
-  if(!list.length){ document.getElementById('hnMvBody').innerHTML = '<div class="hn-e">'+(q ? '찾는 창고 이동이 없습니다.' : '이 기간에 창고 이동이 없습니다. 위 기간(시작일 ~ 종료일)을 늘려 보세요.')+'</div>'; return; }
-  var h = '<div class="mv-hd"><span>이동일자</span><span>품목코드</span><span>품목명</span><span>어디서 (보낸 곳)</span><span>어디로 (받은 곳)</span><span>수량</span><span title="보낸 창고의 재고 — 이 이동 바로 앞 → 바로 뒤">보낸 창고 재고</span><span title="받은 창고의 재고 — 이 이동 바로 앞 → 바로 뒤">받은 창고 재고</span><span>비고</span><span>작업일시 · 작업자</span></div>', last = '';
-  list.forEach(function(m){
-    var d = String(m.trxDt || '');
-    h += '<div class="mv-i'+(HN_MV_SEL === String(m.refNo) ? ' sel' : '')+'" data-cd="'+esc(m.prodCd)+'" data-no="'+esc(m.refNo)+'">'
-      + '<span class="dt">'+(d !== last ? esc(ymdw(d)) : '')+'</span><span class="cd">'+esc(m.prodCd)+'</span><span class="nm" title="'+esc(m.prodNm || '')+'">'+esc(m.prodNm || '')+'</span>'
-      + '<span class="fr">'+esc(hnWhNm(m.fromWh))+'</span><span class="to">→ '+esc(hnWhNm(m.toWh))+'</span><span class="q">'+num(m.qty)+'</span>'+hnMvBal(m.fromAfter, +1, m)+hnMvBal(m.toAfter, -1, m)
-      + '<span class="rm" title="'+esc(m.remark || '')+'">'+esc(m.remark || '')+'</span><span class="rg">'+esc(hnRegTxt(m.regDttm))+(m.regUser ? ' <b style="color:#37475a">'+esc(m.regUser)+'</b>' : '')+'</span></div>';
-    last = d;
+function hnWsLoad(){
+  return Promise.all([ post('/prod/whStockList.do', 'findData=&asOfDt='), hnWsMvLoad() ])
+    .then(function(rs){ var j = rs[0];
+      var wh = (j && j.wh) || [], m = {};
+      ((j && j.data) || []).forEach(function(r){ var k = String(r.prodCd || ''); if(!k) return;
+        var g = m[k] || (m[k] = { cd:k, nm:r.prodNm || '', q:{}, tot:0, hq:0 });
+        var q = Number(r.curQty) || 0; g.q[r.whCd] = (g.q[r.whCd] || 0) + q; g.tot += q; });
+      var hqs = {}; wh.forEach(function(w){ if(w.hqYn === 'Y') hqs[w.whCd] = 1; });
+      Object.keys(m).forEach(function(k){ var g = m[k]; Object.keys(g.q).forEach(function(c){ if(hqs[c]) g.hq += g.q[c]; }); });
+      HN_WS = { wh:wh, hqs:hqs, grp:Object.keys(m).sort().map(function(k){ return m[k]; }) };
+      hnWsPaint();
+    })
+    .catch(function(e){ HN_WS = { wh:[], grp:[] }; document.getElementById('hnTabWsN').textContent = '!'; document.getElementById('hnWsBody').innerHTML = '<div class="hn-e" style="color:#b23b3b">창고별 재고를 못 불러왔습니다 — '+esc(e.message)+'</div>'; });
+}
+function hnWsPaint(){
+  var q = String(document.getElementById('hnWsQ').value || '').trim().toLowerCase(), z = document.getElementById('hnWsZero').checked, mu = document.getElementById('hnWsMulti').checked, mo = document.getElementById('hnWsMvOnly').checked;
+  var wh = HN_WS.wh, hqs = HN_WS.hqs || {};
+  var list = HN_WS.grp.filter(function(g){
+    if(z && !Object.keys(g.q).some(function(c){ return g.q[c] !== 0; })) return false;
+    if(mu && !Object.keys(g.q).some(function(c){ return !hqs[c] && g.q[c] !== 0; })) return false;
+    if(mo && !HN_WS_MV[g.cd]) return false;
+    return !q || (g.cd+' '+g.nm).toLowerCase().indexOf(q) >= 0; });
+  document.getElementById('hnTabWsN').textContent = String(HN_WS.grp.filter(function(g){ return Object.keys(g.q).some(function(c){ return g.q[c] !== 0; }); }).length);
+  if(!list.length){ document.getElementById('hnWsBody').innerHTML = '<div class="hn-e">'+(q ? '찾는 품목이 없습니다.' : '보일 품목이 없습니다.')+'</div>'; return; }
+  var tot = {}, tt = 0, th = 0, cell = function(v, cls){ v = Number(v) || 0; return '<td class="'+cls+(v === 0 ? ' z' : (v < 0 ? ' neg' : ''))+'">'+(v === 0 ? '-' : num(v))+'</td>'; };
+  var whNm = function(cd){ var w = wh.filter(function(x){ return x.whCd === cd; })[0]; return w ? (w.whNm || cd) : (cd || '-'); };
+  var mvTd = function(cd){ var a = HN_WS_MV[cd]; if(!a) return '<td class="md" style="color:#c5ced6">-</td><td class="mv"></td>';
+    var x = a.list[0], d = String(x.trxDt || '');
+    var tip = a.list.slice(0, 8).map(function(y){ var e = String(y.trxDt||''); return e.slice(0,4)+'-'+e.slice(4,6)+'-'+e.slice(6,8)+' '+whNm(y.fromWh)+' → '+whNm(y.toWh)+' '+num(y.qty); }).join('\n')+(a.list.length > 8 ? '\n외 '+(a.list.length-8)+'건' : '');
+    return '<td class="md">'+esc(ymdw(d))+'</td><td class="mv" title="'+esc(tip)+'">'+esc(whNm(x.fromWh))+' → <b>'+esc(whNm(x.toWh))+'</b> '+num(x.qty)+(a.list.length > 1 ? '<span class="more">외 '+(a.list.length-1)+'건</span>' : '')+'</td>'; };
+  var h = '<table class="ws"><thead><tr><th style="width:120px">품목코드</th><th>품목명</th><th style="width:130px">최근 이동일자</th><th style="width:240px" title="가장 최근 창고 이동 — 마우스를 올리면 이동 내역">최근 이동</th>'
+    + wh.map(function(w){ return '<th'+(w.hqYn === 'Y' ? ' class="hq"' : '')+' title="'+esc((w.siteNm || '')+' '+(w.whNm || w.whCd))+'">'+esc(w.whNm || w.whCd)+'</th>'; }).join('')
+    + '<th class="tot" style="width:90px">합계</th><th class="hq" style="width:90px" title="본사 창고('+esc(wh.filter(function(w){ return w.hqYn === 'Y'; }).map(function(w){ return w.whNm || w.whCd; }).join('·'))+') 합">본사 재고</th></tr></thead><tbody>';
+  list.forEach(function(g){
+    h += '<tr data-cd="'+esc(g.cd)+'"'+(HN_WS_SEL === g.cd ? ' class="sel"' : '')+'><td class="cd">'+esc(g.cd)+'</td><td class="nm">'+esc(g.nm)+'</td>'+mvTd(g.cd)
+      + wh.map(function(w){ var v = g.q[w.whCd] || 0; tot[w.whCd] = (tot[w.whCd] || 0) + v; return cell(v, 'q'); }).join('')
+      + '<td class="tot'+(g.tot < 0 ? ' neg' : '')+'">'+num(g.tot)+'</td><td class="hqv'+(g.hq < 0 ? ' neg' : '')+'">'+num(g.hq)+'</td></tr>';
+    tt += g.tot; th += g.hq;
   });
-  document.getElementById('hnMvBody').innerHTML = h;
+  h += '</tbody><tfoot><tr><td colspan="4">합계 ('+list.length+'품목)</td>'+wh.map(function(w){ return '<td style="text-align:right">'+num(tot[w.whCd] || 0)+'</td>'; }).join('')
+    + '<td style="text-align:right">'+num(tt)+'</td><td style="text-align:right;color:#1b4f86">'+num(th)+'</td></tr></tfoot></table>';
+  document.getElementById('hnWsBody').innerHTML = h;
 }
-/* 이동 바로 앞 → 바로 뒤 재고 — 서버가 «바로 뒤»를 주고(fromAfter·toAfter), 앞 = 보낸 쪽은 수량을 더하고 받은 쪽은 뺀다 */
-function hnMvBal(after, sign, m){
-  if(after == null || after === '') return '<span class="bl" style="color:#c5ced6">-</span>';
-  var z = Number(after) || 0, a = z + sign * (Number(m.qty) || 0);
-  return '<span class="bl"><span class="a">'+num(a)+' → </span><b'+(z < 0 ? ' class="neg"' : '')+'>'+num(z)+'</b></span>';
-}
-function hnGoMv(cd){
-  hnOpenScreen('whStock', function(w){ return typeof w.qFind === 'function' && w._view && w._view.length; }, function(w){
-    if(!cd) return; var q = w.document.getElementById('q'); if(!q) return; q.value = cd; w.qFind(0, false); });
-}
-document.getElementById('hnMvBody').addEventListener('click', function(e){ var it = e.target.closest ? e.target.closest('.mv-i[data-no]') : null; if(!it) return; var no = it.getAttribute('data-no'); HN_MV_SEL = (HN_MV_SEL === no) ? '' : no;
-  [].forEach.call(document.querySelectorAll('#hnMvBody .mv-i'), function(x){ x.classList.toggle('sel', x.getAttribute('data-no') === HN_MV_SEL); }); });
-document.getElementById('hnMvFr').addEventListener('change', hnMvLoad);
-document.getElementById('hnMvTo').addEventListener('change', hnMvLoad);
-document.getElementById('hnMvQ').addEventListener('input', hnMvPaint);
-document.getElementById('hnGoMv').addEventListener('click', function(){ hnGoMv(''); });
-
+function hnGoWs(){ hnOpenScreen('whStock', function(){ return true; }, function(){}); }
+document.getElementById('hnWsQ').addEventListener('input', hnWsPaint);
+document.getElementById('hnWsZero').addEventListener('change', hnWsPaint);
+document.getElementById('hnWsMulti').addEventListener('change', hnWsPaint);
+document.getElementById('hnWsMvOnly').addEventListener('change', hnWsPaint);
+document.getElementById('hnGoWs').addEventListener('click', hnGoWs);
+document.getElementById('hnWsBody').addEventListener('click', function(e){ var tr = e.target.closest ? e.target.closest('tr[data-cd]') : null; if(!tr) return; var cd = tr.getAttribute('data-cd'); HN_WS_SEL = (HN_WS_SEL === cd) ? '' : cd;
+  [].forEach.call(document.querySelectorAll('#hnWsBody tr[data-cd]'), function(x){ x.classList.toggle('sel', x.getAttribute('data-cd') === HN_WS_SEL); }); });
 
 /* ── 탭 ── */
 var HN_TAB_KEY = 'konetHnTab';
@@ -731,7 +746,7 @@ document.getElementById('hnTabs').addEventListener('click', function(e){ var b =
 window.hnTab = hnTab;
 
 /* ── 전체 ── 칸이 늘면 여기 한 줄씩 */
-var LOADERS = [ hnPoLoad, hnNtLoad, hnMvLoad ];
+var LOADERS = [ hnPoLoad, hnNtLoad, hnWsLoad ];
 function hnLoadAll(){
   /* 다시 읽을 때 회사 설정도 새로 — 다른 직원·회사 정보 수정에서 깜박임 기준을 바꿨을 수 있다 */
   try { if(window.konetSetReload) window.konetSetReload(); } catch(e){} hnBlinkSync();
