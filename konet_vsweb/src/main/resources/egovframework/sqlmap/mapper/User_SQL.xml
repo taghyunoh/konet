@@ -3552,7 +3552,7 @@
 	<select id="selectWhStockHist" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT l.LEDGER_SEQ AS seq, l.TRX_DT AS trxDt, l.IO_GB AS ioGb, l.QTY AS qty, ISNULL(l.WH_CD,'') AS whCd,
 	         ISNULL(l.REF_GB,'') AS refGb, ISNULL(l.REF_NO,'') AS refNo, l.ACTION_YN AS actYn, ISNULL(l.REMARK,'') AS remark,
-	         CONVERT(VARCHAR(19), l.REG_DTTM, 120) AS regDttm,
+	         CONVERT(VARCHAR(19), l.REG_DTTM, 120) AS regDttm, ISNULL(l.REG_USER,'') AS regUser,
 	         (SELECT MAX(v.VENDOR_NM) FROM TBL_VENDOR_MST v WHERE v.VENDOR_CD = l.VENDOR_CD AND v.ACTION_YN = 'Y' AND v.COMP_CD = l.COMP_CD) AS vendorNm
 	    FROM TBL_STOCK_LEDGER l
 	   WHERE l.PROD_CD = #{prodCd} AND l.ACTION_YN IN ('Y','P')
@@ -3589,6 +3589,35 @@
 	  <if test="toDt != null and toDt != ''"> AND l.TRX_DT &lt;= REPLACE(#{toDt},'-','') </if>
 	   GROUP BY l.REF_NO, l.TRX_DT, l.PROD_CD
 	   ORDER BY l.TRX_DT DESC, l.REF_NO DESC
+	</select>
+
+	<!-- ★업무 알림판 「🔁 창고이동」 (2026-12-21 사용자 「보낸 창고 재고 18 → 2 · 받은 창고 재고 0 → 16 을 알림판에도 · 기간은 시작일·종료일」)
+	     한 줄 = 이동 한 건 + 그 이동 바로 뒤 보낸 창고·받은 창고 재고(fromAfter·toAfter). 바로 앞 = 화면이 수량으로 되돌린다.
+	     «바로 뒤» = 같은 품목·창고의 원장(ACTION_YN Y)을 날짜 → 등록 시각 → 장부 번호 차례로 이 이동까지 더한 것 — 창고별 재고현황 아래 칸(histRender)과 같은 차례 -->
+	<select id="selectStockMoveBoard" parameterType="java.util.Map" resultType="java.util.HashMap">
+	  SELECT x.refNo, x.trxDt, x.prodCd, x.prodNm, x.fromWh, x.toWh, x.qty, x.remark, CONVERT(VARCHAR(16), x.regDttm, 120) AS regDttm, x.regUser,
+	         (SELECT SUM(CASE WHEN b.IO_GB IN ('I','R','A') THEN b.QTY ELSE -b.QTY END) FROM TBL_STOCK_LEDGER b
+	           WHERE b.PROD_CD = x.prodCd AND ISNULL(b.WH_CD,'') = ISNULL(x.fromWh,'') AND b.ACTION_YN = 'Y'
+	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR b.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	             AND ( b.TRX_DT &lt; x.trxDt OR ( b.TRX_DT = x.trxDt AND ( b.REG_DTTM &lt; x.regDttm OR ( b.REG_DTTM = x.regDttm AND b.LEDGER_SEQ &lt;= x.maxSeq ) ) ) )) AS fromAfter,
+	         (SELECT SUM(CASE WHEN b.IO_GB IN ('I','R','A') THEN b.QTY ELSE -b.QTY END) FROM TBL_STOCK_LEDGER b
+	           WHERE b.PROD_CD = x.prodCd AND ISNULL(b.WH_CD,'') = ISNULL(x.toWh,'') AND b.ACTION_YN = 'Y'
+	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR b.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	             AND ( b.TRX_DT &lt; x.trxDt OR ( b.TRX_DT = x.trxDt AND ( b.REG_DTTM &lt; x.regDttm OR ( b.REG_DTTM = x.regDttm AND b.LEDGER_SEQ &lt;= x.maxSeq ) ) ) )) AS toAfter
+	    FROM (
+	      SELECT l.REF_NO AS refNo, l.TRX_DT AS trxDt, l.PROD_CD AS prodCd, MAX(ISNULL(p.PROD_NM,'')) AS prodNm,
+	             MAX(CASE WHEN l.QTY &lt; 0 THEN l.WH_CD END) AS fromWh, MAX(CASE WHEN l.QTY &gt; 0 THEN l.WH_CD END) AS toWh,
+	             MAX(CASE WHEN l.QTY &gt; 0 THEN l.QTY END) AS qty, MAX(ISNULL(l.REMARK,'')) AS remark,
+	             MAX(l.REG_DTTM) AS regDttm, MAX(ISNULL(l.REG_USER,'')) AS regUser, MAX(l.LEDGER_SEQ) AS maxSeq
+	        FROM TBL_STOCK_LEDGER l
+	        LEFT JOIN TBL_PROD_MST p ON p.PROD_SEQ = l.PROD_SEQ
+	       WHERE l.ACTION_YN = 'Y' AND l.REF_GB = 'MOVE'
+	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	      <if test="fromDt != null and fromDt != ''"> AND l.TRX_DT &gt;= REPLACE(#{fromDt},'-','') </if>
+	      <if test="toDt != null and toDt != ''"> AND l.TRX_DT &lt;= REPLACE(#{toDt},'-','') </if>
+	       GROUP BY l.REF_NO, l.TRX_DT, l.PROD_CD
+	    ) x
+	   ORDER BY x.trxDt DESC, x.regDttm DESC, x.refNo DESC
 	</select>
 
 	<!-- ★창고별 입고현황 (2026-12-17 사용자 「창고별 입고현황 메뉴추가」) — 기간 안 매입 입고(PURCH I)·매입 반품(PURCH R, 수량 음수) + 고르면 창고 이동으로 들어온 쪽(MOVE, 수량 양수).

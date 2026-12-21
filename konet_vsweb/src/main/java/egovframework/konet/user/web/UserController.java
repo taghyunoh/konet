@@ -6221,6 +6221,15 @@ public class UserController {
 			Map<String,Object> r = new HashMap<String,Object>(); r.put("data", svc.selectStockMoveList(p));
 			return r;
 		}
+		/* 업무 알림판 「🔁 창고이동」 (2026-12-21) — 이동 + 그 이동 바로 뒤 보낸·받은 창고 재고 */
+		@RequestMapping(value="/prod/stockMoveBoard.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> stockMoveBoard(@RequestParam(value="fromDt", required=false) String fromDt, @RequestParam(value="toDt", required=false) String toDt, HttpSession session) throws Exception {
+			Map<String,Object> p = new HashMap<String,Object>();
+			p.put("compCd", session.getAttribute("s_comp_cd")); p.put("fromDt", fromDt); p.put("toDt", toDt);
+			Map<String,Object> r = new HashMap<String,Object>(); r.put("data", svc.selectStockMoveBoard(p));
+			return r;
+		}
 		/* 창고별 재고현황 아래 「일자별 입·출고」 (2026-12-16) — 한 품목 · 기간 → {rows 원장 줄, bal 기간 앞날까지 창고별 재고, closed 일마감한 날} */
 		@RequestMapping(value="/prod/whStockHist.do", method = RequestMethod.POST)
 		@ResponseBody

@@ -235,6 +235,7 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectStockByWh(egovframework.konet.user.model.StockMstDTO dto) throws Exception;
 	int saveStockMove(java.util.Map<String,Object> p) throws Exception;                                 // 2행 아니면 예외(품목 없음)
 	java.util.List<java.util.Map<String,Object>> selectStockMoveList(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectStockMoveBoard(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectWhInList(java.util.Map<String,Object> p) throws Exception;   // 창고별 입고현황 (2026-12-17)
 	java.util.Map<String,Object> selectWhStockHist(java.util.Map<String,Object> p) throws Exception;   /* 창고별 재고현황 일자별 입·출고 — rows · bal · closed (2026-12-16) */
 	int cancelStockMove(java.util.Map<String,Object> p) throws Exception;

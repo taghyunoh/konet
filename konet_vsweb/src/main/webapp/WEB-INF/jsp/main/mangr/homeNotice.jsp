@@ -145,8 +145,8 @@
   .pd-i{ cursor:default; }
   /* ★머리줄 (같은 날 사용자 가비아 공지 목록 캡처 「이런식으로 헤더 구분」) — 위 굵은 선 · 옅은 회색 바탕 · 가운데 글자 · 아래 가는 선. 줄 사이도 가는 선.
        스크롤해도 위에 붙어 있다(sticky). 칸 너비는 줄과 같은 격자(.pd-i, .pd-hd / .nt-h, .nt-hd 를 한 규칙으로) — 따로 두면 어긋난다 */
-  .pd-hd, .nt-hd{ position:sticky; top:0; z-index:2; margin-top:8px; border-top:2px solid #4a5563; border-bottom:1px solid #c9d0d8; background:#eef1f5;
-                  font-size:13.5px; font-weight:800; color:#1f2d3a; cursor:default; border-radius:0; }   /* 머리줄 글자 진하게(2026-12-17 「헤더 지금 진하게」 — 종전 700·#48606f 회청색이라 흐렸다) */
+  .pd-hd, .nt-hd{ position:sticky; top:0; z-index:2; margin-top:8px; border-top:1px solid #9fb6c3; border-bottom:1px solid #9fb6c3; background:#d9edf7;
+                  font-size:14px; font-weight:700; color:#1f2a37; cursor:default; border-radius:0; }   /* 머리줄 글자 진하게(2026-12-17 「헤더 지금 진하게」 — 종전 700·#48606f 회청색이라 흐렸다) */
   .pd-hd > span, .nt-hd > span{ text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pd-hd{ padding:9px 8px; } .nt-hd{ padding:10px 8px; }
   .pd-i{ border-radius:0; border-bottom:1px solid #eef1f4; }
@@ -203,6 +203,19 @@
   .hn-tab.on .n{ background:rgba(255,255,255,.22); }
   .hn-tab .nw{ font-size:12px; font-weight:800; padding:0 6px; border-radius:8px; background:#e74c3c; color:#fff; }
   .hn-card[data-tab]{ display:none; } .hn-card[data-tab].on{ display:block; }
+  /* 🔁 창고이동 (2026-12-21) — 줄 격자 = 머리줄과 같은 규칙 */
+  .mv-i, .mv-hd{ display:grid; grid-template-columns:118px 112px minmax(200px,1fr) 130px 140px 70px 120px 120px minmax(100px,200px) 150px; gap:10px; align-items:center; padding:7px 8px; font-size:14.5px; border-bottom:1px solid #eef1f4; }
+  .mv-i{ cursor:pointer; } .mv-i:hover{ background:#eaf2fc; }   /* 줄 클릭 = 고른 줄 표시만(화면 이동 없음 — 2026-12-21 「클릭하면 창고이동 가는 것 제외」) */
+  .mv-i.sel{ background:#dceafa; box-shadow:inset 4px 0 0 #2a5298, inset 0 1px 0 #7fa3cc, inset 0 -1px 0 #7fa3cc; font-weight:700; }   /* 고른 줄 진하게 (2026-12-21 「선택표시 진하게」 — 창고별 재고현황 고른 줄과 같은 색) */
+  .mv-i.sel .nm, .mv-i.sel .fr{ color:#1f2d3a; }
+  .mv-hd{ position:sticky; top:0; z-index:2; border-top:1px solid #9fb6c3; border-bottom:1px solid #9fb6c3; background:#d9edf7; font-size:14px; font-weight:700; color:#1f2a37; cursor:default; }
+  .mv-hd > span{ text-align:center; white-space:nowrap; }
+  .mv-i .dt{ color:#37475a; font-variant-numeric:tabular-nums; white-space:nowrap; } .mv-i .cd{ font-weight:700; color:#1b4f86; white-space:nowrap; }
+  .mv-i .nm, .mv-i .rm{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .mv-i .rm{ color:#6b7a89; font-size:13.5px; }
+  .mv-i .fr{ color:#48606f; white-space:nowrap; } .mv-i .to{ font-weight:800; color:#1b4f86; white-space:nowrap; }
+  .mv-i .q{ text-align:right; font-weight:800; font-variant-numeric:tabular-nums; } .mv-i .rg{ color:#6b7a89; font-size:13px; white-space:nowrap; text-align:center; }
+  .mv-i .bl{ text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; } .mv-i .bl .a{ color:#8794a1; } .mv-i .bl b{ color:#1f2d3a; } .mv-i .bl b.neg{ color:#c0392b; }
+  .mv-d{ margin:10px 0 2px; font-size:14px; font-weight:800; color:#48606f; }
   /* 공지사항 */
   .nt-i{ border-bottom:1px solid #eef1f4; }
   .nt-h, .nt-hd{ display:grid; grid-template-columns:52px 132px minmax(0,1fr) 120px 70px; gap:10px; align-items:center; padding:9px 8px; cursor:pointer; font-size:14.5px; border-radius:7px; }
@@ -237,6 +250,7 @@
   <div class="hn-tabs" id="hnTabs">
     <button type="button" class="hn-tab" data-tab="po">📦 입고예정 <span class="n" id="hnTabPoN">…</span></button>
     <button type="button" class="hn-tab" data-tab="nt">📢 공지사항 <span class="n" id="hnTabNtN">…</span><span class="nw" id="hnTabNtNew" style="display:none"></span></button>
+    <button type="button" class="hn-tab" data-tab="mv">🔁 창고이동 <span class="n" id="hnTabMvN">…</span></button>
   </div>
 
   <div id="hnCards">
@@ -273,6 +287,20 @@
       </div>
       <div class="hn-sum" id="hnNtSum">불러오는 중…</div>
       <div class="hn-b" id="hnNtBody"></div>
+    </section>
+
+    <%-- ③ 최근 창고 이동 (2026-12-21 사용자 「업무알림판에 최근 창고이동내역 구성해줘」) — 창고 관리 ▸ 창고 이동과 같은 자료(/prod/stockMoveList.do), 최근 것부터 --%>
+    <section class="hn-card" id="hnMv" data-tab="mv">
+      <div class="hn-ch">
+        <b class="t">🔁 최근 창고 이동</b>
+        <span style="font-size:13.5px; color:#6b7a89">창고끼리 옮긴 내역 · 최근 것부터</span>
+        <span style="font-size:13.5px;font-weight:800;color:#48606f">기간</span><input type="date" id="hnMvFr" class="btn" style="height:30px" max="9999-12-31" title="시작일"> ~ <input type="date" id="hnMvTo" class="btn" style="height:30px" max="9999-12-31" title="종료일">
+        <input id="hnMvQ" class="btn" style="height:30px;width:200px;text-align:left;cursor:text" placeholder="🔍 품목코드 · 품목명 · 창고">
+        <span class="sp"></span>
+        <button type="button" class="btn btn-navy" id="hnGoMv" title="왼쪽 메뉴 「창고별 재고현황」을 엽니다 — 거기서 이동·취소">📊 창고별 재고현황으로 →</button>
+      </div>
+      <div class="hn-sum" id="hnMvSum" style="display:none"></div>   <%-- 요약 줄(이동 n건 · 수량 · 경로별 합) 숨김 (2026-12-21 「표시 제거」) --%>
+      <div class="hn-b" id="hnMvBody"></div>
     </section>
   </div>
 </div>
@@ -637,6 +665,59 @@ document.getElementById('hnNtBody').addEventListener('click', function(e){
 });
 document.getElementById('hnGoNt').addEventListener('click', function(){ hnGoNt(0); });
 
+/* ── 🔁 최근 창고 이동 (2026-12-21) ── */
+var HN_MV = [], HN_WH = {}, HN_MV_SEL = '';
+function hnMvYmd(dt){ return dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2); }
+function hnWhNm(cd){ return HN_WH[cd] || cd || '-'; }
+function hnRegTxt(v){ if(v==null || v==='') return ''; if(typeof v==='number'){ var d=new Date(v); return hnMvYmd(d)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); } return String(v).replace('T',' ').slice(0,16); }
+/* 기간 = 시작일 ~ 종료일 (2026-12-21 사용자 「기간도 시작일, 종료일로」) · 처음 = 30일 전 ~ 오늘 */
+function hnMvLoad(){
+  var fe = document.getElementById('hnMvFr'), te = document.getElementById('hnMvTo');
+  if(!fe.value && !te.value){ var t = new Date(), a = new Date(); a.setDate(a.getDate() - 29); fe.value = hnMvYmd(a); te.value = hnMvYmd(t); }
+  if(fe.value && te.value && fe.value > te.value){ var sw = fe.value; fe.value = te.value; te.value = sw; }
+  var wh = Object.keys(HN_WH).length ? Promise.resolve() : post('/prod/whList.do', '').then(function(j){ ((j && j.data) || []).forEach(function(w){ HN_WH[w.whCd] = w.whNm || w.whCd; }); }).catch(function(){});
+  return wh.then(function(){ return post('/prod/stockMoveBoard.do', 'fromDt='+encodeURIComponent(fe.value)+'&toDt='+encodeURIComponent(te.value)); })
+    .then(function(j){ HN_MV = (j && j.data) || []; hnMvPaint(); })
+    .catch(function(e){ HN_MV = []; document.getElementById('hnTabMvN').textContent = '!'; document.getElementById('hnMvBody').innerHTML = '<div class="hn-e" style="color:#b23b3b">창고 이동 내역을 못 불러왔습니다 — '+esc(e.message)+'</div>'; });
+}
+function hnMvPaint(){
+  var q = String(document.getElementById('hnMvQ').value || '').trim().toLowerCase();
+  var list = HN_MV.filter(function(m){ return !q || [m.prodCd, m.prodNm, hnWhNm(m.fromWh), hnWhNm(m.toWh), m.remark].join(' ').toLowerCase().indexOf(q) >= 0; });
+  document.getElementById('hnTabMvN').textContent = String(HN_MV.length);
+  var tot = list.reduce(function(a, m){ return a + (Number(m.qty) || 0); }, 0), route = {};
+  list.forEach(function(m){ var k = hnWhNm(m.fromWh)+' → '+hnWhNm(m.toWh); route[k] = (route[k] || 0) + (Number(m.qty) || 0); });
+  document.getElementById('hnMvSum').innerHTML = '이동 <b>'+list.length+'</b>건 · 수량 <b>'+num(tot)+'</b>'+(q ? ' <span style="color:#8794a1">(「'+esc(q)+'」 · 전체 '+HN_MV.length+'건)</span>' : '')
+    + (Object.keys(route).length ? ' &nbsp; '+Object.keys(route).slice(0, 6).map(function(k){ return '<span style="margin-left:8px;color:#48606f">'+esc(k)+' <b style="color:#1b4f86">'+num(route[k])+'</b></span>'; }).join('') : '');
+  if(!list.length){ document.getElementById('hnMvBody').innerHTML = '<div class="hn-e">'+(q ? '찾는 창고 이동이 없습니다.' : '이 기간에 창고 이동이 없습니다. 위 기간(시작일 ~ 종료일)을 늘려 보세요.')+'</div>'; return; }
+  var h = '<div class="mv-hd"><span>이동일자</span><span>품목코드</span><span>품목명</span><span>어디서 (보낸 곳)</span><span>어디로 (받은 곳)</span><span>수량</span><span title="보낸 창고의 재고 — 이 이동 바로 앞 → 바로 뒤">보낸 창고 재고</span><span title="받은 창고의 재고 — 이 이동 바로 앞 → 바로 뒤">받은 창고 재고</span><span>비고</span><span>작업일시 · 작업자</span></div>', last = '';
+  list.forEach(function(m){
+    var d = String(m.trxDt || '');
+    h += '<div class="mv-i'+(HN_MV_SEL === String(m.refNo) ? ' sel' : '')+'" data-cd="'+esc(m.prodCd)+'" data-no="'+esc(m.refNo)+'">'
+      + '<span class="dt">'+(d !== last ? esc(ymdw(d)) : '')+'</span><span class="cd">'+esc(m.prodCd)+'</span><span class="nm" title="'+esc(m.prodNm || '')+'">'+esc(m.prodNm || '')+'</span>'
+      + '<span class="fr">'+esc(hnWhNm(m.fromWh))+'</span><span class="to">→ '+esc(hnWhNm(m.toWh))+'</span><span class="q">'+num(m.qty)+'</span>'+hnMvBal(m.fromAfter, +1, m)+hnMvBal(m.toAfter, -1, m)
+      + '<span class="rm" title="'+esc(m.remark || '')+'">'+esc(m.remark || '')+'</span><span class="rg">'+esc(hnRegTxt(m.regDttm))+(m.regUser ? ' <b style="color:#37475a">'+esc(m.regUser)+'</b>' : '')+'</span></div>';
+    last = d;
+  });
+  document.getElementById('hnMvBody').innerHTML = h;
+}
+/* 이동 바로 앞 → 바로 뒤 재고 — 서버가 «바로 뒤»를 주고(fromAfter·toAfter), 앞 = 보낸 쪽은 수량을 더하고 받은 쪽은 뺀다 */
+function hnMvBal(after, sign, m){
+  if(after == null || after === '') return '<span class="bl" style="color:#c5ced6">-</span>';
+  var z = Number(after) || 0, a = z + sign * (Number(m.qty) || 0);
+  return '<span class="bl"><span class="a">'+num(a)+' → </span><b'+(z < 0 ? ' class="neg"' : '')+'>'+num(z)+'</b></span>';
+}
+function hnGoMv(cd){
+  hnOpenScreen('whStock', function(w){ return typeof w.qFind === 'function' && w._view && w._view.length; }, function(w){
+    if(!cd) return; var q = w.document.getElementById('q'); if(!q) return; q.value = cd; w.qFind(0, false); });
+}
+document.getElementById('hnMvBody').addEventListener('click', function(e){ var it = e.target.closest ? e.target.closest('.mv-i[data-no]') : null; if(!it) return; var no = it.getAttribute('data-no'); HN_MV_SEL = (HN_MV_SEL === no) ? '' : no;
+  [].forEach.call(document.querySelectorAll('#hnMvBody .mv-i'), function(x){ x.classList.toggle('sel', x.getAttribute('data-no') === HN_MV_SEL); }); });
+document.getElementById('hnMvFr').addEventListener('change', hnMvLoad);
+document.getElementById('hnMvTo').addEventListener('change', hnMvLoad);
+document.getElementById('hnMvQ').addEventListener('input', hnMvPaint);
+document.getElementById('hnGoMv').addEventListener('click', function(){ hnGoMv(''); });
+
+
 /* ── 탭 ── */
 var HN_TAB_KEY = 'konetHnTab';
 function hnTab(k){
@@ -650,14 +731,14 @@ document.getElementById('hnTabs').addEventListener('click', function(e){ var b =
 window.hnTab = hnTab;
 
 /* ── 전체 ── 칸이 늘면 여기 한 줄씩 */
-var LOADERS = [ hnPoLoad, hnNtLoad ];
+var LOADERS = [ hnPoLoad, hnNtLoad, hnMvLoad ];
 function hnLoadAll(){
   /* 다시 읽을 때 회사 설정도 새로 — 다른 직원·회사 정보 수정에서 깜박임 기준을 바꿨을 수 있다 */
   try { if(window.konetSetReload) window.konetSetReload(); } catch(e){} hnBlinkSync();
   LOADERS.forEach(function(f){ try { f(); } catch(e){} });
 }
 hnPoPrefLoad();
-hnTab((function(){ try { return localStorage.getItem(HN_TAB_KEY) || 'po'; } catch(e){ return 'po'; } })());
+hnTab('po');   /* 열 때는 늘 입고예정 (2026-12-21 사용자 「기본 선택은 입고예정」 — 종전엔 마지막에 본 탭을 기억해 창고이동으로 열리기도 했다) */
 hnLoadAll();
 /* 셸이 이 화면을 다시 보여 줄 때(메뉴를 다시 눌렀을 때) 새로 읽는다 — 그 사이 발주서·매입을 고쳤을 수 있다. 3초 안에 또 오면 건너뛴다 */
 var _shownAt = Date.now();

@@ -2273,6 +2273,7 @@ public class UserServiceImpl implements UserService {
 		if (n != 2) throw new Exception("품목코드 " + scStr(p.get("prodCd")) + " 을(를) 상품마스터에서 찾지 못했습니다.");
 		return n;
 	}
+	@Override public java.util.List<java.util.Map<String,Object>> selectStockMoveBoard(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockMoveBoard(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectStockMoveList(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockMoveList(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectWhInList(java.util.Map<String,Object> p) throws Exception { return mapper.selectWhInList(p); }   // 창고별 입고현황 (2026-12-17)
 	@Override public java.util.Map<String,Object> selectWhStockHist(java.util.Map<String,Object> p) throws Exception {
