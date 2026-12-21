@@ -46,7 +46,7 @@
   .pu-fld input, .pu-fld select{ height:32px; border:1px solid var(--pu-bd); border-radius:6px; padding:0 8px; font-size:13.5px; }
   /* 입고 창고 띠 (2026-12-16) — 노란 바탕 4px + 테두리 2px 를 box-shadow 로(자리 안 바꿈). 옆 칸과 안 붙게 좌우 여백만 */
   /* 위 글자(「🏬 입고 창고 · 본사」)는 뺐다(2026-12-16 사용자 「표시위에 텍스트 제거」) — 띠는 고르는 칸만 감싸고 옆 입력칸과 바닥을 맞춘다 */
-  .pu-fld.pu-whfld{ align-self:flex-end; margin:0 7px; }   /* 노란 띠·테두리 제거 (2026-12-16 사용자 「노란 테두리는 제거」) — 칸 안 굵은 파란 글자만 남긴다 */
+  .pu-fld.pu-whfld{ margin:0 7px; }   /* 라벨 「최초입고」를 다시 달아 옆 칸과 같은 꼴 (2026-12-21) */   /* 노란 띠·테두리 제거 (2026-12-16 사용자 「노란 테두리는 제거」) — 칸 안 굵은 파란 글자만 남긴다 */
   .pu-fld.pu-whfld label{ color:#7a5200; font-weight:800; }
   .pu-fld.pu-whfld select{ font-weight:800; font-size:14px; color:#1b4f86; background:#e8f1fb; border-color:#9fbfe2; }   /* 바탕을 옅은 파랑으로 조금 표시 (2026-12-16 「바탕색 조금 표시나게」) */
   .pu-btn{ height:32px; border:1px solid var(--pu-bd); background:#fff; border-radius:7px; padding:0 12px; cursor:pointer; font-size:13px; font-weight:700; color:#37475a; }
@@ -146,6 +146,9 @@
                font-size:12.5px; color:#8a4c0d; font-weight:700; line-height:1.6; }
   .pu-prcwarn .one{ display:inline-block; margin-right:12px; cursor:pointer; text-decoration:underline; }
   .pu-prcwarn .one:hover{ color:#c0392b; }
+  .pu-mvmk{ display:inline-block; flex:0 0 auto; padding:0 4px; border-radius:6px; background:#fff1dc; border:1px solid #e0a04a; color:#b45309; font-size:11px; font-weight:800; white-space:nowrap; cursor:help; line-height:20px; }   /* 줄 창고 칸 — 최초입고에서 옮긴 수량 (2026-12-21) */
+  #puHovTip{ position:fixed; z-index:400; display:none; max-width:460px; padding:8px 11px; background:#fff; border:2px solid #2a5298; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.22); font-size:12.5px; line-height:1.65; color:#1f2d3a; pointer-events:none; text-align:left; }
+  #puHovTip .mv{ color:#b45309; font-weight:800; } #puHovTip .dim{ color:#6b7a89; }
   .pu-mvnote{ margin:6px 2px 0; padding:7px 10px; border:1px solid #e6b3ad; background:#fdf1ef; border-radius:8px; font-size:13px; color:#8a2d22; line-height:1.6; }
   .pu-mvnote b{ color:#c0392b; } .pu-mvnote a{ color:#1b4f86; font-weight:700; cursor:pointer; text-decoration:underline; margin-left:6px; }
   /* 입수가 마스터와 다른 줄 — 입수 칸 옆 ↻ (2026-10-31) */
@@ -254,7 +257,7 @@
       <div class="pu-fld" style="flex:0 0 120px"><label>담당자</label><input type="text" id="puMgrNm" readonly style="background:#f5f7f9"></div>
       <%-- ★입고 창고를 눈에 띄게 (2026-12-16 사용자 「매입등록 화면 창고 칸도 구분되게 해줘요」) — 발주서 매입전환 창과 같은 모양 : 노란 띠 + 굵은 파란 글 · 사업장별 묶음 · 기본창고 ★.
            라벨 옆에 고른 창고의 사업장(본사 = 초록 · 지사 = 주황)이 붙는다(puWhMark). 띠는 box-shadow 라 줄 높이·옆 칸 자리를 안 바꾼다. --%>
-      <div class="pu-fld pu-whfld" id="puWhFld" style="flex:0 0 150px"><select id="puWhNm" title="이 전표의 창고 — 재고가 여기로 들어옵니다(2026-09-16)" onchange="puWhMark(); puLwSync()"></select></div>
+      <div class="pu-fld pu-whfld" id="puWhFld" style="flex:0 0 150px"><label title="이 전표 상품이 처음 들어온 창고 — 그 뒤 다른 창고로 옮긴 것은 줄 끝 창고 칸에 마우스를 올리면 보입니다">최초입고</label><select id="puWhNm" title="이 전표 상품이 처음 들어온 창고(최초입고) — 재고가 여기로 들어옵니다" onchange="puWhMark(); puLwSync()"></select></div>
       <%-- 일괄등록 (2026-08-06 요청) — 거래처는 그대로 두고 일자만 바꿔 여러 상품을 한 번에 전표로 저장 --%>
       <button class="pu-btn teal" onclick="puBatchOpen()" title="거래처가 선택된 상태에서 일자만 바꿔 여러 상품을 한 번에 전표로 저장합니다">일괄등록</button>
       <%-- 발주서 (2026-10-30 사용자 「매입등록에서 해당 자료에 대하여 발주서 정보 보여줘요, 일괄등록 옆에」) — 이 전표의 줄이 들고 있는 발주 연결(poSeq)로 발주서를 읽어 보여 준다.
@@ -278,7 +281,7 @@
           <th>합계수량</th><th>단가</th><th>금액</th>
           <th>DC</th><th>공급가</th><th>부가세</th>
           <th>매입금액</th><th>서비스</th><th>비고</th>
-          <th>행사</th><th>거래구분</th><th id="puLwTh" title="줄 창고 — 이 줄만 전표 창고가 아닌 다른 창고로 넣을 때. 누르면 전체 또는 일부 수량을 다른 창고로 보낼 수 있습니다">창고</th>
+          <th>행사</th><th>거래구분</th><th id="puLwTh" title="이 줄 상품이 처음 들어온 창고(최초입고). 칸에 마우스를 올리면 그 뒤 창고 이동 경로·수량이 보입니다. 🔁숫자 = 최초입고에서 옮긴 수량">최초입고</th>
         </tr></thead>
         <tbody id="puBody"></tbody>
       </table>
@@ -362,7 +365,7 @@
           <th style="width:70px">복사저장</th><th style="width:110px">매입일시</th><th style="width:64px">번호</th>
           <%-- 거래처명은 폭을 지정해 줄인다(2026-08-04 — 판매등록과 동일) --%>
           <th style="width:70px" title="거래처 코드 — 같은 이름이 두 코드로 있을 때 구분합니다 (2026-10-19)">코드</th><th style="width:220px">거래처명</th><th style="width:84px">담당사원</th><th style="width:64px">상품수</th>
-          <th style="width:110px">금액</th><th style="width:84px">창고</th><th style="width:84px">등록자</th>
+          <th style="width:110px">금액</th><th style="width:104px" title="전표 상품이 처음 들어온 창고 — 마우스를 올리면 그 뒤 창고 이동 경로·수량">최초입고</th><th style="width:84px">등록자</th>
         </tr></thead>
         <tbody id="puListBody"><tr><td colspan="10" class="pu-msg">[리스트조회]를 누르세요.</td></tr></tbody>
       </table>
@@ -1081,7 +1084,8 @@ function puLwSel(i, v){ var o=_rows[i]; if(!o) return; o.whCd=(!v || v===puWhCd(
 function puLwCell(o,i){
   if(!o.prodCd) return '';
   var c=puLwOf(o), h=puWhCd();
-  if(true){ var cur=c||h, dif=!!c; return '<select tabindex="-1" onchange="puLwSel('+i+',this.value)" onclick="event.stopPropagation()" title="이 품목이 들어갈 창고 — 줄 전체가 이 창고로 들어갑니다" style="width:100%;height:26px;font-size:12.5px;font-weight:500;border-radius:6px;padding:0 4px;'+(dif?'color:#b45309;background:#fff1dd;border:1px solid #e0a04a':'color:#1b4f86;background:#e8f1fb;border:1px solid #9fbfe2')+'">'+puLwOpts(cur)+'</select>'; }
+  if(true){ var cur=c||h, dif=!!c, mo=(typeof puMvOutQty==='function') ? puMvOutQty(o, cur) : 0;   /* 🔁 = 최초입고에서 옮긴 수량 · 칸에 마우스 = 이동 경로 (2026-12-21) */
+    return '<div style="display:flex;align-items:center;gap:3px" onmouseenter="puTipLine('+i+',this)" onmouseleave="puTipHide()"><select tabindex="-1" onchange="puLwSel('+i+',this.value)" onclick="event.stopPropagation()" style="flex:1 1 auto;min-width:0;width:100%;height:26px;font-size:12.5px;font-weight:500;border-radius:6px;padding:0 4px;'+(dif?'color:#b45309;background:#fff1dd;border:1px solid #e0a04a':'color:#1b4f86;background:#e8f1fb;border:1px solid #9fbfe2')+'">'+puLwOpts(cur)+'</select>'+(mo ? '<span class="pu-mvmk">🔁'+fmt(mo)+'</span>' : '')+'</div>'; }
   /* ★«어디서 → 어디로» 를 같이 적는다 (2026-12-16 사용자 「전부 이동하면 기존 것이 대체되어서 근거가 없네요」) — 꼬리표만 바뀌면 원래 어느 창고 몫이었는지가 안 남는다. 앞의 흐린 글자 = 전표 창고(원래 들어갈 곳) */
   /* 「2C →」 화살표는 창고 이동으로 읽혀 뺐다 (2026-12-17 사용자 「2B로 입고로 바꿔줘」) — 칸 = 「어비리 2B로 입고」, 전표 창고(원래 들어갈 곳)는 마우스를 올리면 */
   if(c){ var w=puLwW(c); return '<span class="lwh on'+(w && w.hqYn==='Y'?' hq':'')+'" onclick="puLwOpen('+i+')" title="이 줄은 전표 창고('+esc(puLwLab(h))+') 대신 '+esc(puLwLab(c))+' 로 바로 입고됩니다(창고 이동 아님) — 누르면 바꾸기">🏬 '+esc(puLwLab(c))+'로 입고</span>'; }
@@ -1822,7 +1826,7 @@ function puMvBtnSync(){
   var paint=function(k){ b.innerHTML='🔁 창고이동'+(k?' <b>'+k+'</b>':''); b.style.background=k?'#fff1dc':''; b.style.borderColor=k?'#e0a04a':''; b.style.color=k?'#b45309':''; b.style.fontWeight=k?'800':''; };
   var saved=!!(_cur && _cur.purchSeq), cds=saved ? _rows.filter(function(o){ return o.prodCd; }).map(function(o){ return o.prodCd; }).filter(function(c,i,a){ return a.indexOf(c)===i; }) : [];
   if(!cds.length){ paint(0); _puMvList=[]; puMvNoteRender(); return; }
-  puMvFor(cds, fmtDt(String(_cur.purchDt||'').replace(/[^0-9]/g,''))).then(function(list){ if(my===_puMvSeq){ paint(list.length); _puMvList=list; puMvNoteRender(); } });
+  puMvFor(cds, fmtDt(String(_cur.purchDt||'').replace(/[^0-9]/g,''))).then(function(list){ if(my===_puMvSeq){ paint(list.length); _puMvList=list; puMvNoteRender(); if(list.length && !_origOn) try{ puRender(); }catch(e){} } });
 }
 /* 그리드 밑 안내 (2026-12-18 사용자 「반품·수량 축소일 때 창고 이동 있으면 메시지 밑에 — 간결하게」)
    저장된 전표에서 수량이 줄었거나(반품 줄 포함) 뺀 품목 가운데 창고 이동이 있는 것만 한 줄씩 */
@@ -1844,6 +1848,65 @@ function puMvNoteRender(){
 (function(){ var a0=puApply, n0=puNew;
   puApply=function(){ var r=a0.apply(this, arguments); try{ puMvBtnSync(); }catch(e){} return r; };
   puNew=function(){ var r=n0.apply(this, arguments); try{ puMvBtnSync(); }catch(e){} return r; }; })();
+/* ══ 최초입고 · 이동 경로 말풍선 (2026-12-21 사용자 「최초입고 표시하고 상단도 최초입고 하고 마우스대면 이동 경로 표시 몇개 이동했는지도」) ══
+   · 창고 칸(위 표 줄 · 아래 목록)은 늘 «처음 들어온 창고»(매입 때의 창고)다 — 이동은 전표를 고치지 않는다.
+   · 이동 경로 = 매입일자 이후 그 품목의 창고 이동을 날짜순으로 보며, 최초입고에서 나간 것과 거기서 다시 옮긴 것을 잇는다(다른 창고끼리의 이동은 안 잇는다).
+   · 🔁숫자 = 최초입고에서 나간 수량 합. 같은 품목을 다른 매입으로도 받았으면 그 몫이 섞일 수 있다(이동 기록에 전표 번호가 없다) */
+function d8x(v){ return String(v||'').replace(/[^0-9]/g,''); }
+function puMvChain(cd, initWh, fromDt, list){
+  var fr=d8x(fromDt), reach={}; reach[initWh||'']=1;
+  return (list||[]).filter(function(m){ return m.prodCd===cd && (!fr || d8x(m.trxDt)>=fr); })
+    .sort(function(a,b){ var x=d8x(a.trxDt), y=d8x(b.trxDt); return x<y?-1:(x>y?1:0); })
+    .filter(function(m){ if(!reach[m.fromWh||'']) return false; reach[m.toWh||'']=1; return true; });
+}
+function puMvOutQty(o, initWh){
+  if(!(_cur && _cur.purchSeq) || !o || !o.prodCd || !_puMvList.length) return 0;
+  return puMvChain(o.prodCd, initWh, _cur.purchDt, _puMvList).filter(function(m){ return m.fromWh===initWh; }).reduce(function(a,m){ return a+n(m.qty); }, 0);
+}
+function puMvTipHtml(nm, initWh, inQty, chain){
+  var h=(nm?'<b>'+esc(nm)+'</b><br>':'')+'최초입고 <b style="color:#1b4f86">'+esc(puMvWhNm(initWh))+'</b>'+(inQty!=null?' · 입고 <b>'+fmt(inQty)+'</b>':'');
+  if(!chain.length) return h+'<br><span class="dim">창고 이동 없음 — 처음 들어온 창고에 그대로입니다</span>';
+  var out=chain.filter(function(m){ return m.fromWh===initWh; }).reduce(function(a,m){ return a+n(m.qty); }, 0);
+  return h+'<br><span class="mv">🔁 이동 '+chain.length+'건 · 최초입고에서 '+fmt(out)+' 옮김</span><br>'
+    +chain.map(function(m){ return esc(fmtDt(m.trxDt))+' &nbsp;'+esc(puMvWhNm(m.fromWh))+' → '+esc(puMvWhNm(m.toWh))+' <b>'+fmt(m.qty)+'</b>'+(m.remark?' <span class="dim">'+esc(m.remark)+'</span>':''); }).join('<br>');
+}
+var _tipEl=null;
+function puTipShow(el, html){
+  var t=document.getElementById('puHovTip'); if(!t){ t=document.createElement('div'); t.id='puHovTip'; document.body.appendChild(t); }
+  t.innerHTML=html; t.style.display='block';
+  var r=el.getBoundingClientRect(), w=t.offsetWidth, hh=t.offsetHeight;
+  var x=Math.max(6, Math.min(r.right-w, window.innerWidth-w-6)), y=r.bottom+4; if(y+hh>window.innerHeight-6) y=Math.max(6, r.top-hh-4);
+  t.style.left=x+'px'; t.style.top=y+'px';
+}
+function puTipHide(){ _tipEl=null; var t=document.getElementById('puHovTip'); if(t) t.style.display='none'; }
+function puTipLine(i, el){
+  var o=_rows[i]; if(!o || !o.prodCd) return; _tipEl=el;
+  var init=puLwOf(o)||puWhCd(), saved=!!(_cur && _cur.purchSeq);
+  var chain=saved ? puMvChain(o.prodCd, init, _cur.purchDt, _puMvList) : [];
+  puTipShow(el, puMvTipHtml(String(o.prodNm||o.prodCd).slice(0,40), init, n(o.qty), chain)+(saved?'':'<br><span class="dim">저장 전 전표 — 저장하면 이 창고로 들어갑니다</span>'));
+}
+/* 아래 목록 — 그 전표의 품목(purchaseDetail)과 매입일자 이후 이동(stockMoveList)을 처음 올릴 때 한 번 받아 둔다 */
+var _tipCache={};
+function puTipList(i, el){
+  var o=_list[i]; if(!o || !o.purchSeq) return; _tipEl=el; var seq=String(o.purchSeq);
+  var draw=function(c){ if(_tipEl!==el) return;
+    var byWh={}, rows=[];
+    (c.items||[]).forEach(function(x){ if(!x.prodCd) return; var w=x.whCd||c.whCd||o.whCd||''; var ch=puMvChain(x.prodCd, w, c.purchDt, c.moves);
+      byWh[w]=1; if(ch.length) rows.push({ nm:String(x.prodNm||x.prodCd).slice(0,24), w:w, ch:ch }); });
+    var h='전표 '+esc(fmtDt(o.purchDt))+'-'+esc(o.purchNo)+' · '+esc(o.vendorNm||'')+'<br>최초입고 <b style="color:#1b4f86">'+Object.keys(byWh).map(function(w){ return esc(puMvWhNm(w)); }).join(' · ')+'</b> · 품목 '+n(o.prodCnt)+'종';
+    if(!rows.length) h+='<br><span class="dim">창고 이동 없음 — 처음 들어온 창고에 그대로입니다</span>';
+    else { var cnt=rows.reduce(function(a,x){ return a+x.ch.length; }, 0);
+      h+='<br><span class="mv">🔁 이동 '+cnt+'건 (품목 '+rows.length+'종)</span><br>'+rows.slice(0,8).map(function(x){
+        return '<b>'+esc(x.nm)+'</b> '+x.ch.map(function(m){ return esc(fmtDt(m.trxDt).slice(5))+' '+esc(puMvWhNm(m.fromWh))+'→'+esc(puMvWhNm(m.toWh))+' <b>'+fmt(m.qty)+'</b>'; }).join(', '); }).join('<br>')
+        +(rows.length>8 ? '<br><span class="dim">외 '+(rows.length-8)+'종</span>' : ''); }
+    puTipShow(el, h); };
+  if(_tipCache[seq]) return draw(_tipCache[seq]);
+  puTipShow(el, '<span class="dim">이동 내역을 불러오는 중…</span>');
+  post('/mangr/purchaseDetail.do','purchSeq='+seq).then(function(r){ return r.json(); }).then(function(j){
+    var d=(j&&j.data)||{}, items=d.items||[], cds=items.map(function(x){ return x.prodCd; }).filter(function(c,k,a){ return c && a.indexOf(c)===k; });
+    return puMvFor(cds, fmtDt(d8x(d.purchDt||o.purchDt))).then(function(mv){ _tipCache[seq]={ items:items, whCd:d.whCd||o.whCd, purchDt:d.purchDt||o.purchDt, moves:mv }; draw(_tipCache[seq]); });
+  }).catch(function(){ if(_tipEl===el) puTipShow(el, '<span class="dim">이동 내역을 못 불러왔습니다</span>'); });
+}
 function puMvGoStock(){ var P=window.parent; if(!P || P===window || typeof P.logiFrame!=='function'){ swErr('물류관리 화면 안에서 열어 주세요.'); return; }
   puMvClose(); P.logiFrame('whStock', CTX+'/prod/whStock.do', P.document.querySelector('a.mi[data-key="whStock"]')); }
 function puMvWarnHtml(list){
@@ -1940,6 +2003,7 @@ function puLoad(){
         + '&toDt='+encodeURIComponent(document.getElementById('puTo').value)
         + '&findData='+encodeURIComponent(nm);
   document.getElementById('puListBody').innerHTML = '<tr><td colspan="10" class="pu-msg">조회 중…</td></tr>';
+  _tipCache={};   /* 목록을 다시 받으면 이동 말풍선도 새로 (2026-12-21) */
   post('/mangr/purchaseList.do', b).then(function(r){return r.json();}).then(function(j){
     _list = (j&&j.data)||[];
     if(puItlOn()) puItlLoad().then(puListRender); else puListRender();   /* 상품코드 같이보기 — 품목 줄을 받은 뒤 그린다(못 받아도 목록은 그린다) */
@@ -1974,7 +2038,7 @@ function puRowHtml(o, i){
     + (n(o.undoFromCnt)?' <span style="display:inline-block;font-size:11px;font-weight:800;color:#1b5e9e;background:#eaf2fb;border:1px solid #a9c4e3;border-radius:6px;padding:0 6px;margin-left:4px" title="그 반품을 원위치(재매입)한 줄 '+n(o.undoFromCnt)+'개">원위치 '+n(o.undoFromCnt)+'줄</span>':'')
     +'</td><td>'+esc(o.mgrNm)+'</td>'
     + '<td>'+n(o.prodCnt)+'</td><td class="num">'+fmt(o.totAmt)+'</td>'
-    + '<td>'+esc(o.whNm)+'</td><td>'+esc(o.regUser)+'</td></tr>'
+    + '<td onmouseenter="puTipList('+i+',this)" onmouseleave="puTipHide()" style="cursor:help">'+esc(o.whNm)+'</td><td>'+esc(o.regUser)+'</td></tr>'
     + puItlRow(o, i);
 }
 /* ── ☑ 상품코드 같이보기 (2026-12-11) ── 전표 줄 밑에 그 전표의 품목 줄. 줄 자료는 기간의 매입·판매 명세 조회(/mangr/trxStatLines.do)에서 매입(gb P)만 골라 전표번호로 묶는다.
