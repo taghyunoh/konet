@@ -171,6 +171,7 @@
        품목 줄마다 「이름 | 수량 | (빈칸) | 그 품목 금액」, 맨 아래 「합계 n종 | | 합계수량 | 합계 금액」 줄. 종전엔 합계가 첫 품목 줄에 붙어 첫 품목 값처럼 읽혔다. 품목 하나면 종전 한 줄 그대로 */
   .pd-i .pn.ls.mul{ grid-column:span 5; grid-template-columns:minmax(0,1fr) 170px 84px 90px 120px; }
   /* 이전 미입고 (2026-12-21 사용자 「표시에 미입고 수량 표시 · 이전 날짜 건」) — 이 발주보다 앞선 날짜의 같은 품목 발주 중 아직 안 들어온 수량 */
+  .pd-i .pn.ls .it .q .nx{ font-size:12px; color:#1b4f86; font-weight:700; cursor:help; } .pd-i .pn.ls .it .q .nx .lk{ color:#c0392b; font-weight:800; margin-left:3px; }
   .pd-i .pn.ls .it .pv{ grid-column:3; font-size:13px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; color:#b45309; font-weight:800; cursor:help; }
   .pd-i .pn.ls .sm .su{ grid-column:3; } .pd-hd .pv{ text-align:right; }
   .pd-i .pn.ls .it .t{ grid-column:4; font-size:13px; color:#37475a; font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
@@ -428,6 +429,20 @@ function hnPrevPo(cd, x){
   var L = (HN_PO_ALL || {})[cd] || [], d = String(x.poDt || ''), no = String(x.poNo || '');
   return L.filter(function(y){ var yd = String(y.poDt || ''), yn = String(y.poNo || ''); return yd < d || (yd === d && yn < no); });
 }
+/* 남은 수량이 뒤 날짜 발주로 다시 잡혔는지 (2026-12-21 「나머지는 2027-01-04 40개 있어서 여기에 표시됨」) —
+     일부만 들어온 줄인데 같은 품목의 뒤 날짜 발주가 있으면 수량 칸 아래에 「↪ 2027-01-04 예정 80 (12-17 0001)」 + 마감 필요.
+     남은 수량을 새 발주에 넣었으면 이 줄의 남음은 겹쳐 세어진다 — 이 줄을 마감하면 입고예정이 맞아진다 */
+function hnNextPoHtml(cd, x, q, lf){
+  if(!cd || !(lf > 0 && lf < q)) return '';
+  var L = (HN_PO_ALL || {})[cd] || [], d = String(x.poDt || ''), no = String(x.poNo || '');
+  var N = L.filter(function(y){ var yd = String(y.poDt || ''), yn = String(y.poNo || ''); return yd > d || (yd === d && yn > no); });
+  if(!N.length) return '';
+  function ymd(v){ v = String(v || ''); return v ? v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6,8) : ''; }
+  var y = N[0], due = String(y.dueDt || ''), tip = '남은 '+num(lf)+' 과 같은 품목이 뒤 날짜 발주에 있습니다\n'
+    + N.map(function(z){ return ymd(z.poDt)+' '+(z.poNo || '')+' · 잔량 '+num(z.remainQty)+(z.dueDt ? ' · 입고예정 '+ymd(z.dueDt) : ''); }).join('\n')
+    + '\n남은 수량을 새 발주에 넣었으면 이 줄을 발주서 관리에서 마감하세요(입고예정이 겹쳐 세어집니다)';
+  return '<br><span class="nx" title="'+esc(tip)+'">↪ '+(due ? esc(ymd(due))+' 예정 ' : esc(ymd(y.poDt))+' 발주 ')+num(y.remainQty)+(N.length > 1 ? ' 외 '+(N.length-1) : '')+' <span class="lk">마감 필요</span></span>';
+}
 function hnPrevPoHtml(cd, x){
   if(!cd) return '<span class="pv"></span>';
   var P = hnPrevPo(cd, x), q = P.reduce(function(a, y){ return a + (Number(y.remainQty) || 0); }, 0);
@@ -442,7 +457,7 @@ function hnPoItems(x, cnt){
   lines.forEach(function(ln){
     var p = ln.split('\t'), nm = p[0] || '', q = Number(p[1]) || 0, lf = Number(p[2]) || 0, cd = p[4] || '';
     h += '<span class="it'+(lf <= 0 ? ' fin' : '')+'"'+(cd ? ' data-cd="'+esc(cd)+'" data-lf="'+lf+'" data-wh="'+esc(x.whNm || '')+'" data-po="'+esc(String(x.poDt||'')+'-'+String(x.poNo||''))+'"' : '')+'><span class="nm"'+(cd ? '' : ' title="'+esc(nm)+'"')+'>'+(cd ? '<span class="cd">'+esc(cd)+'</span>' : '')+esc(nm)+'</span>'
-       + '<span class="q"><b>'+num(q)+'</b>'+(lf > 0 && lf < q ? ' · 입고 <span class="rc">'+num(q-lf)+'</span> · 남음 <span class="lf">'+num(lf)+'</span>' : (lf <= 0 ? ' · 입고 끝' : ''))+'</span>'
+       + '<span class="q"><b>'+num(q)+'</b>'+(lf > 0 && lf < q ? ' · 입고 <span class="rc">'+num(q-lf)+'</span> · 남음 <span class="lf">'+num(lf)+'</span>' : (lf <= 0 ? ' · 입고 끝' : ''))+hnNextPoHtml(cd, x, q, lf)+'</span>'
        + hnPrevPoHtml(cd, x)
        /* 여럿일 때만 — 합계수량 칸에도 그 품목 수량(같은 날 「여기도 표시」 — 품목 하나짜리 줄처럼 수량·합계수량 둘 다), 금액 칸에 품목 금액(넷째 칸이 없는 옛 서버면 빈칸) */
        + (mul ? '<span class="t">'+num(q)+'</span>' : '')
