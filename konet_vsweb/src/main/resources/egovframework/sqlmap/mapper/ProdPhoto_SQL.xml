@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 상품코드 사진 (2026-12-22 사용자 「상품코드에 상품사진을」 → 「코드당 최대 2장」 → 「이대로 만들어줘」)
+     표 = docs/sql/20261222_prod_photo.sql (TBL_PROD_PHOTO — 상품코드마다 SORT_NO 1 대표 · 2 추가).
+     ★모든 조회·저장·삭제에 COMP_CD 를 건다 — 그림 번호만 알아서는 남의 회사 사진을 못 본다.
+     ★저장은 「있으면 고치고 없으면 넣는다」(update 가 0줄이면 insert) — 지우고 넣는 두 걸음이 아니라서 중간에 끊겨도 사진이 사라지지 않는다.
+     ⚠이 주석 안에 마이바티스 매개변수 표기(샵 중괄호)를 적지 말 것 — 주석이어도 물음표로 바뀌어 실행 때 터진다. -->
+<mapper namespace="egovframework.konet.prodphoto.mapper.ProdPhotoMapper">
+
+	<!-- 그 상품코드가 이 회사에 있는지 (지운 상품도 센다 — 되살릴 수 있다) -->
+	<select id="countProdCd" parameterType="java.util.HashMap" resultType="int"><![CDATA[
+	  SELECT COUNT(*) FROM TBL_PROD_MST WHERE COMP_CD = #{compCd} AND PROD_CD = #{prodCd}
+	]]></select>
+
+	<!-- 사진 목록 — 그림은 빼고 정보만(상품코드 화면이 한 번에 읽는다). prodCd 를 주면 그 상품만 -->
+	<select id="selectProdPhotoList" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+	  SELECT p.PROD_CD AS prodCd, p.SORT_NO AS sortNo, p.PHOTO_SEQ AS photoSeq,
+	         ISNULL(p.IMG_W, 0) AS w, ISNULL(p.IMG_H, 0) AS h, ISNULL(p.IMG_BYTES, 0) AS bytes,
+	         REPLACE(REPLACE(REPLACE(ISNULL(p.REG_DTTM, ''), '-', ''), ':', ''), ' ', '') AS ver
+	    FROM TBL_PROD_PHOTO p
+	   WHERE p.COMP_CD = #{compCd}
+	   <if test="prodCd != null and prodCd != ''">AND p.PROD_CD = #{prodCd}</if>
+	   ORDER BY p.PROD_CD, p.SORT_NO
+	</select>
+
+	<!-- 그림 한 장(크게) -->
+	<select id="selectProdPhotoImg" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT p.IMG AS img, p.PROD_CD AS prodCd, p.SORT_NO AS sortNo
+	    FROM TBL_PROD_PHOTO p
+	   WHERE p.COMP_CD = #{compCd} AND p.PHOTO_SEQ = #{photoSeq}
+	]]></select>
+
+	<!-- 작은 그림(목록용) — 없으면 큰 그림 -->
+	<select id="selectProdPhotoThumb" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT ISNULL(p.THUMB, p.IMG) AS img, p.PROD_CD AS prodCd, p.SORT_NO AS sortNo
+	    FROM TBL_PROD_PHOTO p
+	   WHERE p.COMP_CD = #{compCd} AND p.PHOTO_SEQ = #{photoSeq}
+	]]></select>
+
+	<!-- 그 자리(상품코드 + 차례)에 사진이 있으면 바꾼다 — 0줄이면 아래 insert -->
+	<update id="updateProdPhoto" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_PROD_PHOTO
+	     SET FILE_NM = #{fileNm,jdbcType=NVARCHAR}, IMG_W = #{imgW,jdbcType=INTEGER}, IMG_H = #{imgH,jdbcType=INTEGER}, IMG_BYTES = #{imgBytes,jdbcType=INTEGER},
+	         IMG = #{img,jdbcType=VARBINARY}, THUMB = #{thumb,jdbcType=VARBINARY},
+	         REG_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), REG_USER = #{regUser,jdbcType=NVARCHAR}
+	   WHERE COMP_CD = #{compCd} AND PROD_CD = #{prodCd} AND SORT_NO = #{sortNo}
+	]]></update>
+
+	<insert id="insertProdPhoto" parameterType="java.util.HashMap"><![CDATA[
+	  INSERT INTO TBL_PROD_PHOTO (COMP_CD, PROD_CD, SORT_NO, FILE_NM, IMG_W, IMG_H, IMG_BYTES, IMG, THUMB, REG_DTTM, REG_USER)
+	  VALUES (#{compCd}, #{prodCd}, #{sortNo}, #{fileNm,jdbcType=NVARCHAR},
+	          #{imgW,jdbcType=INTEGER}, #{imgH,jdbcType=INTEGER}, #{imgBytes,jdbcType=INTEGER},
+	          #{img,jdbcType=VARBINARY}, #{thumb,jdbcType=VARBINARY}, CONVERT(VARCHAR(19), GETDATE(), 120), #{regUser,jdbcType=NVARCHAR})
+	]]></insert>
+
+	<!-- 한 장 지우기 (완전히) -->
+	<delete id="deleteProdPhoto" parameterType="java.util.HashMap"><![CDATA[
+	  DELETE FROM TBL_PROD_PHOTO WHERE COMP_CD = #{compCd} AND PROD_CD = #{prodCd} AND SORT_NO = #{sortNo}
+	]]></delete>
+
+	<!-- 대표(1)를 지웠을 때 추가(2)를 대표로 올린다 — 1번 자리가 비어 있을 때만 -->
+	<update id="promoteProdPhoto" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_PROD_PHOTO SET SORT_NO = 1
+	   WHERE COMP_CD = #{compCd} AND PROD_CD = #{prodCd} AND SORT_NO = 2
+	     AND NOT EXISTS (SELECT 1 FROM TBL_PROD_PHOTO x WHERE x.COMP_CD = #{compCd} AND x.PROD_CD = #{prodCd} AND x.SORT_NO = 1)
+	]]></update>
+</mapper>

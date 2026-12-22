@@ -679,6 +679,9 @@
       <div class="fld"><label>판매기본수량</label><input id="f_base" type="number" value="0"></div>
       <div class="fld"><label>낱개바코드</label><input id="f_ubc"></div>
       <div class="fld"><label>박스바코드</label><input id="f_bbc"></div>
+      <%-- ★상품 사진 (2026-12-22 사용자 「상품코드에 상품사진을」 · 「코드당 최대 2장」) — 칸 안은 asset/js/prod-photo.js 가 그린다(대표 · 추가 두 칸).
+             수정 창에서는 넣는 즉시 저장 · 추가 창에서는 상품을 저장할 때 같이 올린다. 표 = docs/sql/20261222_prod_photo.sql --%>
+      <div class="fld full" id="ppFld"><label title="상품코드마다 2장까지 — 대표 사진이 목록에 보입니다">상품 사진</label><div id="ppBox"></div></div>
       <%-- ★재고수량 (2026-08-20 요청) — **수정 창에만** 나온다(새 상품은 재고가 없다).
              재고 일괄조정(stockAdj.jsp)과 같은 칸 배열 : 현재고(BOX·EA·합계) → 수정BOX·수정EA → 증감.
            ★현재고는 창을 열 때 **이 상품 것만** 읽는다 — 목록(prodList)에 합계재고를 붙이면
@@ -888,7 +891,7 @@ function pcRowHtml(o){
     }
     /* ★중지된 줄은 class="stopped" — 색칠하기는 CSS 가 한다(2026-08-19 요청) */
     return '<tr'+(o.stopYn==='Y'?' class="stopped"':'')+' data-seq="'+o.prodSeq+'" onclick="pcSel(this,'+o.prodSeq+')" ondblclick="pcOpen('+o.prodSeq+')">'
-      +'<td class="code">'+cdCell+'</td><td class="nm">'+mstNm+esc(o.prodNm)+'</td>'   /* 마스터(주) 이름이 위 · 이 줄 이름이 아래 — 코드 칸과 같은 차례 */
+      +'<td class="code">'+cdCell+'</td><td class="nm">'+(window.ppCell?ppCell(o.prodCd):'')+mstNm+esc(o.prodNm)+'</td>'   /* 마스터(주) 이름이 위 · 이 줄 이름이 아래 — 코드 칸과 같은 차례 */
       /* ★칸 순서는 위 thead 와 **똑같이** 유지한다(2026-08-20 거래처명 칸 삭제) :
            규격 → 제조사 → 유형 → 적정재고 → 과세 → 입수 → 입고가 → 판매가 → 도매가
            → 중지일 → 매칭 → 기본수량 → 낱개BC → 박스BC
@@ -1150,6 +1153,7 @@ function pcOpen(seq, copy){
   _set('f_ven', o?(o.vendorCd||''):'');
   _set('f_venQ', o&&o.vendorCd ? ((mcVenNm(o.vendorCd)||o.vendorNm||'')+' ['+o.vendorCd+']') : '');
   pcLastCdShow(isNew);                // 추가·복사등록일 때만 「최근 등록 코드·상품명」 줄을 낸다 (수정은 코드가 잠겨 있어 쓸모없다)
+  if(window.ppOpen) ppOpen((o&&!copy)?o.prodCd:null);   /* 상품 사진 칸 (2026-12-22) — 추가·복사등록이면 빈 칸(저장할 때 같이 올린다) */
   pcStkOpen(copy?null:o);             // 재고수량 칸 — 수정이면 이 상품의 현재고를 읽어 채운다(추가·복사등록이면 숨김)
   // 추가는 9번대 새 코드를 미리 넣어 둔다 — 아래에서 코드 칸을 select 하므로 그냥 쳐서 바꿀 수 있다
   if(isNew && _nextCd) _set('f_cd', _nextCd);
@@ -1423,6 +1427,7 @@ function pcSave(){
       /* ★새 코드로 이미 올라와 있던 출고를 서버가 붙였다 (2026-11-22) — 응답 "건수|R날짜수". 재고가 그만큼 빠진 채로 시작하므로 알림창으로 알린다
            (토스트는 금방 사라진다 — 곧바로 재고를 맞추는 사람이 「전」이 왜 마이너스인지 알아야 한다) */
       pcHqSafeSave(cd);   /* 본사 적정재고 — 바뀐 때만 따로 저장 (2026-12-19) */
+      if(!seq && window.ppFlush) ppFlush(cd);   /* 추가 창에서 골라 둔 상품 사진 (2026-12-22) */
       var rm=/\|R(\d+)/.exec(r.t||'');
       if(rm && Number(rm[1])>0){ pcClose(); pcLoad();
         alertBox('＋ 등록 완료<br><span style="font-size:13px;color:#3d4d5c;line-height:1.7">이 코드(<b>'+esc(cd)+'</b>)로 이미 올라와 있던 <b>지난 출고 '+rm[1]+'일치</b>를 이 상품에 붙였습니다.<br>재고가 그만큼 빠진 채로 시작합니다 — 품목별재고현황에서 확인한 뒤 재고를 맞추세요.</span>', '✅'); return; }
@@ -3195,6 +3200,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261222"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────
      삭제는 처음부터 **소프트 삭제**(ACTION_YN='N')였다 — 자료가 남아 있으니 되살리기는 값 하나를
