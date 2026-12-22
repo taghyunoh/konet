@@ -22,6 +22,9 @@
   var D=document, W=window;
   var MAXPX=1000, THPX=300, MAXB=450*1024;
   var NM={ 1:'대표', 2:'추가' };
+  /* ★[2026-12-22 사용자 「두개중에 추가만 히든처리」] 넣을 수 있는 칸 수 — 1 = 대표만(«추가» 칸 숨김) · 2 로 올리면 종전대로 두 칸.
+     이미 추가 사진이 들어 있는 상품은 그 칸을 그대로 보여 준다(안 보이면 지울 길이 없다). */
+  var MAXN=1;
   var _map={};            // 상품코드 → { 1:{seq,ver,w,h,bytes}, 2:{…} }
   var _state='load';      // load(읽는 중) · ok · notable(표 없음) · err
   var _errMsg='';
@@ -99,6 +102,7 @@
     var m=slots(), s='<div class="pprow">';
     [1,2].forEach(function(n){
       var ph=m[n], busy=_busy[n];
+      if(n>MAXN && !ph && !busy) return;                  // 숨긴 칸(추가) — 이미 든 사진이 있을 때만 보인다
       s+='<div class="pps'+(ph?' has':'')+'" data-slot="'+n+'">'
         + '<div class="ppi" data-act="'+(busy?'':(ph?'view':'pick'))+'" title="'+(ph?'누르면 크게 봅니다':'눌러서 사진 파일을 고릅니다 — 끌어다 놓거나 Ctrl+V 로 붙여도 됩니다')+'">'
         + (busy ? '<span class="ppw">올리는 중…</span>' : (ph ? '<img alt="" src="'+h(src(ph,true))+'">' : '<span class="ppe">＋<br>'+NM[n]+' 사진</span>'))
@@ -108,7 +112,7 @@
     });
     s+='<div class="pph">칸을 눌러 파일을 고르거나, 사진을 <b>끌어다 놓거나</b>, 복사한 그림을 <b>Ctrl+V</b> 로 넣습니다.<br>'
       + (_cur!=null ? '넣는 즉시 저장됩니다([저장]을 누르지 않아도 됩니다).' : '상품을 [저장]하면 사진도 함께 올라갑니다.')
-      + '<br>상품코드마다 2장까지 · <b>대표</b> 사진이 목록에 보입니다.</div></div>';
+      + '<br>'+(MAXN>1 ? '상품코드마다 2장까지 · ' : '')+'<b>대표</b> 사진이 목록에 보입니다.</div></div>';
     box.innerHTML=s;
   }
   W.ppOpen=function(cd){
@@ -148,12 +152,12 @@
     return post('/prod/photoSave.do', { prodCd:cd, sortNo:n, fileNm:d.fileNm||'', w:d.w, h:d.h, img:d.img, thumb:d.thumb })
       .then(function(j){ put(cd, j.photos); paint(cd); return j; });
   }
-  function free(){ var m=slots(); return !m[1] ? 1 : (!m[2] ? 2 : 0); }
+  function free(){ var m=slots(); return !m[1] ? 1 : ((MAXN>1 && !m[2]) ? 2 : 0); }
   /* 사진 한 장을 n 번 칸에 (n 이 0 이면 빈 칸 · 없으면 알림) */
   function take(file, n){
     if(_state!=='ok'){ tst(_state==='notable'?'사진 표가 아직 없습니다.':'사진 정보를 아직 못 읽었습니다.','warn'); return Promise.resolve(); }
     if(!n) n=free();
-    if(!n){ tst('사진이 두 장 다 찼습니다 — 바꿀 사진의 [바꾸기]를 누르거나 그 칸에 끌어다 놓으세요.','warn'); return Promise.resolve(); }
+    if(!n){ tst((MAXN>1 ? '사진이 두 장 다 찼습니다' : '사진이 이미 있습니다')+' — 바꿀 사진의 [바꾸기]를 누르거나 그 칸에 끌어다 놓으세요.','warn'); return Promise.resolve(); }
     if(n===2 && !slots()[1]) n=1;                       // 대표가 비어 있으면 대표부터
     if(_busy[n]) return Promise.resolve();
     var gen=_gen, cd=_cur;
@@ -168,8 +172,8 @@
   function takeMany(files, n){
     var imgs=[]; for(var i=0;i<files.length;i++){ if(!files[i].type || files[i].type.indexOf('image/')===0) imgs.push(files[i]); }
     if(!imgs.length){ tst('그림 파일이 아닙니다.','warn'); return; }
-    if(imgs.length>2) tst('사진은 상품코드마다 2장까지입니다 — 앞의 2장만 넣습니다.','warn');
-    take(imgs[0], n).then(function(){ if(imgs[1]) take(imgs[1], 0); });
+    if(imgs.length>MAXN) tst(MAXN>1 ? '사진은 상품코드마다 2장까지입니다 — 앞의 2장만 넣습니다.' : '사진은 한 장만 넣습니다 — 첫 장만 넣습니다.','warn');
+    take(imgs[0], n).then(function(){ if(MAXN>1 && imgs[1]) take(imgs[1], 0); });
   }
   function del(n){
     var m=slots(); if(!m[n]) return;
@@ -249,19 +253,21 @@
   /* 끌어다 놓기 — 수정 창 안 어디에 놓아도 받는다(칸 위면 그 칸 · 아니면 빈 칸). 창 밖은 건드리지 않는다 */
   function hasFiles(e){ var ty=e.dataTransfer && e.dataTransfer.types; if(!ty) return false; for(var i=0;i<ty.length;i++){ if(ty[i]==='Files') return true; } return false; }
   function dropMark(sl){ var l=D.querySelectorAll('#ppBox .pps.drop'); for(var i=0;i<l.length;i++){ if(l[i]!==sl) l[i].classList.remove('drop'); } if(sl) sl.classList.add('drop'); }
+  /* 사진 칸(#ppFld) 자체를 숨겼을 때는 끌어놓기·붙여넣기도 받지 않는다 — 안 보이는 칸에 사진이 몰래 올라가지 않게 */
+  function boxOn(){ var b=D.getElementById('ppBox'); return !!(b && b.offsetParent!==null); }
   var ov=D.getElementById('ov');
   if(ov){
-    ov.addEventListener('dragover', function(e){ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; dropMark(e.target.closest ? e.target.closest('#ppBox .pps') : null); });
+    ov.addEventListener('dragover', function(e){ if(!boxOn() || !hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; dropMark(e.target.closest ? e.target.closest('#ppBox .pps') : null); });
     ov.addEventListener('dragleave', function(e){ if(e.target===ov) dropMark(null); });
     ov.addEventListener('drop', function(e){
-      if(!hasFiles(e)) return; e.preventDefault();
+      if(!boxOn() || !hasFiles(e)) return; e.preventDefault();
       var sl=e.target.closest ? e.target.closest('#ppBox .pps') : null; dropMark(null);
       takeMany(e.dataTransfer.files, sl ? Number(sl.getAttribute('data-slot')) : 0);
     });
   }
   /* 붙여넣기 — 수정 창이 열려 있고 클립보드가 «그림만» 일 때. 글자가 같이 들어 있으면(엑셀 칸 복사 등) 글자 붙여넣기를 방해하지 않는다 */
   D.addEventListener('paste', function(e){
-    if(!ovOpen() || viewOpen()) return;
+    if(!ovOpen() || viewOpen() || !boxOn()) return;
     var cb=e.clipboardData; if(!cb || !cb.items) return;
     var f=null, txt=false;
     for(var i=0;i<cb.items.length;i++){

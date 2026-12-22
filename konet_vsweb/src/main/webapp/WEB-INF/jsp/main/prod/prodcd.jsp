@@ -681,7 +681,8 @@
       <div class="fld"><label>박스바코드</label><input id="f_bbc"></div>
       <%-- ★상품 사진 (2026-12-22 사용자 「상품코드에 상품사진을」 · 「코드당 최대 2장」) — 칸 안은 asset/js/prod-photo.js 가 그린다(대표 · 추가 두 칸).
              수정 창에서는 넣는 즉시 저장 · 추가 창에서는 상품을 저장할 때 같이 올린다. 표 = docs/sql/20261222_prod_photo.sql --%>
-      <div class="fld full" id="ppFld"><label title="상품코드마다 2장까지 — 대표 사진이 목록에 보입니다">상품 사진</label><div id="ppBox"></div></div>
+      <%-- ★[2026-12-22 사용자 「두개중에 추가만 히든처리」] 대표 칸만 보인다 — «추가» 칸은 prod-photo.js 의 MAXN=1 이 숨긴다(2 로 올리면 되살아난다) --%>
+      <div class="fld full" id="ppFld"><label title="대표 사진이 목록에 보입니다">상품 사진</label><div id="ppBox"></div></div>
       <%-- ★재고수량 (2026-08-20 요청) — **수정 창에만** 나온다(새 상품은 재고가 없다).
              재고 일괄조정(stockAdj.jsp)과 같은 칸 배열 : 현재고(BOX·EA·합계) → 수정BOX·수정EA → 증감.
            ★현재고는 창을 열 때 **이 상품 것만** 읽는다 — 목록(prodList)에 합계재고를 붙이면
@@ -3200,7 +3201,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261222"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261222c"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────
      삭제는 처음부터 **소프트 삭제**(ACTION_YN='N')였다 — 자료가 남아 있으니 되살리기는 값 하나를
