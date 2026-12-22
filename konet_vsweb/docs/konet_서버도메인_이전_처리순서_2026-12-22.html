@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>konet 서버·도메인 이전 처리 순서</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 10.5pt; line-height: 1.55; color: #1c2733; margin: 0; }
+  h1 { font-size: 19pt; margin: 0 0 3mm; letter-spacing: -0.3px; }
+  .sub { color: #55657a; font-size: 9.5pt; margin: 0 0 5mm; }
+  .lead { border-left: 4px solid #1f5fae; background: #f1f6fc; padding: 3mm 4mm; margin: 0 0 6mm; }
+  .lead b { color: #12427e; }
+  h2 { font-size: 13pt; margin: 7mm 0 2.5mm; padding-bottom: 1.2mm; border-bottom: 1.5px solid #1f5fae; color: #12427e; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 3mm; }
+  th, td { border: 1px solid #b9c5d3; padding: 1.8mm 2.4mm; vertical-align: top; text-align: left; }
+  th { background: #e8eef6; font-weight: 700; white-space: nowrap; }
+  tr { break-inside: avoid; }
+  td.c, th.c { text-align: center; white-space: nowrap; }
+  td.n { text-align: right; white-space: nowrap; }
+  ul { margin: 1mm 0 3mm; padding-left: 5mm; }
+  li { margin: 0.8mm 0; }
+  .tag { display: inline-block; border-radius: 3px; padding: 0 2mm; font-size: 8.8pt; font-weight: 700; white-space: nowrap; }
+  .me { background: #e3f1e6; color: #1d6b34; }
+  .you { background: #fdeccf; color: #8a5200; }
+  .both { background: #e6e9f7; color: #2e3d8f; }
+  .wait { color: #8a5200; font-weight: 700; }
+  .ok { color: #1d6b34; font-weight: 700; }
+  .warn { border: 1px solid #e0b100; background: #fff9e3; padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .small { font-size: 9pt; color: #55657a; }
+  .box { border: 1px solid #b9c5d3; padding: 2.5mm 3.5mm; margin: 0 0 3mm; break-inside: avoid; }
+  .chk li { list-style: "☐  "; }
+</style>
+</head>
+<body>
+
+<h1>konet 서버·도메인 이전 처리 순서</h1>
+<p class="sub">allcare24.kr/konet → kotline.co.kr &nbsp;|&nbsp; 작성일 2026-12-22 &nbsp;|&nbsp; 현재 상태 : <b class="wait">호스팅 신청 전 (소스는 아직 고치지 않음)</b></p>
+
+<div class="lead">
+  <b>요약</b> — 코네트 가비아 계정에는 도메인만 있고 서버(호스팅)가 없습니다. 코네트 계정에 호스팅을 새로 신청한 뒤
+  konet 두 프로그램(PC용·폰용)을 그 서버에 올리고, 도메인 kotline.co.kr 을 연결합니다. DB 는 옮기지 않습니다.
+</div>
+
+<h2>1. 지금 상태</h2>
+<table>
+  <tr><th style="width:22%">구분</th><th style="width:39%">지금 (계약사용정보 시트)</th><th>옮길 곳 (코네트로전환예정 시트)</th></tr>
+  <tr><td>가비아 계정</td><td>주식회사 DCA</td><td>주식회사 코네트</td></tr>
+  <tr><td>도메인</td><td>allcare24.kr (2027-11-06 까지)</td><td>kotline.co.kr (2029-11-03 까지), kotline.net</td></tr>
+  <tr><td>서버(호스팅)</td><td>컨테이너호스팅 스탠더드(2GB) + <b>메모리 추가 2GB = 4GB</b><br>월 35,000원 + 160,000원 (부가세 제외), 2027-01-22 까지</td><td><b>없음</b> — kotline.co.kr 은 가비아 「준비 중」 화면</td></tr>
+  <tr><td>보안 인증서</td><td>Sectigo Basic, allcare24.kr 전용, 2027-06-22 까지</td><td>없음</td></tr>
+  <tr><td>쓰는 주소</td><td>https://allcare24.kr/konet (PC), /konetapp (폰)</td><td>—</td></tr>
+</table>
+<ul>
+  <li><b>지금 서버에는 세종 프로그램 2개와 코네트 프로그램 2개가 같이 있습니다.</b> 서버 계약을 통째로 넘기면 세종도 따라가므로, 코네트 것만 새 서버로 옮깁니다.</li>
+  <li><b>DB 는 가비아 서버 밖의 별도 서버에 있습니다.</b> 옮길 필요가 없고, 옛 서버와 새 서버가 같은 DB 를 보며 나란히 돌 수 있어 끊김 없이 옮길 수 있습니다.</li>
+</ul>
+
+<h2>2. 선택한 내용</h2>
+<table>
+  <tr><th style="width:22%">항목</th><th style="width:40%">선택</th><th>이유 · 비고</th></tr>
+  <tr><td>호스팅 상품</td><td><b>컨테이너호스팅 Java 「스탠더드」</b><br>월 38,500원 (메모리 2GB · 웹 5GB · 트래픽 월 180GB)</td>
+      <td><b>2026-12-22 스탠더드로 확정.</b> 지금 서버에서 재 보니 프로그램 4개(세종 2 + 코네트 2)가 합쳐 <b>834 MB</b> 를 씀 — 코네트 2개만 올리는 새 서버는 2GB 로 충분. 「전자정부 표준프레임워크 추천 사양」. 부족하면 프리미엄(3GB, 월 99,000원)으로 올림</td></tr>
+  <tr><td>Java · Tomcat</td><td>Java 8 · Tomcat 9</td><td>지금 서버와 같게</td></tr>
+  <tr><td>도메인</td><td><b>kotline.co.kr</b></td><td>가비아 도메인이라 설치비 11,000원</td></tr>
+  <tr><td>보안 인증서</td><td><b>Sectigo Basic</b>, 연 44,000원<br><span class="small">신청 경로는 3번 항목 참조</span></td>
+      <td>지금 것과 같은 상품(1개 도메인). 호스팅 관리 화면에 무료 인증서 메뉴가 있으면 그것을 먼저 사용</td></tr>
+  <tr><td>호스팅에 딸린 DB · 메일</td><td>쓰지 않음</td><td>DB 는 지금 쓰는 것 그대로</td></tr>
+  <tr><td>문자(SMS)</td><td>쓰지 않음</td><td>해당 없음</td></tr>
+  <tr><td>새 주소 모양</td><td><span class="wait">미정</span><br>권고 : kotline.co.kr/konet (폰 /konetapp)</td>
+      <td>지금과 같은 경로라 고칠 곳이 가장 적음. kotline.co.kr 만 쳐도 자동으로 넘어가게 함</td></tr>
+</table>
+<p style="margin:4mm 0 1.5mm"><b>컨테이너호스팅 Java 상품 종류</b> <span class="small">(가비아 화면 기준, 부가세 포함)</span></p>
+<table>
+  <tr><th>상품</th><th class="c">월 요금</th><th class="c">메모리</th><th class="c">웹 용량</th><th class="c">트래픽</th><th class="c">DB</th><th class="c">Redis</th><th>판단</th></tr>
+  <tr><td>베이직</td><td class="n">16,500원</td><td class="c">1GB</td><td class="c">1GB</td><td class="c">월 30GB</td><td class="c">1GB</td><td class="c">미제공</td><td>용량·메모리 부족</td></tr>
+  <tr style="background:#eef7ee"><td><b>스탠더드</b> ◀ 선택</td><td class="n"><b>38,500원</b></td><td class="c"><b>2GB</b></td><td class="c">5GB</td><td class="c">월 180GB</td><td class="c">5GB</td><td class="c">제공</td><td>실측 834 MB 라 충분</td></tr>
+  <tr><td>스탠더드 트래픽 무제한</td><td class="n">44,000원</td><td class="c">2GB</td><td class="c">5GB</td><td class="c">무제한</td><td class="c">5GB</td><td class="c">제공</td><td>메모리는 스탠더드와 같음 — 불필요</td></tr>
+  <tr><td>프리미엄 트래픽 무제한</td><td class="n">99,000원</td><td class="c">3GB</td><td class="c">20GB</td><td class="c">무제한</td><td class="c">10GB</td><td class="c">제공</td><td>메모리가 모자랄 때의 다음 단계</td></tr>
+</table>
+<table>
+  <tr><th>부가 서비스</th><th class="c" style="width:26%">월 요금</th><th>비고</th></tr>
+  <tr><td><b>메모리 추가 2GB</b> (2048MB)</td><td class="n"><b>160,000원</b> (부가세 제외)<br>부가세 포함 176,000원</td><td>지금 서버(DCA 계정)가 스탠더드에 이것을 붙여 4GB 로 쓰는 중. 프리미엄(3GB, 월 99,000원)으로 올리는 쪽이 더 쌈</td></tr>
+</table>
+<p class="small">스탠더드 설치비 11,000원(가비아 도메인) · 다른 회사 도메인이면 33,000원. 상품에 딸린 DB · Redis · 메일은 konet 에서 쓰지 않습니다.</p>
+<table>
+  <tr><th>비용 (부가세 포함, 가비아 화면 기준)</th><th class="c" style="width:22%">금액</th><th style="width:30%">주기</th></tr>
+  <tr><td>호스팅 스탠더드</td><td class="n">38,500원</td><td>매월</td></tr>
+  <tr><td>호스팅 설치비</td><td class="n">11,000원</td><td>처음 한 번</td></tr>
+  <tr><td>보안 인증서 Sectigo Basic</td><td class="n">44,000원</td><td>매년 (무료 인증서를 쓰면 0원)</td></tr>
+  <tr><td><b>첫 해 합계</b> (38,500 × 12 + 11,000 + 44,000)</td><td class="n"><b>517,000원</b></td><td></td></tr>
+</table>
+
+<h2>3. 보안 인증서 신청 경로</h2>
+<table>
+  <tr><th class="c" style="width:7%">순서</th><th>할 일</th></tr>
+  <tr><td class="c">1</td><td>가비아에 <b>주식회사 코네트</b> 계정으로 로그인합니다.</td></tr>
+  <tr><td class="c">2</td><td>브라우저 주소창에 <b>sslhosting.gabia.com</b> 을 넣습니다. 「가비아 SSL 보안서버 인증서」 화면이 열립니다.</td></tr>
+  <tr><td class="c">3</td><td>상품 목록에서 브랜드 「Sectigo」 ▸ <b>Sectigo Basic (연 44,000원, 인증 등급 DV, 1개 도메인)</b> 의 [신청하기] 를 누릅니다.</td></tr>
+  <tr><td class="c">4</td><td>도메인에 <b>kotline.co.kr</b> 을 적고, 화면 안내에 따라 도메인 소유 확인과 결제를 마칩니다.</td></tr>
+  <tr><td class="c">5</td><td>발급된 뒤 새 호스팅(kotline.co.kr)에 설치합니다. 설치를 가비아가 해 주는지는 신청 화면이나 고객센터에서 확인합니다.</td></tr>
+</table>
+<ul>
+  <li><b>호스팅을 먼저 신청해 서버가 열린 뒤에</b> 인증서를 신청합니다.</li>
+  <li>호스팅 관리 화면(호스팅 관리 콘솔)에 무료 인증서 메뉴가 있으면 그것을 먼저 씁니다. 그러면 이 44,000원은 들지 않습니다.</li>
+  <li>My가비아의 「보안」 아이콘은 방화벽·백신 같은 다른 상품 화면입니다. 인증서는 거기가 아닙니다.</li>
+  <li>Wildcard 상품(연 70~80만 원대)은 필요 없습니다. kotline.co.kr 하나만 씁니다.</li>
+</ul>
+
+<h2>4. 처리 순서</h2>
+<table>
+  <tr><th class="c" style="width:7%">순서</th><th style="width:25%">할 일</th><th>내용</th><th class="c" style="width:12%">누가</th><th class="c" style="width:11%">상태</th></tr>
+  <tr><td class="c">1</td><td>호스팅 신청</td><td>코네트 계정에서 Java 「스탠더드」, Java 8 · Tomcat 9, 도메인 kotline.co.kr 연결</td><td class="c"><span class="tag you">사용자</span></td><td class="c wait">신청 전</td></tr>
+  <tr><td class="c">2</td><td>보안 인증서</td><td>호스팅이 열린 뒤 kotline.co.kr 용으로 신청·설치 (3번 항목의 경로)</td><td class="c"><span class="tag you">사용자</span></td><td class="c">대기</td></tr>
+  <tr><td class="c">3</td><td>소스 수정</td><td>옛 주소가 박힌 세 곳을 고쳐, 같은 빌드가 옛 주소와 새 주소 양쪽에서 돌게 함 (5번 항목 참조)</td><td class="c"><span class="tag me">Claude</span></td><td class="c">대기</td></tr>
+  <tr><td class="c">4</td><td>새 서버에 올리기</td><td>PC용·폰용 두 파일(WAR) 빌드 후 업로드. WAR 밖 설정도 옮김 — 메일 비밀번호 파일, 로그 정리 설정, 톰캣 메모리 한도. 새 서버에서 DB 접속부터 확인</td><td class="c"><span class="tag both">함께</span></td><td class="c">대기</td></tr>
+  <tr><td class="c">5</td><td>카카오 도메인 등록</td><td>카카오 개발자 사이트 ▸ 내 애플리케이션 ▸ 플랫폼 Web 에 kotline.co.kr 추가 (allcare24.kr 은 지우지 않음)</td><td class="c"><span class="tag you">사용자</span></td><td class="c">대기</td></tr>
+  <tr><td class="c">6</td><td>확인 · 안내</td><td>새 주소에서 로그인, 발주서 카톡 공유, 메일 발송, 엑셀 확인 후 직원에게 새 주소 안내</td><td class="c"><span class="tag both">함께</span></td><td class="c">대기</td></tr>
+  <tr><td class="c">7</td><td>옛 주소 넘기기</td><td>옛 주소(allcare24.kr/konet)로 들어오면 새 주소로 넘겨 주는 것을 옛 서버에 남김</td><td class="c"><span class="tag both">함께</span></td><td class="c">대기</td></tr>
+</table>
+<p class="small">「함께」 = 파일·명령 준비와 로그인 없는 확인은 Claude, 서버·사이트 로그인(비밀번호 입력)과 로그인 뒤 화면 확인은 사용자.</p>
+
+<h2>5. 소스에서 고칠 곳 (3번 단계)</h2>
+<table>
+  <tr><th style="width:30%">곳</th><th>지금</th><th style="width:34%">고칠 내용</th></tr>
+  <tr><td>카톡·메일 공유 주소 설정 (PC용·폰용)</td><td>https://allcare24.kr/konet 으로 고정</td><td>새 주소로 들어온 요청은 kotline.co.kr 주소로 링크를 만듦</td></tr>
+  <tr><td>로그인 화면의 https 넘김</td><td>allcare24.kr 일 때만 동작</td><td>kotline.co.kr 도 포함</td></tr>
+  <tr><td>첫 화면 넘김</td><td>allcare24.kr 로 고정</td><td>접속한 주소 기준으로</td></tr>
+</table>
+<p class="small">DB 주소·화면 경로는 고칠 것이 없습니다. 예약 작업도 없어 두 서버를 같이 돌려도 겹치는 일이 없습니다.</p>
+
+<h2>6. 기존 메시지 처리</h2>
+<table>
+  <tr><th style="width:24%">항목</th><th>확인한 내용</th><th style="width:34%">처리</th></tr>
+  <tr><td>이미 보낸 공유 링크</td><td><b>336건</b> (카톡 330 · 메일 6, 2026-09-10 ~ 12-21) 이 전부 allcare24.kr/konet 주소</td><td>옛 서버의 konet 을 그냥 내리면 거래처가 받은 발주서·거래명세서 링크가 안 열림 → 7번 단계로 새 주소에 넘김</td></tr>
+  <tr><td>카톡 공유 단추</td><td>카카오에 등록된 주소에서만 동작</td><td>5번 단계(도메인 등록) 필수</td></tr>
+  <tr><td>메일 발송</td><td>네이버 계정으로 발송 — 도메인과 무관</td><td>비밀번호 파일만 새 서버에 넣음 (4번 단계)</td></tr>
+  <tr><td>카톡 업무 대장</td><td>글·사진·문서가 DB 에 있음</td><td>그대로 보임</td></tr>
+  <tr><td>문자(SMS)</td><td>쓰지 않음</td><td>해당 없음</td></tr>
+</table>
+
+<h2>7. 알아 둘 점</h2>
+<ul>
+  <li><b>직원 PC 설정이 처음으로 돌아갑니다.</b> 자주 쓰는 메뉴, 칸 폭 같은 설정은 브라우저에 주소별로 저장돼 있어 새 주소에서 다시 맞춰야 합니다. 즐겨찾기와 폰 바로가기도 새 주소로 바꿉니다.</li>
+  <li><b>옛 서버(DCA 호스팅) 만료일은 2027-01-22 입니다.</b> 옛 링크를 살려 두려면 그 서버가 살아 있어야 합니다.</li>
+  <li><b>호스팅을 먼저, 인증서를 나중에</b> 신청합니다. 인증서는 서버에 설치하는 것입니다.</li>
+  <li><b>메모리 실측 (2026-12-22 오전, 지금 서버)</b> : 톰캣이 쓰는 메모리 834 MB — 프로그램 4개 합계. 한 번 잰 값이라, 새 서버를 연 뒤에도 같은 명령으로 다시 재 봅니다. 새 서버에서는 톰캣 메모리 한도를 직접 지정합니다(4번 단계).</li>
+  <li><b>메모리가 모자라면</b> 프리미엄(3GB, 월 99,000원)으로 올리거나 메모리 추가를 붙입니다. 지금 서버가 스탠더드에 메모리 추가를 붙여 쓰고 있어, 메모리 추가는 되는 것이 확인돼 있습니다.</li>
+  <li><b>konet 이 빠지면 옛 서버에는 세종 프로그램 2개만 남습니다.</b> 옛 서버의 메모리 추가(월 160,000원)를 줄일 수 있는지는 DCA 쪽에서 따로 검토할 수 있습니다.</li>
+</ul>
+<div class="warn">
+  <b>아직 확인하지 못한 것</b>
+  <ul style="margin-bottom:0">
+    <li>DB 가 접속 IP 를 제한하는지 — 새 서버가 생기면 DB 접속부터 확인합니다.</li>
+    <li>컨테이너호스팅에서 무료 인증서를 쓸 수 있는지, 인증서 설치를 가비아가 해 주는지 — 가비아 고객센터나 호스팅 관리 화면에서 확인합니다.</li>
+    <li>폰용(konetapp)을 직원들이 어떤 주소·바로가기로 쓰고 있는지.</li>
+    <li>스탠더드에서 프리미엄으로, 서버를 그대로 둔 채 올릴 수 있는지 — 가비아 고객센터(1544-4370)에 확인합니다.</li>
+  </ul>
+</div>
+
+<h2>8. 신청할 때 확인표</h2>
+<div class="box">
+  <ul class="chk" style="margin:0">
+    <li>가비아에 <b>주식회사 코네트</b> 계정으로 로그인했는가 (DCA 계정 아님)</li>
+    <li>호스팅 : 컨테이너호스팅 ▸ Java 탭 ▸ <b>스탠더드 (월 38,500원)</b> — 「스탠더드 트래픽 무제한」(44,000원) 아님</li>
+    <li>버전 : <b>Java 8 · Tomcat 9</b></li>
+    <li>도메인 : <b>kotline.co.kr</b></li>
+    <li>호스팅이 열린 뒤 : 관리 화면에 무료 인증서(SSL) 메뉴가 있는지 확인</li>
+    <li>없으면 : 3번 항목의 경로로 <b>Sectigo Basic (연 44,000원)</b> 신청 ▸ 도메인 kotline.co.kr</li>
+    <li>서버 접속 정보(서버 주소·계정)가 나오면 알려 주기 → 3번 소스 수정부터 시작</li>
+  </ul>
+</div>
+
+</body>
+</html>
