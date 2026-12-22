@@ -460,6 +460,11 @@
       <option value="E">만료·임박만 (다음 계약 없음)</option>
       <option value="N">계약 이력 없는 것만</option>
     </select>
+    <%-- ★사진 조건 (2026-12-22 사용자 캡처 「체크로 사진등록내용 검색되게」) — 체크하면 사진을 넣은 상품만. 다른 조건(검색어 · 매칭 · 중지 · 계약 · 과세)과 함께 걸린다.
+         사진 정보는 prod-photo.js 가 따로 읽는다(ppHas) — 읽기 전에 체크돼 있으면 읽은 뒤 한 번 더 거른다 --%>
+    <label id="fPhL" title="체크하면 사진을 넣은 상품만 보입니다 — 다른 조건과 함께 걸립니다"
+           style="display:inline-flex;align-items:center;gap:5px;height:34px;box-sizing:border-box;padding:0 10px;border:1px solid var(--bd);border-radius:7px;background:#fff;font-size:13px;font-weight:700;color:#37475a;cursor:pointer;white-space:nowrap;user-select:none">
+      <input type="checkbox" id="fPh" onchange="pcFilter()" style="width:15px;height:15px;margin:0;cursor:pointer">사진등록여부</label>   <%-- 글 = 사용자 「사진저장만 으로」 → 「사진등록여부 로」(2026-12-22) --%>
     <button class="btn btn-teal" style="margin-left:auto" onclick="pcOpen()">＋ 상품코드 추가</button>
     <button class="btn btn-teal" onclick="pcCopySel()" title="고른 상품의 값을 그대로 담아 새 코드로 등록합니다 — 규격·색만 다른 상품을 만들 때. 원본은 그대로 있습니다.">⧉ 복사등록</button>
     <button class="btn" onclick="pcEditSel()">✎ 수정</button>
@@ -515,9 +520,12 @@
              바뀐 순서 : … 도매가 · 중지일 · 매칭 · **기본수량** · 낱개BC · 박스BC --%>
         <th title="거래중지 시작일 — 이 날짜부터 매입·판매에서 막힙니다">중지일</th><th>매칭</th>
         <th class="r">기본수량</th>
+        <%-- ★사진 칸 (2026-12-22 사용자 캡처 「사진 그리드 추가하고 사진있으면 버튼(텍스트 사진) 추가 이미지 볼수있게」) — 기본수량 뒤 · 낱개BC 앞.
+             사진이 있는 상품에만 [사진] 단추(prod-photo.js 의 ppBtn) — 누르면 크게 보기. ⚠pcRowHtml 의 td 차례와 함께 고칠 것 --%>
+        <th title="[보기] = 마우스를 잠깐 대고 있으면 사진이 원래 크기로 뜨고, 누르면 확대·축소해 봅니다(사진이 있을 때만) · [저장] = 사진 파일을 골라 이 상품의 사진으로 저장합니다. 수정 창에서도 넣을 수 있습니다">사진</th>
         <th>낱개BC</th><th>박스BC</th>
       </tr></thead>
-      <tbody id="tb"><tr><td colspan="17" class="empty">불러오는 중…</td></tr></tbody>
+      <tbody id="tb"><tr><td colspan="18" class="empty">불러오는 중…</td></tr></tbody>
     </table>
   </div>
   <%-- ★[2026-09-22 고객 요청 「이 부분(①)을 자유롭게 늘였다 줄였다 · 아래 서브코드(②)도 따라서」] 페이지 줄 → 높이 막대.
@@ -825,6 +833,7 @@ function pcFilter(){
   var q=(document.getElementById('q').value||'').trim().toLowerCase();
   var mc=(document.getElementById('fMc')||{}).value||'';
   var sp=(document.getElementById('fStop')||{}).value||'';   // ★거래중지 조건(2026-08-17)
+  var ph=!!(document.getElementById('fPh')||{}).checked;      // ★사진 조건(2026-12-22) — ppHas 는 prod-photo.js
   var ctf=(document.getElementById('fCt')||{}).value||'';    // ★계약 조건(2026-10-01) — _ctBy 는 계약 이력을 읽을 때(ctLoad) 채워진다
   _view=LIST.filter(function(o){
     if(_pcOnly && !_pcOnly[String(o.prodCd)]) return false;   /* 「이 코드만 보기」 (2026-10-27) */
@@ -834,6 +843,7 @@ function pcFilter(){
     if(mc==='N' &&  _mcCnt[o.prodSeq]) return false;
     if(sp==='Y' && o.stopYn!=='Y') return false;
     if(sp==='N' && o.stopYn==='Y') return false;
+    if(ph && !(window.ppHas && ppHas(o.prodCd))) return false;   /* ★사진 있는 것만 (2026-12-22) */
     if(ctf){
       var ca=_ctBy[String(o.prodCd)], has=!!(ca&&ca.length);
       if(ctf==='Y' && !has) return false;
@@ -845,7 +855,7 @@ function pcFilter(){
       .some(function(v){ return (''+(v||'')).toLowerCase().indexOf(q)>=0; });
   });
   _page=1;
-  var key=[q, mc, sp, ctf, _tax, _all, (_pcOnly?Object.keys(_pcOnly).join(','):''), _view.length, (_view.length?_view[0].prodSeq+'-'+_view[_view.length-1].prodSeq:'')].join('\u0001');
+  var key=[q, mc, sp, ctf, ph, _tax, _all, (_pcOnly?Object.keys(_pcOnly).join(','):''), _view.length, (_view.length?_view[0].prodSeq+'-'+_view[_view.length-1].prodSeq:'')].join('\u0001');
   if(key===_viewKey && document.getElementById('tb').children.length) return;   /* 같은 검색어·조건이면 그리기 생략 (2026-11-05) */
   _viewKey=key; pcRender();
 }
@@ -892,7 +902,7 @@ function pcRowHtml(o){
     }
     /* ★중지된 줄은 class="stopped" — 색칠하기는 CSS 가 한다(2026-08-19 요청) */
     return '<tr'+(o.stopYn==='Y'?' class="stopped"':'')+' data-seq="'+o.prodSeq+'" onclick="pcSel(this,'+o.prodSeq+')" ondblclick="pcOpen('+o.prodSeq+')">'
-      +'<td class="code">'+cdCell+'</td><td class="nm">'+(window.ppCell?ppCell(o.prodCd):'')+mstNm+esc(o.prodNm)+'</td>'   /* 마스터(주) 이름이 위 · 이 줄 이름이 아래 — 코드 칸과 같은 차례 */
+      +'<td class="code">'+cdCell+'</td><td class="nm">'+mstNm+esc(o.prodNm)+'</td>'   /* 마스터(주) 이름이 위 · 이 줄 이름이 아래 — 코드 칸과 같은 차례 */
       /* ★칸 순서는 위 thead 와 **똑같이** 유지한다(2026-08-20 거래처명 칸 삭제) :
            규격 → 제조사 → 유형 → 적정재고 → 과세 → 입수 → 입고가 → 판매가 → 도매가
            → 중지일 → 매칭 → 기본수량 → 낱개BC → 박스BC
@@ -911,6 +921,7 @@ function pcRowHtml(o){
       +'<td>'+(_mcCnt[o.prodSeq] ? ('<span class="tag">'+_mcCnt[o.prodSeq]+'</span>') : '<span class="tag tag-n">0</span>')+'</td>'
       /* ★기본수량은 **매칭 뒤**다(2026-08-18) — 머리글과 순서를 맞춘 것이다. 어긋나면 값이 밀린다. */
       +'<td class="num">'+num(o.saleBaseQty)+'</td>'
+      +'<td class="ppc">'+(window.ppBtn?ppBtn(o.prodCd):'')+'</td>'   /* 사진 칸 (2026-12-22) — [보기](사진 있을 때) · [저장] */
       +'<td>'+esc(o.unitBarcode)+'</td><td>'+esc(o.boxBarcode)+'</td>'
     +'</tr>';
 }
@@ -931,13 +942,15 @@ function pcRender(){
   // ★_sel 은 지우지 않는다 — 매칭코드 등록 후 목록을 다시 그려도 고른 상품이 풀리면 안 된다
   //   (그 행이 이번 화면에 없으면 아래 복원에서 자연히 표시만 안 된다)
   var tb=document.getElementById('tb');
-  if(!tot){ tb.innerHTML='<tr><td colspan="17" class="empty">데이터가 없습니다.</td></tr>'; _pager(0,1,0); return; }
+  /* ★[2026-12-22 사용자 「체크했는데 다보이네요」] 0건이어도 **붙이던 나머지 줄은 먼저 버린다** — 전에는 아래 `_rgen++` 보다 앞에서 돌아가 버려,
+       앞 그리기가 나눠 붙이던 줄(200번째부터)이 「데이터가 없습니다」 밑에 그대로 이어 붙었다(사진 조건이 켜진 채 새로고침하면 늘 그랬다). */
+  _rgen++; _rq=null;
+  if(!tot){ tb.innerHTML='<tr><td colspan="18" class="empty">데이터가 없습니다.</td></tr>'; _pager(0,1,0); return; }
   // 펼침(_all)이면 조회된 전 건을 한 번에 — 페이지 버튼 대신 목록 스크롤로 훑는다
   var from = _all ? 0 : (_page-1)*PAGE, to = _all ? tot : Math.min(from+PAGE, tot);
   /* ★나눠 그리기 (2026-11-20 속도) — 2,268줄을 한 번에 넣으면 1.1초 동안 화면이 멈춘다. 앞 PC_FIRST 줄을 먼저 넣고(0.1초) 나머지는 PC_CHUNK 줄씩 이어 붙인다.
        ⚠스크롤을 내려 둔 상태(저장 뒤 다시 그리기 등)에서는 한 번에 그린다 — 나눠 그리면 잠깐 짧아진 표 때문에 보던 자리가 맨 위로 튄다.
-       ⚠줄을 찾는 곳(↑↓ 이동·주코드로 가기)은 먼저 pcFlush() 로 남은 줄을 다 붙인다. 새로 그리면(_rgen) 붙이던 것은 버린다. */
-  _rgen++; _rq=null;
+       ⚠줄을 찾는 곳(↑↓ 이동·주코드로 가기)은 먼저 pcFlush() 로 남은 줄을 다 붙인다. 새로 그리면(_rgen — 위에서 올린다) 붙이던 것은 버린다. */
   var rows=_view.slice(from,to), card=document.querySelector('.card');
   if(rows.length > PC_FIRST+PC_CHUNK && !(card && card.scrollTop>0)){
     tb.innerHTML=rows.slice(0,PC_FIRST).map(pcRowHtml).join('');
@@ -3201,7 +3214,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261222c"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261222s"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────
      삭제는 처음부터 **소프트 삭제**(ACTION_YN='N')였다 — 자료가 남아 있으니 되살리기는 값 하나를
