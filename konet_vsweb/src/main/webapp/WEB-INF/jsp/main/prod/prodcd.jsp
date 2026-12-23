@@ -415,7 +415,7 @@
   .tag-n{ color:#9aa7b3; background:#f4f6f8; border-color:#e4e9ee; }
   /* ★「거래처 매출장·마감」 그리드 모양으로 (2026-10-21 사용자 「두 개 메뉴도 수정, 원가관리도」 — 품목별재고현황과 같게)
        머리줄 하늘(#d9edf7)+회청 테두리(#9fb6c3) · 칸 테두리 #c9d3dc · 합계 줄 크림(#fcf8e3). !important = 공용 ui-concept.css(.card thead th) 가 덮지 않게. 그 밖의 줄 색·표시는 그대로 */
-  thead th, #mc thead th{ background:#d9edf7 !important; color:#1f2a37 !important; font-weight:700; font-size:12.5px; border:1px solid #9fb6c3 !important; padding:6px 6px; box-shadow:inset 0 -1px 0 #9fb6c3, inset 0 1px 0 #9fb6c3 !important; }
+  thead th, #mc thead th{ background:#d9edf7 !important; color:#1f2a37 !important; font-weight:700; font-size:12.5px; border:1px solid #9fb6c3 !important; padding:9px 6px; box-shadow:inset 0 -1px 0 #9fb6c3, inset 0 1px 0 #9fb6c3 !important; }
   tbody td{ border:1px solid #c9d3dc; }
   /* 상품 목록 글자 한 단계 크게 (2026-12-19 「상품등록 그리드 글자 폰트 한단계 확대 · 헤더도」) — 목록 표만 */
   table[data-colrz="prodcd-list"]{ font-size:14px !important; }
@@ -796,7 +796,7 @@ window.addEventListener('message', function(e){ var d=e&&e.data; if(d&&d.type===
    ⇒ 상품 목록과 계약 이력을 «같이» 받아 한 번만 그린다. 받은 글이 지난번과 글자 하나 다르지 않으면 다시 그리지 않는다(_pcTxt·_ctTxt).
      계약 이력만 다시 읽을 때(계약 삭제 뒤 ctLoad)는 «납품기간» 칸만 바꿔 끼운다(ctPatch). */
 var _pcTxt='', _ctTxt='';
-function pcLoad(done){
+function pcLoad(done, waitP){
   var pC=fetch(CTX+'/prod/contractList.do',{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'' })
     .then(function(r){ return r.text(); }).catch(function(){ return null; });   /* 계약 이력은 실패해도 목록은 그린다(종전 ctLoad 와 같이 조용히) */
   fetch(CTX+'/prod/prodList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'' })
@@ -812,13 +812,20 @@ function pcLoad(done){
          매칭코드 잠금(아래 mcStopSync)이 그대로 남거나 풀리지 않는다. */
       if(_mcCur) _mcCur=_byseq[_mcCur.prodSeq]||_mcCur;
       pcUniqBuild();                     // 규격·제조사명 입력검색이 볼 값 목록(2026-08-04)
+      /* ★처음 열 때 한 번에 그리기 (2026-12-23 사용자 「초기 화면 뜰 때 3단계로 리프레시되고 뜸」) — 종전엔 ①목록 ②매칭코드(주·서브 표시, 600여 줄 바뀌어 통째로 다시)
+           ③사진 칸 이 따로 와서 세 번 바뀌어 보였다. 처음 한 번은 매칭코드(waitP)와 사진 정보(ppReadyP)를 기다렸다가(최대 2.5초) 한 번만 그린다 */
+      if(waitP){ var _ok=function(){ return null; }, _fin=false, _go=function(){ if(_fin) return; _fin=true; pcLoadFin(done); };
+        Promise.all([ Promise.resolve(waitP).catch(_ok), Promise.resolve(window.ppReadyP).catch(_ok) ]).then(_go); setTimeout(_go, 2500); return; }
+      pcLoadFin(done);
+    })
+    .catch(function(e){ toast('통신오류: '+e.message,'err'); });
+}
+function pcLoadFin(done){
       pcFilter();
       if(_pcPendQ){ pcTakeQ(_pcPendQ); }   /* 다른 화면이 넘긴 검색어 (2026-11-05) */
       ctSide();                          // 계약 이력 창·하단 계약정보 탭 (계약은 위에서 같이 받았다 — 2026-11-20)
       mcStopSync();                      // 중지·해제가 반영되면 [＋ 등록] 잠금도 같이 맞춘다
       if(typeof done==='function'){ try{ done(); }catch(e){} }
-    })
-    .catch(function(e){ toast('통신오류: '+e.message,'err'); });
 }
 function pcTab(g){
   _tax=g;
@@ -1541,7 +1548,7 @@ function mcToday(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMont
 
 /* 전 건을 한 번에 읽는다 — 상품 목록의 [매칭] 개수에 필요하고 양이 작다 */
 function mcLoad(keepList){
-  fetch(CTX+'/prod/extItemList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'' })
+  return fetch(CTX+'/prod/extItemList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'' })
     .then(function(r){ return r.json(); })
     .then(function(j){
       var oc=_mcCnt||{}, os=_subOf||{};   /* 다시 읽기 전 지도 — 바뀐 줄만 찾으려고 (2026-11-05 속도) */
@@ -2671,7 +2678,7 @@ function pcOnlyTake(){
   pcFilter();
 }
 function pcOnlyClear(){ _pcOnly=null; document.getElementById('pcOnlyBar').style.display='none'; pcFilter(); }
-pcLoad(pcOnlyTake); mcVendors(); mcLoad(true);
+var _bootMc = mcLoad(true); mcVendors(); pcLoad(pcOnlyTake, _bootMc);   /* 처음 한 번은 매칭코드·사진을 기다렸다가 한 번에 그린다 (2026-12-23) */
 /* 다시 보일 때 기준자료 다시 읽기 (2026-09-17 「데이터 수정 후 연관 조회 바로 안 됨」) — 셸 iframe 은 로그아웃 전까지 그대로라 다른 화면에서 고친 것을 몰랐다. 3초 안 중복 호출은 한 번만. 수정 창(#ov)이 열려 있으면 건너뛴다(입력 중인 것을 지키려고). */
 var _shownAt=0;
 window.konetShown=function(){
@@ -3215,7 +3222,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261223f"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261223g"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────
      삭제는 처음부터 **소프트 삭제**(ACTION_YN='N')였다 — 자료가 남아 있으니 되살리기는 값 하나를

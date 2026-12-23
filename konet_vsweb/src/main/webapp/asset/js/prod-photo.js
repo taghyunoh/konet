@@ -57,13 +57,14 @@
   /* ── 사진 정보 읽기 (그림 제외) ── */
   function load(){
     _state='load';
-    post('/prod/photoList.do', {}).then(function(j){
+    /* W.ppReadyP — 사진 정보를 다 읽었을 때(성공·실패 둘 다) 풀린다. 상품코드 화면이 처음 그릴 때 기다린다 (2026-12-23 「초기 화면 3단계로 새로 그려짐」) */
+    return (W.ppReadyP = post('/prod/photoList.do', {}).then(function(j){
       var by={}; (j.data||[]).forEach(function(r){ var k=String(r.prodCd); (by[k]=by[k]||[]).push(r); });
       _map={}; Object.keys(by).forEach(function(k){ put(k, by[k]); });
       _state='ok'; paint(); render();
       /* 「사진 있는 것만」이 체크된 채로 사진 정보가 뒤늦게 왔으면 한 번 더 거른다 (2026-12-22) */
       var f=D.getElementById('fPh'); if(f && f.checked && typeof W.pcFilter==='function') W.pcFilter();
-    }).catch(function(e){ if(_state!=='notable'){ _state='err'; _errMsg=e.message||''; } render(); });
+    }).catch(function(e){ if(_state!=='notable'){ _state='err'; _errMsg=e.message||''; } render(); }));
   }
 
   /* ── 목록의 작은 그림 ── */
