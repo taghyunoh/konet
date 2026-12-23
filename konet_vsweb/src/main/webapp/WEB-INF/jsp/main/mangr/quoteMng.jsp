@@ -54,6 +54,11 @@
   table.g td{ border-bottom:1px solid #eef1f5; border-right:1px solid #eef1f5; padding:4px 8px; vertical-align:middle; text-align:center; white-space:nowrap; }
   table.g td.l{ text-align:left; white-space:normal; }
   table.g td.r{ text-align:right; font-variant-numeric:tabular-nums; }
+  table.g th.qdt, table.g td.qdt{ padding-left:3px; padding-right:3px; font-size:12.5px; }
+  /* 견적일 칸 폭 끌어 바꾸기 (2026-12-23 「견적일 축소확대」) — 폭은 표의 --qdtw, 브라우저에 기억(quoteMng.qdtW) */
+  #lsWrap table.g{ --qdtw:132px; } table.g th.qdt{ width:var(--qdtw); min-width:var(--qdtw); max-width:var(--qdtw); } table.g td.qdt{ max-width:var(--qdtw); overflow:hidden; }
+  table.g th .cgrip{ position:absolute; top:0; right:-3px; width:7px; height:100%; cursor:col-resize; z-index:3; }
+  table.g th .cgrip:hover, table.g th .cgrip.on{ background:rgba(42,82,152,.35); }   /* 견적일 칸 좁게 (2026-12-23 「견적일 좀 더 축소」) */
   table.g tr:hover td{ background:#f7faf9; }
   table.g tr.sel td{ background:#e3f2ee; }
   table.g tr.tap{ cursor:pointer; }
@@ -208,7 +213,7 @@
       <table class="g">
         <thead><tr>
           <th><input type="checkbox" id="lsAll" onchange="lsAllChk(this)"></th>
-          <th>견적일</th><th>문서번호</th><th title="눌러서 제출완료·채택·거절·보류와 그 일자를 넣습니다 · 작성 기간 = 작성 시작일부터 제출완료일까지">진행</th><th title="관리자(총괄관리자) 승인 — 승인된 견적서만 카톡 공유·링크 복사가 됩니다. 고쳐 저장하면 새 판이라 승인이 풀립니다">승인</th><th>수신</th><th>담당자</th><th>품목</th><th>줄</th><th>금액(부가세 별도)</th><th>유효기간</th><th>원본</th><th title="A4 견적서 양식 인쇄 · 저장된 원가·마진 계산 조회">출력</th><th title="견적서 작성 화면에서 수정">수정</th><th>등록</th>
+          <th class="qdt" id="qdtTh" title="오른쪽 끝을 끌어 칸을 줄이고 늘립니다 · 두 번 누르면 처음 폭">견적일<span class="cgrip" id="qdtGrip"></span></th><th>문서번호</th><th title="눌러서 제출완료·채택·거절·보류와 그 일자를 넣습니다 · 작성 기간 = 작성 시작일부터 제출완료일까지">진행</th><th title="관리자(총괄관리자) 승인 — 승인된 견적서만 카톡 공유·링크 복사가 됩니다. 고쳐 저장하면 새 판이라 승인이 풀립니다">승인</th><th>수신</th><th>담당자</th><th>품목</th><th>줄</th><th>금액(부가세 별도)</th><th>유효기간</th><th>원본</th><th title="A4 견적서 양식 인쇄 · 저장된 원가·마진 계산 조회">출력</th><th title="견적서 작성 화면에서 수정">수정</th><th>등록</th>
         </tr></thead>
         <tbody id="lsBody"><tr><td colspan="15" class="empty">조회 중…</td></tr></tbody>
       </table>
@@ -251,6 +256,18 @@ var KAKAO_KEY='${kakaoJsKey}', SHARE_BASE='${shareBase}';   /* 카톡 공유 (20
 var IS_MASTER=('${isMaster}'==='Y');   /* 총괄관리자 — 견적서 [✔ 승인] (2026-11-05 「카톡공유 관리자 승인없이 못올라게」). 서버(quoteAppr·quoteShare)가 다시 본다 */
 /* 목록 높이 막대 (2026-10-01 「여기도 막대로 축소확대 기능」) — 발주서 목록과 같은 꼴(막대 = 표 상자 바로 뒤) · 보관 이름 konetGridH.quoteMngList · 더블클릭 = 처음(CSS max-height 46vh) */
 if(window.konetGridGrip) konetGridGrip('lsWrap', 'lsWrap', 'quoteMngList');
+/* 견적일 칸 폭 막대 (2026-12-23 「견적일 축소확대」) — 끌면 폭, 두 번 누르면 처음(132px), 50~240px */
+(function(){ var tb = document.querySelector('#lsWrap table.g'), g = document.getElementById('qdtGrip'), K = 'quoteMng.qdtW', DEF = 132;
+  if(!tb || !g) return;
+  function setW(w){ w = Math.max(50, Math.min(240, Math.round(w))); tb.style.setProperty('--qdtw', w+'px'); return w; }
+  try { var sv = Number(localStorage.getItem(K)); if(sv) setW(sv); } catch(e){}
+  g.addEventListener('click', function(e){ e.stopPropagation(); });
+  g.addEventListener('dblclick', function(e){ e.stopPropagation(); setW(DEF); try { localStorage.removeItem(K); } catch(x){} });
+  g.addEventListener('mousedown', function(e){ e.preventDefault(); e.stopPropagation(); var x0 = e.clientX, w0 = document.getElementById('qdtTh').getBoundingClientRect().width, last = w0; g.classList.add('on');
+    function mv(ev){ last = setW(w0 + ev.clientX - x0); }
+    function up(){ document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); g.classList.remove('on'); try { localStorage.setItem(K, String(last)); } catch(x){} }
+    document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); });
+})();
 if(window.konetPopDrag) konetPopDrag('.rvpop', '.dh');   /* 변경 이력 팝업 — 제목줄을 잡고 끈다 · 자리 localStorage konetPopPos.rvWrap · 더블클릭 = 가운데 */
 var _pv=[], _ls=[], _docs={}, _docOpen='', _sel=null;
 function esc(s){ return (''+(s==null?'':s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -526,7 +543,8 @@ function linBase(d){ return String(d||'').replace(/-[0-9]+$/,''); }
 function linCell(x,i){
   var me=x.docBase||linBase(x.docNo);
   var a=String(x.lineage||'').split('|').filter(function(s){ return s && linBase(s)!==me; }); if(!a.length) return '';
-  return '<div style="font-size:11.5px;color:#2f4f9a;font-weight:700;white-space:nowrap;cursor:pointer;margin-top:2px" title="이 견적서가 나온 앞 판 — 누르면 변경 이력" onclick="event.stopPropagation(); revView('+i+')">↩ '+a.map(esc).join(' ← ')+'</div>';
+  /* 견적일 칸 안이라 칸을 넓히지 않게 줄여 보인다 (2026-12-23 「축소가 되는 건가요」 — 긴 계보 줄이 nowrap 이라 칸 폭을 늘리고 있었다) */
+  return '<div style="font-size:11.5px;color:#2f4f9a;font-weight:700;white-space:normal;line-height:1.3;cursor:pointer;margin-top:2px" title="이 견적서가 나온 앞 판 — '+esc(a.join(' ← '))+' · 누르면 변경 이력" onclick="event.stopPropagation(); revView('+i+')">↩ '+a.map(function(t){ return '<span style="white-space:nowrap">'+esc(t)+'</span>'; }).join(' ← ')+'</div>';   /* 번호는 끊지 않고 판이 여럿이면 ← 에서 다음 줄로 (2026-12-23 「표시가 보이게까지」) */
 }
 /* ── 수신별 조회 (2026-11-08) — 조회한 목록(_ls)의 수신을 이름순으로 모아 #recv 에 채우고(건수·금액), 고른 수신만 그린다.
    ★줄 번호 i 는 _ls 그대로(거른 줄은 빈 글자) — 체크(data-i)·상세(detail(i))·카톡·이력이 그 번호를 쓴다. 수신이 빈 줄은 「(수신 없음)」 */
@@ -554,7 +572,7 @@ function lsRender(){
     amt+=n(x.supplyAmt); cnt++;
     return '<tr class="tap'+(_sel===x.quoteSeq?' sel':'')+'" onclick="if(event.target.tagName!==\'INPUT\' && event.target.tagName!==\'BUTTON\' && !(window.getSelection&&String(window.getSelection()).length)) detail('+i+')">'
       +'<td><input type="checkbox" class="lchk" data-i="'+i+'"></td>'
-      +'<td>'+d10(x.quoteDt)+linCell(x,i)+'</td><td><b>'+esc(x.docNo)+'</b>'
+      +'<td class="qdt">'+d10(x.quoteDt)+linCell(x,i)+'</td><td><b>'+esc(x.docNo)+'</b>'
         /* 판 배지 (2026-10-01) — 2판부터 「N판」 · 이전 판(최신이 아님)은 회색 「이전 판」 */
         +(n(x.revNo)>1?'<span class="bd" style="background:#e8eefb;color:#2f4f9a;margin-left:6px;vertical-align:1px" title="'+n(x.revNo)+'판'+(x.revMemo?' · 변경 사유 : '+esc(x.revMemo):'')+(x.revDttm?' · '+esc(String(x.revDttm).slice(0,16)):'')+'">'+n(x.revNo)+'판</span>':'')
         +(x.latestYn==='N'?'<span class="bd" style="background:#eef2f5;color:#6b7a89;margin-left:6px;vertical-align:1px" title="이 뒤에 새 판이 있습니다 — 체크하고 [📜 이력]에서 최신 판을 보세요">이전 판</span>':'')

@@ -79,8 +79,10 @@
     cd=String(cd);
     if(_rowBusy[cd]) return '<span class="ppw2">올리는 중…</span>';
     var has=!!_map[cd];
-    return (has ? '<button type="button" class="ppbtn" data-cd="'+h(cd)+'">보기</button>' : '')
-         + '<button type="button" class="ppsv" data-cd="'+h(cd)+'" title="'+(has ? '새 사진으로 바꿉니다 — 파일을 고르면 저장됩니다' : '사진 파일을 고르면 이 상품의 사진으로 저장됩니다')+'">저장</button>';
+    /* ★[2026-12-23 사용자 「보기에 이미지 보여지게」] [보기] 단추 = 작은 사진(썸네일) — 누르면 크게, 마우스를 대면 미리보기(종전과 같음). 그림은 pointer-events:none 이라 누름은 단추가 받는다 */
+    var ph=has ? (_map[cd][1] || _map[cd][2]) : null;
+    return (has ? '<button type="button" class="ppbtn ppth" data-cd="'+h(cd)+'" title="누르면 크게 봅니다"><img alt="보기" src="'+h(src(ph, true))+'"></button>' : '')
+         + '<button type="button" class="ppsv" data-cd="'+h(cd)+'" title="'+(has ? '새 사진으로 바꿉니다 — 파일을 고르면 저장됩니다' : '사진 파일을 고르면 이 상품의 사진으로 저장됩니다')+'">'+(has ? '변경' : '저장')+'</button>';   /* 사진이 있으면 「변경」 (2026-12-23 「보기 있으면 변경」) */
     /* ★[2026-12-22 「삭제기능」 → 곧바로 「삭제는 제거」] 줄의 [삭제] 단추는 넣었다가 뺐다. 사진 지우기는 수정 창의 「지우기」로만. 다시 권하지 말 것 */
   };
   /* 줄의 [저장] — 고른 파일을 그 상품의 대표 사진(1번 칸)으로 */
@@ -253,14 +255,15 @@
     var v=D.getElementById('ppView');
     if(!v){
       v=D.createElement('div'); v.id='ppView';
-      v.innerHTML='<div class="ppvh"><span id="ppvT"></span><button type="button" class="ppvx" data-z="close" title="닫기 (Esc)">&times;</button></div>'
-                 +'<div class="ppvb" id="ppvB"><img id="ppvI" alt="" draggable="false"></div>'
-                 +'<div class="ppvf"><span class="ppvn" id="ppvN"></span>'
+      /* ★[2026-12-23 사용자 「상품코드등록도 사진함처럼 제어기능 및 버튼 위치」] 단추를 아래 줄 → **위 제목 줄 오른쪽**으로(사진함과 같은 자리·모양) — [대표/추가] [－ % ＋ 맞춤] [✕ 닫기 (Esc)], 아래는 안내 한 줄 */
+      v.innerHTML='<div class="ppvh"><span id="ppvT"></span><span class="ppvn" id="ppvN"></span>'
                  +'<span class="ppvz"><button type="button" data-z="out" title="축소 — 마우스 휠 · － 키">－</button>'
                  +'<button type="button" data-z="one" id="ppvZ" class="pct" title="원래 크기(100%)로 — 0 키">100%</button>'
                  +'<button type="button" data-z="in" title="확대 — 마우스 휠 · ＋ 키">＋</button>'
-                 +'<button type="button" data-z="fit" title="화면에 꽉 차게 — 그림을 두 번 눌러도 됩니다">화면 맞춤</button></span>'
-                 +'<button type="button" class="ppvc" data-z="close" title="닫기 (Esc)">닫기</button></div>';
+                 +'<button type="button" data-z="fit" title="화면에 꽉 차게 — 그림을 두 번 눌러도 됩니다">맞춤</button></span>'
+                 +'<button type="button" class="ppvc" data-z="close" title="닫기 (Esc)">✕ 닫기 (Esc)</button></div>'
+                 +'<div class="ppvb" id="ppvB"><img id="ppvI" alt="" draggable="false"></div>'
+                 +'<div class="ppvf">휠·＋−로 확대·축소 (가리킨 자리 기준) · 끌어서 옮기기 · 두 번 누르면 맞춤 ↔ 100% · Esc 닫기</div>';
       D.body.appendChild(v);
       v.addEventListener('click', function(e){
         var t=e.target, z=t.getAttribute ? t.getAttribute('data-z') : null;
@@ -270,7 +273,7 @@
         if(z==='out'){ zSet(_z/1.25); return; }
         if(z==='one'){ zSet(1); return; }
         if(z==='fit'){ zSet(zFit(true)); return; }
-        if(t.id==='ppvI' || (t.closest && t.closest('.ppvf'))) return;   // 그림 · 아래 단추 줄의 빈 곳
+        if(t.id==='ppvI' || (t.closest && (t.closest('.ppvf') || t.closest('.ppvh')))) return;   // 그림 · 위 단추 줄 · 아래 안내 줄의 빈 곳
         if(Date.now()-_moved<300) return;                                 // 그림을 끌다 바깥에서 놓은 직후
         viewClose();
       });
@@ -342,9 +345,10 @@
     _hvBtn=b; _hv.style.display='block';
     hovPlace(b, +ph.w || im.naturalWidth || 300, +ph.h || im.naturalHeight || 300);
   }
-  function isView(t){ return !!(t && t.classList && t.classList.contains('ppbtn')); }
-  D.addEventListener('mouseover', function(e){ if(isView(e.target)) hovWait(e.target); });
-  D.addEventListener('mouseout',  function(e){ if(isView(e.target)) hovHide(); });
+  function isView(t){ return (t && t.closest) ? t.closest('button.ppbtn') : null; }   /* 단추 안 썸네일을 가리켜도 단추로 (2026-12-23) */
+  /* ★[2026-12-23 사용자 「마우스 대면 이미지 팁은 제거」] 썸네일로 바뀌어 미리보기 팁이 겹친다 — 대도 안 뜬다(누르면 크게 보기만). hovWait 는 남겨 둠 */
+  // D.addEventListener('mouseover', function(e){ var b=isView(e.target); if(b) hovWait(b); });
+  D.addEventListener('mouseout',  function(e){ var b=isView(e.target); if(b && !(e.relatedTarget && b.contains(e.relatedTarget))) hovHide(); });
   D.addEventListener('scroll', hovHide, true);
   D.addEventListener('mousedown', hovHide, true);
 
@@ -352,8 +356,9 @@
   D.addEventListener('click', function(e){
     var t=e.target; if(!t || !t.closest) return;
     if(t.classList && t.classList.contains('ppsv')){ rowPick(t.getAttribute('data-cd')); return; }   // 목록 「사진」 칸의 [저장]
-    if(t.classList && t.classList.contains('ppbtn')){   // 목록 「사진」 칸의 [보기]
-      var cd=t.getAttribute('data-cd'), m=_map[String(cd)];
+    var vb=t.closest('button.ppbtn');
+    if(vb){   // 목록 「사진」 칸의 [보기](썸네일)
+      var cd=vb.getAttribute('data-cd'), m=_map[String(cd)];
       if(m) view(m, m[1]?1:2, '['+cd+'] '+prodNm(cd));
       return;
     }
@@ -391,6 +396,22 @@
       takeMany(e.dataTransfer.files, sl ? Number(sl.getAttribute('data-slot')) : 0);
     });
   }
+  /* 목록 「사진」 칸에 끌어다 놓기 (2026-12-23 사용자 「저장에 드래그해서 넣으면 저장되게」) — 그 줄 상품의 대표 사진으로 저장(= 줄의 [저장]).
+       이미 사진이 있으면 바꿀지 먼저 묻는다. 칸 위에 파일을 끌고 오면 칸이 파랗게 표시된다. 수정 창(ov) 안 끌어놓기는 위 규칙 그대로 */
+  function rowCell(e){ var td=e.target && e.target.closest ? e.target.closest('td.ppc') : null; if(!td) return null; var b=td.querySelector('[data-cd]'); return b ? { td:td, cd:b.getAttribute('data-cd') } : null; }
+  var _dropTd=null; function rowMark(td){ if(_dropTd && _dropTd!==td) _dropTd.classList.remove('ppdrop'); _dropTd=td; if(td) td.classList.add('ppdrop'); }
+  D.addEventListener('dragover', function(e){ if(!hasFiles(e) || (ov && ov.contains(e.target))) return; var c=rowCell(e); if(!c){ rowMark(null); return; } e.preventDefault(); e.dataTransfer.dropEffect='copy'; rowMark(c.td); });
+  D.addEventListener('dragleave', function(e){ if(_dropTd && !(e.relatedTarget && _dropTd.contains(e.relatedTarget))) rowMark(null); });
+  D.addEventListener('drop', function(e){
+    if(!hasFiles(e) || (ov && ov.contains(e.target))) return; var c=rowCell(e); rowMark(null); if(!c) return; e.preventDefault();
+    var fl=e.dataTransfer.files, f=null; for(var i=0;i<fl.length;i++){ if(!fl[i].type || fl[i].type.indexOf('image/')===0){ f=fl[i]; break; } }
+    if(!f){ tst('그림 파일이 아닙니다.','warn'); return; }
+    if(_state!=='ok'){ tst(_state==='notable'?'사진 표가 아직 없습니다.':'사진 정보를 아직 못 읽었습니다.','warn'); return; }
+    var cd=String(c.cd), go=function(){ rowSave(cd, f); };
+    if(!(_map[cd] && _map[cd][1])){ go(); return; }
+    var msg='['+h(cd)+'] '+h(prodNm(cd))+'<br>이미 사진이 있습니다 — <b>끌어온 사진으로 바꿀까요?</b><br><span style="font-size:13px;color:#5b6b7a">바꾸면 지금 사진은 되살릴 수 없습니다.</span>';
+    if(W.confirmBox) W.confirmBox(msg, go, '바꾸기', '📷'); else if(W.confirm('이미 사진이 있습니다. 끌어온 사진으로 바꿀까요?')) go();
+  });
   /* 붙여넣기 — 수정 창이 열려 있고 클립보드가 «그림만» 일 때. 글자가 같이 들어 있으면(엑셀 칸 복사 등) 글자 붙여넣기를 방해하지 않는다 */
   D.addEventListener('paste', function(e){
     if(!ovOpen() || viewOpen() || !boxOn()) return;
@@ -421,9 +442,12 @@
   var css=''
     /* ⚠#ov .fld 의 min-height:44px 때문에, 창이 화면 높이에 눌리면 이 칸의 줄이 44px 로 줄고 사진 칸이 아래 칸을 덮는다(격자 줄의 최소 = min-height) — auto 로 풀어 내용 높이를 지킨다 */
     +'#ov #ppFld{min-height:auto;}'
-    +'td.ppc{text-align:center;white-space:nowrap;}'
+    +'td.ppc{text-align:center;white-space:nowrap;}td.ppc.ppdrop{background:#dbeafe !important;outline:2px dashed #2a5298;outline-offset:-3px;}'
+    +'td.ppc button.ppbtn,td.ppc button.ppsv{display:block;margin:2px auto 0;}td.ppc button:first-child{margin-top:0;}'   /* 위 [보기] · 아래 [저장] (2026-12-23 「보기 저장 위아래로」) */
     +'button.ppbtn{height:18px;line-height:16px;padding:0 9px;border:1px solid #9cc4bc;border-radius:10px;background:#e8f5f2;color:#0f6b5e;font-size:11.5px;font-weight:700;cursor:pointer;vertical-align:middle;box-sizing:border-box;}'
     +'button.ppbtn:hover{background:#137a6c;border-color:#137a6c;color:#fff;}'
+    +'button.ppbtn.ppth{height:auto;padding:1px;border-radius:5px;background:#fff;line-height:0;}button.ppbtn.ppth:hover{background:#fff;border-color:#137a6c;box-shadow:0 0 0 2px rgba(19,122,108,.25);}'
+    +'button.ppbtn.ppth img{display:block;height:34px;max-width:56px;object-fit:contain;border-radius:3px;pointer-events:none;}'
     +'button.ppsv{height:18px;line-height:16px;padding:0 9px;margin-left:3px;border:1px solid #a9c3de;border-radius:10px;background:#eef5fc;color:#1b5f9e;font-size:11.5px;font-weight:700;cursor:pointer;vertical-align:middle;box-sizing:border-box;}'
     +'button.ppsv:first-child{margin-left:0;}'
     +'button.ppsv:hover{background:#1b6fb5;border-color:#1b6fb5;color:#fff;}'
@@ -446,22 +470,20 @@
     +'#ppBox .pph{flex:1 1 240px;min-width:200px;font-size:12.5px;color:#5a6b7a;line-height:1.75;align-self:center;}'
     +'#ppBox .ppmsg{font-size:12.5px;color:#5a6b7a;line-height:1.7;padding:6px 0;}'
     +'#ppView{position:fixed;inset:0;z-index:2000;display:none;flex-direction:column;background:rgba(10,16,22,.86);}'
-    +'#ppView .ppvh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;color:#fff;font-size:14.5px;}'
+    +'#ppView .ppvh{display:flex;align-items:center;gap:8px;padding:10px 14px;color:#e9eef2;font-size:14.5px;}'
+    +'#ppView #ppvT{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}'
     +'#ppView .ppvx{background:none;border:none;color:#fff;font-size:28px;line-height:1;cursor:pointer;}'
     +'#ppView .ppvb{flex:1 1 auto;min-height:0;display:flex;overflow:auto;padding:4px 16px;}'
     +'#ppView .ppvb img{margin:auto;flex:0 0 auto;max-width:none;display:block;background:#fff;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:grab;user-select:none;-webkit-user-drag:none;}'
     +'#ppView .ppvb img.grab{cursor:grabbing;}'
-    +'#ppView .ppvf{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 12px 14px;}'
+    +'#ppView .ppvf{padding:8px 14px 12px;color:#aeb9c3;font-size:12px;text-align:center;}'
     +'#ppView .ppvn{display:flex;gap:8px;}'
-    +'#ppView .ppvn button{border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:16px;padding:5px 16px;font-size:13px;cursor:pointer;}'
+    +'#ppView .ppvn button{border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;border-radius:6px;height:30px;padding:0 12px;font-size:13px;cursor:pointer;}'
     +'#ppView .ppvn button.on{background:#fff;color:#10161d;font-weight:700;}'
-    +'#ppView .ppvz{display:inline-flex;border:1px solid rgba(255,255,255,.55);border-radius:18px;overflow:hidden;}'
-    +'#ppView .ppvz button{border:0;border-right:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;min-width:44px;padding:6px 14px;font-size:14px;cursor:pointer;}'
-    +'#ppView .ppvz button:last-child{border-right:0;}'
-    +'#ppView .ppvz button:hover{background:rgba(255,255,255,.2);}'
-    +'#ppView .ppvz .pct{min-width:66px;font-weight:700;font-variant-numeric:tabular-nums;}'
-    +'#ppView .ppvc{border:1px solid #fff;background:#fff;color:#10161d;border-radius:18px;padding:6px 24px;font-size:14px;font-weight:700;cursor:pointer;}'
-    +'#ppView .ppvc:hover{background:#dbe5ee;}';
+    +'#ppView .ppvz{display:inline-flex;align-items:center;gap:2px;margin-right:6px;}'   /* 사진함 .zbar 와 같은 모양 */
+    +'#ppView .ppvz button,#ppView .ppvc{height:30px;min-width:34px;padding:0 10px;border:1px solid rgba(255,255,255,.25);border-radius:6px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:700;cursor:pointer;}'
+    +'#ppView .ppvz button:hover,#ppView .ppvc:hover{background:rgba(255,255,255,.22);}'
+    +'#ppView .ppvz .pct{min-width:58px;border-color:transparent;background:transparent;font-variant-numeric:tabular-nums;}';
   var st=D.createElement('style'); st.textContent=css; D.head.appendChild(st);
 
   render(); load();

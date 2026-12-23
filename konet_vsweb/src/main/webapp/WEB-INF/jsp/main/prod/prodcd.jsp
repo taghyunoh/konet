@@ -102,7 +102,7 @@
   tbody tr.stopped:hover td{ background:#ffe7e3; }
   tbody tr.stopped.sel td{ background:#fbd5cf !important; }
   td.code{ font-family:Consolas,monospace; }
-  td.nm{ white-space:normal; min-width:330px; max-width:420px; }   /* 2026-12-19 「상품코드등록도」 — 규격·유형을 줄이고 상품명을 넓힘 (종전 220~340) */
+  td.nm{ white-space:normal; min-width:400px; max-width:500px; }   /* 2026-12-23 「제조사 축소 그 대신 상품명 확대」 330~420 → 400~500 */   /* 2026-12-19 「상품코드등록도」 — 규격·유형을 줄이고 상품명을 넓힘 (종전 220~340) */
   /* ★[2026-08-17 요청 「거래처명이 제조사에 너무 붙어 있음 — 좌측으로 2.5cm」]
        원인 : `table{width:100%}` 인데 폭을 정해 둔 칸이 상품명뿐이라 ***남는 폭을 규격이 다 먹었다.***
               그래서 규격 칸이 넓게 벌어지고 거래처명이 오른쪽 끝(제조사 옆)까지 밀렸다.
@@ -120,6 +120,7 @@
        ⚠td 에서 ellipsis 가 듣게 하려면 **max-width 가 반드시 있어야 한다** — 위 max-width 가 그 몫이다. */
   .card table th:nth-child(3), .card table td:nth-child(3){ min-width:200px; max-width:220px;
        overflow:hidden; text-overflow:ellipsis; }  /* 규격 (2026-12-19 300~320 → 200~220) */
+  .card table th:nth-child(4), .card table td:nth-child(4){ min-width:90px; max-width:120px; overflow:hidden; text-overflow:ellipsis; }  /* 제조사 — 좁게, 넘치면 … · 전체는 마우스 (2026-12-23) */
   .card table th:nth-child(5), .card table td:nth-child(5){ min-width:120px; max-width:150px; overflow:hidden; text-overflow:ellipsis; }  /* 유형 — 넘치면 … , 전체는 마우스 (2026-12-19) */
   /* ★[2026-08-20] 거래처명 칸 삭제로 nth-child(4) 폭 규칙(2026-08-18 「제조사·유형 우측으로」 180px)도
        걷어냈다 — 남겨 두면 이제 4번째가 된 제조사가 애꿎게 넓어진다. */
@@ -908,7 +909,7 @@ function pcRowHtml(o){
            → 중지일 → 매칭 → 기본수량 → 낱개BC → 박스BC
          ★거래처명 칸은 뺐다(2026-08-20 요청) — 값(VENDOR_CD/NM)은 마스터에 그대로, 수정 창에서 본다. */
       +'<td title="'+esc(o.spec)+'">'+esc(o.spec)+'</td>'   /* 잘려도 마우스로 전체를 본다 */
-      +'<td>'+esc(o.makerNm)+'</td><td title="'+esc(o.typeNm)+'">'+esc(o.typeNm)+'</td>'
+      +'<td title="'+esc(o.makerNm)+'">'+esc(o.makerNm)+'</td><td title="'+esc(o.typeNm)+'">'+esc(o.typeNm)+'</td>'
       +'<td class="num">'+num(o.safeStock)+(o.safeStockSrc==='A'?' <sup style="color:#137a6c;font-weight:800" title="자동 산출값(품목별재고현황 ▸ 적정재고 산출). 여기서 고쳐 저장하면 수기가 됩니다">A</sup>':'')+'</td>'   /* 출처 배지(2026-09-17) */
       +'<td><span class="tx" style="background:'+c+'">'+esc(o.taxGb||'-')+'</span></td>'
       +'<td class="num">'+num(o.packQty)+'</td><td class="num">'+num(o.inPrice)+'</td>'
@@ -3214,7 +3215,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261222s"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261223f"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────
      삭제는 처음부터 **소프트 삭제**(ACTION_YN='N')였다 — 자료가 남아 있으니 되살리기는 값 하나를

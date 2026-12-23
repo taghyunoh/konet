@@ -69,8 +69,12 @@
   .vw .top .cap{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
   .vw .top .btn{ background:rgba(255,255,255,.1); color:#fff; border-color:rgba(255,255,255,.25); }
   .vw .top .btn-red{ color:#ffb4ab; }
-  .vw .stage{ flex:1; min-height:0; display:flex; align-items:center; justify-content:center; position:relative; }
-  .vw .stage img{ max-width:96%; max-height:100%; object-fit:contain; box-shadow:0 8px 30px rgba(0,0,0,.5); background:#222; }
+  .vw .stage{ flex:1; min-height:0; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
+  .vw .stage img{ max-width:96%; max-height:100%; object-fit:contain; box-shadow:0 8px 30px rgba(0,0,0,.5); background:#222; transform-origin:0 0; cursor:zoom-in; user-select:none; -webkit-user-drag:none; }
+  /* 그림 확대·축소 (2026-12-23 사용자 「이미지 자체 축소 확대 기능」) — 휠 = 마우스 자리를 중심으로 · 끌기 = 옮기기 · 두 번 누르기 = 2배/맞춤 · + − 0 */
+  .vw .stage img.zm{ cursor:grab; } .vw .stage img.zm.drag{ cursor:grabbing; }
+  .vw .zbar{ display:inline-flex; align-items:center; gap:2px; margin-right:6px; }
+  .vw .zbar .btn{ min-width:34px; padding:0 8px; } .vw .zbar .zl{ min-width:54px; text-align:center; color:#e9eef2; font-weight:700; font-size:13px; cursor:pointer; }
   .vw .nav{ position:absolute; top:50%; transform:translateY(-50%); width:52px; height:80px; border:0; border-radius:10px; background:rgba(255,255,255,.12); color:#fff; font-size:28px; cursor:pointer; }
   .vw .nav:hover{ background:rgba(255,255,255,.22); }
   .vw .nav.l{ left:14px; } .vw .nav.r{ right:14px; }
@@ -99,6 +103,7 @@
 </div>
 <div class="vw" id="vw" hidden>
   <div class="top"><span class="cap" id="vwCap"></span>
+    <span class="zbar"><button class="btn" onclick="pbZoomBy(1/1.25)" title="축소 (−)">－</button><span class="zl" id="vwZl" onclick="pbZoomFit()" title="누르면 화면에 맞춤 (0)">100%</span><button class="btn" onclick="pbZoomBy(1.25)" title="확대 (+)">＋</button><button class="btn" onclick="pbZoomFit()" title="화면에 맞춤 (0)">맞춤</button></span>
     <button class="btn" onclick="pbVwDl()">⬇ 내려받기</button>
     <button class="btn btn-red" id="vwDel" onclick="pbVwDel()">🗑 지우기</button>
     <button class="btn" onclick="pbVwClose()">✕ 닫기 (Esc)</button></div>
@@ -228,11 +233,32 @@ function pbTitle(gs){
 function pbVwOpen(k){ VW=k; pbVwShow(); document.getElementById('vw').hidden=false; }
 function pbVwShow(){
   var f=FLAT[VW]; if(!f){ pbVwClose(); return; }
+  pbZoomFit();   /* 넘길 때마다 맞춤으로 */
   document.getElementById('vwImg').src=CTX+'/photo/img.do?seq='+f.p.photoSeq;
   document.getElementById('vwCap').textContent=dlab(f.g.grpDt)+'  ·  '+(f.g.title||'(이름 없음)')+'  ·  '+(f.i+1)+' / '+f.n;
-  document.getElementById('vwBot').textContent=(f.g.regNm||f.g.regUser)+' 올림 '+String(f.g.regDttm||'').slice(0,16)+(f.p.shotDttm?' · 찍은 때 '+String(f.p.shotDttm).slice(0,16):'')+(f.p.imgW?' · '+f.p.imgW+'×'+f.p.imgH:'')+'  ·  전체 '+(VW+1)+' / '+FLAT.length+'  (← → 넘김 · Esc 닫기)';
+  document.getElementById('vwBot').textContent=(f.g.regNm||f.g.regUser)+' 올림 '+String(f.g.regDttm||'').slice(0,16)+(f.p.shotDttm?' · 찍은 때 '+String(f.p.shotDttm).slice(0,16):'')+(f.p.imgW?' · '+f.p.imgW+'×'+f.p.imgH:'')+'  ·  전체 '+(VW+1)+' / '+FLAT.length+'  (휠·＋−로 확대 · 끌어서 옮기기 · ← → 넘김 · Esc 닫기)';
   document.getElementById('vwDel').style.display=canDel(f.g)?'':'none';
 }
+/* ── 확대·축소 ── 화면에 맞춘 크기를 100% 로 본다. 50% ~ 800% */
+var ZM={ s:1, x:0, y:0 };
+function pbZoomApply(){ var im=document.getElementById('vwImg'); im.style.transform = ZM.s===1 ? '' : 'translate('+ZM.x+'px,'+ZM.y+'px) scale('+ZM.s+')';
+  im.classList.toggle('zm', ZM.s>1); var l=document.getElementById('vwZl'); if(l) l.textContent=Math.round(ZM.s*100)+'%'; }
+function pbZoomFit(){ ZM={ s:1, x:0, y:0 }; pbZoomApply(); }
+/* cx·cy = 그림 왼쪽 위 기준 화면 좌표(배율 적용 전 그림 자리). 그 점이 제자리에 머물게 x·y 를 옮긴다 */
+function pbZoomAt(ns, px, py){ var im=document.getElementById('vwImg'); ns=Math.max(.5, Math.min(8, ns));
+  var rc=im.getBoundingClientRect(), ox=rc.left-ZM.x, oy=rc.top-ZM.y;   // 배율 전 그림 왼쪽 위
+  if(px==null){ px=rc.left+rc.width/2; py=rc.top+rc.height/2; }
+  var lx=(px-ox-ZM.x)/ZM.s, ly=(py-oy-ZM.y)/ZM.s;   // 그림 안 점(배율 1 기준)
+  ZM.x=px-ox-lx*ns; ZM.y=py-oy-ly*ns; ZM.s=ns; if(Math.abs(ns-1)<.01){ ZM={ s:1, x:0, y:0 }; } pbZoomApply(); }
+function pbZoomBy(k, px, py){ pbZoomAt(ZM.s*k, px, py); }
+(function(){ var im=document.getElementById('vwImg'), st=im.parentNode, dr=null;
+  st.addEventListener('wheel', function(e){ if(document.getElementById('vw').hidden) return; e.preventDefault(); pbZoomBy(e.deltaY<0 ? 1.15 : 1/1.15, e.clientX, e.clientY); }, { passive:false });
+  im.addEventListener('dblclick', function(e){ if(ZM.s>1) pbZoomFit(); else pbZoomAt(2, e.clientX, e.clientY); });
+  im.addEventListener('mousedown', function(e){ if(ZM.s<=1 || e.button!==0) return; e.preventDefault(); dr={ x:e.clientX-ZM.x, y:e.clientY-ZM.y }; im.classList.add('drag'); });
+  document.addEventListener('mousemove', function(e){ if(!dr) return; ZM.x=e.clientX-dr.x; ZM.y=e.clientY-dr.y; pbZoomApply(); });
+  document.addEventListener('mouseup', function(){ if(dr){ dr=null; im.classList.remove('drag'); } });
+  im.addEventListener('dragstart', function(e){ e.preventDefault(); });
+})();
 function pbVwGo(d){ if(!FLAT.length) return; VW=(VW+d+FLAT.length)%FLAT.length; pbVwShow(); }
 function pbVwClose(){ document.getElementById('vw').hidden=true; VW=-1; document.getElementById('vwImg').removeAttribute('src'); }
 function pbVwDl(){ var f=FLAT[VW]; if(!f) return; var a=document.createElement('a'); a.href=CTX+'/photo/img.do?dl=1&seq='+f.p.photoSeq; a.target='pbDlFrame'; document.body.appendChild(a); a.click(); a.remove(); }
@@ -244,6 +270,7 @@ function pbVwDel(){ var f=FLAT[VW]; if(!f) return;
 }
 document.addEventListener('keydown', function(e){
   if(document.getElementById('vw').hidden) return;
+  if(e.key==='+' || e.key==='='){ pbZoomBy(1.25); e.preventDefault(); return; } if(e.key==='-' || e.key==='_'){ pbZoomBy(1/1.25); e.preventDefault(); return; } if(e.key==='0'){ pbZoomFit(); e.preventDefault(); return; }
   if(e.key==='ArrowLeft'){ pbVwGo(-1); e.preventDefault(); } else if(e.key==='ArrowRight'){ pbVwGo(1); e.preventDefault(); } else if(e.key==='Escape'){ pbVwClose(); }
 });
 /* 메뉴로 다시 열 때(셸이 부른다) · 다른 탭에서 돌아올 때 새로 */

@@ -167,6 +167,7 @@
   .pd-i .pn.ls .it .q .lf{ color:#a12b2b; } .pd-i .pn.ls .it.fin .nm{ color:#8794a1; }
   /* 품목코드 — 품목명 앞에 (2026-12-09 「품목앞에 품목코드 표시」) */
   .pd-i .pn.ls .it .nm .cd{ display:inline-block; width:100px; margin-right:8px; vertical-align:baseline; font-variant-numeric:tabular-nums; }
+  .pd-i .pn.ls .it[data-cd] .nm .cd{ cursor:help; } .pd-i .pn.ls .it[data-cd] .nm .cd:hover{ color:#1b4f86; text-decoration:underline dotted; }   /* 품목코드에 대면 창고 재고 말풍선 */
   /* ★[같은 날] 「한개 이상은 각각하고 합계표시」 — 품목이 둘 이상이면 품목 칸이 품목·수량·합계수량·금액 네 칸에 걸치고(span 4, 안쪽 격자 = 바깥 칸 너비·사이 12px 그대로)
        품목 줄마다 「이름 | 수량 | (빈칸) | 그 품목 금액」, 맨 아래 「합계 n종 | | 합계수량 | 합계 금액」 줄. 종전엔 합계가 첫 품목 줄에 붙어 첫 품목 값처럼 읽혔다. 품목 하나면 종전 한 줄 그대로 */
   .pd-i .pn.ls.mul{ grid-column:span 5; grid-template-columns:minmax(0,1fr) 170px 84px 90px 120px; }
@@ -878,10 +879,10 @@ function hnStkTipHtml(cd, nmFb, me){
     var meInfo = { lf:el.getAttribute('data-lf'), wh:el.getAttribute('data-wh'), po:el.getAttribute('data-po') }, ccd = el.getAttribute('data-cd');
     tip.innerHTML = hnStkTipHtml(ccd, nmTx, meInfo);
     if(HN_PO_LINES[ccd] === undefined) hnPoLinesLoad(ccd, function(){ if(cur === el) show(el); }); tip.style.display = 'block';
-    var rc = (el.querySelector('.nm') || el).getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;   /* .it 는 격자 안에서 display:contents 라 크기가 없다 — 품명 칸에 붙인다 */
-    var x = Math.min(rc.left + rc.width / 2 - w / 2, window.innerWidth - w - 8), y = rc.bottom + 4;   /* 품명 칸 가운데 아래 (2026-12-21 「표시 두 개 합쳐서 가운데로」) */ if(y + h > window.innerHeight - 6) y = Math.max(6, rc.top - h - 4);
+    var rc = (el.querySelector('.nm .cd') || el.querySelector('.nm') || el).getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;   /* 품목코드 칸 아래에 붙인다 (2026-12-21 「명칭은 제외하고 품목코드에 마우스 대면」) */
+    var x = Math.min(rc.left, window.innerWidth - w - 8), y = rc.bottom + 4;   /* 품명 칸 가운데 아래 (2026-12-21 「표시 두 개 합쳐서 가운데로」) */ if(y + h > window.innerHeight - 6) y = Math.max(6, rc.top - h - 4);
     tip.style.left = Math.max(6, x)+'px'; tip.style.top = y+'px'; }
-  box.addEventListener('mouseover', function(e){ var it = e.target.closest ? e.target.closest('.it[data-cd]') : null; if(it === cur) return; cur = it; if(it) show(it); else if(tip) tip.style.display = 'none'; });
+  box.addEventListener('mouseover', function(e){ var it = (e.target.closest && e.target.closest('.nm .cd')) ? e.target.closest('.it[data-cd]') : null;   /* 품목코드 위에서만 — 품명에 대면 안 뜬다 */ if(it === cur) return; cur = it; if(it) show(it); else if(tip) tip.style.display = 'none'; });
   box.addEventListener('mouseleave', function(){ cur = null; if(tip) tip.style.display = 'none'; });
   box.addEventListener('scroll', function(){ cur = null; if(tip) tip.style.display = 'none'; });
 })();
