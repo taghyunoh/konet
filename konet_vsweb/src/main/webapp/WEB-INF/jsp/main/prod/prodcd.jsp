@@ -797,6 +797,8 @@ window.addEventListener('message', function(e){ var d=e&&e.data; if(d&&d.type===
      계약 이력만 다시 읽을 때(계약 삭제 뒤 ctLoad)는 «납품기간» 칸만 바꿔 끼운다(ctPatch). */
 var _pcTxt='', _ctTxt='';
 function pcLoad(done, waitP){
+  /* 다시 조회할 때는 사진 정보도 새로 읽는다 — 다른 PC·다른 화면에서 올린 사진이 [↻ 조회]로 보이게 (2026-12-23). 처음 열 때는 prod-photo.js 가 스스로 읽는다 */
+  var phP = (!waitP && typeof window.ppReload === 'function') ? window.ppReload() : null;
   var pC=fetch(CTX+'/prod/contractList.do',{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'' })
     .then(function(r){ return r.text(); }).catch(function(){ return null; });   /* 계약 이력은 실패해도 목록은 그린다(종전 ctLoad 와 같이 조용히) */
   fetch(CTX+'/prod/prodList.do', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, credentials:'same-origin', body:'' })
@@ -814,8 +816,8 @@ function pcLoad(done, waitP){
       pcUniqBuild();                     // 규격·제조사명 입력검색이 볼 값 목록(2026-08-04)
       /* ★처음 열 때 한 번에 그리기 (2026-12-23 사용자 「초기 화면 뜰 때 3단계로 리프레시되고 뜸」) — 종전엔 ①목록 ②매칭코드(주·서브 표시, 600여 줄 바뀌어 통째로 다시)
            ③사진 칸 이 따로 와서 세 번 바뀌어 보였다. 처음 한 번은 매칭코드(waitP)와 사진 정보(ppReadyP)를 기다렸다가(최대 2.5초) 한 번만 그린다 */
-      if(waitP){ var _ok=function(){ return null; }, _fin=false, _go=function(){ if(_fin) return; _fin=true; pcLoadFin(done); };
-        Promise.all([ Promise.resolve(waitP).catch(_ok), Promise.resolve(window.ppReadyP).catch(_ok) ]).then(_go); setTimeout(_go, 2500); return; }
+      if(waitP || phP){ var _ok=function(){ return null; }, _fin=false, _go=function(){ if(_fin) return; _fin=true; pcLoadFin(done); };
+        Promise.all([ Promise.resolve(waitP).catch(_ok), Promise.resolve(phP || window.ppReadyP).catch(_ok) ]).then(_go); setTimeout(_go, 2500); return; }
       pcLoadFin(done);
     })
     .catch(function(e){ toast('통신오류: '+e.message,'err'); });
@@ -3222,7 +3224,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261223g"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261223h"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────
      삭제는 처음부터 **소프트 삭제**(ACTION_YN='N')였다 — 자료가 남아 있으니 되살리기는 값 하나를
