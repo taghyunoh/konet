@@ -34,7 +34,7 @@ public class LoginCheckFilter implements Filter {
 
 	/** 이 주소들은 그대로 통과(정확히 같은 주소) */
 	private static final java.util.Set<String> PUBLIC_EXACT = new java.util.HashSet<String>(java.util.Arrays.asList(
-		"/konet.do", "/index.do", "/main.do",                    // 정문·로그인 화면(main.do 는 미로그인이면 스스로 로그인 화면을 그린다)
+		"/", "/konet.do", "/index.do", "/main.do",                    // 정문·로그인 화면(main.do 는 미로그인이면 스스로 로그인 화면을 그린다)
 		"/user/loginAct.do", "/user/loginChk.do", "/user/loginOutAct.do",
 		"/user/sessionChk.do",                                   // 화면이 5분마다 묻는 세션·재배포 확인 — 미로그인이면 login=N 을 돌려줘야 한다
 		"/getSignList.do",                                       // 회원가입 약관

@@ -51,7 +51,7 @@ public class UserController {
 
 	    @GetMapping("/")
 	    public String redirectToLogin() {
-	    	return "redirect:https://allcare24.kr/login.do";
+	    	return "redirect:/m/index.do";   // 첫 주소(/app/) → 모바일 로그인 (2026-12-24, 종전 allcare24.kr/login.do 로 넘김)
 	    }
 
 	    @RequestMapping(value = "/konet.do")
