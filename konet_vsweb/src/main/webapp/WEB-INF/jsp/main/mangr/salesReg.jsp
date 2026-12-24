@@ -3,7 +3,7 @@
 <%-- 메시지는 프로젝트 공통 컴포넌트를 쓴다 — 로그인 화면(base_login.jsp)과 같은 모양.
      SweetAlert 가 아니라 이 파일이 표준이다(_alertBox / _confirmBox / _toast). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>   <%-- 상품 사진 보기 — 명세 표 상품코드 칸의 작은 사진 · 누르면 크게 (2026-12-24) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224c"></script>   <%-- 상품 사진 보기 — 명세 표 상품코드 칸의 작은 사진 · 누르면 크게 (2026-12-24) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261210"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261117b"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
@@ -287,6 +287,9 @@
       <%-- 납품일자 = 원장에 잡히는 날. 비우면 판매일자를 그대로 쓴다.
            정산서(TBL_SALES_MST)가 DLV_DT 로 귀속되는 것과 같은 규칙이라 두 매출이 같은 기준에 선다. --%>
       <div class="sa-fld" style="flex:0 0 140px"><label>납품일자(비우면 판매일)</label><input type="date" id="saDlvDt"></div>
+      <%-- ☑ 사진보기 (2026-12-24 사용자 「매입,판매,발주서 사진 내용 사진보기 체크하면 보이게로 변경」) — 꺼 두면(처음) 상품 사진이 안 보인다. 동작은 prod-photo-view.js(.ppv-ck).
+           자리 = 윗줄 끝(잔고 앞) — 같은 날 사용자 「판매등록도」(매입등록은 [📋 발주서] 단추 옆 · 처음엔 작업 단추 줄의 「거래내역서 엑셀」 뒤였다). --%>
+      <label class="ppv-ckl" style="margin:0 0 7px 4px" title="체크하면 상품코드 앞에 상품 사진이 보입니다(명세 표 · 상품 선택 창). 사진을 누르면 크게 봅니다 — 사진은 상품코드 등록에서 넣습니다"><input type="checkbox" class="ppv-ck" data-ppk="sa"> 사진보기</label>
       <div class="sa-bal">
         <span>현잔고(미수) <b id="saBalNow">0</b></span>
         <span>거래후잔고 <b id="saBalAfter">0</b></span>
@@ -452,6 +455,7 @@
   <div class="box">
     <div class="hd">상품 선택
       <input type="text" id="saProdQ" placeholder="상품코드·상품명 — 거래처가 준 품목코드로도 찾습니다" style="flex:1; height:30px; border:1px solid var(--sa-bd); border-radius:6px; padding:0 8px" oninput="saProdRender()">
+      <label class="ppv-ckl" title="체크하면 상품코드 앞에 상품 사진이 보입니다(명세 표 · 상품 선택 창). 사진을 누르면 크게 봅니다 — 사진은 상품코드 등록에서 넣습니다"><input type="checkbox" class="ppv-ck" data-ppk="sa"> 사진보기</label>
     </div>
     <%-- 거래처 통보품목으로 찾기 (2026-08-01 통화 확정)
          거래처가 준 코드로 입력할 때, 원 상품코드를 골라 둔 통보분이면 그대로 우리 상품이 잡히고,

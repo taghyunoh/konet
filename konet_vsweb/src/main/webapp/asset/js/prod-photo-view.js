@@ -6,7 +6,11 @@
      · 사진 정보가 표보다 늦게 오면 이 파일이 data-ppc 칸을 찾아 작은 그림을 끼워 넣는다(표를 다시 그리지 않는다).
      · 칸에 data-pps="margin-left:-24px" 처럼 적으면 그 칸의 작은 그림에 그 여백을 준다(품목별재고현황 — 왼쪽 빈 자리에 놓는다).
      · ppvLoad() = 사진 정보를 다시 읽는다(조회할 때 부르면 그 사이 넣은 사진이 보인다).
-     · 못 읽으면(로그인 풀림 · 옛 서버) 조용히 사진 없이 — 화면은 종전 그대로. */
+     · 못 읽으면(로그인 풀림 · 옛 서버) 조용히 사진 없이 — 화면은 종전 그대로.
+     · ☑ 사진보기 (2026-12-24 사용자 「매입,판매,발주서 사진 내용 사진보기 체크하면 보이게로 변경」) — 화면에
+         <label class="ppv-ckl"><input type="checkbox" class="ppv-ck" data-ppk="화면이름"> 사진보기</label>
+       를 두면 그 화면은 «체크했을 때만» 작은 사진이 보인다(처음 = 꺼짐 · 고른 값은 이 브라우저에 화면별로 기억 · 같은 화면의 체크 칸 여럿은 같이 움직인다).
+       체크 칸이 없는 화면(납기출고현황표·재고 일괄조정·품목별재고현황·월별 출고현황·업무 알림판)은 종전대로 늘 보인다. */
 (function(W, D){
   'use strict';
   var CTX = '';
@@ -84,6 +88,9 @@
   var st = D.createElement('style');
   st.textContent =
       '.ppv-th{box-sizing:border-box;width:17px;height:17px;object-fit:cover;vertical-align:middle;margin:-4px 3px -3px 0;border:1px solid #b9c6d1;border-radius:3px;background:#fff;cursor:zoom-in;}'
+    + 'html.ppv-off .ppv-th{display:none !important;}'   /* ☑ 사진보기 를 끈 화면 */
+    + 'label.ppv-ckl{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:13px;font-weight:700;color:#37475a;cursor:pointer;user-select:none;white-space:nowrap;}'
+    + 'label.ppv-ckl input.ppv-ck{flex:none;width:15px;height:15px;min-width:0;padding:0;margin:0;border:initial;accent-color:#0f6b5e;cursor:pointer;}'   /* 창 머리줄의 input 규칙(넓게·테두리)이 체크 칸에 먹지 않게 */
     + 'table.d2-tb td[data-ppc]:has(> .ppv-th){padding-left:3px;padding-right:3px;}'   /* 납기출고현황표 — 사진이 붙은 칸은 옆 여백을 줄여 코드가 잘리지 않게 */
     + '.ppv-th:hover{border-color:#178074;box-shadow:0 0 0 2px rgba(23,128,116,.25);}'
     + '#ppvOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:5000;display:none;flex-direction:column;background:rgba(10,16,22,.86);}'
@@ -96,6 +103,25 @@
     + '#ppvOv .ppv-b{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 16px 18px;cursor:zoom-out;}'
     + '#ppvOv .ppv-b img{max-width:100%;max-height:100%;display:block;background:#fff;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:default;}';
   (D.head || D.documentElement).appendChild(st);
+
+  /* ── ☑ 사진보기 — 체크 칸(.ppv-ck)이 있는 화면만. 값은 localStorage 'konet.ppvShow.<data-ppk>' = 'Y'|'N' (없으면 꺼짐) ── */
+  function ckAll(){ return [].slice.call(D.querySelectorAll('input.ppv-ck')); }
+  function ckKey(el){ return 'konet.ppvShow.' + ((el && el.getAttribute('data-ppk')) || 'page'); }
+  function ckApply(on, from){
+    D.documentElement.classList.toggle('ppv-off', !on);
+    ckAll().forEach(function(c){ if(c !== from) c.checked = !!on; });
+  }
+  function ckInit(){
+    var a = ckAll(); if(!a.length) return;
+    var on = false; try { on = W.localStorage.getItem(ckKey(a[0])) === 'Y'; } catch(e){}
+    ckApply(on, null);
+  }
+  D.addEventListener('change', function(e){
+    var t = e.target; if(!t || !t.classList || !t.classList.contains('ppv-ck')) return;
+    try { W.localStorage.setItem(ckKey(t), t.checked ? 'Y' : 'N'); } catch(x){}
+    ckApply(t.checked, t);
+  });
+  if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', ckInit); else ckInit();
 
   W.ppvThumb = thumb; W.ppvPaint = paint; W.ppvLoad = load; W.ppvOpen = show;
   load();

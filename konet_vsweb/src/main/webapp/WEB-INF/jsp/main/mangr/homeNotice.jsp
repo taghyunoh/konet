@@ -7,6 +7,7 @@
 <title>업무 알림판</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창(_alertBox·_toast) --%>
 <script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20261209"></script>   <%-- 회사 설정(DB) — ⚡ 깜박임 기준 poBlinkDays --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>   <%-- 상품 사진 보기 전용(ppvThumb·ppvLoad) — 입고예정 품목코드 앞 작은 그림 (2026-12-24) --%>
 <!--
   ★글자 크기 (같은 날 사용자 「폰트도 한단계크게」) — 이 파일의 font-size 를 전부 1px 씩 올렸다(본문 14→15 · 줄 13.5→14.5 · 작은 글 12.5→13.5). 되돌리려면 전부 1px 내린다.
   공지사항 (2026-12-09 신설 — 사용자 「납기출고현황표 위에 공지사항 메뉴 추가하고 입고예정 보여주게 · 로그인 최초 뜨게(나중에 다른내용도 보여줄예정)」)
@@ -145,6 +146,10 @@
   .pd-i:hover{ background:#f2f6fc; }
   /* [같은 날] 「클릭하면 발주관리로 이동하는것 제거 — 상단 버튼 제공하니까」 — 줄은 눌러도 아무 일 없다(손가락 모양도 안 보인다). 이동은 위 [📋 발주서 관리로 →] 하나 */
   .pd-i{ cursor:default; }
+  /* 품목코드 앞 상품 사진 (2026-12-24 사용자 캡처 「여기도 코드에 앞에 사진있으면 구현」) — 거래처와 품목코드 사이 빈 자리에 놓는다 : 코드·품목명은 한 칸도 안 밀린다.
+       그림은 줄(.pd-i)을 기준으로 띄워서(absolute · 자리는 제자리) 품목 칸의 overflow:hidden 에 안 잘린다. 사진 붙은 줄만 거래처 글 끝을 9px 비워 겹치지 않게 */
+  .pd-i{ position:relative; } .pd-i .cd .ppv-th{ position:absolute; margin:1px 0 0 -21px; }
+  .pd-i:has(.ppv-th) .vn{ padding-right:9px; }
   /* ★머리줄 (같은 날 사용자 가비아 공지 목록 캡처 「이런식으로 헤더 구분」) — 위 굵은 선 · 옅은 회색 바탕 · 가운데 글자 · 아래 가는 선. 줄 사이도 가는 선.
        스크롤해도 위에 붙어 있다(sticky). 칸 너비는 줄과 같은 격자(.pd-i, .pd-hd / .nt-h, .nt-hd 를 한 규칙으로) — 따로 두면 어긋난다 */
   .pd-hd, .nt-hd{ position:sticky; top:0; z-index:2; margin-top:8px; border-top:1px solid #9fb6c3; border-bottom:1px solid #9fb6c3; background:#d9edf7;
@@ -471,7 +476,7 @@ function hnPoItems(x, cnt){
   var h = '', lines = raw.split('\n').filter(function(ln){ return !!ln; }), mul = lines.length > 1;
   lines.forEach(function(ln){
     var p = ln.split('\t'), nm = p[0] || '', q = Number(p[1]) || 0, lf = Number(p[2]) || 0, cd = p[4] || '';
-    h += '<span class="it'+(lf <= 0 ? ' fin' : '')+(hnItemHit(nm, cd) ? ' hit' : '')+'"'+(cd ? ' data-cd="'+esc(cd)+'" data-lf="'+lf+'" data-wh="'+esc(x.whNm || '')+'" data-po="'+esc(String(x.poDt||'')+'-'+String(x.poNo||''))+'"' : '')+'><span class="nm"'+(cd ? '' : ' title="'+esc(nm)+'"')+'>'+(cd ? '<span class="cd">'+esc(cd)+'</span>' : '')+esc(nm)+'</span>'
+    h += '<span class="it'+(lf <= 0 ? ' fin' : '')+(hnItemHit(nm, cd) ? ' hit' : '')+'"'+(cd ? ' data-cd="'+esc(cd)+'" data-lf="'+lf+'" data-wh="'+esc(x.whNm || '')+'" data-po="'+esc(String(x.poDt||'')+'-'+String(x.poNo||''))+'"' : '')+'><span class="nm"'+(cd ? '' : ' title="'+esc(nm)+'"')+'>'+(cd ? '<span class="cd" data-ppc="'+esc(cd)+'">'+(window.ppvThumb ? ppvThumb(cd) : '')+esc(cd)+'</span>' : '')+esc(nm)+'</span>'
        + '<span class="q"><b>'+num(q)+'</b>'+(lf > 0 && lf < q ? ' · 입고 <span class="rc">'+num(q-lf)+'</span> · 남음 <span class="lf">'+num(lf)+'</span>' : (lf <= 0 ? ' · 입고 끝' : ''))+hnNextPoHtml(cd, x, q, lf)+'</span>'
        + hnPrevPoHtml(cd, x)
        /* 여럿일 때만 — 합계수량 칸에도 그 품목 수량(같은 날 「여기도 표시」 — 품목 하나짜리 줄처럼 수량·합계수량 둘 다), 금액 칸에 품목 금액(넷째 칸이 없는 옛 서버면 빈칸) */
@@ -920,7 +925,7 @@ document.getElementById('hnTabs').addEventListener('click', function(e){ var b =
 window.hnTab = hnTab;
 
 /* ── 전체 ── 칸이 늘면 여기 한 줄씩 */
-var LOADERS = [ hnPoLoad, hnNtLoad, hnWsLoad, hnPoAllLoad, hnPhLoad ];
+var LOADERS = [ hnPoLoad, hnNtLoad, hnWsLoad, hnPoAllLoad, hnPhLoad, function(){ if(window.ppvLoad) ppvLoad(); } ];   /* 끝 = 품목코드 앞 작은 사진(prod-photo-view.js) — 늦게 와도 data-ppc 칸에 끼워 넣는다 */
 function hnLoadAll(){
   /* 다시 읽을 때 회사 설정도 새로 — 다른 직원·회사 정보 수정에서 깜박임 기준을 바꿨을 수 있다 */
   try { if(window.konetSetReload) window.konetSetReload(); } catch(e){} hnBlinkSync();

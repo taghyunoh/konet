@@ -525,7 +525,7 @@
 	      UNIT, INDIV_ID, ORD_NO, ORD_ITEM_NO, JUMUN_NO, JUMUN_ITEM_NO, SORTER,
 	      REG_DTTM, REG_USER, REG_IP
 	  ) VALUES (
-	      ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	      ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	      REPLACE(ISNULL(#{shpoutDt},''),'-',''), REPLACE(ISNULL(#{dlvDt},''),'-',''), #{jobSeq}, 'Y', #{rowNo}, #{srcFile}, GETDATE(),
 	      #{inrsvYn}, #{labelPrtGb}, #{dcCd}, #{dcNm}, #{vendorCd}, #{vendorNm}, #{itemCd}, #{itemNm},
 	      #{fsfdGb}, #{statYn}, #{prodKind}, #{tempGb}, #{ordGb}, #{bizCd}, #{bizNm},
@@ -554,7 +554,7 @@
 	  ) VALUES
 	  <foreach collection="list" item="r" separator=",">
 	  (
-	      ISNULL(#{r.compCd,jdbcType=VARCHAR},'W1234567'),
+	      ISNULL(#{r.compCd,jdbcType=VARCHAR},'1298667271'),
 	      REPLACE(ISNULL(#{r.shpoutDt},''),'-',''), REPLACE(ISNULL(#{r.dlvDt},''),'-',''), #{r.jobSeq}, 'Y', #{r.rowNo}, #{r.srcFile}, GETDATE(),
 	      #{r.inrsvYn}, #{r.labelPrtGb}, #{r.dcCd}, #{r.dcNm}, #{r.vendorCd}, #{r.vendorNm}, #{r.itemCd}, #{r.itemNm},
 	      #{r.fsfdGb}, #{r.statYn}, #{r.prodKind}, #{r.tempGb}, #{r.ordGb}, #{r.bizCd}, #{r.bizNm},
@@ -716,7 +716,7 @@
 	      DLV_DT, OUT_DT, OUT_QTY, SALE_PRICE, SALE_AMT, DLV_TYPE, TAX_GB,
 	      REG_DTTM, REG_USER, REG_IP
 	  ) VALUES (
-	      ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	      ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	      #{jobSeq}, 'Y', #{rowNo,jdbcType=INTEGER}, #{srcFile,jdbcType=VARCHAR}, GETDATE(),
 	      #{dcCd,jdbcType=VARCHAR}, #{dcNm,jdbcType=VARCHAR},
 	      #{ordNo,jdbcType=VARCHAR}, #{ordItemNo,jdbcType=VARCHAR}, #{itemCd,jdbcType=VARCHAR}, #{itemNm,jdbcType=VARCHAR}, #{spec,jdbcType=VARCHAR}, #{unit,jdbcType=VARCHAR},
@@ -810,13 +810,13 @@
 	             #{salePrice,jdbcType=DECIMAL} AS SALE_PRICE
 	        FROM TBL_PROD_MST pm
 	       WHERE pm.ACTION_YN = 'Y'
-	         AND pm.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	         AND pm.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	         AND pm.PROD_CD = #{itemCd,jdbcType=VARCHAR}
 	         AND pm.PROD_SEQ = (SELECT MAX(p2.PROD_SEQ) FROM TBL_PROD_MST p2
 	                             WHERE p2.PROD_CD = pm.PROD_CD AND p2.ACTION_YN = 'Y' AND p2.COMP_CD = pm.COMP_CD)
 	  ) AS s
 	     ON (t.PROD_CD = s.PROD_CD AND t.APPLY_DT = s.APPLY_DT AND t.ACTION_YN = 'Y' AND t.VENDOR_CD IS NULL
-	         AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'))
+	         AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'))
 	  WHEN MATCHED AND ISNULL(t.SALE_PRICE, -1) <> s.SALE_PRICE THEN
 	      UPDATE SET t.SALE_PRICE = s.SALE_PRICE,
 	                 t.REMARK     = N'매출 엑셀 업로드 반영',
@@ -825,7 +825,7 @@
 	                 t.UPD_IP     = #{regIp,jdbcType=VARCHAR}
 	  WHEN NOT MATCHED BY TARGET THEN
 	      INSERT (COMP_CD, PROD_SEQ, PROD_CD, APPLY_DT, SALE_PRICE, BASE_INPRICE, REMARK, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
-	      VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), s.PROD_SEQ, s.PROD_CD, s.APPLY_DT, s.SALE_PRICE, s.IN_PRICE, N'매출 엑셀 업로드 반영', 'Y',
+	      VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), s.PROD_SEQ, s.PROD_CD, s.APPLY_DT, s.SALE_PRICE, s.IN_PRICE, N'매출 엑셀 업로드 반영', 'Y',
 	              CONVERT(VARCHAR(19), GETDATE(), 120), #{regUser,jdbcType=VARCHAR}, #{regIp,jdbcType=VARCHAR});
 	]]></update>
 
@@ -913,7 +913,7 @@
 	      DC_YN, DC_RATE, CREDIT_LIMIT,
 	      ACTION_YN, REG_DTTM, REG_USER, REG_IP
 	  ) VALUES (
-	      ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	      ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	      #{vendorCd,jdbcType=VARCHAR}, #{vendorNm,jdbcType=VARCHAR}, #{fullNm,jdbcType=VARCHAR}, #{alias,jdbcType=VARCHAR},
 	      #{ceoNm,jdbcType=VARCHAR}, #{vendorGb,jdbcType=VARCHAR}, #{bizCond,jdbcType=VARCHAR}, #{bizItem,jdbcType=VARCHAR},
 	      #{mgrCd,jdbcType=VARCHAR}, #{mgrNm,jdbcType=VARCHAR}, #{typeCd,jdbcType=VARCHAR}, #{typeNm,jdbcType=VARCHAR},
@@ -978,7 +978,7 @@
 	<update id="mergeVendorMst" parameterType="egovframework.konet.user.model.VendorDTO"><![CDATA[
 	  MERGE dbo.TBL_VENDOR_MST AS t
 	  USING (SELECT #{vendorCd,jdbcType=VARCHAR} AS VENDOR_CD) AS s
-	     ON (t.VENDOR_CD = s.VENDOR_CD AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'))
+	     ON (t.VENDOR_CD = s.VENDOR_CD AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'))
 	  WHEN MATCHED THEN UPDATE SET
 	         t.VENDOR_NM = #{vendorNm,jdbcType=VARCHAR}, t.FULL_NM = #{fullNm,jdbcType=VARCHAR}, t.ALIAS = #{alias,jdbcType=VARCHAR},
 	         t.CEO_NM = #{ceoNm,jdbcType=VARCHAR}, t.VENDOR_GB = #{vendorGb,jdbcType=VARCHAR},
@@ -1000,7 +1000,7 @@
 	         EMAIL, HP, TEL, FAX, BIZNO, BANK_ACCT, TAXBILL_GB, VAT_GB, REG_DT, DC_CD, REMARK,
 	         ACTION_YN, REG_DTTM, REG_USER, REG_IP )
 	       VALUES (
-	         ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	         ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	         #{vendorCd,jdbcType=VARCHAR}, #{vendorNm,jdbcType=VARCHAR}, #{fullNm,jdbcType=VARCHAR}, #{alias,jdbcType=VARCHAR},
 	         #{ceoNm,jdbcType=VARCHAR}, #{vendorGb,jdbcType=VARCHAR}, #{bizCond,jdbcType=VARCHAR}, #{bizItem,jdbcType=VARCHAR},
 	         #{mgrCd,jdbcType=VARCHAR}, #{mgrNm,jdbcType=VARCHAR}, #{typeCd,jdbcType=VARCHAR}, #{typeNm,jdbcType=VARCHAR},
@@ -1523,9 +1523,9 @@
 	<!-- 사업장코드가 없을 때만 신규 등록 (기존 사업장명은 그대로 유지 — insert if absent) -->
 	<insert id="insertBiziIfAbsent" parameterType="egovframework.konet.user.model.BiziDTO"><![CDATA[
 	  INSERT INTO TBL_BIZI_MST (COMP_CD, BIZ_CD, JOB_SEQ, ACTION_YN, BIZ_NM, REG_DTTM, REG_USER, REG_IP)
-	  SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{bizCd}, 1, 'Y', #{bizNm}, GETDATE(), #{regUser}, #{regIp}
+	  SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{bizCd}, 1, 'Y', #{bizNm}, GETDATE(), #{regUser}, #{regIp}
 	   WHERE NOT EXISTS (SELECT 1 FROM TBL_BIZI_MST t WHERE t.BIZ_CD = #{bizCd}
-	                        AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'))
+	                        AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'))
 	]]></insert>
 
 	<!-- 주소 없는 사업장 (2026-09-16 P2-c, 목적 ④「삼성 발주 정확한 배송」) — 발주현황표 업로드 뒤 직송 사업장 중 택배주소·기본주소가 둘 다 빈 것.
@@ -1591,7 +1591,7 @@
 	    (COMP_CD, BIZ_CD, JOB_SEQ, ACTION_YN, BIZ_NM, BIZ_SMALL_NM, BIZ_GB, BIZNO, CEO_NM, BIZ_COND, BIZ_ITEM,
 	     ZIPCD, ADDR, ADDR2, TEL, FAX, HP, EMAIL, MANAGER, SORT_ORD, REMARK, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{bizCd}, 1, 'Y', #{bizNm,jdbcType=NVARCHAR}, #{bizSmallNm,jdbcType=NVARCHAR}, #{bizGb,jdbcType=NVARCHAR}, #{bizno,jdbcType=NVARCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{bizCd}, 1, 'Y', #{bizNm,jdbcType=NVARCHAR}, #{bizSmallNm,jdbcType=NVARCHAR}, #{bizGb,jdbcType=NVARCHAR}, #{bizno,jdbcType=NVARCHAR},
 	     #{ceoNm,jdbcType=NVARCHAR}, #{bizCond,jdbcType=NVARCHAR}, #{bizItem,jdbcType=NVARCHAR}, #{zipcd,jdbcType=NVARCHAR}, #{addr,jdbcType=NVARCHAR}, #{addr2,jdbcType=NVARCHAR},
 	     #{tel,jdbcType=NVARCHAR}, #{fax,jdbcType=NVARCHAR}, #{hp,jdbcType=NVARCHAR}, #{email,jdbcType=NVARCHAR}, #{manager,jdbcType=NVARCHAR}, #{sortOrd,jdbcType=INTEGER}, #{remark,jdbcType=NVARCHAR},
 	     GETDATE(), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR})
@@ -1702,7 +1702,7 @@
 
 	<insert id="insertRcvSnapshot" parameterType="java.util.Map">
 	  INSERT INTO TBL_RECEIVE_MST (COMP_CD, RCV_YM, BIZ_CD, BIZ_NM, PREV_AMT, SALES_AMT, COLLECT_AMT, REMARK, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
-	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{rcvYm}, #{bizCd,jdbcType=NVARCHAR}, #{bizNm,jdbcType=NVARCHAR},
+	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{rcvYm}, #{bizCd,jdbcType=NVARCHAR}, #{bizNm,jdbcType=NVARCHAR},
 	          #{prevAmt,jdbcType=DECIMAL}, #{salesAmt,jdbcType=DECIMAL}, #{collectAmt,jdbcType=DECIMAL},
 	          'SNAPSHOT', 'Y', CONVERT(VARCHAR(19),GETDATE(),120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR})
 	</insert>
@@ -1749,12 +1749,12 @@
 	<update id="confirmSettleClose" parameterType="egovframework.konet.user.model.SettleCloseDTO"><![CDATA[
 	  MERGE TBL_SETTLE_CLOSE_MST AS t
 	  USING (SELECT #{settleGb} AS SETTLE_GB, REPLACE(#{closeYm},'-','') AS CLOSE_YM) AS s
-	  ON (t.SETTLE_GB = s.SETTLE_GB AND t.CLOSE_YM = s.CLOSE_YM AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'))
+	  ON (t.SETTLE_GB = s.SETTLE_GB AND t.CLOSE_YM = s.CLOSE_YM AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'))
 	  WHEN MATCHED THEN UPDATE SET
 	     t.STATUS='Y', t.UPD_DTTM=CONVERT(VARCHAR(19),GETDATE(),120), t.UPD_USER=#{confirmUser,jdbcType=NVARCHAR},
 	     t.CONFIRM_DTTM=CONVERT(VARCHAR(19),GETDATE(),120), t.CONFIRM_USER=#{confirmUser,jdbcType=NVARCHAR}   -- 재확정이면 새 확정일시·확정자(2026-09-16, 종전엔 첫 값을 지켰다)
 	  WHEN NOT MATCHED THEN INSERT (COMP_CD, SETTLE_GB, CLOSE_YM, STATUS, CONFIRM_DTTM, CONFIRM_USER)
-	     VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), s.SETTLE_GB, s.CLOSE_YM, 'Y', CONVERT(VARCHAR(19),GETDATE(),120), #{confirmUser,jdbcType=NVARCHAR});
+	     VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), s.SETTLE_GB, s.CLOSE_YM, 'Y', CONVERT(VARCHAR(19),GETDATE(),120), #{confirmUser,jdbcType=NVARCHAR});
 	]]></update>
 
 	<update id="cancelSettleClose" parameterType="egovframework.konet.user.model.SettleCloseDTO"><![CDATA[
@@ -1773,14 +1773,14 @@
 	<select id="selectExpenseItem" parameterType="java.util.Map" resultType="java.util.HashMap">
 	  SELECT ITEM_CD AS itemCd, ITEM_NM AS itemNm, ITEM_GB AS itemGb, ISNULL(AUTO_SRC,'') AS autoSrc, SORT_ORD AS sortOrd, USE_YN AS useYn
 	    FROM TBL_EXPENSE_ITEM
-	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	   ORDER BY SORT_ORD, ITEM_CD
 	</select>
 
 	<!-- 항목 저장 — 코드가 키(바꿀 수 없다). AUTO_SRC 는 씨앗(PARCEL)만 갖고 화면에서 안 바꾼다 -->
 	<update id="upsertExpenseItem" parameterType="java.util.Map"><![CDATA[
 	  MERGE TBL_EXPENSE_ITEM AS t
-	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AS COMP_CD, #{itemCd} AS ITEM_CD) AS s
+	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AS COMP_CD, #{itemCd} AS ITEM_CD) AS s
 	  ON (t.COMP_CD = s.COMP_CD AND t.ITEM_CD = s.ITEM_CD)
 	  WHEN MATCHED THEN UPDATE SET
 	     t.ITEM_NM=#{itemNm,jdbcType=NVARCHAR}, t.ITEM_GB=#{itemGb}, t.SORT_ORD=#{sortOrd}, t.USE_YN=#{useYn},
@@ -1793,14 +1793,14 @@
 	<select id="selectExpenseTrx" parameterType="java.util.Map" resultType="java.util.HashMap">
 	  SELECT ITEM_CD AS itemCd, ISNULL(AMT,0) AS amt, ISNULL(REMARK,'') AS remark, REG_DTTM AS regDttm, UPD_DTTM AS updDttm
 	    FROM TBL_EXPENSE_TRX
-	   WHERE ACTION_YN = 'Y' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	   WHERE ACTION_YN = 'Y' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	     AND EXP_YM = #{expYm}
 	</select>
 
 	<!-- 달 × 항목 저장(MERGE) — 같은 달·항목이면 금액·비고를 덮는다 -->
 	<update id="upsertExpenseTrx" parameterType="java.util.Map"><![CDATA[
 	  MERGE TBL_EXPENSE_TRX AS t
-	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AS COMP_CD, #{expYm} AS EXP_YM, #{itemCd} AS ITEM_CD) AS s
+	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AS COMP_CD, #{expYm} AS EXP_YM, #{itemCd} AS ITEM_CD) AS s
 	  ON (t.COMP_CD = s.COMP_CD AND t.EXP_YM = s.EXP_YM AND t.ITEM_CD = s.ITEM_CD)
 	  WHEN MATCHED THEN UPDATE SET
 	     t.AMT=#{amt,jdbcType=DECIMAL}, t.REMARK=#{remark,jdbcType=NVARCHAR}, t.ACTION_YN='Y',
@@ -1837,14 +1837,14 @@
 	<select id="selectWhList" parameterType="java.util.Map" resultType="java.util.HashMap">
 	  SELECT WH_CD AS whCd, WH_NM AS whNm, DEFAULT_YN AS defaultYn, SORT_ORD AS sortOrd, USE_YN AS useYn
 	    FROM TBL_WH_MST
-	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	  <if test="useOnly != null and useOnly == 'Y'.toString()"> AND USE_YN = 'Y' </if>
 	   ORDER BY SORT_ORD, WH_CD
 	</select>
 
 	<update id="upsertWhMst" parameterType="java.util.Map"><![CDATA[
 	  MERGE TBL_WH_MST AS t
-	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AS COMP_CD, #{whCd} AS WH_CD) AS s
+	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AS COMP_CD, #{whCd} AS WH_CD) AS s
 	  ON (t.COMP_CD = s.COMP_CD AND t.WH_CD = s.WH_CD)
 	  WHEN MATCHED THEN UPDATE SET
 	     t.WH_NM=#{whNm,jdbcType=NVARCHAR}, t.DEFAULT_YN=#{defaultYn}, t.SORT_ORD=#{sortOrd}, t.USE_YN=#{useYn},
@@ -1856,7 +1856,7 @@
 
 	<update id="clearWhDefault" parameterType="java.util.Map"><![CDATA[
 	  UPDATE TBL_WH_MST SET DEFAULT_YN = 'N'
-	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND WH_CD <> #{whCd} AND DEFAULT_YN = 'Y'
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AND WH_CD <> #{whCd} AND DEFAULT_YN = 'Y'
 	]]></update>
 
 	<select id="selectWhQtyMap" parameterType="java.util.Map" resultType="java.util.HashMap">
@@ -1891,7 +1891,7 @@
 	  SELECT pm.COMP_CD, pm.PROD_SEQ, pm.PROD_CD, REPLACE(#{trxDt},'-',''), 'A', v.QTY, v.WH_CD, 'MOVE', #{refNo}, #{remark,jdbcType=NVARCHAR}, 'Y',
 	         CONVERT(VARCHAR(19),GETDATE(),120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR}
 	    FROM ( SELECT COMP_CD, PROD_CD, MAX(PROD_SEQ) AS PROD_SEQ FROM TBL_PROD_MST
-	            WHERE ACTION_YN = 'Y' AND PROD_CD = #{prodCd} AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	            WHERE ACTION_YN = 'Y' AND PROD_CD = #{prodCd} AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	            GROUP BY COMP_CD, PROD_CD ) pm
 	   CROSS JOIN ( SELECT 0 - #{qty} AS QTY, #{fromWh} AS WH_CD UNION ALL SELECT #{qty}, #{toWh} ) v
 	]]></insert>
@@ -1925,14 +1925,14 @@
 	<select id="selectParcelPrintList" parameterType="java.util.Map" resultType="java.util.HashMap">
 	  SELECT OUT_DT AS outDt, BIZ_CD AS bizCd, ITEM_NM AS itemNm, PRINT_DTTM AS printDttm, ISNULL(PRINT_USER,'') AS printUser
 	    FROM TBL_PARCEL_PRINT
-	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	     AND OUT_DT &gt;= REPLACE(ISNULL(#{frDt,jdbcType=VARCHAR},''),'-','')
 	     AND OUT_DT &lt;= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99991231'),'-','')
 	</select>
 
 	<update id="upsertParcelPrint" parameterType="java.util.Map"><![CDATA[
 	  MERGE TBL_PARCEL_PRINT AS t
-	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AS COMP_CD, REPLACE(#{outDt},'-','') AS OUT_DT,
+	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AS COMP_CD, REPLACE(#{outDt},'-','') AS OUT_DT,
 	                ISNULL(#{bizCd,jdbcType=NVARCHAR},'') AS BIZ_CD, LEFT(ISNULL(#{itemNm,jdbcType=NVARCHAR},''),200) AS ITEM_NM) AS s
 	  ON (t.COMP_CD = s.COMP_CD AND t.OUT_DT = s.OUT_DT AND t.BIZ_CD = s.BIZ_CD AND t.ITEM_NM = s.ITEM_NM)
 	  WHEN MATCHED THEN UPDATE SET t.PRINT_DTTM = CONVERT(VARCHAR(19),GETDATE(),120), t.PRINT_USER = #{printUser,jdbcType=NVARCHAR}
@@ -1944,14 +1944,14 @@
 	<select id="selectDcList" parameterType="java.util.Map" resultType="java.util.HashMap">
 	  SELECT DC_CD AS cd, DC_NM AS nm, ISNULL(GRP_NM,'') AS grp, ISNULL(VENDOR_CD,'') AS ven, SORT_ORD AS ord, ISNULL(WH_CD,'') AS whCd
 	    FROM TBL_DC_MST
-	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND USE_YN = 'Y'
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AND USE_YN = 'Y'
 	   ORDER BY SORT_ORD, DC_CD
 	</select>
 
 	<!-- 창고 2단계 (2026-09-16) — 출고장 → 창고 매핑 저장 · 재고마감 스냅샷용 품목 × 창고 기말수량 -->
 	<update id="updateDcWh" parameterType="java.util.Map"><![CDATA[
 	  UPDATE TBL_DC_MST SET WH_CD = NULLIF(#{whCd,jdbcType=VARCHAR},''), UPD_DTTM = CONVERT(VARCHAR(19),GETDATE(),120), UPD_USER = #{regUser,jdbcType=NVARCHAR}
-	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND DC_CD = #{dcCd}
+	   WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AND DC_CD = #{dcCd}
 	]]></update>
 
 	<!-- 품목 × 창고 기말수량(그 달 말까지의 원장 합) — 단가는 서비스가 품목 평균(selectStockClosing)을 붙인다 -->
@@ -2010,7 +2010,7 @@
 	         SUM(CASE WHEN ACTION_YN = 'Y' THEN 0 ELSE 1 END) AS DELETED
 	    FROM TBL_PROD_MST
 	   WHERE PROD_CD = #{prodCd}
-	     AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	     AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	]]></select>
 
 	<insert id="insertProd" parameterType="egovframework.konet.user.model.ProdDTO"><![CDATA[
@@ -2020,7 +2020,7 @@
 	     VENDOR_CD, VENDOR_NM,
 	     ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{prodCd}, #{prodNm}, #{spec,jdbcType=NVARCHAR}, #{makerNm,jdbcType=NVARCHAR}, #{typeNm,jdbcType=NVARCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{prodCd}, #{prodNm}, #{spec,jdbcType=NVARCHAR}, #{makerNm,jdbcType=NVARCHAR}, #{typeNm,jdbcType=NVARCHAR},
 	     #{sortOrd,jdbcType=INTEGER}, #{taxGb,jdbcType=NVARCHAR}, #{packQty,jdbcType=INTEGER},
 	     #{inPrice,jdbcType=DECIMAL}, #{salePrice,jdbcType=DECIMAL}, #{wholePrice,jdbcType=DECIMAL},
 	     #{safeStock,jdbcType=INTEGER}, #{saleBaseQty,jdbcType=INTEGER},
@@ -2457,7 +2457,7 @@
 	             SUM(CASE WHEN l.IO_GB = 'I' AND (ISNULL(l.UNIT_PRICE,0) <> 0 OR z.ZY = 'Y') THEN l.QTY ELSE 0 END) AS inQtyCum
 	        FROM TBL_STOCK_LEDGER l CROSS JOIN B
 	        CROSS JOIN (SELECT ISNULL((SELECT TOP 1 AVG_ZERO_YN FROM TBL_COMP_SET
-	                                    WHERE COMP_CD = ISNULL(NULLIF(#{compCd,jdbcType=VARCHAR},''),'W1234567')),'Y') AS ZY) z
+	                                    WHERE COMP_CD = ISNULL(NULLIF(#{compCd,jdbcType=VARCHAR},''),'1298667271')),'Y') AS ZY) z
 	       WHERE l.ACTION_YN = 'Y' AND l.TRX_DT <= B.toB
 	         AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR l.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	       GROUP BY l.PROD_SEQ, l.PROD_CD
@@ -2571,7 +2571,7 @@
 
 	<insert id="insertClosingMst" parameterType="egovframework.konet.user.model.ClosingMstDTO"><![CDATA[
 	  INSERT INTO TBL_CLOSING_MST (COMP_CD, CLOSE_YM, STATUS, SALES_AMT, COGS_AMT, MARGIN_AMT, PURCHASE_AMT, STOCK_AMT, EXPENSE_AMT, NET_MARGIN_AMT, CONFIRM_DTTM, CONFIRM_USER, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
-	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{closeYm}, 'C', #{salesAmt,jdbcType=DECIMAL}, #{cogsAmt,jdbcType=DECIMAL}, #{marginAmt,jdbcType=DECIMAL}, #{purchaseAmt,jdbcType=DECIMAL}, #{stockAmt,jdbcType=DECIMAL}, #{expenseAmt,jdbcType=DECIMAL}, #{netMarginAmt,jdbcType=DECIMAL},
+	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{closeYm}, 'C', #{salesAmt,jdbcType=DECIMAL}, #{cogsAmt,jdbcType=DECIMAL}, #{marginAmt,jdbcType=DECIMAL}, #{purchaseAmt,jdbcType=DECIMAL}, #{stockAmt,jdbcType=DECIMAL}, #{expenseAmt,jdbcType=DECIMAL}, #{netMarginAmt,jdbcType=DECIMAL},
 	          CONVERT(VARCHAR(19),GETDATE(),120), #{regUser,jdbcType=NVARCHAR}, 'Y', CONVERT(VARCHAR(19),GETDATE(),120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR})
 	]]></insert>
 
@@ -2588,7 +2588,7 @@
 
 	<insert id="insertClosingStock" parameterType="egovframework.konet.user.model.StockClosingDTO"><![CDATA[
 	  INSERT INTO TBL_CLOSING_STOCK (COMP_CD, CLOSE_YM, PROD_SEQ, PROD_CD, WH_CD, END_QTY, AVG_IN_PRICE, STOCK_AMT, REG_DTTM)
-	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), REPLACE(ISNULL(#{ym,jdbcType=VARCHAR},''),'-',''), #{prodSeq}, #{prodCd,jdbcType=NVARCHAR},
+	  VALUES (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), REPLACE(ISNULL(#{ym,jdbcType=VARCHAR},''),'-',''), #{prodSeq}, #{prodCd,jdbcType=NVARCHAR},
 	          ISNULL(NULLIF(#{whCd,jdbcType=VARCHAR},''),'WH1'), #{endQty,jdbcType=INTEGER}, #{avgInPrice,jdbcType=DECIMAL},
 	          ISNULL(#{endQty,jdbcType=INTEGER},0) * ISNULL(#{avgInPrice,jdbcType=DECIMAL},0), CONVERT(VARCHAR(19),GETDATE(),120))
 	]]></insert>
@@ -2663,7 +2663,7 @@
 	    (COMP_CD, PROD_SEQ, PROD_CD, VENDOR_CD, VENDOR_NM, APPLY_DT, IN_PRICE, PREV_PRICE, TAX_GB, REMARK,
 	     ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	     #{prodSeq}, #{prodCd,jdbcType=NVARCHAR}, #{vendorCd,jdbcType=NVARCHAR}, #{vendorNm,jdbcType=NVARCHAR},
 	     REPLACE(ISNULL(#{applyDt,jdbcType=NVARCHAR},''),'-',''), #{inPrice,jdbcType=DECIMAL},
 	     (SELECT IN_PRICE FROM TBL_PROD_MST WHERE PROD_SEQ = #{prodSeq}
@@ -2694,9 +2694,9 @@
 	              THEN SUM(l.QTY * ISNULL(l.UNIT_PRICE,0))
 	                   / SUM(CASE WHEN ISNULL(l.UNIT_PRICE,0) <> 0 OR z.ZY = 'Y' THEN l.QTY ELSE 0 END) END
 	    FROM TBL_STOCK_LEDGER l
-	   CROSS JOIN (SELECT ISNULL((SELECT TOP 1 AVG_ZERO_YN FROM TBL_COMP_SET WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')),'Y') AS ZY) z
+	   CROSS JOIN (SELECT ISNULL((SELECT TOP 1 AVG_ZERO_YN FROM TBL_COMP_SET WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')),'Y') AS ZY) z
 	   WHERE l.PROD_SEQ = #{prodSeq} AND l.IO_GB = 'I' AND l.ACTION_YN = 'Y'
-	     AND l.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	     AND l.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	]]></select>
 
 	<!-- 판매 가능 재고 (2026-09-11 회사 설정 「매출 : 재고 부족 제한」) — 품목코드 기준 원장 누계.
@@ -2707,7 +2707,7 @@
 	                         THEN (CASE WHEN l.IO_GB = 'O' THEN l.QTY WHEN l.IO_GB = 'R' THEN -l.QTY ELSE 0 END) ELSE 0 END),0) AS mine
 	    FROM TBL_STOCK_LEDGER l
 	   WHERE l.PROD_CD = #{prodCd,jdbcType=VARCHAR} AND l.ACTION_YN = 'Y'
-	     AND l.COMP_CD = ISNULL(NULLIF(#{compCd,jdbcType=VARCHAR},''),'W1234567')
+	     AND l.COMP_CD = ISNULL(NULLIF(#{compCd,jdbcType=VARCHAR},''),'1298667271')
 	     AND ( ISNULL(#{whCd,jdbcType=VARCHAR},'') = '' OR l.WH_CD = #{whCd,jdbcType=VARCHAR} )   -- 전표 창고의 재고(2026-09-16 P3)
 	]]></select>
 
@@ -2731,7 +2731,7 @@
 	    (COMP_CD, PROD_SEQ, PROD_CD, VENDOR_CD, VENDOR_NM, APPLY_DT, SALE_PRICE, WHOLE_PRICE, BASE_INPRICE, MARGIN_RT, PREV_PRICE, REMARK,
 	     ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	     #{prodSeq}, #{prodCd,jdbcType=NVARCHAR}, #{vendorCd,jdbcType=NVARCHAR}, #{vendorNm,jdbcType=NVARCHAR},
 	     REPLACE(ISNULL(#{applyDt,jdbcType=NVARCHAR},''),'-',''),
 	     #{salePrice,jdbcType=DECIMAL}, #{wholePrice,jdbcType=DECIMAL},
@@ -2860,12 +2860,12 @@
 	    (COMP_CD, PROD_SEQ, PROD_CD, TRX_DT, IO_GB, QTY, UNIT_PRICE, AMT, VENDOR_CD, BIZ_CD, REF_GB, REF_NO, REMARK,
 	     WH_CD, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{prodSeq}, #{prodCd,jdbcType=NVARCHAR}, REPLACE(ISNULL(#{trxDt,jdbcType=NVARCHAR},''),'-',''), #{ioGb,jdbcType=NCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{prodSeq}, #{prodCd,jdbcType=NVARCHAR}, REPLACE(ISNULL(#{trxDt,jdbcType=NVARCHAR},''),'-',''), #{ioGb,jdbcType=NCHAR},
 	     #{qty,jdbcType=INTEGER}, #{unitPrice,jdbcType=DECIMAL},
 	     ISNULL(#{amt,jdbcType=DECIMAL}, #{qty,jdbcType=INTEGER} * ISNULL(#{unitPrice,jdbcType=DECIMAL},0)),
 	     #{vendorCd,jdbcType=NVARCHAR}, #{bizCd,jdbcType=NVARCHAR}, #{refGb,jdbcType=NVARCHAR}, #{refNo,jdbcType=NVARCHAR}, #{remark,jdbcType=NVARCHAR},
 	     /* 창고(2026-09-16 P3) — 안 주면 기본창고(TBL_WH_MST DEFAULT_YN='Y'), 그것도 없으면 WH1 */
-	     ISNULL(NULLIF(#{whCd,jdbcType=VARCHAR},''), ISNULL((SELECT TOP 1 w.WH_CD FROM TBL_WH_MST w WHERE w.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AND w.DEFAULT_YN='Y' AND w.USE_YN='Y' ORDER BY w.SORT_ORD),'WH1')),
+	     ISNULL(NULLIF(#{whCd,jdbcType=VARCHAR},''), ISNULL((SELECT TOP 1 w.WH_CD FROM TBL_WH_MST w WHERE w.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AND w.DEFAULT_YN='Y' AND w.USE_YN='Y' ORDER BY w.SORT_ORD),'WH1')),
 	     'Y', CONVERT(VARCHAR(19), GETDATE(), 120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR})
 	]]></insert>
 
@@ -3385,12 +3385,12 @@
 	        MAX(CASE WHEN IO_GB='I' THEN TRX_DT END) AS LAST_IN_DT,
 	        MAX(CASE WHEN IO_GB='O' THEN TRX_DT END) AS LAST_OUT_DT
 	      FROM TBL_STOCK_LEDGER
-	     CROSS JOIN (SELECT ISNULL((SELECT TOP 1 AVG_ZERO_YN FROM TBL_COMP_SET WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')),'Y') AS ZY) z
+	     CROSS JOIN (SELECT ISNULL((SELECT TOP 1 AVG_ZERO_YN FROM TBL_COMP_SET WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')),'Y') AS ZY) z
 	     WHERE ACTION_YN='Y'
-	       AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	       AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	     GROUP BY PROD_SEQ
 	  ) AS s
-	  ON (t.PROD_SEQ = s.PROD_SEQ AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'))
+	  ON (t.PROD_SEQ = s.PROD_SEQ AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'))
 	  WHEN MATCHED THEN UPDATE SET
 	        t.CUR_QTY      = ISNULL(s.CUR_QTY,0),
 	        t.AVG_IN_PRICE = CASE WHEN ISNULL(s.IN_QTY,0)=0 THEN t.AVG_IN_PRICE ELSE s.IN_AMT/s.IN_QTY END,
@@ -3401,7 +3401,7 @@
 	  WHEN NOT MATCHED THEN INSERT
 	        (COMP_CD, PROD_SEQ, PROD_CD, CUR_QTY, AVG_IN_PRICE, STOCK_AMT, LAST_IN_DT, LAST_OUT_DT, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	      VALUES
-        (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), s.PROD_SEQ, s.PROD_CD, ISNULL(s.CUR_QTY,0),
+        (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), s.PROD_SEQ, s.PROD_CD, ISNULL(s.CUR_QTY,0),
          CASE WHEN ISNULL(s.IN_QTY,0)=0 THEN NULL ELSE s.IN_AMT/s.IN_QTY END,
          ISNULL(s.CUR_QTY,0) * CASE WHEN ISNULL(s.IN_QTY,0)=0 THEN 0 ELSE s.IN_AMT/s.IN_QTY END,
          s.LAST_IN_DT, s.LAST_OUT_DT,
@@ -3418,7 +3418,7 @@
 	     SET t.CUR_QTY = 0, t.STOCK_AMT = 0,
 	         t.UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), t.UPD_USER = #{regUser,jdbcType=NVARCHAR}, t.UPD_IP = #{regIp,jdbcType=NVARCHAR}
 	    FROM TBL_STOCK_MST t
-	   WHERE t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	   WHERE t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	     AND ISNULL(t.CUR_QTY,0) <> 0
 	     AND NOT EXISTS ( SELECT 1 FROM TBL_STOCK_LEDGER l
 	                       WHERE l.PROD_SEQ = t.PROD_SEQ AND l.COMP_CD = t.COMP_CD AND l.ACTION_YN = 'Y' )
@@ -3437,16 +3437,16 @@
 	        MAX(CASE WHEN IO_GB='I' THEN TRX_DT END) AS LAST_IN_DT,
 	        MAX(CASE WHEN IO_GB='O' THEN TRX_DT END) AS LAST_OUT_DT
 	      FROM TBL_STOCK_LEDGER
-	     CROSS JOIN (SELECT ISNULL((SELECT TOP 1 AVG_ZERO_YN FROM TBL_COMP_SET WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')),'Y') AS ZY) z
+	     CROSS JOIN (SELECT ISNULL((SELECT TOP 1 AVG_ZERO_YN FROM TBL_COMP_SET WHERE COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')),'Y') AS ZY) z
 	     WHERE PROD_SEQ = #{prodSeq} AND ACTION_YN = 'Y'
-	       AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	       AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	  ) AS s
-	  ON (t.PROD_SEQ = s.PROD_SEQ AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'))
+	  ON (t.PROD_SEQ = s.PROD_SEQ AND t.COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'))
 	  WHEN MATCHED THEN UPDATE SET
 	        t.CUR_QTY      = ISNULL(s.CUR_QTY,0),
 	        t.AVG_IN_PRICE = CASE WHEN ISNULL(s.IN_QTY,0)=0 THEN t.AVG_IN_PRICE ELSE s.IN_AMT/s.IN_QTY END,
-	        t.LAST_INPRICE = ISNULL((SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='I' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC), t.LAST_INPRICE),
-	        t.LAST_SALEPRICE = ISNULL((SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='O' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC), t.LAST_SALEPRICE),
+	        t.LAST_INPRICE = ISNULL((SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='I' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC), t.LAST_INPRICE),
+	        t.LAST_SALEPRICE = ISNULL((SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='O' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC), t.LAST_SALEPRICE),
 	        t.STOCK_AMT    = ISNULL(s.CUR_QTY,0) * CASE WHEN ISNULL(s.IN_QTY,0)=0 THEN ISNULL(t.AVG_IN_PRICE,0) ELSE s.IN_AMT/s.IN_QTY END,
 	        t.LAST_IN_DT   = s.LAST_IN_DT,
 	        t.LAST_OUT_DT  = s.LAST_OUT_DT,
@@ -3454,13 +3454,13 @@
 	  WHEN NOT MATCHED THEN INSERT
 	        (COMP_CD, PROD_SEQ, PROD_CD, CUR_QTY, AVG_IN_PRICE, LAST_INPRICE, LAST_SALEPRICE, STOCK_AMT, LAST_IN_DT, LAST_OUT_DT, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	      VALUES
-	        (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	        (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	         #{prodSeq},
-	         COALESCE(#{prodCd,jdbcType=NVARCHAR}, (SELECT TOP 1 PROD_CD FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'))),
+	         COALESCE(#{prodCd,jdbcType=NVARCHAR}, (SELECT TOP 1 PROD_CD FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'))),
 	         ISNULL(s.CUR_QTY,0),
 	         CASE WHEN ISNULL(s.IN_QTY,0)=0 THEN NULL ELSE s.IN_AMT/s.IN_QTY END,
-	         (SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='I' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC),
-	         (SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='O' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC),
+	         (SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='I' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC),
+	         (SELECT TOP 1 UNIT_PRICE FROM TBL_STOCK_LEDGER WHERE PROD_SEQ=#{prodSeq} AND ACTION_YN='Y' AND IO_GB='O' AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') ORDER BY TRX_DT DESC, LEDGER_SEQ DESC),
 	         ISNULL(s.CUR_QTY,0) * CASE WHEN ISNULL(s.IN_QTY,0)=0 THEN 0 ELSE s.IN_AMT/s.IN_QTY END,
 	         s.LAST_IN_DT, s.LAST_OUT_DT,
 	         'Y', CONVERT(VARCHAR(19), GETDATE(), 120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR});
@@ -3527,7 +3527,7 @@
 	     TOT_BOX_QTY, TOT_EA_QTY, TOT_QTY, SUPPLY_AMT, VAT_AMT, TOT_AMT, DC_AMT,
 	     PAY_GB, PAY_AMT, REMARK, PO_SEQ, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	     REPLACE(ISNULL(#{purchDt,jdbcType=VARCHAR},''),'-',''), #{purchNo,jdbcType=VARCHAR},
 	     #{vendorCd,jdbcType=VARCHAR}, #{vendorNm,jdbcType=NVARCHAR},
 	     #{mgrCd,jdbcType=VARCHAR}, #{mgrNm,jdbcType=NVARCHAR},
@@ -3576,7 +3576,7 @@
 	     UNIT_PRICE, AMT, DC_AMT, SUPPLY_AMT, VAT_AMT, TOT_AMT, SERVICE_QTY, REMARK, EVENT_YN,
 	     TRX_GB, LEDGER_SEQ, PO_SEQ, PO_DTL_SEQ, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{purchSeq}, #{rowNo}, #{prodSeq,jdbcType=INTEGER}, #{prodCd,jdbcType=VARCHAR}, #{prodNm,jdbcType=NVARCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{purchSeq}, #{rowNo}, #{prodSeq,jdbcType=INTEGER}, #{prodCd,jdbcType=VARCHAR}, #{prodNm,jdbcType=NVARCHAR},
 	     #{spec,jdbcType=NVARCHAR}, #{packQty,jdbcType=DECIMAL}, #{boxQty,jdbcType=DECIMAL}, #{eaQty,jdbcType=DECIMAL},
 	     #{qty,jdbcType=DECIMAL}, #{unitPrice,jdbcType=DECIMAL}, #{amt,jdbcType=DECIMAL}, #{dcAmt,jdbcType=DECIMAL},
 	     #{supplyAmt,jdbcType=DECIMAL}, #{vatAmt,jdbcType=DECIMAL}, #{totAmt,jdbcType=DECIMAL},
@@ -3726,7 +3726,7 @@
 	    (COMP_CD, TRX_GB, TRX_DT, TRX_NO, PAY_GB, ACCT_CD, ACCT_NM, CUST_CD, CUST_NM, MGR_CD, MGR_NM,
 	     AMT, DC_AMT, SALE_DC_AMT, TOT_AMT, REMARK, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{trxGb,jdbcType=VARCHAR}, REPLACE(ISNULL(#{trxDt,jdbcType=VARCHAR},''),'-',''), #{trxNo,jdbcType=VARCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{trxGb,jdbcType=VARCHAR}, REPLACE(ISNULL(#{trxDt,jdbcType=VARCHAR},''),'-',''), #{trxNo,jdbcType=VARCHAR},
 	     #{payGb,jdbcType=VARCHAR}, #{acctCd,jdbcType=VARCHAR}, #{acctNm,jdbcType=NVARCHAR},
 	     #{custCd,jdbcType=VARCHAR}, #{custNm,jdbcType=NVARCHAR}, #{mgrCd,jdbcType=VARCHAR}, #{mgrNm,jdbcType=NVARCHAR},
 	     #{amt,jdbcType=DECIMAL}, #{dcAmt,jdbcType=DECIMAL}, #{saleDcAmt,jdbcType=DECIMAL}, #{totAmt,jdbcType=DECIMAL},
@@ -4216,7 +4216,7 @@
 	     TOT_BOX_QTY, TOT_EA_QTY, TOT_QTY, SUPPLY_AMT, VAT_AMT, TOT_AMT, DC_AMT,
 	     PAY_GB, PAY_AMT, TAX_GB, REMARK, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	     REPLACE(ISNULL(#{saleDt,jdbcType=VARCHAR},''),'-',''), #{saleNo,jdbcType=VARCHAR},
 	     NULLIF(REPLACE(ISNULL(#{dlvDt,jdbcType=VARCHAR},''),'-',''),''),
 	     #{custCd,jdbcType=VARCHAR}, #{custNm,jdbcType=NVARCHAR},
@@ -4268,7 +4268,7 @@
 	     UNIT_PRICE, AMT, DC_AMT, SUPPLY_AMT, VAT_AMT, TOT_AMT, SERVICE_QTY, REMARK, EVENT_YN,
 	     TRX_GB, LEDGER_SEQ, EXT_CD, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{saleSeq}, #{rowNo}, #{prodSeq,jdbcType=INTEGER}, #{prodCd,jdbcType=VARCHAR}, #{prodNm,jdbcType=NVARCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{saleSeq}, #{rowNo}, #{prodSeq,jdbcType=INTEGER}, #{prodCd,jdbcType=VARCHAR}, #{prodNm,jdbcType=NVARCHAR},
 	     #{spec,jdbcType=NVARCHAR}, #{packQty,jdbcType=DECIMAL}, #{boxQty,jdbcType=DECIMAL}, #{eaQty,jdbcType=DECIMAL},
 	     #{qty,jdbcType=DECIMAL}, #{unitPrice,jdbcType=DECIMAL}, #{amt,jdbcType=DECIMAL}, #{dcAmt,jdbcType=DECIMAL},
 	     #{supplyAmt,jdbcType=DECIMAL}, #{vatAmt,jdbcType=DECIMAL}, #{totAmt,jdbcType=DECIMAL},
@@ -4487,14 +4487,14 @@
 	         UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{updUser,jdbcType=NVARCHAR}, UPD_IP = #{updIp,jdbcType=VARCHAR}
 	   WHERE CUST_CD = #{custCd,jdbcType=VARCHAR} AND PROD_CD = #{prodCd,jdbcType=VARCHAR}
 	     AND GB = ISNULL(#{gb,jdbcType=VARCHAR},'S')
-	     AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567')
+	     AND COMP_CD = ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271')
 	]]></update>
 
 	<insert id="insertSalesDlvExcl" parameterType="egovframework.konet.user.model.SalesDlvDTO"><![CDATA[
 	  INSERT INTO TBL_SALES_DLV_EXCL
 	    (COMP_CD, GB, CUST_CD, PROD_CD, PROD_NM, REASON, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), ISNULL(#{gb,jdbcType=VARCHAR},'S'),
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), ISNULL(#{gb,jdbcType=VARCHAR},'S'),
 	     #{custCd,jdbcType=VARCHAR}, #{prodCd,jdbcType=VARCHAR},
 	     #{prodNm,jdbcType=NVARCHAR}, #{reason,jdbcType=NVARCHAR}, 'Y',
 	     CONVERT(VARCHAR(19), GETDATE(), 120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=VARCHAR})
@@ -4619,7 +4619,7 @@
 	     MATCH_SCORE, CONFIRM_YN, CONFIRM_USER, CONFIRM_DTTM,
 	     REMARK, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{prodSeq}, #{prodCd,jdbcType=NVARCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{prodSeq}, #{prodCd,jdbcType=NVARCHAR},
 	     NULLIF(#{vendorCd,jdbcType=NVARCHAR},''), #{vendorNm,jdbcType=NVARCHAR}, NULLIF(#{dcCd,jdbcType=NVARCHAR},''),
 	     #{extItemCd,jdbcType=NVARCHAR}, #{extItemNm,jdbcType=NVARCHAR}, #{extSpec,jdbcType=NVARCHAR}, #{extUnit,jdbcType=NVARCHAR},
 	     ISNULL(#{convQty,jdbcType=DECIMAL},1), ISNULL(#{mainYn,jdbcType=NCHAR},'N'),
@@ -5470,7 +5470,7 @@
 	     NOTI_DT, USE_FR_DT, STAT_GB, PROD_SEQ, PROD_CD, ADD_ITEM_CD,
 	     REMARK, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	     NULLIF(#{vendorCd,jdbcType=NVARCHAR},''), #{vendorNm,jdbcType=NVARCHAR},
 	     NULLIF(#{dcCd,jdbcType=NVARCHAR},''), #{dcNm,jdbcType=NVARCHAR},
 	     #{extItemCd,jdbcType=NVARCHAR}, #{extItemNm,jdbcType=NVARCHAR}, #{extSpec,jdbcType=NVARCHAR},
@@ -5530,7 +5530,7 @@
 	     MERGE ON 의 COMP_CD 는 확정값(NOT NULL 이라 명시 NULL 불가) -->
 	<update id="mergeExtItem" parameterType="egovframework.konet.user.model.ExtItemDTO"><![CDATA[
 	  MERGE dbo.TBL_EXT_ITEM_MST AS t
-	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567') AS COMP_CD,
+	  USING (SELECT ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271') AS COMP_CD,
 	                NULLIF(#{vendorCd,jdbcType=NVARCHAR},'')      AS VENDOR_CD,
 	                #{extItemCd,jdbcType=NVARCHAR}               AS EXT_ITEM_CD) AS s
 	     ON  t.COMP_CD = s.COMP_CD
@@ -5711,7 +5711,7 @@
 	     BEF_QTY, AFT_QTY, DIFF_QTY, BEF_BOX, BEF_EA, AFT_BOX, AFT_EA, PACK_QTY,
 	     LEDGER_SEQ, REMARK, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (#{batchNo,jdbcType=NVARCHAR}, ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'),
+	    (#{batchNo,jdbcType=NVARCHAR}, ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'),
 	     #{prodSeq}, #{prodCd,jdbcType=NVARCHAR}, REPLACE(ISNULL(#{baseDt,jdbcType=NVARCHAR},''),'-',''),
 	     #{befQty,jdbcType=INTEGER}, #{aftQty,jdbcType=INTEGER}, #{diffQty,jdbcType=INTEGER},
 	     #{befBox,jdbcType=INTEGER}, #{befEa,jdbcType=INTEGER},
@@ -6077,7 +6077,7 @@
 	    (COMP_CD, PO_DT, PO_NO, VENDOR_CD, VENDOR_NM, MGR_CD, MGR_NM, TOT_BOX_QTY, TOT_EA_QTY, TOT_QTY,
 	     SUPPLY_AMT, VAT_AMT, TOT_AMT, DC_AMT, REMARK, SHARE_TOKEN, SHARE_CNT, ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), REPLACE(ISNULL(#{poDt,jdbcType=VARCHAR},''),'-',''), #{poNo,jdbcType=VARCHAR},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), REPLACE(ISNULL(#{poDt,jdbcType=VARCHAR},''),'-',''), #{poNo,jdbcType=VARCHAR},
 	     #{vendorCd,jdbcType=VARCHAR}, #{vendorNm,jdbcType=NVARCHAR}, #{mgrCd,jdbcType=VARCHAR}, #{mgrNm,jdbcType=NVARCHAR},
 	     #{totBoxQty,jdbcType=DECIMAL}, #{totEaQty,jdbcType=DECIMAL}, #{totQty,jdbcType=DECIMAL},
 	     #{supplyAmt,jdbcType=DECIMAL}, #{vatAmt,jdbcType=DECIMAL}, #{totAmt,jdbcType=DECIMAL}, #{dcAmt,jdbcType=DECIMAL},
@@ -6112,7 +6112,7 @@
 	    (COMP_CD, PO_SEQ, ROW_NO, PROD_SEQ, PROD_CD, PROD_NM, SPEC, PACK_QTY, BOX_QTY, EA_QTY, QTY, UNIT_PRICE, AMT,
 	     DC_AMT, SUPPLY_AMT, VAT_AMT, TOT_AMT, SERVICE_QTY, TAX_GB, REMARK, CLOSE_YN, CLOSE_RMK, ACTION_YN, REG_DTTM, REG_USER)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{poSeq,jdbcType=BIGINT}, #{rowNo,jdbcType=INTEGER}, #{prodSeq,jdbcType=INTEGER},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{poSeq,jdbcType=BIGINT}, #{rowNo,jdbcType=INTEGER}, #{prodSeq,jdbcType=INTEGER},
 	     #{prodCd,jdbcType=VARCHAR}, #{prodNm,jdbcType=NVARCHAR}, #{spec,jdbcType=NVARCHAR}, #{packQty,jdbcType=DECIMAL},
 	     #{boxQty,jdbcType=DECIMAL}, #{eaQty,jdbcType=DECIMAL}, #{qty,jdbcType=DECIMAL}, #{unitPrice,jdbcType=DECIMAL}, #{amt,jdbcType=DECIMAL},
 	     #{dcAmt,jdbcType=DECIMAL}, #{supplyAmt,jdbcType=DECIMAL}, #{vatAmt,jdbcType=DECIMAL}, #{totAmt,jdbcType=DECIMAL}, #{serviceQty,jdbcType=DECIMAL},
@@ -6276,7 +6276,7 @@
 	     SEND_GB, SEND_TO, SUBJECT, MEMO, SHARE_URL, TOT_AMT, RESULT_GB, ERR_MSG, TRACK_KEY,
 	     ACTION_YN, REG_DTTM, REG_USER, REG_IP)
 	  VALUES
-	    (ISNULL(#{compCd,jdbcType=VARCHAR},'W1234567'), #{docGb,jdbcType=NVARCHAR}, #{docSeq,jdbcType=BIGINT},
+	    (ISNULL(#{compCd,jdbcType=VARCHAR},'1298667271'), #{docGb,jdbcType=NVARCHAR}, #{docSeq,jdbcType=BIGINT},
 	     REPLACE(ISNULL(#{docDt,jdbcType=NVARCHAR},''),'-',''), #{docNo,jdbcType=NVARCHAR},
 	     #{vendorCd,jdbcType=NVARCHAR}, #{vendorNm,jdbcType=NVARCHAR},
 	     #{sendGb,jdbcType=NVARCHAR}, #{sendTo,jdbcType=NVARCHAR}, #{subject,jdbcType=NVARCHAR},

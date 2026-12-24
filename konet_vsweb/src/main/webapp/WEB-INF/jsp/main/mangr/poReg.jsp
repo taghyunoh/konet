@@ -35,6 +35,7 @@
      판매등록 거래명세표와 **같은 파일·같은 표**를 쓴다(docGb 로만 갈린다). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/send-hist.js?v=20260910f"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224c"></script>   <%-- 상품 사진 보기 — 명세 표·상품 선택 창 상품코드 앞 작은 사진, 누르면 크게 (2026-12-24) --%>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" crossorigin="anonymous"></script>
 <style>
   :root{ --bd:#dbe2ea; --teal:#137a6c; --bg:#f5f7f9; }
@@ -188,6 +189,8 @@
       <button class="btn" id="btnReq" onclick="rqOpen()" title="대시보드(납기현황표)의 [📋 발주목록 실행]으로 만든 발주목록을 봅니다.">📋 발주목록 리스트</button>
       <%-- 💬 카톡 주문 (2026-11-05 「판매등록 카톡글 올리기처럼 발주서관리에서」) — 카톡 글을 붙여넣어 품목·수량으로 갈라 명세에 담는다 --%>
       <button class="btn kakao" id="btnKt" onclick="ktOpen()" title="카톡 주문 창이 열립니다.&#10;「복숭아자두--2 레드자몽--1 …」 같은 글을 붙여넣고 [분류]하면 품목·수량으로 갈라 보여 주고,&#10;체크한 줄을 [→ 발주서로] 넘겨 이 화면에서 확인 후 [발주서 저장]합니다.">💬 카톡 주문 가져오기</button>
+      <%-- ☑ 사진보기 (2026-12-24 사용자 「매입,판매,발주서 사진 내용 사진보기 체크하면 보이게로 변경」) — 꺼 두면(처음) 상품 사진이 안 보인다. 동작은 prod-photo-view.js(.ppv-ck) --%>
+      <label class="ppv-ckl" title="체크하면 상품코드 앞에 상품 사진이 보입니다(명세 표 · 상품 선택 창). 사진을 누르면 크게 봅니다 — 사진은 상품코드 등록에서 넣습니다"><input type="checkbox" class="ppv-ck" data-ppk="po"> 사진보기</label>
       <span id="stat" class="trx-st new" style="margin-left:auto"></span><span id="poNewLn" class="trx-st new" style="margin-left:auto"></span>
     </div>
     <div class="gridwrap" id="poGridWrap" style="margin-top:10px">
@@ -321,7 +324,7 @@
 </div></div>
 <!-- 상품 선택 팝업 — ☑ 로 여러 개를 한 번에 담는다(2026-09-07). 줄을 그냥 누르면 종전대로 한 개만 담고 닫힌다. -->
 <div class="pop" id="prodPop"><div class="box">
-  <div class="ph">상품 선택 <input type="text" id="prodQ" placeholder="코드·상품명·규격" oninput="prodRender()"><button class="btn" onclick="prodClose()">닫기</button></div>
+  <div class="ph">상품 선택 <input type="text" id="prodQ" placeholder="코드·상품명·규격" oninput="prodRender()"><label class="ppv-ckl" title="체크하면 상품코드 앞에 상품 사진이 보입니다(명세 표 · 상품 선택 창). 사진을 누르면 크게 봅니다 — 사진은 상품코드 등록에서 넣습니다"><input type="checkbox" class="ppv-ck" data-ppk="po"> 사진보기</label><button class="btn" onclick="prodClose()">닫기</button></div>
   <div class="pb"><table><thead><tr><th class="ck" style="width:38px"><input type="checkbox" id="prodAll" onclick="prodAllToggle(this.checked)" title="이 목록 전체 선택"></th><th style="width:100px">코드</th><th>상품명</th><th style="width:150px">규격</th><th style="width:56px">입수</th><th style="width:70px" title="재고 원장 합 — 적정재고 미달·0 이하면 빨강 (2026-09-16)">현재고</th><th style="width:90px" title="상품마스터 매입가 — 담을 때 단가로 들어갑니다">매입단가</th><th style="width:150px" title="최근 6개월 매입 단가 이력에서 가장 싼 거래처 (P2-b 2026-09-16). 마스터 매입가보다 싸면 빨강 — 발주하기 전에 어디서 살지 보라고">최저 거래처</th><th style="width:60px">과세</th></tr></thead><tbody id="prodBody"></tbody></table></div>
   <div class="pf" style="display:flex; align-items:center; gap:8px; text-align:left">
     <span id="prodSelInfo" style="margin-right:auto; color:#6b7a89; font-size:12.5px">여러 개는 왼쪽 <b>☑</b> 로 고른 뒤 [담기] — 줄을 누르면 한 개만 담고 닫힙니다.</span>
@@ -1078,7 +1081,7 @@ function render(){
       +'<td class="c"><span class="del" title="이 줄 삭제" onclick="delRow('+i+')">✕</span></td>'
       /* 코드 칸 — 빈 줄은 직접 쳐서 고른다(pin*, 2026-09-10 「매입등록하는 것처럼」). 담긴 줄은 코드를 눌러 다른 상품으로 바꾼다 */
       +(o.prodCd
-        ? '<td class="c"><span class="lnk" title="클릭 → 다른 상품으로 바꾸기" onclick="prodOpen('+i+')">'+esc(o.prodCd)+'</span></td>'
+        ? '<td class="c" data-ppc="'+esc(o.prodCd)+'">'+(window.ppvThumb?window.ppvThumb(o.prodCd):'')+'<span class="lnk" title="클릭 → 다른 상품으로 바꾸기" onclick="prodOpen('+i+')">'+esc(o.prodCd)+'</span></td>'   /* 상품 사진(2026-12-24) — 누르면 크게 보기만(상품 바꾸기 창은 코드 글자를 눌러야) */
         : '<td class="l" style="padding:2px 3px"><div style="display:flex;align-items:center;gap:2px">'
           +'<input class="l pin" data-r="'+i+'" placeholder="코드·상품명" autocomplete="off" oninput="pinInput(this)" onkeydown="pinKey(this,event)" onblur="pinBlur()">'
           +'<span class="lnk" title="상품 선택 팝업으로 찾기" style="font-size:12px;text-decoration:none" onclick="prodOpen('+i+')">🔍</span></div></td>')
@@ -1106,7 +1109,8 @@ function render(){
 function setv(i,k,v){ var o=_rows[i]; if(!o) return; o[k]=(k==='prodNm'||k==='spec'||k==='remark')?v:n(v); render(); }
 function delRow(i){ _rows.splice(i,1); render(); }
 function calcAll(){ var t={cnt:0,box:0,ea:0,qty:0,amt:0,dc:0,sup:0,vat:0,tot:0,svc:0}; _rows.forEach(function(o){ if(!o.prodCd) return; calcRow(o); t.cnt++; t.box+=n(o.boxQty); t.ea+=n(o.eaQty); t.qty+=o.qty; t.amt+=o.amt; t.dc+=n(o.dcAmt); t.sup+=o.supplyAmt; t.vat+=o.vatAmt; t.tot+=o.totAmt; t.svc+=n(o.serviceQty); }); return t; }
-function prodOpen(i){ _prodRow=i; _prodSel=[]; document.getElementById('prodPop').classList.add('on'); document.getElementById('prodQ').value=''; prodRender(); loadMasters();setTimeout(function(){ document.getElementById('prodQ').focus(); },50); }
+function prodOpen(i){ _prodRow=i; _prodSel=[]; if(window.ppvLoad) window.ppvLoad();   /* 상품 사진 정보 — 창을 열 때마다 다시 */
+  document.getElementById('prodPop').classList.add('on'); document.getElementById('prodQ').value=''; prodRender(); loadMasters();setTimeout(function(){ document.getElementById('prodQ').focus(); },50); }
 function prodClose(){ document.getElementById('prodPop').classList.remove('on'); }
 /* ★주코드·서브코드 표시 (2026-10-02 사용자 「발주관리에 상품코드도 표시 부탁」) — 매입 등록의 상품 선택 창과 같은 표시 :
      · 이 줄의 코드가 다른 주코드의 서브(매칭코드)이면 위 = [주] 주코드(누르면 주코드로 담는다) · 아래 = [서브] 이 줄의 코드, 상품명도 위 = 마스터 이름.
@@ -1140,16 +1144,20 @@ function prodRender(){ var q=(document.getElementById('prodQ').value||'').trim()
     var hay=(p.prodCd+' '+(p.prodNm||'')+' '+(p.spec||'')+' '+exts.map(function(e){ return e.extItemCd+' '+(e.extItemNm||''); }).join(' ')).toLowerCase();
     if(q && hay.indexOf(q)<0) continue; k++; _prodShown.push(i);
     var on=_prodSel.indexOf(i)>=0, sb=sub[cdS], cdCell=esc(p.prodCd), mst='';
+    /* 상품 사진 (2026-12-24 「발주서 관리에도 사진 있으면」) — 매입·판매등록 상품 선택 창과 같다 : 이 줄 자신의 코드에 넣은 사진을 코드 앞에, 주·서브 두 줄짜리 칸은 «서브» 줄에.
+       누르면 크게 보기만 열리고 줄은 담기지 않는다(prod-photo-view.js 가 먼저 잡는다). 사진 정보가 늦게 오면 data-ppc 자리에 끼워 넣는다 */
+    var ppA=' data-ppc="'+esc(p.prodCd)+'"', ppI=(window.ppvThumb?window.ppvThumb(p.prodCd):''), tdA=ppA+' style="white-space:nowrap"', tdI=ppI;
     if(sb){ var mi=idx[String(sb.prodCd)], mp=(mi!=null)?_prods[mi]:null;
       cdCell='<div><span style="display:inline-block;padding:0 5px;border-radius:8px;background:#e3f2ee;color:#0f6b5e;font-size:11px;font-weight:700">주</span> '
         +(mi!=null ? '<a href="javascript:;" style="font-size:11.5px;color:#1f7a4d;font-weight:700;text-decoration:underline" onclick="event.stopPropagation();prodPick('+mi+')" title="주코드로 담습니다">'+esc(sb.prodCd)+'</a>'
                    : '<span style="font-size:11.5px;color:#1f7a4d;font-weight:700" title="주코드가 상품 목록에 없습니다(거래중지 등)">'+esc(sb.prodCd)+'</span>')+'</div>'
-        +'<div style="margin-top:2px"><span style="display:inline-block;padding:0 5px;border-radius:8px;background:#fdecea;color:#c0392b;font-size:11px;font-weight:700">서브</span> '+esc(p.prodCd)+'</div>';
+        +'<div style="margin-top:2px;white-space:nowrap"'+ppA+'>'+ppI+'<span style="display:inline-block;padding:0 5px;border-radius:8px;background:#fdecea;color:#c0392b;font-size:11px;font-weight:700">서브</span> '+esc(p.prodCd)+'</div>';
+      tdA=''; tdI='';
       var mnm=(mp&&mp.prodNm)||sb.prodNm||'';
       if(mnm) mst='<div style="font-size:11.5px;color:#8a97a3;margin-bottom:2px">마스터 : '+esc(mnm)+'</div>'; }
     h+='<tr class="pick'+(on?' sel':'')+'" onclick="prodPick('+i+')"'+(sb?' title="서브코드입니다 — 누르면 주코드 '+esc(sb.prodCd)+' 로 담깁니다"':'')+'>'
       +'<td class="ck" onclick="event.stopPropagation()"><input type="checkbox"'+(on?' checked':'')+' onclick="prodToggle('+i+',event)"></td>'
-      +'<td>'+cdCell+'</td><td class="l">'+mst+esc(p.prodNm)+'</td><td class="l">'+esc(p.spec)+'</td><td>'+fmtQ(p.packQty||1)+'</td>'
+      +'<td'+tdA+'>'+tdI+cdCell+'</td><td class="l">'+mst+esc(p.prodNm)+'</td><td class="l">'+esc(p.spec)+'</td><td>'+fmtQ(p.packQty||1)+'</td>'
       +(function(){ var s=stkInfo(String(p.prodCd)); return '<td class="r stk'+(s.low?' low':'')+'" title="'+(s.cur==null?'재고 원장에 기록이 없는 품목':('현재고 '+fmtQ(s.cur)+(s.safe?' · 적정 '+fmtQ(s.safe):'')))+'">'+(s.cur==null?'—':fmtQ(s.cur))+'</td>'; })()   // 현재고 (2026-09-16)
       +'<td class="r">'+fmt(p.inPrice)+'</td>'
       +vpcCell(String(p.prodCd), n(p.inPrice))   // 최저 거래처 (P2-b)
@@ -1578,6 +1586,7 @@ function poOpen(seq, cb){ post('/mangr/poDetail.do','poSeq='+seq).then(function(
 
 /* ── 목록 ── */
 function poLoad(selSeq){
+  if(window.ppvLoad) window.ppvLoad();   /* 상품 사진 정보 — 조회할 때마다 다시(그 사이 상품코드 등록에서 넣은 사진이 보이게) */
   /* [리스트 조회] — 품목 칸에 코드가 남아 있으면 그 품목의 발주이력을 다시, 비어 있으면 보통 목록 (2026-11-05 「지우고 조회해야 정상 조회로」) */
   var phq=(document.getElementById('phQ').value||'').trim().split(' ')[0];
   if(phq && selSeq==null){ _ph.cd=phq; phLoad(); return; }

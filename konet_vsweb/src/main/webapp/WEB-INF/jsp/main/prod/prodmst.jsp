@@ -716,29 +716,56 @@ function prodExcel(){
   }
   var head=['코드','구분','주코드','주상품명','서브코드(참고 품목코드)',
             '상품명','규격','제조사','유형','과세','입수수량','입고단가','판매단가','도매단가','적정재고','판매기본수량','낱개바코드','박스바코드','조회순서'];
-  var aoa=[head].concat(list.map(function(o){
+  var rows=list.map(function(o){
     var sb=_subOf[String(o.prodCd)];
     var mnm='';
     if(sb){ for(var i=0;i<list.length;i++){ if(String(list[i].prodCd)===String(sb.prodCd)){ mnm=list[i].prodNm||''; break; } }
             if(!mnm) mnm=sb.prodNm||''; }
     return [o.prodCd, sb?'서브':'', sb?sb.prodCd:'', mnm, subsOf(o.prodSeq).join('\n'),
             o.prodNm,o.spec,o.makerNm,o.typeNm,o.taxGb,o.packQty,o.inPrice,o.salePrice,o.wholePrice,o.safeStock,o.saleBaseQty,o.unitBarcode,o.boxBarcode,o.sortOrd];
-  }));
+  });
+  /* ★기존 출력 서식으로 (2026-12-24 사용자 「여기도 엑셀출력 수정」) — 상품코드 등록 pcExcel·품목별재고현황(stkExcel)과 같은 모양 :
+       1줄 제목(굵게 15 · 가운데) · 2줄 조건 줄(검색어 · 건수 · 출력일) · 3줄 머리글(하늘색 D9EDF7 · 굵게) · 자료(맑은 고딕 10 · 검은 가는 테두리 · 숫자는 오른쪽 #,##0).
+     칸 구성·순서는 종전 그대로다. 서식은 서식본(xlsx-js-style)일 때만 먹고, 못 불러오면 같은 배치로 무색 저장. CSV 는 제목·조건 줄 없이 표만(flat). */
+  var qv=(document.getElementById('q').value||'').trim();
+  var dt=new Date(), ymd=dt.getFullYear()+'-'+('0'+(dt.getMonth()+1)).slice(-2)+'-'+('0'+dt.getDate()).slice(-2);
+  var flat=[head].concat(rows);
+  var aoa=[['상품(품목) 목록'], ['조건 : '+(qv?'검색 「'+qv+'」':'전체')+'    건수 : '+list.length.toLocaleString()+'건 (전체 '+PROD.length.toLocaleString()+'건)    출력일 : '+ymd], head].concat(rows);
+  var fnm='상품마스터_'+ymd.replace(/-/g,'')+'.xlsx';
   var P=window.parent;
-  function byLib(LIB){
-    var ws=LIB.utils.aoa_to_sheet(aoa);
+  function byLib(LIB, styled){
+    var ws=LIB.utils.aoa_to_sheet(aoa), NC=head.length, r, c, ref, st;
     /* 코드 / 구분 / 주코드 / 주상품명 / 서브코드 … 앞 5칸이 새로 늘었다(2026-08-17) */
     ws['!cols']=[{wch:14},{wch:6},{wch:14},{wch:36},{wch:40},
                  {wch:44},{wch:16},{wch:14},{wch:16},{wch:6},{wch:8},{wch:11},{wch:11},{wch:11},{wch:9},{wch:9},{wch:16},{wch:16},{wch:9}];
-    var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb,ws,'상품마스터'); LIB.writeFile(wb,'상품마스터.xlsx'); toast('📥 엑셀 저장 완료 · '+list.length+'건');
+    ws['!merges']=[ { s:{r:0,c:0}, e:{r:0,c:NC-1} }, { s:{r:1,c:0}, e:{r:1,c:NC-1} } ];
+    var NUM={10:1,11:1,12:1,13:1,14:1,15:1,18:1}, CEN={0:1,1:1,2:1,9:1,16:1,17:1};   /* 숫자 칸 = 입수·단가 셋·적정재고·기본수량·조회순서 / 가운데 = 코드·구분·주코드·과세·바코드 */
+    for(r=3;r<aoa.length;r++) for(c in NUM){ ref=LIB.utils.encode_cell({r:r,c:Number(c)}); if(ws[ref] && ws[ref].t==='n') ws[ref].z=(Math.round(ws[ref].v)===ws[ref].v ? '#,##0' : '#,##0.##'); }
+    if(styled){
+      var bd={ style:'thin', color:{ rgb:'000000' } }, box={ top:bd, bottom:bd, left:bd, right:bd };
+      for(r=0;r<aoa.length;r++) for(c=0;c<NC;c++){
+        ref=LIB.utils.encode_cell({r:r,c:c}); if(!ws[ref]) ws[ref]={ t:'s', v:'' };
+        st={ font:{ name:'맑은 고딕', sz:10 }, alignment:{ vertical:'center' } };
+        if(r===0){ st.font={ name:'맑은 고딕', sz:15, bold:true }; st.alignment.horizontal='center'; }
+        else if(r===1){ st.alignment.horizontal='left'; st.border={ bottom:bd }; }
+        else if(r===2){ st.font.bold=true; st.alignment.horizontal='center'; st.alignment.wrapText=true; st.fill={ fgColor:{ rgb:'D9EDF7' } }; st.border=box; }
+        else {
+          st.border=box; st.alignment.horizontal = NUM[c] ? 'right' : (CEN[c] ? 'center' : 'left');
+          if(c===4) st.alignment.wrapText=true;                                   /* 서브코드 = 여러 개면 줄바꿈으로 들어 있다 */
+          if(c===1 && ws[ref].v==='서브') st.font.color={ rgb:'B06A00' };
+        }
+        ws[ref].s=st; }
+      ws['!rows']=[{ hpt:26 }, { hpt:18 }, { hpt:20 }];
+    }
+    var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb,ws,'상품마스터'); LIB.writeFile(wb,fnm); toast('📥 엑셀 저장 완료 · '+list.length+'건'+(styled?'':' — 서식 없이'));
   }
-  try{ if(P && P.ssLoadStyleXlsx){ P.ssLoadStyleXlsx(function(XS){ var LIB=XS||P.XLSX; if(LIB){ byLib(LIB); } else { csvFallback(); } }); return; } }catch(e){}
-  if(P && P.XLSX){ byLib(P.XLSX); return; }
+  try{ if(P && P.ssLoadStyleXlsx){ P.ssLoadStyleXlsx(function(XS){ var LIB=XS||P.XLSX; if(LIB){ byLib(LIB, !!XS); } else { csvFallback(); } }); return; } }catch(e){}
+  if(P && P.XLSX){ byLib(P.XLSX, false); return; }
   csvFallback();
   function csvFallback(){
-    var csv=aoa.map(function(r){ return r.map(function(c){ c=(c==null?'':(''+c)); return '"'+c.replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n');
-    var blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}); var a=document.createElement('a');
-    a.href=URL.createObjectURL(blob); a.download='상품마스터.csv'; document.body.appendChild(a); a.click(); a.remove();
+    var csv=flat.map(function(r){ return r.map(function(c){ c=(c==null?'':(''+c)); return '"'+c.replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n');
+    var blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}); var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=fnm.replace(/\.xlsx$/,'.csv'); document.body.appendChild(a); a.click(); a.remove();
     toast('📥 CSV 저장 완료 · '+list.length+'건');
   }
 }

@@ -3,7 +3,7 @@
 <%-- 메시지는 프로젝트 공통 컴포넌트를 쓴다 — 로그인 화면(base_login.jsp)과 같은 모양.
      SweetAlert 가 아니라 이 파일이 표준이다(_alertBox / _confirmBox / _toast). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>   <%-- 상품 사진 보기 — 명세 표 상품코드 칸의 작은 사진 · 누르면 크게 (2026-12-24) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224c"></script>   <%-- 상품 사진 보기 — 명세 표 상품코드 칸의 작은 사진 · 누르면 크게 (2026-12-24) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261216"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261217"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
@@ -272,6 +272,9 @@
       <%-- 발주서 (2026-10-30 사용자 「매입등록에서 해당 자료에 대하여 발주서 정보 보여줘요, 일괄등록 옆에」) — 이 전표의 줄이 들고 있는 발주 연결(poSeq)로 발주서를 읽어 보여 준다.
            [발주분]으로 담았거나 발주서관리 [매입전환]으로 만든 전표만 발주서가 있다. 서버는 그대로(/mangr/poDetail.do). --%>
       <button class="pu-btn" id="puPoiBtn" onclick="puPoiOpen()" title="이 전표에 연결된 발주서 보기 — 발주 수량 · 기입고 · 잔량 · 이 전표 수량 · 🖨 발주서 인쇄">📋 발주서</button>
+      <%-- ☑ 사진보기 (2026-12-24 사용자 「매입,판매,발주서 사진 내용 사진보기 체크하면 보이게로 변경」) — 꺼 두면(처음) 상품 사진이 안 보인다. 동작은 prod-photo-view.js(.ppv-ck).
+           자리 = [📋 발주서] 단추 옆(같은 날 사용자 캡처 「발주서 옆으로」 — 처음엔 작업 단추 줄의 「거래내역서 엑셀」 뒤였다). --%>
+      <label class="ppv-ckl" style="margin:0 0 7px 4px" title="체크하면 상품코드 앞에 상품 사진이 보입니다(명세 표 · 상품 선택 창). 사진을 누르면 크게 봅니다 — 사진은 상품코드 등록에서 넣습니다"><input type="checkbox" class="ppv-ck" data-ppk="pu"> 사진보기</label>
       <div class="pu-bal">
         <span>현잔고 <b id="puBalNow">0</b></span>
         <span>거래후잔고 <b id="puBalAfter">0</b></span>
@@ -438,6 +441,7 @@
   <div class="box">
     <div class="hd">상품 선택
       <input type="text" id="puProdQ" placeholder="상품코드·상품명" style="flex:1; height:30px; border:1px solid var(--pu-bd); border-radius:6px; padding:0 8px" oninput="puProdRender()">
+      <label class="ppv-ckl" title="체크하면 상품코드 앞에 상품 사진이 보입니다(명세 표 · 상품 선택 창). 사진을 누르면 크게 봅니다 — 사진은 상품코드 등록에서 넣습니다"><input type="checkbox" class="ppv-ck" data-ppk="pu"> 사진보기</label>
     </div>
     <div class="bd"><table><thead><tr><th style="width:44px" title="체크한 순서대로 한꺼번에 담습니다">✔</th><th style="width:110px">상품코드</th><th>상품명</th><th style="width:110px">규격</th><th style="width:60px">입수</th><th style="width:90px">매입가</th></tr></thead>
       <tbody id="puProdBody"></tbody></table></div>

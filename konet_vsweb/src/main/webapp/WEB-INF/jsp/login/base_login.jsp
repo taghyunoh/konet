@@ -10,7 +10,7 @@
   /* ── 로그인 화면 색 (2026-12-08 「두가지 만들고 설정에서 바꿀수있게」 · 「DB 설정」) ──
      노랑(yellow · 처음 값) / 파랑(blue) 두 가지. 고르는 곳 = 기준정보관리 ▸ 회사 정보 수정 ▸ ⚙ 기능 ▸ 화면 ▸ 「로그인 화면 색」
      → 회사 설정(TBL_COMP_SET.SET_JSON 의 func.loginTheme)에 저장된다. 어느 PC·브라우저에서 열어도 같다.
-     · 로그인 전이라 세션에 회사가 없다 → 기본 회사(W1234567 — UserServiceImpl.compSetInt 와 같은 값)의 설정을 읽는다.
+     · 로그인 전이라 세션에 회사가 없다 → 기본 회사(1298667271 — UserServiceImpl.compSetInt 와 같은 값)의 설정을 읽는다.
      · 자바를 안 고치려고 JSP 가 서비스 빈을 직접 꺼낸다(컨트롤러 여러 곳이 이 JSP 를 돌려준다 — /konet.do · /main.do 미로그인 · iframe 조각들).
      · 못 읽으면 노랑. 주소에 ?theme=blue|yellow 를 붙이면 저장 없이 그 색으로 본다(설정 화면의 [미리보기]가 쓴다). */
   String lgTheme = "yellow";
@@ -18,7 +18,7 @@
     org.springframework.web.context.WebApplicationContext lgAc =
         org.springframework.web.context.support.WebApplicationContextUtils.getWebApplicationContext(application);
     if (lgAc != null) {
-      Map<String,Object> lgP = new HashMap<String,Object>(); lgP.put("compCd", "W1234567");
+      Map<String,Object> lgP = new HashMap<String,Object>(); lgP.put("compCd", "1298667271");
       String lgJs = lgAc.getBean(egovframework.konet.user.service.UserService.class).selectCompSetJson(lgP);
       if (lgJs != null && java.util.regex.Pattern.compile("\"loginTheme\"\\s*:\\s*\"blue\"").matcher(lgJs).find()) lgTheme = "blue";
     }

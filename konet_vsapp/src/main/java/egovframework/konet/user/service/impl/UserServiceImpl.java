@@ -615,7 +615,7 @@ public class UserServiceImpl implements UserService {
 	private int parcelFeeDefOf(String compCd) {   // 회사 설정 SET_JSON 의 func.parcelFeeDef(기본 4500) — JSON 라이브러리 없이 숫자만 뽑는다
 		try {
 			java.util.Map<String,Object> p = new java.util.HashMap<String,Object>();
-			p.put("compCd", (compCd == null || compCd.trim().isEmpty()) ? "W1234567" : compCd);
+			p.put("compCd", (compCd == null || compCd.trim().isEmpty()) ? "1298667271" : compCd);
 			String js = mapper.selectCompSetJson(p);
 			if (js != null) {
 				java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"parcelFeeDef\"\\s*:\\s*\"?(\\d+)").matcher(js);
