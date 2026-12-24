@@ -51,11 +51,11 @@
   .sa-sub{ color:#1f2a37; margin-bottom:12px; font-size:12.5px; font-weight:600; }
   .sa-card{ background:#fff; border:1px solid var(--sa-bd); border-radius:10px; padding:12px; margin-bottom:12px; }
   /* 검색·조건줄은 한 줄로 붙인다(2026-07-25 요청). 넘치면 이 줄만 가로 스크롤 */
-  /* 전표 상태 꼬리표 (2026-12-24 사용자 「신규인지 기존것인지 구분이 안 되서」) — 신규 = 초록 · 기존 전표를 고치는 중 = 주황. 글만 있던 것을 색으로 */
+  /* 전표 상태 꼬리표 (2026-12-24) — 신규(저장 전 새 전표)만 초록으로 보인다. 「기존 … 수정 중」 주황 꼬리표는 같은 날 뺐다
+     (사용자 「입력시 표시 있으니 기존수정중 … 내용 제거」 — 새로 넣은 줄이 초록으로 보이므로) */
   .trx-st{ display:inline-block; flex:0 0 auto; margin-left:8px; padding:4px 12px; border-radius:14px; font-size:13px; font-weight:800; white-space:nowrap; line-height:1.35; }
   .trx-st:empty{ display:none; }
   .trx-st.new{ background:#e2f5e9; color:#14693b; border:1px solid #9bd3b0; }
-  .trx-st.edit{ background:#fff0d9; color:#9a4b00; border:1px solid #f0bf7d; }
   .sa-row{ display:flex; gap:8px; align-items:flex-end; flex-wrap:nowrap; overflow-x:auto; margin-bottom:8px; }
   .sa-fld{ display:flex; flex-direction:column; gap:3px; }
   .sa-fld label{ font-size:12px; font-weight:700; color:#1f2a37; white-space:nowrap; }
@@ -118,6 +118,9 @@
      배경까지 칠하면 입력칸이 묻혀 읽기 어려워, 아주 옅은 분홍만 깐다. */
   .sa-grid tr.ret td{ color:#c0392b; background:#fff5f4; }
   .sa-grid tr.ret td.no{ background:#ffe9e6; color:#c0392b; }
+  /* 저장 전 새 줄 (2026-12-24 사용자 「기존것하고 저장전 자료구분이 안되서」) — 기존 전표를 열어 둔 채 새로 넣은 줄만 초록. 저장된 줄은 그대로(흰색) */
+  .sa-grid tr.newln:not(.ret) td{ background:#ecf9f0; }
+  .sa-grid tr.newln td.no{ background:#bfe8cd; color:#14693b; font-weight:800; box-shadow:inset 4px 0 0 #2e9e5b; }
   .sa-grid tr.ret input, .sa-grid tr.ret select, .sa-grid tr.ret .lnk{ color:#c0392b; font-weight:700; }
   .sa-grid td.ops{ white-space:nowrap; padding:2px 1px; }
   .sa-grid td.ops span{ display:inline-block; width:20px; height:20px; line-height:19px; margin:0 1px;
@@ -348,7 +351,7 @@
       <button class="sa-btn" id="saBtnHist" onclick="saSendHist()" title="이 명세서를 언제·누구에게·어떤 방법으로 보냈는지, 받는 쪽이 읽었는지 봅니다.&#10;[전체 이력] 탭에서는 기간으로 모든 명세서의 전송을 훑어보고, 줄마다 [↻ 재전송]할 수 있습니다.">📨 전송이력</button>
       <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 아래 목록의 검색기간 · 거래처 칸 그대로. 자리 = 작업 단추 줄 끝(같은 날 사용자 캡처 「위치 표시로 이동」 — 처음엔 [리스트조회] 옆). 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
       <button class="sa-btn" onclick="konetTrxStmt({gb:'S', from:'saFrom', to:'saTo', find:'saFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 아래 목록의 검색기간 · 거래처 칸으로 — 판매 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
-      <span id="saState" class="trx-st new"></span>
+      <span id="saState" class="trx-st new"></span><span id="saNewLn" class="trx-st new" style="margin-left:6px"></span>
       <%-- 이 전표가 어느 견적에서 나왔는지 (2026-10-06) — 비어 있으면 견적 없는 판매 --%>
       <span id="saQtTag" style="margin-left:8px"></span>
       <span style="margin-left:auto; color:#8a97a4; font-size:11.5px"
@@ -1179,8 +1182,9 @@ function swConfirm(msg, title, okText){
 }
 /* 전표 상태 꼬리표 — kind : 'new'(저장하면 새로 등록) · 'edit'(저장하면 그 전표가 바뀐다). txt = 뒤에 붙일 말(일자 / 번호 등) */
 function saStateSet(kind, txt){ var el=document.getElementById('saState'); if(!el) return; var ed=(kind==='edit');
-  el.className='trx-st '+(ed?'edit':'new'); el.textContent=(ed?'✏️ 기존 전표 수정 중':'🆕 신규 전표')+(txt?' — '+txt:'');
-  el.title=ed?'이미 저장된 전표를 고치는 중입니다 — [저장]하면 이 전표가 바뀝니다':'새 전표입니다 — [저장]하면 새로 등록됩니다'; }
+  /* 'edit' = 아무것도 안 보인다 (2026-12-24 사용자 「기존수정중 … 내용 제거」) — 어느 전표인지는 위 전표번호 칸·아래 목록의 선택 줄이 말한다 */
+  if(ed){ el.className='trx-st'; el.textContent=''; el.title=''; return; }
+  el.className='trx-st new'; el.textContent='🆕 신규 전표'+(txt?' — '+txt:''); el.title='새 전표입니다 — [저장]하면 새로 등록됩니다'; }
 function post(url, body, isJson){
   return fetch(CTX+url, { method:'POST', credentials:'same-origin',
     headers:{'Content-Type': isJson?'application/json':'application/x-www-form-urlencoded'},
@@ -1426,8 +1430,9 @@ function saCtApply(o){
   Object.defineProperty(o,'_ct',{ value:c, writable:true, configurable:true, enumerable:false });
   return true;
 }
-function saCtTip(c){ var exp=(c.toDt && String(c.toDt)<saCtDay());
-  return '계약단가 '+fmt(c.contractPrice)+' · 납품 '+fmtDt(c.frDt)+(c.toDt?' ~ '+fmtDt(c.toDt):' ~')+(exp?' (계약 만료 — 다음 계약 전까지 마지막 계약단가)':'')+(c.srcFile?' · '+c.srcFile:''); }
+/* noFile = 계약을 올린 엑셀 파일명을 빼고 (상품을 줄에 넣을 때 알림용 — 파일명만 보면 무슨 글인지 모른다, 2026-12-24) */
+function saCtTip(c, noFile){ var exp=(c.toDt && String(c.toDt)<saCtDay());
+  return '계약단가 '+fmt(c.contractPrice)+' · 납품 '+fmtDt(c.frDt)+(c.toDt?' ~ '+fmtDt(c.toDt):' ~')+(exp?' (계약 만료 — 다음 계약 전까지 마지막 계약단가)':'')+(c.srcFile && !noFile?' · '+c.srcFile:''); }
 function emptyRow(){ return { prodCd:'', prodNm:'', spec:'', packQty:1, boxQty:0, eaQty:0, qty:0, unitPrice:0, amt:0, dcAmt:0,
                               supplyAmt:0, vatAmt:0, totAmt:0, serviceQty:0, stockCutQty:0, remark:'', eventYn:'N', trxGb:'판매', taxGb:'과세' }; }
 function saNextNo(){
@@ -1487,7 +1492,13 @@ function saBtnState(){
                            : '이 전표를 지웁니다 — 재고(수불원장)에서 빠졌던 출고도 함께 되돌아옵니다.';
   }
 }
+/* 저장 전 새 줄 — 기존 전표(_cur)를 연 채 새로 넣은 줄. 저장된 줄은 서버가 dtlSeq 를 실어 보낸다(가져오기·복사로 만든 줄은 emptyRow() 라 없다).
+   새 전표(_cur 없음)는 모든 줄이 저장 전이라 따로 칠하지 않는다 — 위 꼬리표가 «신규»다 */
+function saIsNewLn(o){ return !!(_cur && o && o.prodCd && !o.dtlSeq); }
+function saNewLnPaint(){ var el=document.getElementById('saNewLn'); if(!el) return; var c=0; if(_cur) _rows.forEach(function(o){ if(saIsNewLn(o)) c++; });
+  el.textContent = c ? '🟩 새로 넣은 줄 '+c+' · 저장 전' : ''; el.title = c ? '초록 줄은 아직 저장되지 않았습니다 — [저장]해야 이 전표에 들어갑니다' : ''; }
 function saRender(){
+  saNewLnPaint();
   var _keep = saCaptureFocus();          // 다시 그려도 커서가 있던 칸을 유지(2026-08-04 키보드 입력)
   var h = '';
   /* ★명세는 <전부> 그린다 (2026-09-10 요청 「판매등록도 동일하게」) — 8행씩 이어붙이던 규칙과 [모두 표시] 단추를 걷고 표 안 스크롤만 남긴다.
@@ -1497,7 +1508,7 @@ function saRender(){
     /* 반품 줄은 **줄 전체를 빨간색**으로 (2026-08-03 요청) — 거래구분 칸만 봐서는
          여러 줄 중 어느 것이 반품인지 눈에 안 들어온다. 글자색은 CSS(tr.ret)에서 준다. */
     var sg = isRtn(o.trxGb) ? -1 : 1;   // 표시 부호 — 반품(불량반품 포함) 줄은 −로 보인다(값은 양수, 매입등록과 동일 2026-09-05)
-    h += '<tr'+(isRtn(o.trxGb) ? ' class="ret"' : '')+'>'
+    h += '<tr class="'+(isRtn(o.trxGb) ? 'ret' : '')+(saIsNewLn(o) ? ' newln" title="저장 전 — 이 전표에 새로 넣은 줄입니다. [저장]해야 반영됩니다' : '')+'">'
       /* 맨 앞 순번 — 화면에 보이는 줄 번호(1부터). 저장 자료가 아니라 표시용이라
          줄을 지우거나 순서를 바꾸면 자동으로 다시 매겨진다. */
       + '<td class="no">'+(i+1)+'</td>'
@@ -2769,7 +2780,8 @@ function saProdPick(cd){
       if(j&&j.remark&&!o.remark) o.remark=j.remark;
     })
     .catch(function(){}).then(function(){
-      if(_ctHit && window._toast) _toast('계약단가 '+fmt(o.unitPrice)+' 적용 — '+saCtTip(o._ct),'ok');
+      /* 계약정보 알림 (2026-12-24 사용자 「.XLSX 표시가 있어서 무엇인지 몰랐음 — 계약정보로 해서 보여주세요」) — 「계약정보」라고 밝히고 엑셀 파일명은 뺀다 */
+      if(_ctHit && window._toast) _toast('계약정보 — '+saCtTip(o._ct, true),'ok');
       saCalcRow(o);
       if (_prodTargetRow === _rows.length-1) saEnsureTail();
       saRender();

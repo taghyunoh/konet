@@ -106,6 +106,9 @@
   table.g input.l{ text-align:left; }
   table.g input:focus{ outline:2px solid #bfe3dc; border-radius:3px; }
   table.g td.ro{ background:#fafbfc; color:#37475a; }
+  /* 저장 전 새 줄 (2026-12-24 사용자 「기존것하고 저장전 자료구분이 안되서」 · 「판매 ,매입 , 발주서 모두」) — 저장된 발주서에 새로 넣은 줄만 초록 */
+  table.g tr.newln td{ background:#ecf9f0; }
+  table.g tr.newln td:first-child{ background:#bfe8cd; color:#14693b; font-weight:800; box-shadow:inset 4px 0 0 #2e9e5b; }
   .po-inwh{ margin-top:2px; font-size:11px; line-height:1.2; color:#1b4f86; font-weight:700; white-space:nowrap; }   /* 입고 칸 — 들어온 창고 (2026-12-17) */
   /* 현재고·적정·최근발주 칸 (2026-09-16) — 빨강 = 적정재고 미달·0 이하 / 14일 안 발주(아직 매입 안 됨). 팝업의 현재고 칸도 같은 색 */
   table.g td.rcnt{ font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
@@ -119,11 +122,11 @@
   table.g .lnk{ color:var(--teal); text-decoration:underline; cursor:pointer; }
   table.g .del{ color:#c0392b; cursor:pointer; font-weight:800; }
   table.g input.pin::placeholder{ color:#9aa7b3; font-weight:400; }   /* 빈 줄 코드 칸 입력검색 (2026-09-10) */
-  /* 전표 상태 꼬리표 (2026-12-24 사용자 「신규인지 기존것인지 구분이 안 되서」) — 신규 = 초록 · 기존 전표를 고치는 중 = 주황. 글만 있던 것을 색으로 */
+  /* 전표 상태 꼬리표 (2026-12-24) — 신규(저장 전 새 전표)만 초록으로 보인다. 「기존 … 수정 중」 주황 꼬리표는 같은 날 뺐다
+     (사용자 「입력시 표시 있으니 기존수정중 … 내용 제거」 — 새로 넣은 줄이 초록으로 보이므로) */
   .trx-st{ display:inline-block; flex:0 0 auto; margin-left:8px; padding:4px 12px; border-radius:14px; font-size:13px; font-weight:800; white-space:nowrap; line-height:1.35; }
   .trx-st:empty{ display:none; }
   .trx-st.new{ background:#e2f5e9; color:#14693b; border:1px solid #9bd3b0; }
-  .trx-st.edit{ background:#fff0d9; color:#9a4b00; border:1px solid #f0bf7d; }
   .bar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
   .bar .cnt{ color:#37475a; font-size:13.5px; font-weight:700; background:#eef4f2; border:1px solid #cfe0da; border-radius:14px; padding:5px 13px; }
   .bar .cnt b{ color:var(--teal); }
@@ -185,7 +188,7 @@
       <button class="btn" id="btnReq" onclick="rqOpen()" title="대시보드(납기현황표)의 [📋 발주목록 실행]으로 만든 발주목록을 봅니다.">📋 발주목록 리스트</button>
       <%-- 💬 카톡 주문 (2026-11-05 「판매등록 카톡글 올리기처럼 발주서관리에서」) — 카톡 글을 붙여넣어 품목·수량으로 갈라 명세에 담는다 --%>
       <button class="btn kakao" id="btnKt" onclick="ktOpen()" title="카톡 주문 창이 열립니다.&#10;「복숭아자두--2 레드자몽--1 …」 같은 글을 붙여넣고 [분류]하면 품목·수량으로 갈라 보여 주고,&#10;체크한 줄을 [→ 발주서로] 넘겨 이 화면에서 확인 후 [발주서 저장]합니다.">💬 카톡 주문 가져오기</button>
-      <span id="stat" class="trx-st new" style="margin-left:auto"></span>
+      <span id="stat" class="trx-st new" style="margin-left:auto"></span><span id="poNewLn" class="trx-st new" style="margin-left:auto"></span>
     </div>
     <div class="gridwrap" id="poGridWrap" style="margin-top:10px">
       <%-- ★[2026-09-10] 삭제 칸을 맨 끝 → # 바로 뒤로 옮기면서 칸 폭 보관 이름을 poReg-grid → poReg-grid2 로 바꿨다.
@@ -1061,11 +1064,16 @@ var _poInc=false;
 function poIncSync(){ _poInc=(poVatGb()==='포함'); return _poInc; }
 function poSupShow(sup, tot){ return _poInc ? tot : sup; }   /* 공급가 칸에 보일 값 */
 function poVatShow(v){ return _poInc ? '' : fmt(v); }         /* 부가세 칸에 보일 글 */
+/* 저장 전 새 줄 — 기존 전표(_cur)를 연 채 새로 넣은 줄. 저장된 줄은 서버가 poDtlSeq 를 실어 보낸다(가져오기·복사로 만든 줄은 emptyRow() 라 없다).
+   새 전표(_cur 없음)는 모든 줄이 저장 전이라 따로 칠하지 않는다 — 위 꼬리표가 «신규»다 */
+function poIsNewLn(o){ return !!(_cur && o && o.prodCd && !o.poDtlSeq); }
+function poNewLnPaint(){ var el=document.getElementById('poNewLn'); if(!el) return; var c=0; if(_cur) _rows.forEach(function(o){ if(poIsNewLn(o)) c++; });
+  el.textContent = c ? '🟩 새로 넣은 줄 '+c+' · 저장 전' : ''; el.title = c ? '초록 줄은 아직 저장되지 않았습니다 — [저장]해야 이 전표에 들어갑니다' : ''; }
 function render(){
   poIncSync();
-  ensureTail(); var h='';
+  ensureTail(); var h=''; poNewLnPaint();
   _rows.forEach(function(o,i){ calcRow(o);
-    h+='<tr><td class="c ro">'+(i+1)+'</td>'
+    h+='<tr'+(poIsNewLn(o) ? ' class="newln" title="저장 전 — 이 발주서에 새로 넣은 줄입니다. [저장]해야 반영됩니다"' : '')+'><td class="c ro">'+(i+1)+'</td>'
       /* 줄 삭제 ✕ — 맨 앞 번호 바로 뒤 (2026-09-10 요청 — 판매·매입등록과 같은 자리. 종전엔 맨 끝 칸) */
       +'<td class="c"><span class="del" title="이 줄 삭제" onclick="delRow('+i+')">✕</span></td>'
       /* 코드 칸 — 빈 줄은 직접 쳐서 고른다(pin*, 2026-09-10 「매입등록하는 것처럼」). 담긴 줄은 코드를 눌러 다른 상품으로 바꾼다 */
@@ -1421,8 +1429,9 @@ function phLoad(){
 }
 /* 전표 상태 꼬리표 — kind : 'new'(저장하면 새로 등록) · 'edit'(저장하면 그 전표가 바뀐다). txt = 뒤에 붙일 말(일자 / 번호 등) */
 function poStatSet(kind, txt){ var el=document.getElementById('stat'); if(!el) return; var ed=(kind==='edit');
-  el.className='trx-st '+(ed?'edit':'new'); el.textContent=(ed?'✏️ 기존 발주서 수정 중':'🆕 신규 발주서')+(txt?' — '+txt:'');
-  el.title=ed?'이미 저장된 발주서를 고치는 중입니다 — [저장]하면 이 발주서가 바뀝니다':'새 발주서입니다 — [저장]하면 새로 등록됩니다'; }
+  /* 'edit' = 아무것도 안 보인다 (2026-12-24 사용자 「기존수정중 … 내용 제거」 → 「발주서 회색 글도 제거」) — 어느 발주서인지는 위 번호 칸·아래 목록의 선택 줄이 말한다 */
+  if(ed){ el.className='trx-st'; el.textContent=''; el.title=''; return; }   /* 회색 글(발주서 일자 - 번호 · 공유 N회 …)도 뺐다 — 사용자 「발주서 회색 글도 제거」(2026-12-24). 공유 횟수는 아래 목록 「카톡 공유」 칸·[전송이력]에 있다 */
+  el.className='trx-st new'; el.textContent='🆕 신규 발주서'+(txt?' — '+txt:''); el.title='새 발주서입니다 — [저장]하면 새로 등록됩니다'; }
 function poNew(){ _cur=null; _rows=[]; _reqPend=[]; poWhSet('',''); document.getElementById('poDt').value=today(); document.getElementById('mgrNm').value='${sessionScope.s_user_nm}'; venPick('',''); document.getElementById('remark').value=''; document.getElementById('poNo').value=''; document.getElementById('dueDt').value=''; dueTagPaint(); poDtChanged(); render(); setButtons(); poCvStat(); poStatSet('new', ''); }
 /* ── 입고예정일 (2026-12-08) ──
    dueDiff  = 오늘부터 예정일까지 날수(음수 = 지남) · 날짜가 아니면 null
