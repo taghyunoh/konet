@@ -3,6 +3,7 @@
 <%-- 메시지는 프로젝트 공통 컴포넌트를 쓴다 — 로그인 화면(base_login.jsp)과 같은 모양.
      SweetAlert 가 아니라 이 파일이 표준이다(_alertBox / _confirmBox / _toast). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>   <%-- 상품 사진 보기 — 명세 표 상품코드 칸의 작은 사진 · 누르면 크게 (2026-12-24) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261216"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261217"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
@@ -40,6 +41,11 @@
   .pu-sub{ color:#1f2a37; margin-bottom:12px; font-size:12.5px; font-weight:600; }
   .pu-card{ background:#fff; border:1px solid var(--pu-bd); border-radius:10px; padding:12px; margin-bottom:12px; }
   /* 검색·조건줄은 한 줄로 붙인다(2026-07-25 요청). 넘치면 이 줄만 가로 스크롤 */
+  /* 전표 상태 꼬리표 (2026-12-24 사용자 「신규인지 기존것인지 구분이 안 되서」) — 신규 = 초록 · 기존 전표를 고치는 중 = 주황. 글만 있던 것을 색으로 */
+  .trx-st{ display:inline-block; flex:0 0 auto; margin-left:8px; padding:4px 12px; border-radius:14px; font-size:13px; font-weight:800; white-space:nowrap; line-height:1.35; }
+  .trx-st:empty{ display:none; }
+  .trx-st.new{ background:#e2f5e9; color:#14693b; border:1px solid #9bd3b0; }
+  .trx-st.edit{ background:#fff0d9; color:#9a4b00; border:1px solid #f0bf7d; }
   .pu-row{ display:flex; gap:8px; align-items:flex-end; flex-wrap:nowrap; overflow-x:auto; margin-bottom:8px; }
   .pu-fld{ display:flex; flex-direction:column; gap:3px; }
   .pu-fld label{ font-size:12px; font-weight:700; color:#1f2a37; white-space:nowrap; }
@@ -274,7 +280,7 @@
          가로 스크롤은 JS 로 동기화한다. --%>
     <div class="pu-grid" id="puGridWrap">
       <table>
-        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:40px"><col style="width:80px"><col style="width:136px"></colgroup>
+        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:126px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:40px"><col style="width:80px"><col style="width:136px"></colgroup>
         <thead><tr>
           <th>No</th><th title="✖ 이 줄 삭제 · ＋ 이 줄 위에 삽입 · ▲▼ 순서 바꾸기">행(✖/＋/▲▼)</th><th>상품코드</th><th><label class="pu-origck" style="display:none" title="체크하면 위 표 자체가 «원본 매입전표» 보기로 바뀝니다 — 창고 때문에 나뉜 줄을 품목당 한 줄로 합치고 줄 끝 창고 칸에 창고별 수량. 보기 전용이라 고치려면 체크를 푸세요"><input type="checkbox" id="puOrigCk" onchange="puOrigToggle(this.checked)">원본보기</label> 품명(단가이력조회)</th>
           <th>[입수량]규격</th><th>BOX수량</th><th>EA수량</th>
@@ -289,7 +295,7 @@
     <div id="puGridPager" style="padding:5px 2px 0; text-align:center; min-height:22px"></div>
     <div class="pu-foot" id="puFootWrap">
       <table>
-        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:110px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:40px"><col style="width:80px"><col style="width:136px"></colgroup>
+        <colgroup><col style="width:38px"><col style="width:106px"><col style="width:126px"><col style="width:320px"><col style="width:140px"><col style="width:70px"><col style="width:70px"><col style="width:80px"><col style="width:85px"><col style="width:95px"><col style="width:70px"><col style="width:95px"><col style="width:85px"><col style="width:100px"><col style="width:60px"><col style="width:110px"><col style="width:40px"><col style="width:80px"><col style="width:136px"></colgroup>
         <tbody><tr class="tot">
           <td colspan="5">■ 합계</td>
           <td class="num" id="tBox">0</td><td class="num" id="tEa">0</td><td class="num" id="tQty">0</td>
@@ -331,7 +337,7 @@
       <button class="pu-btn" id="puMvBtn" onclick="puMvOpen()" title="이 전표 품목의 창고 이동 내역(어느 창고에서 → 어느 창고로 몇 개)을 봅니다. 옮기는 곳은 창고별재고관리 ▸ 창고별 재고현황입니다.">🔁 창고이동</button>
       <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 아래 목록의 검색기간 · 거래처 칸 그대로. 자리 = 작업 단추 줄 끝(같은 날 사용자 캡처 「위치 표시로 이동」 — 처음엔 [리스트조회] 옆). 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
       <button class="pu-btn" onclick="konetTrxStmt({gb:'P', from:'puFrom', to:'puTo', find:'puFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 아래 목록의 검색기간 · 거래처 칸으로 — 매입 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
-      <span id="puState" style="margin-left:8px; color:#3d4d5c; font-size:12.5px"></span>
+      <span id="puState" class="trx-st new"></span>
       <span style="margin-left:auto; color:#8a97a4; font-size:11.5px"
             title="상품칸에 바로 입력해 ↑↓·Enter 로 고르고, Enter 로 다음 칸/다음 줄, ↑↓ 로 줄을 오갑니다">⌨ 상품칸 입력검색 · Enter 다음칸 · ↑↓ 줄이동 · Ctrl+S 저장 · Alt+N 신규</span>
     </div>
@@ -911,6 +917,10 @@ function swConfirm(msg, title, okText){
                   onOk:function(){ resolve(true); }, onCancel:function(){ resolve(false); } });
   });
 }
+/* 전표 상태 꼬리표 — kind : 'new'(저장하면 새로 등록) · 'edit'(저장하면 그 전표가 바뀐다). txt = 뒤에 붙일 말(일자 / 번호 등) */
+function puStateSet(kind, txt){ var el=document.getElementById('puState'); if(!el) return; var ed=(kind==='edit');
+  el.className='trx-st '+(ed?'edit':'new'); el.textContent=(ed?'✏️ 기존 전표 수정 중':'🆕 신규 전표')+(txt?' — '+txt:'');
+  el.title=ed?'이미 저장된 전표를 고치는 중입니다 — [저장]하면 이 전표가 바뀝니다':'새 전표입니다 — [저장]하면 새로 등록됩니다'; }
 function post(url, body, isJson){
   return fetch(CTX+url, { method:'POST', credentials:'same-origin',
     headers:{'Content-Type': isJson?'application/json':'application/x-www-form-urlencoded'},
@@ -1286,7 +1296,7 @@ function puNew(){
   document.getElementById('puVenNm').value=''; document.getElementById('puVenNm').dataset.cd='';
   puMgrMe();
   document.getElementById('puRemark').value=''; document.getElementById('puPayAmt').value='0'; document.getElementById('puDcAmt').value='0';
-  document.getElementById('puState').textContent = '신규 전표';
+  puStateSet('new', '');
   for (var i=0;i<5;i++) _rows.push(emptyRow());
   puRender(); puNextNo();
   Array.prototype.forEach.call(document.querySelectorAll('#puListBody tr'), function(tr){ tr.classList.remove('on'); });
@@ -1438,7 +1448,7 @@ function puRender(){
       /* ★빈 줄은 '상품코드 칸에 직접 입력검색'(2026-08-04) — 칸에 쳐서 ↑↓·Enter 로 고른다(puPin*).
            고르면 그 행에 담기고 커서가 BOX수량 칸으로 넘어간다(매입 합계=BOX×입수+EA). [🔍]는 종전 팝업. */
       + (o.prodCd
-          ? '<td><span class="lnk" title="클릭 → 다른 상품으로 바꾸기" onclick="puProdOpen('+i+')">'+esc(o.prodCd)+'</span>'+(o.poDtlSeq?'<span title="발주서에서 온 줄 — 발주 연결이 살아 있습니다(발주서의 입고·잔량을 이 줄로 셉니다)" style="font-size:10px;margin-left:3px">📋</span>':'')+'</td>'
+          ? '<td data-ppc="'+esc(o.prodCd)+'">'+(window.ppvThumb?window.ppvThumb(o.prodCd):'')+'<span class="lnk" title="클릭 → 다른 상품으로 바꾸기" onclick="puProdOpen('+i+')">'+esc(o.prodCd)+'</span>'+(o.poDtlSeq?'<span title="발주서에서 온 줄 — 발주 연결이 살아 있습니다(발주서의 입고·잔량을 이 줄로 셉니다)" style="font-size:10px;margin-left:3px">📋</span>':'')+'</td>'
           : '<td class="txt" style="padding:2px 3px"><div style="display:flex;align-items:center;gap:2px">'
               + '<input class="puPin" data-r="'+i+'" data-f="prod" placeholder="상품검색" autocomplete="off"'
               +   ' oninput="puPinInput(this)" onkeydown="puPinKey(this,event)" onblur="puPinBlur()"'
@@ -1991,6 +2001,7 @@ function puDelete(){
 
 /* ── 전표 목록 ────────────────────────────────────────── */
 function puLoad(){
+  if(window.ppvLoad) window.ppvLoad();   /* 상품 사진 정보 — 조회할 때마다 다시(그 사이 상품코드 등록에서 넣은 사진이 보이게) */
   /* 품목 매입이력 (2026-11-05) — 품목 칸에 코드가 남아 있으면 그 품목으로, 비어 있으면 보통 목록(품목 모드 해제) */
   var pphq=(document.getElementById('pphQ').value||'').trim().split(' ')[0];
   if(pphq){ _pph.cd=pphq; pphLoad(); return; }
@@ -2377,6 +2388,7 @@ function pphOpen(seq, tr){
 }
 function puPick(i){
   var o = _list[i]; if(!o) return;
+  if(window.ppvLoad) window.ppvLoad();
   post('/mangr/purchaseDetail.do','purchSeq='+o.purchSeq).then(function(r){return r.json();}).then(function(j){
     var d = j&&j.data; if(!d) return;
     puApply(d);
@@ -2411,7 +2423,7 @@ function puApply(d){
     }
     return x; });
   _rows.push(emptyRow());
-  document.getElementById('puState').textContent = '수정 중 — '+fmtDt(d.purchDt)+' / '+d.purchNo;
+  puStateSet('edit', fmtDt(d.purchDt)+' / '+d.purchNo);
   /* ↪ 반품 원위치 — 이 전표에 반품(불량반품) 줄이 있을 때만 보인다 (2026-10-16) */
   var ub=document.getElementById('puUndoBtn'); if(ub) ub.style.display = _rows.some(function(o){ return o.prodCd && isRtn(o.trxGb); }) ? '' : 'none';
   puRender(); puVenBal(d.vendorCd);
@@ -2457,8 +2469,7 @@ function puCopyPick(cd){
       var v = document.getElementById('puVenNm'); v.value = ven.vendorNm||''; v.dataset.cd = ven.vendorCd||'';
       puVenBal(ven.vendorCd);         // 바뀐 거래처의 현잔고·원장으로 갱신
     }
-    document.getElementById('puState').textContent =
-      '복사본 — ' + dt + ' / ' + (ven?ven.vendorNm:'') + ' · 내용 확인 후 [저장]';
+    puStateSet('new', '복사본 · ' + dt + ' / ' + (ven?ven.vendorNm:'') + ' · 내용 확인 후 [저장]');
     puNextNo();
     Array.prototype.forEach.call(document.querySelectorAll('#puListBody tr'), function(tr){ tr.classList.remove('on'); });
   }).catch(function(e){ swErr('복사에 실패했습니다.<br><span style="font-size:12.5px;color:#3d4d5c">'+esc(e.message)+'</span>'); });
@@ -2607,6 +2618,7 @@ function puLedger(cd){
 }
 
 function puProdOpen(i){
+  if(window.ppvLoad) window.ppvLoad();   /* 상품 사진 정보 — 창을 열 때마다 다시 */
   _prodTargetRow=i; document.getElementById('puProdPop').classList.add('on');
   var q=document.getElementById('puProdQ'); q.value='';
   _ppPick = [];                          // 다중선택은 열 때마다 새로 시작
@@ -2653,6 +2665,9 @@ function puProdRender(){
   }
   document.getElementById('puProdBody').innerHTML = l.length ? l.map(function(o){
     var cd = hit[String(o.prodCd)] ? '<b style="color:#137a6c">'+esc(o.prodCd)+'</b>' : esc(o.prodCd);
+    /* 상품 사진 (2026-12-24 「상품 선택 창에도 사진 있으면」) — 이 줄 자신의 코드에 넣은 사진을 코드 앞에. 주·서브 두 줄짜리 칸은 «서브» 줄에 붙인다(사진은 그 코드의 것).
+       누르면 크게 보기만 열리고 줄은 담기지 않는다(prod-photo-view.js 가 먼저 잡는다). 사진 정보가 늦게 오면 data-ppc 자리에 끼워 넣는다 */
+    var ppA=' data-ppc="'+esc(o.prodCd)+'"', ppI=(window.ppvThumb?window.ppvThumb(o.prodCd):''), tdA=ppA+' style="white-space:nowrap"', tdI=ppI;
     /* ★이 상품코드 자체가 서브코드인 경우 — 상품마스터에 서브코드로도 한 줄이 등록돼 있다(실측 124건).
        고르기 **전에** 알아채게 표시한다. 골라도 마스터로 바뀌므로 막지는 않는다.
        ★★「서브」라고만 하면 **어느 마스터인지 모른다**(2026-08-17 지적) ⇒ 마스터 코드·품명을 같이 적는다. */
@@ -2670,8 +2685,9 @@ function puProdRender(){
           + ' <a href="javascript:;" style="font-size:11.5px;color:#1f7a4d;font-weight:700;text-decoration:underline"'
           + ' onclick="event.stopPropagation();puProdPick(\'' + esc(sb.prodCd) + '\');"'
           + ' title="마스터코드로 담습니다">' + esc(sb.prodCd) + '</a></div>'
-          + '<div style="margin-top:2px"><span style="display:inline-block;padding:0 5px;border-radius:8px;'
+          + '<div style="margin-top:2px"'+ppA+'>'+ppI+'<span style="display:inline-block;padding:0 5px;border-radius:8px;'
           + 'background:#fdecea;color:#c0392b;font-size:11px;font-weight:700">서브</span> ' + ownCd + '</div>';
+      tdA=''; tdI='';   /* 사진은 위 «서브» 줄에 붙였다 */
       /* 마스터 품명은 상품마스터에서 다시 찾는다 — 조인으로 온 이름이 비어 있는 통보도 있다. */
       var mp = null;
       for (var mi=0; mi<_prods.length; mi++){ if (String(_prods[mi].prodCd)===String(sb.prodCd)) { mp=_prods[mi]; break; } }
@@ -2690,7 +2706,7 @@ function puProdRender(){
          ⇒ 코드 칸엔 **배지만**(줄바꿈 금지), 날짜는 **상품명 뒤에** 붙인다. */
       return '<tr style="background:#f5f6f7;color:#9aa7b3" title="거래중지된 코드입니다 — 쓸 수 없습니다">'
            + '<td></td>'
-           + '<td style="white-space:nowrap">'+esc(o.prodCd)
+           + '<td style="white-space:nowrap"'+ppA+'>'+ppI+esc(o.prodCd)
            +   ' <span style="display:inline-block;padding:0 5px;border-radius:8px;background:#eceff1;'
            +   'color:#546e7a;font-size:11px;font-weight:700">중지</span></td>'
            + '<td class="txt" style="text-align:left">'+esc(o.prodNm)
@@ -2705,7 +2721,7 @@ function puProdRender(){
          + '<td style="cursor:pointer" onclick="event.stopPropagation();puProdToggle(\''+esc(o.prodCd)+'\')">'
          +   (k>=0 ? '<b style="color:#137a6c">'+(k+1)+'</b>' : '<input type="checkbox" style="pointer-events:none">')
          + '</td>'
-         + '<td>'+cd+'</td><td class="txt" style="text-align:left">'+mstNm+esc(o.prodNm)+'</td>'   /* 마스터(주) 이름이 위 · 이 줄 이름이 아래 — 코드 칸과 같은 차례 */
+         + '<td'+tdA+'>'+tdI+cd+'</td><td class="txt" style="text-align:left">'+mstNm+esc(o.prodNm)+'</td>'   /* 마스터(주) 이름이 위 · 이 줄 이름이 아래 — 코드 칸과 같은 차례 */
          + '<td>'+esc(o.spec)+'</td><td class="num">'+n(o.packQty)+'</td><td class="num">'+fmt(o.inPrice)+'</td></tr>';
     /* 🔖 서브코드 줄 — 판매등록과 **같은 모양**(코드는 코드 칸, 품명은 품명 칸)으로 붙인다.
        ★다만 누르면 ***마스터코드로*** 담긴다 — 매입을 서브코드로 잡으면 재고가 갈라지기 때문이다.
@@ -3618,7 +3634,7 @@ function puDayApply(){
     });
     rows.push(emptyRow());
     _rows = rows; _pShown = _rows.length;
-    document.getElementById('puState').textContent = '원장에서 불러옴 — '+fmtDt(_dayDt)+' · 내용 확인 후 [저장]';
+    puStateSet('new', '원장에서 불러옴 · '+fmtDt(_dayDt)+' · 내용 확인 후 [저장]');
     puRender(); puNextNo(); puVenBal(ven.cd);
     puDayClose();
   });
@@ -4077,7 +4093,7 @@ function puOrigGridRender(){
   rows.forEach(function(o,i){ var sg=isRtn(o.trxGb)?-1:1;
     var wh=o._parts.map(function(p){ return '<span style="white-space:nowrap;'+(p.head?'':'color:#8a5a00;font-weight:700')+'">'+esc(p.lab)+' '+fmtQ(p.q*sg)+'</span>'; }).join(' · ');
     h+='<tr class="orig'+(sg<0?' ret':'')+'"><td class="no">'+(i+1)+'</td><td class="txt" style="color:#7a8896;font-size:11.5px;text-align:center">'+(o._lines>1 ? o._lines+'줄 합침' : '')+'</td>'
-      +'<td class="txt">'+esc(o.prodCd)+'</td><td class="txt">'+esc(o.prodNm||'')+'</td><td class="txt">'+(o.packQty?'['+fmt(o.packQty)+']':'')+esc(o.spec||'')+'</td>'
+      +'<td class="txt" data-ppc="'+esc(o.prodCd)+'">'+(window.ppvThumb?window.ppvThumb(o.prodCd):'')+esc(o.prodCd)+'</td><td class="txt">'+esc(o.prodNm||'')+'</td><td class="txt">'+(o.packQty?'['+fmt(o.packQty)+']':'')+esc(o.spec||'')+'</td>'
       +'<td class="num">'+fmtQ(n(o.boxQty)*sg)+'</td><td class="num">'+fmtQ(n(o.eaQty)*sg)+'</td><td class="num" style="font-weight:800">'+fmtQ(n(o.qty)*sg)+'</td>'
       +'<td class="num">'+fmtP(o.unitPrice)+'</td><td class="num">'+fmt(n(o.amt)*sg)+'</td><td class="num">'+fmtP(o.dcAmt)+'</td>'
       +'<td class="num">'+fmt(n(o.supplyAmt)*sg)+'</td><td class="num">'+fmt(n(o.vatAmt)*sg)+'</td><td class="num" style="font-weight:800">'+fmt(n(o.totAmt)*sg)+'</td><td class="num">'+fmtQ(n(o.serviceQty)*sg)+'</td>'

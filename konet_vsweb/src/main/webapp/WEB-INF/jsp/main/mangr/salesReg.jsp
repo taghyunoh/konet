@@ -3,6 +3,7 @@
 <%-- 메시지는 프로젝트 공통 컴포넌트를 쓴다 — 로그인 화면(base_login.jsp)과 같은 모양.
      SweetAlert 가 아니라 이 파일이 표준이다(_alertBox / _confirmBox / _toast). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>   <%-- 상품 사진 보기 — 명세 표 상품코드 칸의 작은 사진 · 누르면 크게 (2026-12-24) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-stmt.js?v=20261210"></script>   <%-- 거래처별 거래내역서 엑셀 (2026-12-10) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/trx-hist.js?v=20261117b"></script>   <%-- 판매·매입 전표 수정이력 창 (2026-11-16) --%>
@@ -50,6 +51,11 @@
   .sa-sub{ color:#1f2a37; margin-bottom:12px; font-size:12.5px; font-weight:600; }
   .sa-card{ background:#fff; border:1px solid var(--sa-bd); border-radius:10px; padding:12px; margin-bottom:12px; }
   /* 검색·조건줄은 한 줄로 붙인다(2026-07-25 요청). 넘치면 이 줄만 가로 스크롤 */
+  /* 전표 상태 꼬리표 (2026-12-24 사용자 「신규인지 기존것인지 구분이 안 되서」) — 신규 = 초록 · 기존 전표를 고치는 중 = 주황. 글만 있던 것을 색으로 */
+  .trx-st{ display:inline-block; flex:0 0 auto; margin-left:8px; padding:4px 12px; border-radius:14px; font-size:13px; font-weight:800; white-space:nowrap; line-height:1.35; }
+  .trx-st:empty{ display:none; }
+  .trx-st.new{ background:#e2f5e9; color:#14693b; border:1px solid #9bd3b0; }
+  .trx-st.edit{ background:#fff0d9; color:#9a4b00; border:1px solid #f0bf7d; }
   .sa-row{ display:flex; gap:8px; align-items:flex-end; flex-wrap:nowrap; overflow-x:auto; margin-bottom:8px; }
   .sa-fld{ display:flex; flex-direction:column; gap:3px; }
   .sa-fld label{ font-size:12px; font-weight:700; color:#1f2a37; white-space:nowrap; }
@@ -342,7 +348,7 @@
       <button class="sa-btn" id="saBtnHist" onclick="saSendHist()" title="이 명세서를 언제·누구에게·어떤 방법으로 보냈는지, 받는 쪽이 읽었는지 봅니다.&#10;[전체 이력] 탭에서는 기간으로 모든 명세서의 전송을 훑어보고, 줄마다 [↻ 재전송]할 수 있습니다.">📨 전송이력</button>
       <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 아래 목록의 검색기간 · 거래처 칸 그대로. 자리 = 작업 단추 줄 끝(같은 날 사용자 캡처 「위치 표시로 이동」 — 처음엔 [리스트조회] 옆). 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
       <button class="sa-btn" onclick="konetTrxStmt({gb:'S', from:'saFrom', to:'saTo', find:'saFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 아래 목록의 검색기간 · 거래처 칸으로 — 판매 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
-      <span id="saState" style="margin-left:8px; color:#3d4d5c; font-size:12.5px"></span>
+      <span id="saState" class="trx-st new"></span>
       <%-- 이 전표가 어느 견적에서 나왔는지 (2026-10-06) — 비어 있으면 견적 없는 판매 --%>
       <span id="saQtTag" style="margin-left:8px"></span>
       <span style="margin-left:auto; color:#8a97a4; font-size:11.5px"
@@ -1171,6 +1177,10 @@ function swConfirm(msg, title, okText){
                   onOk:function(){ resolve(true); }, onCancel:function(){ resolve(false); } });
   });
 }
+/* 전표 상태 꼬리표 — kind : 'new'(저장하면 새로 등록) · 'edit'(저장하면 그 전표가 바뀐다). txt = 뒤에 붙일 말(일자 / 번호 등) */
+function saStateSet(kind, txt){ var el=document.getElementById('saState'); if(!el) return; var ed=(kind==='edit');
+  el.className='trx-st '+(ed?'edit':'new'); el.textContent=(ed?'✏️ 기존 전표 수정 중':'🆕 신규 전표')+(txt?' — '+txt:'');
+  el.title=ed?'이미 저장된 전표를 고치는 중입니다 — [저장]하면 이 전표가 바뀝니다':'새 전표입니다 — [저장]하면 새로 등록됩니다'; }
 function post(url, body, isJson){
   return fetch(CTX+url, { method:'POST', credentials:'same-origin',
     headers:{'Content-Type': isJson?'application/json':'application/x-www-form-urlencoded'},
@@ -1386,7 +1396,7 @@ function saNew(){
   saMgrMe();
   document.getElementById('saRemark').value=''; document.getElementById('saPayAmt').value='0'; document.getElementById('saDcAmt').value='0';
   document.getElementById('saDlvDt').value='';
-  document.getElementById('saState').textContent = '신규 전표';
+  saStateSet('new', '');
   _quoteLink = null; saQtTag();          // 새 전표는 견적 연결 없음 (2026-10-06)
   for (var i=0;i<5;i++) _rows.push(emptyRow());
   saRender(); saNextNo();
@@ -1505,7 +1515,7 @@ function saRender(){
          ★빈 줄은 '상품코드 칸에 직접 입력검색'(2026-08-04) — 칸에 쳐서 ↑↓·Enter 로 고른다(saPin*).
            고르면 그 행에 담기고 커서가 BOX수량 칸으로 넘어간다(2026-09-10, 종전 EA수량). [🔍]는 종전 상품 선택 팝업. */
       + (o.prodCd
-          ? '<td><span class="lnk" title="클릭 → 다른 상품으로 바꾸기" onclick="saProdOpen('+i+')">'+esc(o.prodCd)+'</span>'
+          ? '<td data-ppc="'+esc(o.prodCd)+'">'+(window.ppvThumb?window.ppvThumb(o.prodCd):'')+'<span class="lnk" title="클릭 → 다른 상품으로 바꾸기" onclick="saProdOpen('+i+')">'+esc(o.prodCd)+'</span>'
               /* 매칭으로 골라 넣은 행만 그 코드를 보여 준다 — 원코드로 넣었으면 표시가 없다(구별) */
               + (o.extCd ? '<div style="font-size:11px;color:#274b8f;margin-top:1px" title="거래처가 부르는 품목코드 (매칭코드)로 넣었습니다">🔖 '+esc(o.extCd)+'</div>' : '')
               + '</td>'
@@ -1978,6 +1988,7 @@ function saDelete(){
 
 /* ── 전표 목록 ────────────────────────────────────────── */
 function saLoad(){
+  if(window.ppvLoad) window.ppvLoad();   /* 상품 사진 정보 — 조회할 때마다 다시(그 사이 상품코드 등록에서 넣은 사진이 보이게) */
   /* 품목 판매이력 (2026-11-05) — 품목 칸에 코드가 남아 있으면 그 품목으로, 비어 있으면 보통 목록(품목 모드 해제) */
   var sphq=(document.getElementById('sphQ').value||'').trim().split(' ')[0];
   if(sphq){ _sph.cd=sphq; sphLoad(); return; }
@@ -2185,6 +2196,7 @@ function sphOpen(seq, tr){
 }
 function saPick(i){
   var o = _list[i]; if(!o) return;
+  if(window.ppvLoad) window.ppvLoad();
   post('/mangr/salesTrxDetail.do','saleSeq='+o.saleSeq).then(function(r){return r.json();}).then(function(j){
     var d = j&&j.data; if(!d) return;
     saApply(d);
@@ -2229,7 +2241,7 @@ function saApply(d){
   _rows.push(emptyRow());
   /* 저장된 품명은 그대로 둔다(그 전표의 사실). 표기표는 이후 '품목 추가' 에만 쓴다. */
   saXrefLoad(d.custCd||'', false);
-  document.getElementById('saState').textContent = '수정 중 — '+fmtDt(d.saleDt)+' / '+d.saleNo;
+  saStateSet('edit', fmtDt(d.saleDt)+' / '+d.saleNo);
   saRender(); saVenBal(d.custCd);
 }
 /* ── 복사저장 ─────────────────────────────────────────
@@ -2284,8 +2296,7 @@ function saCopyPick(cd){
       var v = document.getElementById('saVenNm'); v.value = ven.vendorNm||''; v.dataset.cd = ven.vendorCd||'';
       saVenBal(ven.vendorCd);         // 바뀐 거래처의 현잔고·원장으로 갱신
     }
-    document.getElementById('saState').textContent =
-      '복사본 — ' + dt + ' / ' + (ven?ven.vendorNm:'') + ' · 내용 확인 후 [저장]';
+    saStateSet('new', '복사본 · ' + dt + ' / ' + (ven?ven.vendorNm:'') + ' · 내용 확인 후 [저장]');
     saNextNo();
     Array.prototype.forEach.call(document.querySelectorAll('#saListBody tr'), function(tr){ tr.classList.remove('on'); });
   }).catch(function(e){ swErr('복사에 실패했습니다.<br><span style="font-size:12.5px;color:#3d4d5c">'+esc(e.message)+'</span>'); });
@@ -2496,6 +2507,7 @@ function saLedger(cd){
 /* 열 때마다 기준자료를 다시 읽는다 — 방금 등록한 상품·매칭코드가 바로 보여야 한다(재로그인 없이).
    먼저 들고 있던 목록으로 즉시 그리고, 새 목록이 도착하면 saProdRefreshed 가 다시 그린다(기다리게 하지 않는다). */
 function saProdOpen(i){
+  if(window.ppvLoad) window.ppvLoad();   /* 상품 사진 정보 — 창을 열 때마다 다시 */
   _prodTargetRow=i;
   document.getElementById('saProdPop').classList.add('on');
   var q=document.getElementById('saProdQ'); q.value='';
@@ -2555,7 +2567,7 @@ function saProdRender(){
          ⇒ 코드 칸엔 **배지만**(줄바꿈 금지), 날짜는 **상품명 뒤에** 붙인다. */
       return '<tr style="background:#f5f6f7;color:#9aa7b3" title="거래중지된 코드입니다 — 쓸 수 없습니다">'
            + '<td></td>'
-           + '<td style="white-space:nowrap">'+esc(o.prodCd)
+           + '<td style="white-space:nowrap" data-ppc="'+esc(o.prodCd)+'">'+(window.ppvThumb?window.ppvThumb(o.prodCd):'')+esc(o.prodCd)
            +   ' <span style="display:inline-block;padding:0 5px;border-radius:8px;background:#eceff1;'
            +   'color:#546e7a;font-size:11px;font-weight:700">중지</span></td>'
            + '<td class="txt" style="text-align:left">'+esc(o.prodNm)
@@ -2567,7 +2579,8 @@ function saProdRender(){
          + '<td style="cursor:pointer" onclick="event.stopPropagation();saProdToggle(\''+esc(o.prodCd)+'\')">'
          +   (k>=0 ? '<b style="color:#137a6c">'+(k+1)+'</b>' : '<input type="checkbox" style="pointer-events:none">')
          + '</td>'
-         + '<td>'+(hit[String(o.prodCd)] ? '<b style="color:#137a6c">'+esc(o.prodCd)+'</b>' : esc(o.prodCd))+'</td>'
+         /* 상품 사진 (2026-12-24 「상품 선택 창에도 사진 있으면」) — 코드 앞 작은 사진. 누르면 크게 보기만 열리고 줄은 담기지 않는다 */
+         + '<td data-ppc="'+esc(o.prodCd)+'" style="white-space:nowrap">'+(window.ppvThumb?window.ppvThumb(o.prodCd):'')+(hit[String(o.prodCd)] ? '<b style="color:#137a6c">'+esc(o.prodCd)+'</b>' : esc(o.prodCd))+'</td>'
          + '<td class="txt" style="text-align:left">'+esc(o.prodNm)+'</td>'
          + '<td>'+esc(o.spec)+'</td><td class="num">'+n(o.packQty)+'</td><td class="num">'+fmt(o.salePrice)+'</td></tr>';
     /* 매칭코드 줄 — ★같은 칸(코드는 코드 칸, 품명은 품명 칸)에 맞춰 별도 줄로 둔다(2026-08-01 지적).
@@ -3494,7 +3507,7 @@ function saDayApply(){
     });
     rows.push(emptyRow());
     _rows = rows; _pShown = _rows.length;
-    document.getElementById('saState').textContent = '원장에서 불러옴 — '+fmtDt(_dayDt)+' · 내용 확인 후 [저장]';
+    saStateSet('new', '원장에서 불러옴 · '+fmtDt(_dayDt)+' · 내용 확인 후 [저장]');
     saRender(); saNextNo(); saVenBal(ven.cd);
     saDayClose();
   });

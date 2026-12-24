@@ -10,6 +10,7 @@
 <script src="${pageContext.request.contextPath}/asset/js/stock-chk-act.js?v=20261126b"></script>   <%-- [재고 미적용]/[재고 적용] 단추 — 품목별재고현황과 같이 쓰는 공용 (2026-11-26) --%>
 <%-- 기간 = 납기현황표와 같은 우리 달력(ui-datenav.js) — 시작·종료가 달력 두 개로 한 번에 뜬다. 2026-09-03 「이런 형태로」 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>   <%-- 상품 사진 보기 — 품목 머리글 상품 정보 창에 (2026-12-24) --%>
 <script src="${pageContext.request.contextPath}/asset/js/som-vendor.js?v=20261204"></script>   <%-- 🏭 매입처별 보기 — 겹 화면 (2026-12-03) --%>
 <script src="${pageContext.request.contextPath}/asset/js/ui-gridgrip.js?v=20260910b"></script>   <%-- 표 높이 막대 — 판매·매입등록과 같은 공용 (2026-10-26) --%>
 <!--
@@ -188,6 +189,10 @@
   #somProdPop{ position:fixed; z-index:9000; width:400px; background:#fff; border:1px solid #9fc9c0; border-radius:8px; box-shadow:0 12px 32px rgba(15,23,32,.28); font-size:13px; color:#1f2a37; display:none; }
   #somProdPop .spi-hd{ display:flex; align-items:center; gap:8px; padding:9px 12px; background:#e6f1ee; color:#125a4e; font-weight:800; border-radius:8px 8px 0 0; font-size:13.5px; }
   #somProdPop .spi-x{ margin-left:auto; cursor:pointer; font-size:16px; line-height:1; color:#5a6b7a; } #somProdPop .spi-x:hover{ color:#c0392b; }
+  /* 상품 사진 (2026-12-24 사용자 캡처 「여기에 구성해줘」) — 사진이 있는 상품만 제목 밑에 한 칸. 누르면 크게 보기(prod-photo-view.js). 없으면 칸 자체가 없다 */
+  #somProdPop .spi-ph{ display:none; height:150px; align-items:center; justify-content:center; background:#f6f8fa; border-bottom:1px solid #e3e9ee; overflow:hidden; }
+  #somProdPop .spi-ph:has(> .ppv-th){ display:flex; }
+  #ppvOv{ z-index:9100 !important; }   /* 크게 보기는 상품 정보 창(9000) 위로 */
   #somProdPop table.spi{ width:100%; border-collapse:collapse; } #somProdPop table.spi th{ width:118px; text-align:left; padding:4px 10px; background:#f6f9f8; color:#37475a; font-weight:700; border-bottom:1px solid #eef1f4; white-space:nowrap; }
   #somProdPop table.spi td{ padding:4px 10px; border-bottom:1px solid #eef1f4; word-break:break-all; } #somProdPop table.spi td.r{ font-variant-numeric:tabular-nums; }
   #somProdPop .spi-ft{ display:flex; align-items:center; gap:10px; padding:8px 12px; white-space:nowrap; } #somProdPop .spi-ft .btn{ white-space:nowrap; flex:0 0 auto; height:30px; padding:0 12px; } #somProdPop .dim{ color:#8a97a4; }   /* 단추 한 줄로 (2026-11-05) */
@@ -705,6 +710,11 @@ function somPaint(force){
    상품코드등록으로 건너가지 않고 여기서 본다 : 코드·상품명·규격·제조사·유형·과세·입수·입고가·판매가·도매가·적정재고·거래처·바코드·거래중지·매칭코드·현재고.
    자료 = /prod/prodList.do (findData=코드, 정확히 같은 코드만) — 한 번 받은 코드는 보관. 매칭코드 = 이 화면의 별칭표(_somAlias)를 거꾸로 */
 var _spiCache={}, _spiCd='';
+/* 상품 사진 칸 — 작은 그림(300px)을 칸 높이에 맞춰 보여 준다. 사진 정보가 늦게 오면 prod-photo-view.js 의 paint 가 data-ppc 칸에 끼워 넣는다 */
+var SPI_PH_ST='width:auto;height:auto;max-width:100%;max-height:100%;margin:0;object-fit:contain;border:0;border-radius:0';
+function spiPhHtml(cd){ return '<div class="spi-ph" data-ppc="'+esc(cd)+'" data-pps="'+SPI_PH_ST+'">'+(window.ppvThumb?window.ppvThumb(cd, SPI_PH_ST):'')+'</div>'; }
+/* 사진 칸만큼 창이 길어져 화면 아래로 넘치면 위로 올린다 */
+function spiFit(){ var pop=document.getElementById('somProdPop'); if(!pop||pop.style.display!=='block') return; var hh=pop.offsetHeight, t=parseFloat(pop.style.top)||0; if(t+hh>window.innerHeight-8) pop.style.top=Math.max(8, window.innerHeight-hh-8)+'px'; }
 function spiN(v){ return Number(String(v==null?'':v).replace(/,/g,''))||0; }
 function spiD8(d){ d=''+(d||''); return /^\d{8}$/.test(d)?(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8)):d; }
 function somProdInfo(cd, anchor){
@@ -719,6 +729,7 @@ function somProdInfo(cd, anchor){
     var exts=[]; if(_somAlias){ for(var k in _somAlias){ if(String(_somAlias[k])===cd) exts.push(k); } }
     var row=function(l,v,cls){ return '<tr><th>'+l+'</th><td'+(cls?' class="'+cls+'"':'')+'>'+(v==null||v===''?'<span class="dim">—</span>':v)+'</td></tr>'; };
     var h='<div class="spi-hd"><b>'+esc(cd)+'</b> '+(p?esc(p.prodNm||''):'<span style="color:#a6241c">상품마스터에 없는 코드</span>')+'<span class="spi-x" onclick="somProdClose()" title="닫기">✕</span></div>';
+    h+=spiPhHtml(cd);
     if(p){
       h+='<table class="spi">'
         +row('규격', esc(p.spec||''))+row('제조사', esc(p.makerNm||''))+row('유형', esc(p.typeNm||''))+row('과세', esc(p.taxGb||''))
@@ -730,8 +741,9 @@ function somProdInfo(cd, anchor){
         +'</table>';
     }
     h+='<div class="spi-ft"><button class="btn" onclick="somProdGo(\''+esc(cd)+'\')" title="상품코드등록 화면을 엽니다(코드는 복사해 둡니다)">상품코드등록 열기</button><span class="dim" style="font-size:11.5px">다른 머리글 누르면 바뀜 · ESC 닫기</span></div>';
-    pop.innerHTML=h;
+    pop.innerHTML=h; spiFit();
   };
+  if(window.ppvLoad){ try{ window.ppvLoad().then(function(){ if(_spiCd===cd) spiFit(); }); }catch(e){} }   /* 사진 정보 — 3초 안에 또 부르면 그대로 쓴다 */
   if(_spiCache[cd]!==undefined){ paint(_spiCache[cd]); return; }
   pop.innerHTML='<div class="spi-hd"><b>'+esc(cd)+'</b> <span class="dim">상품 정보 조회 중…</span><span class="spi-x" onclick="somProdClose()">✕</span></div>';
   fetch(CTX+'/prod/prodList.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'findData='+encodeURIComponent(cd) })
@@ -749,7 +761,7 @@ function somProdGo(cd){ somProdClose();
       return; } }catch(e){}
   window.open(CTX+'/prod/prodcd.do','_blank'); }
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') somProdClose(); });
-document.addEventListener('mousedown', function(e){ var pop=document.getElementById('somProdPop'); if(!pop||pop.style.display!=='block') return; if(pop.contains(e.target)) return; if(e.target.closest&&e.target.closest('th.it[data-pcd]')) return; somProdClose(); });
+document.addEventListener('mousedown', function(e){ var pop=document.getElementById('somProdPop'); if(!pop||pop.style.display!=='block') return; if(pop.contains(e.target)) return; if(e.target.closest&&(e.target.closest('th.it[data-pcd]')||e.target.closest('#ppvOv'))) return; somProdClose(); });
 var DTL_LAST=null, _dtlCache={};   /* 셀별 출고·입고내역 응답 보관 (2026-11-05 속도) */
 document.getElementById('card').addEventListener('click', function(ev){
   var th=ev.target.closest ? ev.target.closest('th.it[data-pcd]') : null; if(th){ somProdInfo(th.getAttribute('data-pcd'), th); return; }   /* 품목 머리글 → 상품 정보 창 (2026-11-05) */

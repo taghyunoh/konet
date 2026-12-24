@@ -119,6 +119,11 @@
   table.g .lnk{ color:var(--teal); text-decoration:underline; cursor:pointer; }
   table.g .del{ color:#c0392b; cursor:pointer; font-weight:800; }
   table.g input.pin::placeholder{ color:#9aa7b3; font-weight:400; }   /* 빈 줄 코드 칸 입력검색 (2026-09-10) */
+  /* 전표 상태 꼬리표 (2026-12-24 사용자 「신규인지 기존것인지 구분이 안 되서」) — 신규 = 초록 · 기존 전표를 고치는 중 = 주황. 글만 있던 것을 색으로 */
+  .trx-st{ display:inline-block; flex:0 0 auto; margin-left:8px; padding:4px 12px; border-radius:14px; font-size:13px; font-weight:800; white-space:nowrap; line-height:1.35; }
+  .trx-st:empty{ display:none; }
+  .trx-st.new{ background:#e2f5e9; color:#14693b; border:1px solid #9bd3b0; }
+  .trx-st.edit{ background:#fff0d9; color:#9a4b00; border:1px solid #f0bf7d; }
   .bar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
   .bar .cnt{ color:#37475a; font-size:13.5px; font-weight:700; background:#eef4f2; border:1px solid #cfe0da; border-radius:14px; padding:5px 13px; }
   .bar .cnt b{ color:var(--teal); }
@@ -180,7 +185,7 @@
       <button class="btn" id="btnReq" onclick="rqOpen()" title="대시보드(납기현황표)의 [📋 발주목록 실행]으로 만든 발주목록을 봅니다.">📋 발주목록 리스트</button>
       <%-- 💬 카톡 주문 (2026-11-05 「판매등록 카톡글 올리기처럼 발주서관리에서」) — 카톡 글을 붙여넣어 품목·수량으로 갈라 명세에 담는다 --%>
       <button class="btn kakao" id="btnKt" onclick="ktOpen()" title="카톡 주문 창이 열립니다.&#10;「복숭아자두--2 레드자몽--1 …」 같은 글을 붙여넣고 [분류]하면 품목·수량으로 갈라 보여 주고,&#10;체크한 줄을 [→ 발주서로] 넘겨 이 화면에서 확인 후 [발주서 저장]합니다.">💬 카톡 주문 가져오기</button>
-      <span id="stat" style="margin-left:auto; color:#6b7a89; font-size:12.5px"></span>
+      <span id="stat" class="trx-st new" style="margin-left:auto"></span>
     </div>
     <div class="gridwrap" id="poGridWrap" style="margin-top:10px">
       <%-- ★[2026-09-10] 삭제 칸을 맨 끝 → # 바로 뒤로 옮기면서 칸 폭 보관 이름을 poReg-grid → poReg-grid2 로 바꿨다.
@@ -1414,7 +1419,11 @@ function phLoad(){
     var lw=document.getElementById('poListWrap'); if(lw&&lw.scrollIntoView) lw.scrollIntoView({behavior:'smooth',block:'nearest'});
   }).catch(function(e){ b.innerHTML='<tr><td colspan="13" class="empty" style="color:#c0392b">조회 실패 — '+esc(e.message)+'</td></tr>'; });
 }
-function poNew(){ _cur=null; _rows=[]; _reqPend=[]; poWhSet('',''); document.getElementById('poDt').value=today(); document.getElementById('mgrNm').value='${sessionScope.s_user_nm}'; venPick('',''); document.getElementById('remark').value=''; document.getElementById('poNo').value=''; document.getElementById('dueDt').value=''; dueTagPaint(); poDtChanged(); render(); setButtons(); poCvStat(); document.getElementById('stat').textContent='새 발주서'; }
+/* 전표 상태 꼬리표 — kind : 'new'(저장하면 새로 등록) · 'edit'(저장하면 그 전표가 바뀐다). txt = 뒤에 붙일 말(일자 / 번호 등) */
+function poStatSet(kind, txt){ var el=document.getElementById('stat'); if(!el) return; var ed=(kind==='edit');
+  el.className='trx-st '+(ed?'edit':'new'); el.textContent=(ed?'✏️ 기존 발주서 수정 중':'🆕 신규 발주서')+(txt?' — '+txt:'');
+  el.title=ed?'이미 저장된 발주서를 고치는 중입니다 — [저장]하면 이 발주서가 바뀝니다':'새 발주서입니다 — [저장]하면 새로 등록됩니다'; }
+function poNew(){ _cur=null; _rows=[]; _reqPend=[]; poWhSet('',''); document.getElementById('poDt').value=today(); document.getElementById('mgrNm').value='${sessionScope.s_user_nm}'; venPick('',''); document.getElementById('remark').value=''; document.getElementById('poNo').value=''; document.getElementById('dueDt').value=''; dueTagPaint(); poDtChanged(); render(); setButtons(); poCvStat(); poStatSet('new', ''); }
 /* ── 입고예정일 (2026-12-08) ──
    dueDiff  = 오늘부터 예정일까지 날수(음수 = 지남) · 날짜가 아니면 null
    dueBadge = D-n 꼬리표 글 — 3일 안쪽 주황 · 오늘·지남 빨강 · 그보다 멀면 회색
@@ -1555,7 +1564,7 @@ function poOpen(seq, cb){ post('/mangr/poDetail.do','poSeq='+seq).then(function(
   poWhSet(m.whCd||'', m.whNm||'');   /* 입고 창고 (2026-12-16) */
   if(m.mgrNm) document.getElementById('mgrNm').value=m.mgrNm;
   _rows=(j.items||[]).map(function(d){ var o=emptyRow(); for(var k in o) if(d[k]!=null) o[k]=d[k]; o.dueDt=d8(String(o.dueDt||'').replace(/[^0-9]/g,'')); return o; }); render(); setButtons(); poCvStat();
-  document.getElementById('stat').textContent='발주서 '+d8(m.poDt)+' - '+m.poNo+' · 공유 '+(m.shareCnt||0)+'회'+(m.lastShareDttm?(' (마지막 '+m.lastShareDttm+')'):'')+(m.purchNo?(' · 📦 매입전표 '+d8(m.purchDt)+'-'+m.purchNo):'');
+  poStatSet('edit', d8(m.poDt)+' - '+m.poNo+' · 공유 '+(m.shareCnt||0)+'회'+(m.lastShareDttm?(' (마지막 '+m.lastShareDttm+')'):'')+(m.purchNo?(' · 📦 매입전표 '+d8(m.purchDt)+'-'+m.purchNo):''));
   markList(); if(typeof cb==='function') cb(); }).catch(function(e){ toast('불러오기 실패: '+esc(e.message),'⚠️'); }); }
 
 /* ── 목록 ── */
@@ -1686,7 +1695,7 @@ function poKakao(){ var u0=shareUrl(); if(!u0){ toast('먼저 저장하세요.',
       link:{ mobileWebUrl:u, webUrl:u },
       buttons:[ { title:'웹페이지로 보기', link:{ mobileWebUrl:u, webUrl:u } } ] });
     poHistLog('KAKAO',{shareUrl:u,trackKey:tg.k});
-    post('/mangr/poShared.do','poSeq='+_cur.poSeq).then(function(){ if(_cur){ _cur.shareCnt=n(_cur.shareCnt)+1; document.getElementById('stat').textContent='발주서 '+dt+' - '+_cur.poNo+' · 공유 '+_cur.shareCnt+'회'; } poLoad(_cur.poSeq); }).catch(function(){});
+    post('/mangr/poShared.do','poSeq='+_cur.poSeq).then(function(){ if(_cur){ _cur.shareCnt=n(_cur.shareCnt)+1; poStatSet('edit', dt+' - '+_cur.poNo+' · 공유 '+_cur.shareCnt+'회'); } poLoad(_cur.poSeq); }).catch(function(){});
   }catch(e){ poHistLog('KAKAO',{shareUrl:u,trackKey:tg.k,resultGb:'FAIL',errMsg:e.message});
     toast('카카오 공유 실패: '+esc(e.message)+'<br><span style="font-size:12px">링크 복사로 보내세요.</span>','⚠️'); }
 }
