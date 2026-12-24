@@ -16,6 +16,13 @@
      defer/async 를 붙이면 실행 순서가 바뀌어 앞 블록의 전역을 못 찾는다.
    ========================================================================== */
 var KONET_CTX = window.KONET_CTX || '';
+/* 상품 사진 «보기»(asset/js/prod-photo-view.js) — 품목별재고현황 품목코드 칸의 작은 그림 · 누르면 크게 (2026-12-24 「품목별재고현황에도 사진 있으면 구현해줘」).
+     셸 JSP(logistics_demo2)에는 스크립트 줄을 더 못 넣어(_jspService 65,535) 여기서 불러온다. 조회(stkStatusLoad — JSP 안)할 때 사진 정보도 다시 읽게 그 함수를 감싼다. */
+(function(){
+  if(!window.ppvThumb){ var sc=document.createElement('script'); sc.src=KONET_CTX+'/asset/js/prod-photo-view.js?v=20261224b'; (document.head||document.documentElement).appendChild(sc); }
+  var org=window.stkStatusLoad;
+  if(typeof org==='function' && !org._ppv){ var w=function(){ try{ if(window.ppvLoad) window.ppvLoad(); }catch(e){} return org.apply(this, arguments); }; w._ppv=1; window.stkStatusLoad=w; }
+})();
 
 /* ★출고장 낱알 → 입고장 번호 (2026-09-01 「직송도 배송조건과 똑같이 입고장별로」)
      낱알 = 물류센터명 + 입고장 [+ ' 직송']  (예: 평택물류센터1 · 평택물류센터1 직송)
@@ -6109,6 +6116,10 @@ function ssOutQty(o){
     out.sort(function(a,b){ return (a.via==='매칭'?0:1)-(b.via==='매칭'?0:1); });   // 매칭코드(상품코드등록)로 붙은 주코드가 먼저
     return out;
   }
+  /* 품목코드 칸의 상품 사진 (2026-12-24) — 칸 왼쪽 빈 자리(padding-left 48px)에 놓아 코드 글자는 제자리. 사진은 이 줄 자신의 코드(r.prodCd) 것 */
+  var STK_PH_ST='margin-left:-24px;margin-right:7px';
+  function stkPhAttr(cd){ var k=String(cd||'').trim(); return k ? ' data-ppc="'+_cesc(k)+'" data-pps="'+STK_PH_ST+'"' : ''; }
+  function stkPhImg(cd){ return window.ppvThumb ? window.ppvThumb(cd, STK_PH_ST) : ''; }
   function stkCdTd(r, rev, caret, nSub, open){
     var more=(nSub&&!open) ? ' <span style="color:#b06a00;font-size:11px;font-weight:700">+'+nSub+'</span>' : '';
     var nmTd=_cesc(r.prodNm)+(window.stkNoIoTag?stkNoIoTag(r):'')+stkSwTag(r.prodCd);
@@ -6118,12 +6129,12 @@ function ssOutQty(o){
          보이지 않는 [주] 배지(같은 폭)를 앞에 두어 코드 글자가 [주] 옆 주코드 글자와 같은 자리에서 시작한다. */
     var mb=caret ? stkBdg(1,'주코드 — 아래 ↳ 줄은 이 코드에 딸린 코드별 출고입니다')
                  : '<span style="display:inline-block;padding:0 5px;font-size:12px;font-weight:700;visibility:hidden">주</span> ';
-    if(!ms.length) return '<td style="white-space:nowrap;text-align:left;padding-left:'+STK_PADM+'px">'+mb+(caret||'')+_cesc(r.prodCd)+more+'</td><td class="txt-l">'+nmTd+'</td>';
+    if(!ms.length) return '<td'+stkPhAttr(r.prodCd)+' style="white-space:nowrap;text-align:left;padding-left:'+STK_PADM+'px">'+stkPhImg(r.prodCd)+mb+(caret||'')+_cesc(r.prodCd)+more+'</td><td class="txt-l">'+nmTd+'</td>';
     var m=ms[0], bdg='display:inline-block;padding:0 5px;border-radius:8px;font-size:12px;font-weight:700;';
     var tip=('이 코드는 아래 주코드의 서브코드(매칭코드)입니다.\n'+ms.map(function(o){ return '  '+o.cd+(o.nm?(' · '+o.nm):'')+(o.via?(' ('+o.via+')'):''); }).join('\n')
             +'\n재고·출고는 주코드로 잡힙니다.').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/\n/g,'&#10;');
     /* ★칸 가운데가 아니라 [주] ▼ 줄과 같은 왼쪽 기준(STK_PADM) — 가운데에 두면 ▼ 묶음보다 더 들어가 보여 「위 묶음에 딸린 서브」로 읽혔다(2026-09-30 「표시 부분을 앞으로」) */
-    return '<td style="white-space:nowrap;text-align:left;padding-left:'+STK_PADM+'px" title="'+tip+'"><div style="display:inline-block;text-align:left">'
+    return '<td'+stkPhAttr(r.prodCd)+' style="white-space:nowrap;text-align:left;padding-left:'+STK_PADM+'px" title="'+tip+'">'+stkPhImg(r.prodCd)+'<div style="display:inline-block;text-align:left">'
       + '<div>'+(caret||'')+'<span style="'+bdg+'background:#e3f2ee;color:#0f6b5e">주</span> '
       +   '<b style="color:#1f7a4d">'+_cesc(m.cd)+'</b>'+(ms.length>1?(' <b style="color:#274b8f;font-size:11px">+'+(ms.length-1)+'</b>'):'')+'</div>'
       + '<div style="margin:2px 0 0 12px"><span style="'+bdg+'background:#fdecea;color:#c0392b">서브</span> '+_cesc(r.prodCd)+more+'</div></div></td>'   /* 서브 줄은 12px 들여쓴다 — 주코드 밑에 딸린 코드로 읽히게(2026-09-30) */

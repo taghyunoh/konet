@@ -4,6 +4,7 @@
 
    쓰는 법 — 칸을 그릴 때 :  '<td data-ppc="품목코드">' + ppvThumb(품목코드) + 품목코드 + '</td>'
      · 사진 정보가 표보다 늦게 오면 이 파일이 data-ppc 칸을 찾아 작은 그림을 끼워 넣는다(표를 다시 그리지 않는다).
+     · 칸에 data-pps="margin-left:-24px" 처럼 적으면 그 칸의 작은 그림에 그 여백을 준다(품목별재고현황 — 왼쪽 빈 자리에 놓는다).
      · ppvLoad() = 사진 정보를 다시 읽는다(조회할 때 부르면 그 사이 넣은 사진이 보인다).
      · 못 읽으면(로그인 풀림 · 옛 서버) 조용히 사진 없이 — 화면은 종전 그대로. */
 (function(W, D){
@@ -11,6 +12,7 @@
   var CTX = '';
   (function(){ var cs = D.currentScript, s = (cs && cs.src) || '', i = s.indexOf('/asset/js/'); if(i < 0) return;
     s = s.slice(0, i); var p = s.indexOf('://'); if(p >= 0){ var q = s.indexOf('/', p + 3); s = q < 0 ? '' : s.slice(q); } CTX = s; })();
+  if(!CTX && W.KONET_CTX) CTX = String(W.KONET_CTX);
 
   var _map = null, _at = 0, _v = null;   /* _map = 품목코드 → [{seq, ver, w, h, no}] 차례순 · null = 아직 못 읽음 */
   var NM = { 1:'대표', 2:'추가' };
@@ -18,15 +20,16 @@
   function key(cd){ return String(cd == null ? '' : cd).trim(); }
   function url(p, thumb){ return CTX + '/prod/photoImg.do?seq=' + encodeURIComponent(p.seq) + (thumb ? '&thumb=1' : '') + '&v=' + encodeURIComponent(p.ver || ''); }
 
-  function thumb(cd){
+  /* st = 그 칸에서만 쓸 그림 여백(style 글) — 칸에 data-pps 로 적어 두면 늦게 끼워 넣을 때도 같은 값을 쓴다 */
+  function thumb(cd, st){
     var k = key(cd), a = _map && _map[k]; if(!a) return '';
-    return '<img class="ppv-th" alt="" draggable="false" data-ppv="' + esc(k) + '" src="' + esc(url(a[0], true)) + '" title="상품 사진 — 누르면 크게 봅니다">';
+    return '<img class="ppv-th" alt="" draggable="false" data-ppv="' + esc(k) + '"' + (st ? ' style="' + esc(st) + '"' : '') + ' src="' + esc(url(a[0], true)) + '" title="상품 사진 — 누르면 크게 봅니다">';
   }
   function paint(root){
     if(!_map) return;
     [].forEach.call((root || D).querySelectorAll('[data-ppc]'), function(td){
       var k = key(td.getAttribute('data-ppc')), has = td.querySelector('.ppv-th');
-      if(_map[k]){ if(!has) td.insertAdjacentHTML('afterbegin', thumb(k)); }
+      if(_map[k]){ if(!has) td.insertAdjacentHTML('afterbegin', thumb(k, td.getAttribute('data-pps'))); }
       else if(has) has.parentNode.removeChild(has);
     });
   }
@@ -81,7 +84,7 @@
   var st = D.createElement('style');
   st.textContent =
       '.ppv-th{box-sizing:border-box;width:17px;height:17px;object-fit:cover;vertical-align:middle;margin:-4px 3px -3px 0;border:1px solid #b9c6d1;border-radius:3px;background:#fff;cursor:zoom-in;}'
-    + 'td[data-ppc]:has(> .ppv-th){padding-left:3px;padding-right:3px;}'   /* 사진이 붙은 칸은 옆 여백을 줄여 코드가 잘리지 않게 */
+    + 'table.d2-tb td[data-ppc]:has(> .ppv-th){padding-left:3px;padding-right:3px;}'   /* 납기출고현황표 — 사진이 붙은 칸은 옆 여백을 줄여 코드가 잘리지 않게 */
     + '.ppv-th:hover{border-color:#178074;box-shadow:0 0 0 2px rgba(23,128,116,.25);}'
     + '#ppvOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:5000;display:none;flex-direction:column;background:rgba(10,16,22,.86);}'
     + '#ppvOv .ppv-h{display:flex;align-items:center;gap:8px;padding:10px 14px;color:#e9eef2;font-size:14.5px;}'

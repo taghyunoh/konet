@@ -8,6 +8,8 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-popdrag.js?v=20260910b"></script>   <%-- 팝업 끌어 옮기기 — 실사 시점 창 (2026-11-23) --%>
+<%-- 상품 사진 «보기» (2026-12-24 「여기서도 사진 있으면 구현해줘」) — 상품코드 칸의 작은 그림 · 누르면 크게. 넣기·지우기는 상품코드 등록에서만 --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>
 <title>재고 일괄조정</title>
 <%-- 재고 일괄조정 (2026-08-19 신설)
      기존화면(거래처 시스템)의 [리스트조회] + [수정저장] 을 우리 구조로 옮긴 것.
@@ -63,6 +65,9 @@
   tbody td{ border-bottom:1px solid #eef1f4; padding:5px 8px; white-space:nowrap; }
   tbody tr:hover{ background:#f7fbfa; }
   td.r, th.r{ text-align:right; }
+  /* 상품코드 칸의 상품 사진 (2026-12-24) — 사진이 있는 줄만 [작은 그림 | 코드] 를 나란히. 없는 줄은 종전 그대로(.ppc 는 그냥 상자) */
+  .ppc:has(> .ppv-th){ display:inline-flex; align-items:center; vertical-align:middle; }
+  .ppc > .ppv-th{ flex:0 0 auto; margin:0 5px 0 0; }
   td.c, th.c{ text-align:center; }
   .dim{ color:#9aa8b2; }
   .neg{ color:#b23b3b; font-weight:700; }          /* 음수 재고 = 입고 누락 신호 */
@@ -703,6 +708,7 @@ function load(){
   gel('body').innerHTML = '<tr><td colspan="20" class="c dim" style="padding:26px">불러오는 중…</td></tr>';
 
   busy(true, '목록을 조회하는 중입니다…');           /* ★모래시계 — 문구는 '조회'(2026-08-19 지적: 재고집계 아님) */
+  if (window.ppvLoad) window.ppvLoad();              /* 상품 사진 정보도 새로 (2026-12-24) */
   loadAux();                                         /* 보조자료(중지·매칭·마스터명)도 새로 — 2026-09-17 */
   driftLoad();                                       /* 변동 품목(재고조정 뒤 어긋난 것)도 새로 — 2026-11-25 */
   fetch(CTX + '/prod/stockAdjList.do', {
@@ -850,7 +856,8 @@ function render(){
     }
     var _cls = (stopped ? 'stopped' : '') + ((_hisSel && String(_hisSel.prodSeq) === String(r.prodSeq)) ? ' pick' : '');   /* 고른 코드(조정 이력) 표시 — 다시 그려도 남는다 */
     return '<tr id="tr'+i+'"'+(_cls ? ' class="'+_cls.replace(/^ /,'')+'"' : '')+'>'
-      + '<td>' + cdCell + '</td>'
+      /* 상품 사진 (2026-12-24) — 이 줄 자신의 코드(r.prodCd)에 넣은 사진. 늦게 오면 prod-photo-view.js 가 data-ppc 자리에 끼워 넣는다 */
+      + '<td><div class="ppc" data-ppc="' + esc(r.prodCd) + '">' + (window.ppvThumb ? window.ppvThumb(r.prodCd) : '') + '<div>' + cdCell + '</div></div></td>'
       /* ★상품명도 코드와 «같은 차례»로 (2026-10-01 「주코드·서브코드 명칭 오류 수정(순서 오류)」) — 코드 칸이 위 = [주] · 아래 = [서브] 이므로
            이름도 위 = 마스터(주코드) 이름 · 아래 = 이 줄(서브) 이름. 종전엔 제 이름이 위라 주코드 옆에 서브의 이름이 놓였다(상품코드등록과 같이 고침) */
       + '<td class="nm" style="white-space:normal">' + mstNm + esc(r.prodNm) + '<span id="dr'+i+'">' + adjRunPill(driftOf(r)) + '</span></td>'   /* 변동 (2026-11-25) — 늦게 오면 driftPaint 가 이 자리만 채운다 */

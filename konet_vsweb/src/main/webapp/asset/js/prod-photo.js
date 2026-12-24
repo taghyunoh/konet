@@ -477,18 +477,33 @@
     if(_state!=='ok'){ tst(_state==='notable'?'사진 표가 아직 없습니다.':'사진 정보를 아직 못 읽었습니다.','warn'); return; }
     rowAsk(cd, '끌어온 사진으로 바꿀까요?', function(){ rowSave(cd, f); });
   });
-  /* 붙여넣기 — 수정 창이 열려 있고 클립보드가 «그림만» 일 때. 글자가 같이 들어 있으면(엑셀 칸 복사 등) 글자 붙여넣기를 방해하지 않는다 */
+  /* 붙여넣기 (Ctrl+V) — 클립보드의 그림 한 장.
+       ① 수정 창이 열려 있으면 그 창의 사진 칸으로 (종전 그대로)
+       ② 목록이면 «고른 줄»의 상품 사진으로 (2026-12-24 사용자 「이미지가 아닌 자료 들어가서 복사하고 CTRL + V 하면 들어가는 기능도」) —
+          PDF·엑셀·한글·웹 문서를 열어 그 안의 그림을 복사해 온 경우. 문서 안 그림 «끌어다 놓기»는 그림이 여러 개 딸려 올 수 있어 같은 날 뺐지만, 복사는 사용자가 한 장을 골라 온 것이다.
+          사진이 이미 있는 줄은 바꿀지 먼저 묻는다([저장] 단추 · 파일 놓기와 같은 규칙).
+     글자가 같이 든 복사(엑셀 칸 등)는 그림으로 치지 않는다 — 글자 붙여넣기를 방해하지 않게. 다른 창이 떠 있으면 목록 붙여넣기는 하지 않는다. */
+  function clipImg(e){
+    var cb=e.clipboardData; if(!cb || !cb.items) return null;
+    var f=null, txt='';
+    for(var i=0;i<cb.items.length;i++){ var it=cb.items[i]; if(it.kind==='file' && it.type.indexOf('image/')===0 && !f) f=it.getAsFile(); }
+    try{ txt=String(cb.getData('text/plain')||'').trim(); }catch(x){ txt=''; }
+    return (f && !txt) ? f : null;
+  }
+  function selCd(){ var b=D.querySelector('tr.sel td.ppc [data-cd]'); return b ? String(b.getAttribute('data-cd')) : ''; }
+  /* 검색 칸 같은 글자 입력 칸에 커서가 있어도 받는다 — 이 화면은 검색 칸에 커서를 둔 채 ↑↓ 로 줄을 고르고, 그림만 든 클립보드는 글자 칸에 붙여도 아무 일이 없다. 그림을 받는 편집 칸(contenteditable)만 뺀다 */
+  function inField(){ var el=D.activeElement; return !!(el && el.isContentEditable); }
+  function popOpen(){ return ['ss','ct','ch','rc','sp'].some(function(id){ var p=D.getElementById(id); return !!(p && p.classList.contains('on')); }) || !!D.querySelector('.swal2-container'); }
   D.addEventListener('paste', function(e){
-    if(!ovOpen() || viewOpen() || !boxOn()) return;
-    var cb=e.clipboardData; if(!cb || !cb.items) return;
-    var f=null, txt=false;
-    for(var i=0;i<cb.items.length;i++){
-      var it=cb.items[i];
-      if(it.kind==='string' && it.type==='text/plain') txt=true;
-      if(it.kind==='file' && it.type.indexOf('image/')===0 && !f) f=it.getAsFile();
-    }
-    if(!f || txt) return;
-    e.preventDefault(); take(f, 0);
+    if(viewOpen()) return;
+    if(ovOpen()){ if(!boxOn()) return; var f0=clipImg(e); if(!f0) return; e.preventDefault(); take(f0, 0); return; }
+    if(inField() || popOpen()) return;
+    var f=clipImg(e); if(!f) return;
+    e.preventDefault();
+    var cd=selCd();
+    if(!cd){ tst('사진을 넣을 상품 줄을 먼저 고르세요 — 줄을 누른 뒤 Ctrl+V.','warn'); return; }
+    if(_state!=='ok'){ tst(_state==='notable'?'사진 표가 아직 없습니다.':'사진 정보를 아직 못 읽었습니다.','warn'); return; }
+    rowAsk(cd, '붙여넣은 사진으로 바꿀까요?', function(){ rowSave(cd, f); });
   });
   /* Esc — 크게 보기가 떠 있으면 그것만 닫는다(수정 창은 그대로) */
   W.addEventListener('keydown', function(e){
