@@ -48,6 +48,7 @@
   /* 거래처 검색 칸 (2026-12-09) — 글자가 들어 있으면(.on) 파란 테두리로 «걸러 보는 중»임을 알린다 */
   .hn-ch input.hn-ven{ height:30px; width:190px; padding:0 10px; border:1px solid var(--bd); border-radius:7px; font-size:14px; font-family:inherit; background:#fff; color:#22303c; }
   .hn-ch input.hn-ven.on{ border-color:#2f6fd6; background:#f1f6ff; font-weight:700; }
+  #hnPoBody .it.hit .nm{ background:#fff1a6; border-radius:3px; font-weight:700; }   /* 품목 검색에 맞은 품목 줄 (2026-12-24) */
   .hn-ch label input{ width:15px; height:15px; accent-color:var(--navy); cursor:pointer; }
   .hn-ch select{ height:30px; border:1px solid var(--bd); border-radius:6px; font-family:inherit; font-size:13.5px; padding:0 4px; }
   .hn-ch select:disabled{ opacity:.45; }
@@ -231,6 +232,9 @@
   #hnStkTip tr.sp td{ border-top:1px solid #c9d3dc; padding-top:5px; } #hnStkTip .lk{ color:#c0392b; font-size:12px; font-weight:800; margin-left:4px; } #hnStkTip .pd{ color:#137a6c; font-size:12px; font-weight:700; margin-left:4px; }
   #hnStkTip tr.tiph td{ font-size:11.5px; font-weight:700; color:#6b7a89; border-bottom:1px solid #c9d3dc; padding-bottom:3px; } #hnStkTip td.pd{ margin:0; }
   #hnStkTip .k1{ background:#fff7ec; } #hnStkTip .k3{ background:#f1f7fd; } #hnStkTip .k4{ background:#f6f3fc; } #hnStkTip .dim{ color:#8794a1; font-weight:400; }
+  /* 말풍선의 상품 사진 (2026-12-24) — 사진이 등록된 품목만. 칸 높이를 미리 잡아 그림이 늦게 와도 말풍선이 안 흔들린다 */
+  #hnStkTip .ph{ height:170px; margin:2px 0 8px; display:flex; align-items:center; justify-content:center; background:#f6f8fa; border:1px solid #dfe6ec; border-radius:6px; overflow:hidden; }
+  #hnStkTip .ph img{ display:block; max-width:100%; max-height:100%; }
   #hnPoBody .it[data-cd]{ cursor:help; }
   /* 공지사항 */
   .nt-i{ border-bottom:1px solid #eef1f4; }
@@ -278,6 +282,8 @@
         <%-- 거래처 검색 (2026-12-09 사용자 「거래처 검색가능하게」) — 거래처 이름 일부를 치면 그 거래처 발주만 남긴다. 받아 둔 목록을 화면에서 거른다(서버에 다시 안 묻는다).
              ★검색어는 저장하지 않는다 — 로그인하면 먼저 뜨는 화면이라, 남아 있으면 다른 거래처의 입고 예정이 조용히 가려진다. 탭 숫자도 거르기 전 건수 그대로 --%>
         <input type="search" class="hn-ven" id="hnVen" placeholder="🔍 거래처 검색" autocomplete="off" title="거래처 이름 일부를 치면 그 거래처의 입고 예정만 보입니다. 지우면 전부 보입니다(검색어는 저장되지 않습니다)">
+        <%-- 품목 검색 (2026-12-24 사용자 캡처 「품목코드명 검색도 되게」) — 품목코드나 품목명 일부를 치면 그 품목이 든 발주서만 남기고, 맞는 품목 줄을 노랗게 표시한다. 거래처 검색과 함께 걸린다. 검색어는 저장하지 않는다 --%>
+        <input type="search" class="hn-ven" id="hnItem" placeholder="🔍 품목코드·품목명 검색" autocomplete="off" style="width:210px" title="품목코드나 품목명 일부를 치면 그 품목이 든 발주서만 보이고, 맞는 품목 줄이 노랗게 표시됩니다. 지우면 전부 보입니다(검색어는 저장되지 않습니다)">
         <span class="sp"></span>
         <label title="켜면 고른 기간 안의 지난 예정일도 위에 붙습니다"><input type="checkbox" id="hnPast"> 지난 예정일도 보기</label>
         <select id="hnPastDays" title="지난 예정일을 어디까지 볼지">
@@ -423,6 +429,12 @@ function hnPoLoad(){
 /* 품목 칸 — 서버의 items(줄마다 「품목명 TAB 수량 TAB 남은 수량」)가 있으면 품목마다 한 줄. 없으면(옛 서버) 종전대로 첫 품목 + 외 n종 */
 /* 전 품목 미입고 발주 줄 (2026-12-21) — 「이전 미입고」 칸과 말풍선 「다른 발주」가 같이 쓴다. /mangr/poRemainLines.do (prodCd 없이 = 전 품목) */
 var HN_PO_ALL = null;
+/* 상품 사진 정보 (2026-12-24 사용자 캡처 「이것 마우스 대면 팝업 보여주는데 이미지 있으면 같이 보여주세요」) — 상품코드 등록에서 넣은 사진(/prod/photoList.do · 그림 빼고 정보만).
+     품목코드 말풍선(hnStkTipHtml)이 대표 사진(차례가 앞선 것)을 맨 위에 보인다. 못 읽으면(표 없음 등) 조용히 사진 없이 */
+var HN_PH = {};
+function hnPhLoad(){ return postJson('/prod/photoList.do', {}).then(function(j){ var m = {}; ((j && j.data) || []).forEach(function(r){ var k = String(r.prodCd || ''); if(!k || !r.photoSeq) return; if(!m[k] || Number(r.sortNo) < Number(m[k].sortNo)) m[k] = r; }); HN_PH = m; }).catch(function(){}); }
+function hnPhHtml(cd){ var p = HN_PH[String(cd)]; if(!p) return '';
+  return '<div class="ph"><img alt="" src="'+esc(CTX+'/prod/photoImg.do?seq='+encodeURIComponent(p.photoSeq)+'&thumb=1&v='+encodeURIComponent(p.ver || ''))+'"></div>'; }
 function hnPoAllLoad(){ return post('/mangr/poRemainLines.do', '').then(function(j){ var m = {}; ((j && j.ok === 'Y' && j.data) || []).forEach(function(x){ var k = String(x.prodCd || ''); if(k) (m[k] || (m[k] = [])).push(x); });
     HN_PO_ALL = m; Object.keys(m).forEach(function(k){ HN_PO_LINES[k] = m[k]; }); if(HN_PO_DATA) hnPoPaint(); }).catch(function(){ HN_PO_ALL = {}; }); }
 function hnYmd(add){ var t = new Date(); t.setDate(t.getDate()+add); return t.getFullYear()+('0'+(t.getMonth()+1)).slice(-2)+('0'+t.getDate()).slice(-2); }
@@ -451,13 +463,15 @@ function hnPrevPoHtml(cd, x){
   var tip = '이전 날짜 발주 중 미입고\n' + P.map(function(y){ var yd = String(y.poDt || ''); return yd.slice(0,4)+'-'+yd.slice(4,6)+'-'+yd.slice(6,8)+' '+(y.poNo || '')+' 잔량 '+num(y.remainQty)+(Number(y.inQty) > 0 ? ' ('+num(y.qty)+' 중 '+num(y.inQty)+' 입고 — 마감 필요)' : ' (미입고'+(y.dueDt ? ' · 예정 '+String(y.dueDt).slice(0,4)+'-'+String(y.dueDt).slice(4,6)+'-'+String(y.dueDt).slice(6,8) : '')+((y.dueDt ? String(y.dueDt) < hnYmd(0) : true) ? ' — 마감 필요' : '')+')'); }).join('\n');
   return '<span class="pv" title="'+esc(tip)+'">'+num(q)+'</span>';
 }
+var HN_ITEM_Q = '';   /* 품목 검색어(소문자) — hnPoPaint 가 넣는다 */
+function hnItemHit(nm, cd){ return !!HN_ITEM_Q && (String(nm||'').toLowerCase().indexOf(HN_ITEM_Q) >= 0 || String(cd||'').toLowerCase().indexOf(HN_ITEM_Q) >= 0); }
 function hnPoItems(x, cnt){
   var raw = String(x.items == null ? '' : x.items);
   if(!raw) return '<span class="pn" title="'+esc(x.firstNm)+'">'+esc(x.firstNm||'')+(cnt>1 ? ' <small>외 '+(cnt-1)+'종</small>' : '')+'</span>';
   var h = '', lines = raw.split('\n').filter(function(ln){ return !!ln; }), mul = lines.length > 1;
   lines.forEach(function(ln){
     var p = ln.split('\t'), nm = p[0] || '', q = Number(p[1]) || 0, lf = Number(p[2]) || 0, cd = p[4] || '';
-    h += '<span class="it'+(lf <= 0 ? ' fin' : '')+'"'+(cd ? ' data-cd="'+esc(cd)+'" data-lf="'+lf+'" data-wh="'+esc(x.whNm || '')+'" data-po="'+esc(String(x.poDt||'')+'-'+String(x.poNo||''))+'"' : '')+'><span class="nm"'+(cd ? '' : ' title="'+esc(nm)+'"')+'>'+(cd ? '<span class="cd">'+esc(cd)+'</span>' : '')+esc(nm)+'</span>'
+    h += '<span class="it'+(lf <= 0 ? ' fin' : '')+(hnItemHit(nm, cd) ? ' hit' : '')+'"'+(cd ? ' data-cd="'+esc(cd)+'" data-lf="'+lf+'" data-wh="'+esc(x.whNm || '')+'" data-po="'+esc(String(x.poDt||'')+'-'+String(x.poNo||''))+'"' : '')+'><span class="nm"'+(cd ? '' : ' title="'+esc(nm)+'"')+'>'+(cd ? '<span class="cd">'+esc(cd)+'</span>' : '')+esc(nm)+'</span>'
        + '<span class="q"><b>'+num(q)+'</b>'+(lf > 0 && lf < q ? ' · 입고 <span class="rc">'+num(q-lf)+'</span> · 남음 <span class="lf">'+num(lf)+'</span>' : (lf <= 0 ? ' · 입고 끝' : ''))+hnNextPoHtml(cd, x, q, lf)+'</span>'
        + hnPrevPoHtml(cd, x)
        /* 여럿일 때만 — 합계수량 칸에도 그 품목 수량(같은 날 「여기도 표시」 — 품목 하나짜리 줄처럼 수량·합계수량 둘 다), 금액 칸에 품목 금액(넷째 칸이 없는 옛 서버면 빈칸) */
@@ -586,19 +600,24 @@ function hnPoPaint(){
   var vEl = document.getElementById('hnVen'), vRaw = String(vEl.value||'').trim(), vq = vRaw.toLowerCase();
   vEl.classList.toggle('on', !!vq);
   if(vq){ var vHit = function(x){ return String(x.vendorNm||'').toLowerCase().indexOf(vq) >= 0; }; fut = fut.filter(vHit); past = past.filter(vHit); }
+  /* 품목 검색 (2026-12-24 「품목코드명 검색도 되게」) — 품목코드나 품목명에 검색어가 든 품목이 «하나라도» 있는 발주서만(발주서는 통째로 보이고 맞는 품목 줄만 노랗게 — hnPoItems). 거래처 검색과 함께 걸린다 */
+  var iEl = document.getElementById('hnItem'), iRaw = String(iEl.value||'').trim(), iq = iRaw.toLowerCase();
+  iEl.classList.toggle('on', !!iq); HN_ITEM_Q = iq;
+  if(iq){ var iHit = function(x){ var t = String(x.items == null ? '' : x.items); if(!t) return hnItemHit(x.firstNm, ''); return t.split('\n').some(function(ln){ var p = ln.split('\t'); return hnItemHit(p[0], p[4]); }); }; fut = fut.filter(iHit); past = past.filter(iHit); }
+  var fNm = [ vq ? '거래처 「'+vRaw+'」' : '', iq ? '품목 「'+iRaw+'」' : '' ].filter(function(t){ return !!t; }).join(' · ');   /* 걸려 있는 검색어 — 요약 줄 · 달력 · 빈 목록 안내가 같이 쓴다 */
   /* 📅 달력 자료 = 목록에 그리는 줄 그대로 (2026-12-10) — 창이 열려 있으면 같이 다시 그린다 */
   HN_CAL = { rows:(showPast ? past : []).concat(fut), today:a,
-             note:[ showPast ? '' : '지난 예정일은 꺼져 있어 달력에도 나오지 않습니다', done ? '' : '입고 끝난 발주서는 빠져 있습니다', vq ? '거래처 「'+vRaw+'」 만' : '' ].filter(function(t){ return !!t; }).join(' · ') };
+             note:[ showPast ? '' : '지난 예정일은 꺼져 있어 달력에도 나오지 않습니다', done ? '' : '입고 끝난 발주서는 빠져 있습니다', fNm ? fNm+' 만' : '' ].filter(function(t){ return !!t; }).join(' · ') };
   var pastLeft = past.filter(function(x){ return Number(x.remainSum) > 0; }).length;
   var nToday = fut.filter(function(x){ return x._d === a; }).length, nLeft = fut.filter(function(x){ return Number(x.remainSum) > 0; }).length;
   var pastNm = { '7':'최근 7일', '30':'최근 30일', '90':'최근 90일', '365':'최근 1년', 'all':'전체 기간' }[sel.value] || '';
 
   /* 요약 줄 */
-  var s = (vq ? '거래처 「<b>'+esc(vRaw)+'</b>」 · ' : '') + '오늘 이후 <b>'+fut.length+'</b>건' + (done && nLeft !== fut.length ? ' (덜 들어온 것 <b>'+nLeft+'</b>)' : '') + (nToday ? ' · 오늘 <b>'+nToday+'</b>' : '');
+  var s = (fNm ? '<b>'+esc(fNm)+'</b> · ' : '') + '오늘 이후 <b>'+fut.length+'</b>건' + (done && nLeft !== fut.length ? ' (덜 들어온 것 <b>'+nLeft+'</b>)' : '') + (nToday ? ' · 오늘 <b>'+nToday+'</b>' : '');
   if(showPast) s += ' &nbsp;|&nbsp; 지난 예정일('+esc(pastNm)+') <b class="late">'+past.length+'</b>건' + (done && pastLeft !== past.length ? ' (덜 들어온 것 <b class="late">'+pastLeft+'</b>)' : '');
   else if(pastLeft) s += ' &nbsp;|&nbsp; <a data-hn="pastOn" title="눌러서 지난 예정일도 봅니다">예정일 지났는데 덜 들어온 것 '+pastLeft+'건 ('+esc(pastNm)+') — 보기</a>';
   if(j.more === 'Y') s += ' &nbsp;<span style="color:#9a4b00">· 1000건까지만 보입니다 — 기간을 줄여 보세요</span>';
-  if(vq) s += ' &nbsp;<span style="color:#6b7a89">(전체 '+allN+'건 중)</span>';
+  if(fNm) s += ' &nbsp;<span style="color:#6b7a89">(전체 '+allN+'건 중)</span>';
   document.getElementById('hnPoSum').innerHTML = s;
   document.getElementById('hnTabPoN').textContent = String(allN);
 
@@ -630,7 +649,7 @@ function hnPoPaint(){
     h += '<div class="pd-sep">오늘 이후</div>';
   }
   if(fut.length) group(fut, false);
-  else if(vq) h += '<div class="hn-e">거래처 「'+esc(vRaw)+'」 의 오늘 이후 입고 예정 발주서가 없습니다.<br><span style="font-size:13.5px">검색어를 지우면 전부 보입니다.</span></div>';
+  else if(fNm) h += '<div class="hn-e">'+esc(fNm)+' 의 오늘 이후 입고 예정 발주서가 없습니다.<br><span style="font-size:13.5px">검색어를 지우면 전부 보입니다.</span></div>';
   else h += '<div class="hn-e">오늘 이후 입고 예정인 발주서가 없습니다.<br><span style="font-size:13.5px">발주서 관리에서 발주서를 열어 「입고예정일」을 적으면 여기에 보입니다.</span></div>';
   document.getElementById('hnPoBody').innerHTML = h;
   if(hnCalIsOpen()) hnCalPaint();
@@ -641,7 +660,8 @@ function hnPastOn(){ document.getElementById('hnPast').checked = true; hnPoOpt(f
 /* 줄 클릭 → 발주서 관리 이동은 뺐다(같은 날 사용자 「상단 버튼 제공하니까」) — 위 [📋 발주서 관리로 →] 만 */
 document.getElementById('hnPoSum').addEventListener('click', function(e){ if(e.target.closest && e.target.closest('[data-hn="pastOn"]')) hnPastOn(); });
 document.getElementById('hnPast').addEventListener('change', function(){ hnPoOpt(false); });
-document.getElementById('hnVen').addEventListener('input', function(){ if(HN_PO_DATA) hnPoPaint(); });   /* 거래처 검색 — 치는 대로 거른다(다시 묻지 않는다) */
+document.getElementById('hnVen').addEventListener('input', function(){ if(HN_PO_DATA) hnPoPaint(); });
+document.getElementById('hnItem').addEventListener('input', function(){ if(HN_PO_DATA) hnPoPaint(); });   /* 품목 검색 (2026-12-24) */   /* 거래처 검색 — 치는 대로 거른다(다시 묻지 않는다) */
 document.getElementById('hnPastDays').addEventListener('change', function(){ hnPoOpt(true); });
 document.getElementById('hnDone').addEventListener('change', function(){ hnPoOpt(true); });
 document.getElementById('hnGoPo').addEventListener('click', function(){ hnGoPo(''); });
@@ -848,7 +868,7 @@ function hnStkTipHtml(cd, nmFb, me){
     tl = g.safe > 0 ? Math.max(0, g.safe - (g.tot + ap)) : 0; hl = hs > 0 ? Math.max(0, hs - (g.hq + hp)) : 0; }
   else { tl = hnWsTotLack(g); hl = hnWsLack(g); hp = hnWsPend(g.cd); ap = hnWsPendAll(g.cd); }
   function safeRow(cls, nm, sv, lack){ return '<tr class="'+cls+'"><td>'+nm+'</td><td class="v">'+n0(sv)+'</td><td></td><td class="v">'+(sv ? (lack ? '<span class="lk" style="margin:0">▼'+num(lack)+' 부족</span>' : '<span style="color:#137a6c;font-size:12px">충분</span>') : '')+'</td></tr>'; }
-  var h = '<div class="h">'+esc(g.cd)+' '+esc(g.nm)+'</div><table>'
+  var h = '<div class="h">'+esc(g.cd)+' '+esc(g.nm)+'</div>'+hnPhHtml(g.cd)+'<table>'
     + '<tr class="tiph"><td></td><td class="v">지금 재고</td><td class="v">입고예정</td><td class="v">입고 후</td></tr>'
     + (rows || '<tr><td colspan="4" class="dim">'+(none ? '창고 재고 기록 없음(아직 입고 전)' : '창고에 재고 없음')+'</td></tr>')
     + row('sp k1', '<b>합계재고</b>', g.tot, ap) + safeRow('k1', '합계적정', g.safe, tl)
@@ -900,7 +920,7 @@ document.getElementById('hnTabs').addEventListener('click', function(e){ var b =
 window.hnTab = hnTab;
 
 /* ── 전체 ── 칸이 늘면 여기 한 줄씩 */
-var LOADERS = [ hnPoLoad, hnNtLoad, hnWsLoad, hnPoAllLoad ];
+var LOADERS = [ hnPoLoad, hnNtLoad, hnWsLoad, hnPoAllLoad, hnPhLoad ];
 function hnLoadAll(){
   /* 다시 읽을 때 회사 설정도 새로 — 다른 직원·회사 정보 수정에서 깜박임 기준을 바꿨을 수 있다 */
   try { if(window.konetSetReload) window.konetSetReload(); } catch(e){} hnBlinkSync();

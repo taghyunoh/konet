@@ -4,6 +4,8 @@
      빼려면 그 칸에 data-nonav="1" --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script src="${pageContext.request.contextPath}/asset/js/dc-map.js?v=20260916"></script>
+<%-- 상품 사진 «보기» (2026-12-24 「여기도 상품이미지 있으면 … 클릭하면 전체 보이게」) — 품목코드 칸(d2CodeTd)의 작은 그림 · 누르면 크게. 넣기·지우기는 상품코드 등록에서만 --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224a"></script>
 <%--
   출고현황표(데시보드2) — 사이드바 iframe 패널로 로드되는 단독 화면 (logistics_demo.jsp 의 logiFrame 패턴)
   · 상단: 데시보드1과 공통 — 제목 + 액션버튼(엑셀업로드/매출·매입 업로드/출고데이타저장/출고장별 출력, 클릭 시 데시보드1로 전환하여 실행)
@@ -1272,6 +1274,8 @@
   }
   function d2Num(n){ return (Math.round(n||0)).toLocaleString(); }
   function d2Num0(n){ return (Math.round(n||0)===0) ? '' : d2Num(n); }   // 0은 빈칸 표시
+  /* 품목코드 칸 (2026-12-24) — 상품 사진이 있으면 코드 앞에 작은 그림(prod-photo-view.js · 누르면 크게). 사진 정보가 늦게 오면 그 파일이 data-ppc 칸에 끼워 넣는다 */
+  function d2CodeTd(c){ var k=(''+(c==null?'':c)).trim(); return '<td'+(k?' data-ppc="'+d2Esc(k)+'"':'')+'>'+((k && window.ppvThumb)?window.ppvThumb(k):'')+d2Esc(c)+'</td>'; }
   function d2Esc(s){ return (''+(s==null?'':s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function d2Set(id,html){ var e=document.getElementById(id); if(e) e.innerHTML=html; }
   function d2OpenCal(el){ try{ if(el && el.showPicker) el.showPicker(); }catch(e){} }
@@ -2524,6 +2528,7 @@
          d2Render 의 「없으면 불러온다」 가지가 알아서 새로 읽어 온다. 조회 경로가 모두 이 함수로 모이므로
          [조회]·[당일]·[당월]·[전체] 어느 쪽으로 들어와도 같다. (뷰 전환·다시 그리기만으로는 안 읽는다) */
     d2StockInvalidate();
+    if(window.ppvLoad) window.ppvLoad();   /* 상품 사진 정보 (2026-12-24) */
     d2ZhLoad();                 // 통상 출고장 이력(2026-09-16) — 조회 구간이 바뀔 때만 다시 받는다. 늦게 와도 그때 배지를 입힌다
     var f=(document.getElementById('d2DateFrom')||{}).value||'';
     var t=(document.getElementById('d2DateTo')||{}).value||'';
@@ -3863,7 +3868,7 @@
                 + d2HqSafeCell(r.code) + d2HqStockCell(r.code)   /* 본사적정 · 본사재고 (2026-12-17) */
                 + d2MatchCell(r)
                 +'<td class="txt-l">'+bizCell+'</td>'
-                +'<td>'+d2Esc(r.code)+'</td>'
+                + d2CodeTd(r.code)
                 +'<td class="txt-l">'+d2Esc(r.name)+'</td>'
                 + itemRowCells(zn, k)
                 +'</tr>';
@@ -3881,7 +3886,7 @@
                 + d2HqSafeCell(r.code) + d2HqStockCell(r.code)   /* 본사적정 · 본사재고 (2026-12-17) */
                 + d2MatchCell(r)
                 +'<td class="txt-l">'+((D2_VIEW==='biz')?d2DistCell(r.ozones,'출고장'):d2Esc(r.biz))+'</td>'
-                +'<td>'+d2Esc(r.code)+'</td>'
+                + d2CodeTd(r.code)
                 +'<td class="txt-l">'+d2Esc(r.name)+_bdg+'</td>'
                 + itemRowCells(zn, rk)
                 +'</tr>';

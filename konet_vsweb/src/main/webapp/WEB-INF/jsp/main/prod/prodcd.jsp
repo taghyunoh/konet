@@ -93,14 +93,14 @@
   tbody td.code{ font-weight:500; }
   tbody tr:hover td{ background:#f3f8f6; }
   tbody tr{ cursor:pointer; }
-  tbody tr.sel td{ background:#dcefe9 !important; }
+  tbody tr.sel td{ background:#c8e6dc !important; }   /* 2026-12-24 사용자 「선택 조금더 진하게」(#dcefe9 → #b4dccf) → 같은 날 「선택 조금만 연하게」 = 그 중간 */
   /* ★[2026-08-19 요청] 거래중지된 상품은 **줄 전체를 빨간색**으로 — 오른쪽 끝 [중지일] 칸과
      코드 칸 배지만으로는 긴 목록을 스크롤하며 훑을 때 눈에 안 들어왔다.
      ★칸에 직접 박은 색(거래처명 · 중지일 등)을 이기려고 `!important` 를 쓴다.
        배지(과세·매칭·중지·서브)는 제 색을 그대로 둔다 — 전부 빨간색이 되면 오히려 구분이 안 된다. */
   tbody tr.stopped td{ background:#fff4f3; color:#c0392b !important; }
   tbody tr.stopped:hover td{ background:#ffe7e3; }
-  tbody tr.stopped.sel td{ background:#fbd5cf !important; }
+  tbody tr.stopped.sel td{ background:#f9c9c2 !important; }
   td.code{ font-family:Consolas,monospace; }
   td.nm{ white-space:normal; min-width:400px; max-width:500px; }   /* 2026-12-23 「제조사 축소 그 대신 상품명 확대」 330~420 → 400~500 */   /* 2026-12-19 「상품코드등록도」 — 규격·유형을 줄이고 상품명을 넓힘 (종전 220~340) */
   /* ★[2026-08-17 요청 「거래처명이 제조사에 너무 붙어 있음 — 좌측으로 2.5cm」]
@@ -523,7 +523,7 @@
         <th class="r">기본수량</th>
         <%-- ★사진 칸 (2026-12-22 사용자 캡처 「사진 그리드 추가하고 사진있으면 버튼(텍스트 사진) 추가 이미지 볼수있게」) — 기본수량 뒤 · 낱개BC 앞.
              사진이 있는 상품에만 [사진] 단추(prod-photo.js 의 ppBtn) — 누르면 크게 보기. ⚠pcRowHtml 의 td 차례와 함께 고칠 것 --%>
-        <th title="[보기] = 마우스를 잠깐 대고 있으면 사진이 원래 크기로 뜨고, 누르면 확대·축소해 봅니다(사진이 있을 때만) · [저장] = 사진 파일을 골라 이 상품의 사진으로 저장합니다. 수정 창에서도 넣을 수 있습니다">사진</th>
+        <th title="[보기] = 마우스를 잠깐 대고 있으면 사진이 원래 크기로 뜨고, 누르면 확대·축소해 봅니다(사진이 있을 때만) · [저장] = 사진 파일을 골라 이 상품의 사진으로 저장합니다 — 그림 파일을 이 칸에 끌어다 놓아도 됩니다. 사진(작은 그림)을 다른 상품의 사진 칸으로 끌면 그 상품에 복사됩니다. 수정 창에서도 넣을 수 있습니다">사진</th>
         <th>낱개BC</th><th>박스BC</th>
       </tr></thead>
       <tbody id="tb"><tr><td colspan="18" class="empty">불러오는 중…</td></tr></tbody>
@@ -743,8 +743,8 @@
       </div>
     </div>
     <div class="mf">
-      <button class="btn" onclick="pcClose()">취소</button>
       <button class="btn btn-teal" onclick="pcSave()">💾 저장</button>
+      <button class="btn" onclick="pcClose()">닫기</button>   <%-- 2026-12-24 사용자 「저장을 취소 하고 위치 변경 그리고 취소를 닫기 로」 — 저장이 왼쪽 · 「취소」 글자는 「닫기」 --%>
     </div>
   </div>
 </div>
@@ -3224,7 +3224,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261223h"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261224b"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────
      삭제는 처음부터 **소프트 삭제**(ACTION_YN='N')였다 — 자료가 남아 있으니 되살리기는 값 하나를

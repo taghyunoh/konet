@@ -1,0 +1,99 @@
+/* 상품 사진 — 다른 화면에서 «보기만» (2026-12-24 사용자 「여기도 상품이미지 있으면 상품코드등록에서처럼 이미지 보여주고 클릭하면 전체 보이게」)
+   상품코드 등록(prod-photo.js)에서 넣은 사진(TBL_PROD_PHOTO)을 품목코드 앞에 작은 그림으로 보이고, 누르면 크게 본다.
+   넣기·바꾸기·지우기는 상품코드 등록에서만 한다 — 이 파일은 읽기 전용(/prod/photoList.do · /prod/photoImg.do).
+
+   쓰는 법 — 칸을 그릴 때 :  '<td data-ppc="품목코드">' + ppvThumb(품목코드) + 품목코드 + '</td>'
+     · 사진 정보가 표보다 늦게 오면 이 파일이 data-ppc 칸을 찾아 작은 그림을 끼워 넣는다(표를 다시 그리지 않는다).
+     · ppvLoad() = 사진 정보를 다시 읽는다(조회할 때 부르면 그 사이 넣은 사진이 보인다).
+     · 못 읽으면(로그인 풀림 · 옛 서버) 조용히 사진 없이 — 화면은 종전 그대로. */
+(function(W, D){
+  'use strict';
+  var CTX = '';
+  (function(){ var cs = D.currentScript, s = (cs && cs.src) || '', i = s.indexOf('/asset/js/'); if(i < 0) return;
+    s = s.slice(0, i); var p = s.indexOf('://'); if(p >= 0){ var q = s.indexOf('/', p + 3); s = q < 0 ? '' : s.slice(q); } CTX = s; })();
+
+  var _map = null, _at = 0, _v = null;   /* _map = 품목코드 → [{seq, ver, w, h, no}] 차례순 · null = 아직 못 읽음 */
+  var NM = { 1:'대표', 2:'추가' };
+  function esc(s){ return String(s == null ? '' : s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+  function key(cd){ return String(cd == null ? '' : cd).trim(); }
+  function url(p, thumb){ return CTX + '/prod/photoImg.do?seq=' + encodeURIComponent(p.seq) + (thumb ? '&thumb=1' : '') + '&v=' + encodeURIComponent(p.ver || ''); }
+
+  function thumb(cd){
+    var k = key(cd), a = _map && _map[k]; if(!a) return '';
+    return '<img class="ppv-th" alt="" draggable="false" data-ppv="' + esc(k) + '" src="' + esc(url(a[0], true)) + '" title="상품 사진 — 누르면 크게 봅니다">';
+  }
+  function paint(root){
+    if(!_map) return;
+    [].forEach.call((root || D).querySelectorAll('[data-ppc]'), function(td){
+      var k = key(td.getAttribute('data-ppc')), has = td.querySelector('.ppv-th');
+      if(_map[k]){ if(!has) td.insertAdjacentHTML('afterbegin', thumb(k)); }
+      else if(has) has.parentNode.removeChild(has);
+    });
+  }
+  function load(){
+    var now = Date.now(); if(now - _at < 3000) return Promise.resolve(); _at = now;   /* 잇달아 부르면 한 번만 */
+    return fetch(CTX + '/prod/photoList.do', { method:'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json; charset=UTF-8' }, body:'{}' })
+      .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(j){
+        var m = {};
+        ((j && j.data) || []).forEach(function(r){ var k = key(r.prodCd); if(!k || !r.photoSeq) return;
+          (m[k] || (m[k] = [])).push({ seq:r.photoSeq, ver:r.ver, w:Number(r.w) || 0, h:Number(r.h) || 0, no:Number(r.sortNo) || 1 }); });
+        Object.keys(m).forEach(function(k){ m[k].sort(function(a, b){ return a.no - b.no; }); });
+        _map = m; paint();
+      })
+      .catch(function(){ /* 사진 없이 */ });
+  }
+
+  /* ── 크게 보기 — 화면에 다 들어오게(작은 사진은 원래 크기). 닫기 = ✕ · Esc · 바깥 누르기 ── */
+  function box(){
+    var v = D.getElementById('ppvOv'); if(v) return v;
+    v = D.createElement('div'); v.id = 'ppvOv';
+    v.innerHTML = '<div class="ppv-h"><span class="ppv-t"></span><span class="ppv-n"></span><button type="button" class="ppv-x" title="닫기 (Esc)">✕ 닫기 (Esc)</button></div>'
+                + '<div class="ppv-b"><img alt="" draggable="false"></div>';
+    D.body.appendChild(v);
+    v.addEventListener('click', function(e){
+      var t = e.target, b = t.closest ? t.closest('.ppv-n button') : null;
+      if(b){ show(_v.cd, Number(b.getAttribute('data-i')) || 0); return; }
+      if(t.tagName === 'IMG' || (t.closest && t.closest('.ppv-h') && !(t.closest('.ppv-x')))) return;   /* 그림 · 위 줄의 빈 곳은 그대로 */
+      close();
+    });
+    return v;
+  }
+  function show(cd, i){
+    var k = key(cd), a = _map && _map[k]; if(!a) return;
+    var p = a[i] || a[0]; i = a.indexOf(p);
+    var v = box(); _v = { cd:k, i:i };
+    v.querySelector('.ppv-t').textContent = k + ' — ' + (NM[p.no] || '') + ' 사진' + ((p.w && p.h) ? '  (' + p.w + '×' + p.h + ')' : '');
+    v.querySelector('.ppv-n').innerHTML = a.length > 1 ? a.map(function(x, n){ return '<button type="button" data-i="' + n + '"' + (n === i ? ' class="on"' : '') + '>' + (NM[x.no] || (n + 1)) + '</button>'; }).join('') : '';
+    v.querySelector('.ppv-b img').src = url(p, false);
+    v.style.display = 'flex';
+  }
+  function close(){ var v = D.getElementById('ppvOv'); if(v) v.style.display = 'none'; _v = null; }
+
+  /* 작은 그림을 누르면 크게 — 줄 선택 같은 그 화면의 누르기 처리보다 먼저 잡는다(capture) */
+  D.addEventListener('click', function(e){
+    var t = e.target; if(!t || !t.classList || !t.classList.contains('ppv-th')) return;
+    e.preventDefault(); e.stopPropagation();
+    show(t.getAttribute('data-ppv'), 0);
+  }, true);
+  D.addEventListener('keydown', function(e){ if(_v && (e.key === 'Escape' || e.key === 'Esc')){ e.preventDefault(); e.stopPropagation(); close(); } }, true);
+
+  var st = D.createElement('style');
+  st.textContent =
+      '.ppv-th{box-sizing:border-box;width:17px;height:17px;object-fit:cover;vertical-align:middle;margin:-4px 3px -3px 0;border:1px solid #b9c6d1;border-radius:3px;background:#fff;cursor:zoom-in;}'
+    + 'td[data-ppc]:has(> .ppv-th){padding-left:3px;padding-right:3px;}'   /* 사진이 붙은 칸은 옆 여백을 줄여 코드가 잘리지 않게 */
+    + '.ppv-th:hover{border-color:#178074;box-shadow:0 0 0 2px rgba(23,128,116,.25);}'
+    + '#ppvOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:5000;display:none;flex-direction:column;background:rgba(10,16,22,.86);}'
+    + '#ppvOv .ppv-h{display:flex;align-items:center;gap:8px;padding:10px 14px;color:#e9eef2;font-size:14.5px;}'
+    + '#ppvOv .ppv-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;text-align:left;}'
+    + '#ppvOv .ppv-n{display:flex;gap:6px;}'
+    + '#ppvOv button{height:30px;padding:0 12px;border:1px solid rgba(255,255,255,.3);border-radius:6px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;cursor:pointer;}'
+    + '#ppvOv button:hover{background:rgba(255,255,255,.22);}'
+    + '#ppvOv .ppv-n button.on{background:#fff;color:#10161d;font-weight:700;}'
+    + '#ppvOv .ppv-b{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 16px 18px;cursor:zoom-out;}'
+    + '#ppvOv .ppv-b img{max-width:100%;max-height:100%;display:block;background:#fff;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:default;}';
+  (D.head || D.documentElement).appendChild(st);
+
+  W.ppvThumb = thumb; W.ppvPaint = paint; W.ppvLoad = load; W.ppvOpen = show;
+  load();
+})(window, document);

@@ -85,7 +85,7 @@
     var has=!!_map[cd];
     /* ★[2026-12-23 사용자 「보기에 이미지 보여지게」] [보기] 단추 = 작은 사진(썸네일) — 누르면 크게, 마우스를 대면 미리보기(종전과 같음). 그림은 pointer-events:none 이라 누름은 단추가 받는다 */
     var ph=has ? (_map[cd][1] || _map[cd][2]) : null;
-    return (has ? '<button type="button" class="ppbtn ppth" data-cd="'+h(cd)+'" title="누르면 크게 봅니다"><img alt="보기" src="'+h(src(ph, true))+'"></button>' : '')
+    return (has ? '<button type="button" class="ppbtn ppth" draggable="true" data-cd="'+h(cd)+'" title="누르면 크게 봅니다 · 다른 상품의 사진 칸으로 끌면 그 상품에 복사됩니다"><img alt="보기" src="'+h(src(ph, true))+'"></button>' : '')
          + '<button type="button" class="ppsv" data-cd="'+h(cd)+'" title="'+(has ? '새 사진으로 바꿉니다 — 파일을 고르면 저장됩니다' : '사진 파일을 고르면 이 상품의 사진으로 저장됩니다')+'">'+(has ? '변경' : '저장')+'</button>';   /* 사진이 있으면 「변경」 (2026-12-23 「보기 있으면 변경」) */
     /* ★[2026-12-22 「삭제기능」 → 곧바로 「삭제는 제거」] 줄의 [삭제] 단추는 넣었다가 뺐다. 사진 지우기는 수정 창의 「지우기」로만. 다시 권하지 말 것 */
   };
@@ -385,36 +385,97 @@
     return _file;
   }
 
-  /* 끌어다 놓기 — 수정 창 안 어디에 놓아도 받는다(칸 위면 그 칸 · 아니면 빈 칸). 창 밖은 건드리지 않는다 */
-  function hasFiles(e){ var ty=e.dataTransfer && e.dataTransfer.types; if(!ty) return false; for(var i=0;i<ty.length;i++){ if(ty[i]==='Files') return true; } return false; }
+  /* ── 끌어다 놓기 ──
+     수정 창 = 창 안 어디에 놓아도 받는다(칸 위면 그 칸 · 아니면 빈 칸). 목록 = 「사진」 칸(td.ppc)에 놓으면 그 줄 상품의 대표 사진으로.
+     끌어온 것은 두 가지로 받는다(dragKind) :
+         pp   = 목록의 사진(썸네일)을 다른 줄의 사진 칸으로 → **그 상품에 복사**(rowCopy — 서버에 든 그림을 그대로 받아 다시 올린다 · 화질 그대로)
+                ★[2026-12-24 사용자 캡처 「선택이미지를 여기에서 다른코드로 복사가능」]
+         file = 그림 파일(탐색기 · 압축 폴더 안 · 다른 브라우저 창의 그림) → 줄여서 저장(종전)
+     ⚠[2026-12-24 사용자 「파일이 이미지아니고 드그레그해서 안에 이미지처리는 취소」] 파일이 아닌 «문서 안의 그림»(끌려온 글 text/html 의 img 주소 · text/uri-list)을
+       받아 저장하던 것(ref)은 **뺐다** — 다시 넣지 말 것. 그림 «파일»만 받는다.
+     ⚠이 화면 안에서 시작한 끌기(_own=1 — 글자 선택 · 수정 창의 사진)는 받지 않는다. 썸네일 끌기만 _own=2 */
+  function hasType(e, t){ var ty=e.dataTransfer && e.dataTransfer.types; if(!ty) return false; for(var i=0;i<ty.length;i++){ if(ty[i]===t) return true; } return false; }
+  function hasFiles(e){ return hasType(e, 'Files'); }
   function dropMark(sl){ var l=D.querySelectorAll('#ppBox .pps.drop'); for(var i=0;i<l.length;i++){ if(l[i]!==sl) l[i].classList.remove('drop'); } if(sl) sl.classList.add('drop'); }
   /* 사진 칸(#ppFld) 자체를 숨겼을 때는 끌어놓기·붙여넣기도 받지 않는다 — 안 보이는 칸에 사진이 몰래 올라가지 않게 */
   function boxOn(){ var b=D.getElementById('ppBox'); return !!(b && b.offsetParent!==null); }
+
+  var DT_PP='application/x-konet-prodphoto';
+  var _own=0, _dragCd=null;   // 이 화면에서 시작한 끌기 : 0 = 아님(밖에서 옴) · 1 = 글자·그림 등 · 2 = 목록의 사진(썸네일) / 끌고 있는 사진의 상품코드
+  function dragKind(e){
+    if(hasType(e, DT_PP)) return 'pp';
+    if(_own===1) return '';
+    if(hasFiles(e)) return 'file';
+    return '';
+  }
+  function firstImg(fl){ for(var i=0;fl && i<fl.length;i++){ if(!fl[i].type || fl[i].type.indexOf('image/')===0) return fl[i]; } return null; }
+
   var ov=D.getElementById('ov');
   if(ov){
-    ov.addEventListener('dragover', function(e){ if(!boxOn() || !hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; dropMark(e.target.closest ? e.target.closest('#ppBox .pps') : null); });
+    var ovOk=function(e){ return boxOn() && dragKind(e)==='file'; };
+    ov.addEventListener('dragover', function(e){ if(!ovOk(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; dropMark(e.target.closest ? e.target.closest('#ppBox .pps') : null); });
     ov.addEventListener('dragleave', function(e){ if(e.target===ov) dropMark(null); });
     ov.addEventListener('drop', function(e){
-      if(!boxOn() || !hasFiles(e)) return; e.preventDefault();
+      if(!ovOk(e)) return; e.preventDefault();
       var sl=e.target.closest ? e.target.closest('#ppBox .pps') : null; dropMark(null);
       takeMany(e.dataTransfer.files, sl ? Number(sl.getAttribute('data-slot')) : 0);
     });
   }
+
   /* 목록 「사진」 칸에 끌어다 놓기 (2026-12-23 사용자 「저장에 드래그해서 넣으면 저장되게」) — 그 줄 상품의 대표 사진으로 저장(= 줄의 [저장]).
-       이미 사진이 있으면 바꿀지 먼저 묻는다. 칸 위에 파일을 끌고 오면 칸이 파랗게 표시된다. 수정 창(ov) 안 끌어놓기는 위 규칙 그대로 */
+       이미 사진이 있으면 바꿀지 먼저 묻는다. 칸 위에 끌고 오면 칸이 파랗게 표시된다. 수정 창(ov) 안 끌어놓기는 위 규칙 그대로 */
   function rowCell(e){ var td=e.target && e.target.closest ? e.target.closest('td.ppc') : null; if(!td) return null; var b=td.querySelector('[data-cd]'); return b ? { td:td, cd:b.getAttribute('data-cd') } : null; }
   var _dropTd=null; function rowMark(td){ if(_dropTd && _dropTd!==td) _dropTd.classList.remove('ppdrop'); _dropTd=td; if(td) td.classList.add('ppdrop'); }
-  D.addEventListener('dragover', function(e){ if(!hasFiles(e) || (ov && ov.contains(e.target))) return; var c=rowCell(e); if(!c){ rowMark(null); return; } e.preventDefault(); e.dataTransfer.dropEffect='copy'; rowMark(c.td); });
+  function rowAsk(cd, q, go){
+    if(!(_map[cd] && _map[cd][1])){ go(); return; }
+    var msg='['+h(cd)+'] '+h(prodNm(cd))+'<br>이미 사진이 있습니다 — <b>'+h(q)+'</b><br><span style="font-size:13px;color:#5b6b7a">바꾸면 지금 사진은 되살릴 수 없습니다.</span>';
+    if(W.confirmBox) W.confirmBox(msg, go, '바꾸기', '📷'); else if(W.confirm('이미 사진이 있습니다. '+q)) go();
+  }
+  function dataUrl(b){ return new Promise(function(ok, no){ var r=new FileReader(); r.onload=function(){ ok(String(r.result)); }; r.onerror=function(){ no(new Error('사진을 읽지 못했습니다.')); }; r.readAsDataURL(b); }); }
+  /* 사진 복사 — from 상품의 사진(대표, 없으면 추가)을 to 상품의 대표 사진으로. 서버의 그림(본 사진 + 작은 그림)을 그대로 받아 다시 올린다(다시 줄이지 않는다) */
+  function rowCopy(from, to){
+    from=String(from); to=String(to);
+    var m=_map[from], ph=m && (m[1]||m[2]); if(!ph || from===to || _rowBusy[to]) return;
+    _rowBusy[to]=1; paint(to);
+    var done=function(){ delete _rowBusy[to]; paint(to); if(_cur===to) render(); };
+    var get=function(thumb){
+      return fetch(src(ph, thumb), { credentials:'same-origin' })
+        .then(function(r){ if(!r.ok) throw new Error('사진을 읽지 못했습니다 (HTTP '+r.status+')'); return r.blob(); })
+        .then(function(b){ if(!b.size || (b.type && b.type.indexOf('image/')!==0)) throw new Error('사진을 읽지 못했습니다 — 다시 로그인한 뒤 해 보세요.'); return dataUrl(b); });
+    };
+    Promise.all([ get(false), get(true) ])
+      .then(function(a){ return send(to, 1, { img:a[0], thumb:a[1], w:+ph.w||0, h:+ph.h||0, fileNm:'' }); })
+      .then(function(){ done(); }, function(e){ done(); tst((e&&e.message)||'사진을 복사하지 못했습니다.','err'); });
+  }
+  D.addEventListener('dragstart', function(e){
+    var b=isView(e.target);
+    if(b && b.classList.contains('ppth')){
+      _own=2; _dragCd=String(b.getAttribute('data-cd')); hovHide();
+      try{ e.dataTransfer.setData(DT_PP, _dragCd); e.dataTransfer.effectAllowed='copy'; }catch(x){}
+    } else { _own=1; _dragCd=null; }
+  });
+  D.addEventListener('dragend', function(){ _own=0; _dragCd=null; rowMark(null); });
+  D.addEventListener('dragover', function(e){
+    var k=dragKind(e); if(!k || (ov && ov.contains(e.target))) return;
+    var c=rowCell(e); if(!c || (k==='pp' && String(c.cd)===_dragCd)){ rowMark(null); return; }
+    e.preventDefault(); e.dataTransfer.dropEffect='copy'; rowMark(c.td);
+  });
   D.addEventListener('dragleave', function(e){ if(_dropTd && !(e.relatedTarget && _dropTd.contains(e.relatedTarget))) rowMark(null); });
   D.addEventListener('drop', function(e){
-    if(!hasFiles(e) || (ov && ov.contains(e.target))) return; var c=rowCell(e); rowMark(null); if(!c) return; e.preventDefault();
-    var fl=e.dataTransfer.files, f=null; for(var i=0;i<fl.length;i++){ if(!fl[i].type || fl[i].type.indexOf('image/')===0){ f=fl[i]; break; } }
+    var k=dragKind(e); if(!k || (ov && ov.contains(e.target))) return;
+    var c=rowCell(e); rowMark(null); if(!c) return;
+    e.preventDefault();
+    var cd=String(c.cd), dt=e.dataTransfer;
+    if(k==='pp'){
+      var from=String(dt.getData(DT_PP)||_dragCd||''); if(!from || from===cd) return;
+      if(_state!=='ok' || !_map[from]) return;
+      rowAsk(cd, '['+from+'] 의 사진으로 바꿀까요?', function(){ rowCopy(from, cd); });
+      return;
+    }
+    var f=firstImg(dt.files);
     if(!f){ tst('그림 파일이 아닙니다.','warn'); return; }
     if(_state!=='ok'){ tst(_state==='notable'?'사진 표가 아직 없습니다.':'사진 정보를 아직 못 읽었습니다.','warn'); return; }
-    var cd=String(c.cd), go=function(){ rowSave(cd, f); };
-    if(!(_map[cd] && _map[cd][1])){ go(); return; }
-    var msg='['+h(cd)+'] '+h(prodNm(cd))+'<br>이미 사진이 있습니다 — <b>끌어온 사진으로 바꿀까요?</b><br><span style="font-size:13px;color:#5b6b7a">바꾸면 지금 사진은 되살릴 수 없습니다.</span>';
-    if(W.confirmBox) W.confirmBox(msg, go, '바꾸기', '📷'); else if(W.confirm('이미 사진이 있습니다. 끌어온 사진으로 바꿀까요?')) go();
+    rowAsk(cd, '끌어온 사진으로 바꿀까요?', function(){ rowSave(cd, f); });
   });
   /* 붙여넣기 — 수정 창이 열려 있고 클립보드가 «그림만» 일 때. 글자가 같이 들어 있으면(엑셀 칸 복사 등) 글자 붙여넣기를 방해하지 않는다 */
   D.addEventListener('paste', function(e){
