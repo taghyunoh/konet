@@ -245,14 +245,23 @@ function pbZoomApply(){ var im=document.getElementById('vwImg'); im.style.transf
   im.classList.toggle('zm', ZM.s>1); var l=document.getElementById('vwZl'); if(l) l.textContent=Math.round(ZM.s*100)+'%'; }
 function pbZoomFit(){ ZM={ s:1, x:0, y:0 }; pbZoomApply(); }
 /* cx·cy = 그림 왼쪽 위 기준 화면 좌표(배율 적용 전 그림 자리). 그 점이 제자리에 머물게 x·y 를 옮긴다 */
-function pbZoomAt(ns, px, py){ var im=document.getElementById('vwImg'); ns=Math.max(.5, Math.min(8, ns));
+function pbZoomAt(ns, px, py, noSnap){ var im=document.getElementById('vwImg'); ns=Math.max(.5, Math.min(8, ns));
   var rc=im.getBoundingClientRect(), ox=rc.left-ZM.x, oy=rc.top-ZM.y;   // 배율 전 그림 왼쪽 위
   if(px==null){ px=rc.left+rc.width/2; py=rc.top+rc.height/2; }
   var lx=(px-ox-ZM.x)/ZM.s, ly=(py-oy-ZM.y)/ZM.s;   // 그림 안 점(배율 1 기준)
-  ZM.x=px-ox-lx*ns; ZM.y=py-oy-ly*ns; ZM.s=ns; if(Math.abs(ns-1)<.01){ ZM={ s:1, x:0, y:0 }; } pbZoomApply(); }
+  ZM.x=px-ox-lx*ns; ZM.y=py-oy-ly*ns; ZM.s=ns; if(!noSnap && Math.abs(ns-1)<.01){ ZM={ s:1, x:0, y:0 }; } pbZoomApply(); }
 function pbZoomBy(k, px, py){ pbZoomAt(ZM.s*k, px, py); }
 (function(){ var im=document.getElementById('vwImg'), st=im.parentNode, dr=null;
-  st.addEventListener('wheel', function(e){ if(document.getElementById('vw').hidden) return; e.preventDefault(); pbZoomBy(e.deltaY<0 ? 1.15 : 1/1.15, e.clientX, e.clientY); }, { passive:false });
+  /* 휠 = 굴린 양에 비례 (2026-12-24 사용자 「마우스로 조정은 축소확대 안됨 — 최대·최소만 됨」) — 부드러운 스크롤 마우스는 한 칸에 신호가 수십 개 와서, 신호마다 15% 씩 바꾸면 한 번에 끝까지 갔다.
+     한 칸(100) ≈ 16% · 몰려오는 신호는 wb(1초에 2000 까지 차는 한도)로 눌러 한순간에 100 만큼만 쓴다. 상품코드 사진 크게 보기(prod-photo.js)와 같은 식 */
+  var wb=100, wt=0;
+  st.addEventListener('wheel', function(e){ if(document.getElementById('vw').hidden) return; e.preventDefault();
+    var d=e.deltaY*(e.deltaMode===1 ? 33 : (e.deltaMode===2 ? 100 : 1)); if(!d) return;
+    var now=Date.now(); wb=Math.min(100, wb+(now-wt)*2); wt=now;
+    var use=Math.min(Math.abs(d), wb); if(use<=0) return; wb-=use;
+    var ns=ZM.s*Math.exp((d<0 ? 1 : -1)*use*0.0015);
+    if((ZM.s-1)*(ns-1)<0){ pbZoomFit(); return; }   // 100% 를 지나가면 거기서 한 번 멈춘다(그림이 가운데로 돌아온다)
+    pbZoomAt(ns, e.clientX, e.clientY, true); }, { passive:false });   // true = 100% 근처 붙임 끄기 — 작은 신호(0.6% 씩)가 100% 에 도로 붙어 꼼짝 못 하는 것을 막는다
   im.addEventListener('dblclick', function(e){ if(ZM.s>1) pbZoomFit(); else pbZoomAt(2, e.clientX, e.clientY); });
   im.addEventListener('mousedown', function(e){ if(ZM.s<=1 || e.button!==0) return; e.preventDefault(); dr={ x:e.clientX-ZM.x, y:e.clientY-ZM.y }; im.classList.add('drag'); });
   document.addEventListener('mousemove', function(e){ if(!dr) return; ZM.x=e.clientX-dr.x; ZM.y=e.clientY-dr.y; pbZoomApply(); });
