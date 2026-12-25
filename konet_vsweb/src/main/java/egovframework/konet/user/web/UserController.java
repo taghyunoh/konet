@@ -2780,6 +2780,7 @@ public class UserController {
 				   실패해도 삭제는 유지(사유만 stockErr 로) — [출고반영 재집계]로 복구된다. */
 				if (n > 0) {
 					java.util.Set<String> ds = new java.util.LinkedHashSet<String>(svc.selectShipoutDlvDtsDeleted(dto));
+					for (String d : ds) zoneLog(dto, "D", d, dcDt8(dto.getShpoutDt()), dcDt8(dto.getShpoutDt()), n, regUser, request.getRemoteAddr());
 					String warn = dcResync(ds, regUser, request.getRemoteAddr());
 					response.put("stockSync", ds.size());
 					if (warn != null) response.put("stockErr", warn);
@@ -2789,6 +2790,85 @@ public class UserController {
 				response.put("ok", false);
 				response.put("msg", e.getMessage());
 			}
+			return response;
+		}
+
+		/* ===== 선택 출고장 관리 (2026-12-25) — 납기현황표에서 출고장 하나를 골라 Ctrl+D =====
+		   이력(납기일자·출고장·출고일자) 조회 · 삭제분 복구 · 출고일자 변경. 키 = 납기일자 + 물류센터코드 + 입고장. */
+		@RequestMapping(value="/shipout/zoneHist.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> shipoutZoneHist(@ModelAttribute("DTO") egovframework.konet.user.model.ShipoutDTO dto) {
+			Map<String,Object> response = new HashMap<String,Object>();
+			try { response.put("data", svc.selectShipoutZoneHist(dto)); response.put("ok", true);
+				/* 변경 기록 — 표(TBL_SHIPOUT_ZONE_LOG)가 아직 없으면 logOff 로 알리고 이력은 그대로 준다 */
+				try { response.put("log", svc.selectShipoutZoneLog(dto)); } catch (Exception le) { response.put("logOff", true); }
+			}
+			catch (Exception e) { log.error(" shipoutZoneHist ERROR : " + e.getMessage()); response.put("ok", false); response.put("msg", e.getMessage()); }
+			return response;
+		}
+		/* 변경 기록 한 줄 — 실패해도(표 없음 등) 본 작업은 그대로 둔다 */
+		private void zoneLog(egovframework.konet.user.model.ShipoutDTO src, String gb, String dlvDt, String befDt, String aftDt, int n, String u, String ip) {
+			try {
+				egovframework.konet.user.model.ShipoutDTO g = new egovframework.konet.user.model.ShipoutDTO();
+				g.setCompCd(src.getCompCd()); g.setDcCd(src.getDcCd()); g.setInwh(src.getInwh());
+				g.setDlvDt(dlvDt); g.setShpoutDt(befDt); g.setShpoutDtTo(aftDt); g.setActionYn(gb); g.setRowNo(n);
+				g.setUpdUser(u); g.setUpdIp(ip);
+				svc.insertShipoutZoneLog(g);
+			} catch (Exception e) { log.warn(" zoneLog skip : " + e.getMessage()); }
+		}
+		private String zoneUser(HttpSession session) {
+			return session.getAttribute("s_user_id") != null ? String.valueOf(session.getAttribute("s_user_id"))
+			     : (session.getAttribute("s_comp_cd") != null ? String.valueOf(session.getAttribute("s_comp_cd")) : "");
+		}
+		@RequestMapping(value="/shipout/zoneRestore.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> shipoutZoneRestore(@ModelAttribute("DTO") egovframework.konet.user.model.ShipoutDTO dto, HttpServletRequest request, HttpSession session) {
+			Map<String,Object> response = new HashMap<String,Object>();
+			try {
+				if (session.getAttribute("s_comp_cd") == null) { response.put("ok", false); response.put("msg", "로그인이 끊겼습니다 — 다시 로그인한 뒤 해 주세요."); return response; }
+				if (dcDt8(dto.getDlvDt()).isEmpty() || dto.getDcCd() == null || dto.getDcCd().trim().isEmpty() || dto.getJobSeq() == null) {
+					response.put("ok", false); response.put("msg", "납기일자·출고장을 확인할 수 없습니다."); return response; }
+				/* 그 납기일자·출고장에 살아 있는 줄이 있으면 복구하지 않는다 — 다시 올린 자료와 겹쳐 두 번 잡힌다 */
+				if (svc.countShipoutZoneActive(dto) > 0) {
+					response.put("ok", false);
+					response.put("msg", "이 납기일자·출고장에는 이미 사용 중인 자료가 있습니다. 먼저 그 자료를 삭제한 뒤 복구해 주세요.");
+					return response;
+				}
+				String u = zoneUser(session);
+				dto.setUpdUser(u); dto.setUpdIp(request.getRemoteAddr());
+				int n = svc.restoreShipoutZone(dto);
+				response.put("ok", true); response.put("count", n);
+				if (n > 0) {
+					zoneLog(dto, "R", dcDt8(dto.getDlvDt()), dcDt8(dto.getShpoutDt()), dcDt8(dto.getShpoutDt()), n, u, request.getRemoteAddr());
+					java.util.Set<String> ds = new java.util.LinkedHashSet<String>(); ds.add(dcDt8(dto.getDlvDt()));
+					String warn = dcResync(ds, u, request.getRemoteAddr());
+					if (warn != null) response.put("stockErr", warn);
+				}
+			} catch (Exception e) { log.error(" shipoutZoneRestore ERROR : " + e.getMessage()); response.put("ok", false); response.put("msg", e.getMessage()); }
+			return response;
+		}
+		@RequestMapping(value="/shipout/zoneShpoutDtChg.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> shipoutZoneShpoutDtChg(@ModelAttribute("DTO") egovframework.konet.user.model.ShipoutDTO dto, HttpServletRequest request, HttpSession session) {
+			Map<String,Object> response = new HashMap<String,Object>();
+			try {
+				if (session.getAttribute("s_comp_cd") == null) { response.put("ok", false); response.put("msg", "로그인이 끊겼습니다 — 다시 로그인한 뒤 해 주세요."); return response; }
+				String oldDt = dcDt8(dto.getShpoutDt()), newDt = dcDt8(dto.getShpoutDtTo());
+				if (dcDt8(dto.getDlvDt()).isEmpty() || oldDt.isEmpty() || dto.getDcCd() == null || dto.getDcCd().trim().isEmpty()) {
+					response.put("ok", false); response.put("msg", "납기일자·출고장·출고일자를 확인할 수 없습니다."); return response; }
+				if (newDt.isEmpty()) { response.put("ok", false); response.put("msg", "새 출고일자를 넣어 주세요."); return response; }
+				if (newDt.equals(oldDt)) { response.put("ok", false); response.put("msg", "출고일자가 지금과 같습니다."); return response; }
+				String u = zoneUser(session);
+				dto.setUpdUser(u); dto.setUpdIp(request.getRemoteAddr());
+				int n = svc.updateShipoutZoneShpoutDt(dto);
+				response.put("ok", true); response.put("count", n);
+				if (n > 0) {
+					zoneLog(dto, "S", dcDt8(dto.getDlvDt()), oldDt, newDt, n, u, request.getRemoteAddr());
+					java.util.Set<String> ds = new java.util.LinkedHashSet<String>(); ds.add(dcDt8(dto.getDlvDt()));
+					String warn = dcResync(ds, u, request.getRemoteAddr());
+					if (warn != null) response.put("stockErr", warn);
+				}
+			} catch (Exception e) { log.error(" shipoutZoneShpoutDtChg ERROR : " + e.getMessage()); response.put("ok", false); response.put("msg", e.getMessage()); }
 			return response;
 		}
 

@@ -47,7 +47,7 @@
   .d2-head { display:flex; align-items:center; justify-content:flex-start; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
   .d2-head h2 { margin:0; font-size:20px; color:#1f2a37; }
   .d2-head .sub { font-size:13px; color:#37475a; margin-top:4px; }
-  .d2-head .actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .d2-head .actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; flex:1 1 auto; }   /* flex:1 — [♻ 삭제 복구]를 줄 맨 오른쪽 끝으로 (2026-12-25) */
   /* 단추 좌우 여백 14 → 10 (2026-08-28 「출고세부조회가 두줄로」 — 한 줄 확보용, 이 줄만) */
   .d2-head .actions .btn-teal, .d2-head .actions .btn-line { padding:8px 10px; }
   .badge { display:inline-block; background:#e3f4ef; color:#137a6c; border:1px solid #b9e6dd; border-radius:11px; padding:1px 10px; font-size:11.5px; vertical-align:middle; }
@@ -344,6 +344,31 @@
   table.d2-tb td.zone .z-del { display:none; margin-left:8px; cursor:pointer; font-size:12px; opacity:.7; vertical-align:1px; }
   body.d2-del-on table.d2-tb td.zone .z-del { display:inline-block; }
   table.d2-tb td.zone .z-del:hover { opacity:1; transform:scale(1.15); }
+  /* 선택 출고장 관리 (2026-12-25) — 출고장 칸에 마우스를 두고(또는 누르고) Ctrl+D → 그 칸에만 [⚙ 변경·삭제] 단추 */
+  table.d2-tb td.zone.zsel { box-shadow: inset 0 0 0 2px #e67e22; }
+  table.d2-tb td.zone .z-chk { width:15px !important; height:15px !important; margin:0 9px 0 2px !important; vertical-align:-2px; cursor:pointer; accent-color:#e67e22; flex:none; position:relative; z-index:1; }
+  /* [📝 출고자료변경] — 체크한 출고장 칸에만 보인다 (2026-12-25) */
+  table.d2-tb td.zone .z-mng { display:none; margin:5px 0 0 14px; width:max-content; padding:2px 9px; border:1px solid #e67e22; border-radius:6px;
+    background:#fff7ec; color:#a85a0c; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; }
+  table.d2-tb td.zone.zsel .z-mng { display:block; }   /* 납기일자 줄 아래 — 칸이 좁아도 잘리지 않는다 (2026-12-25) */
+  table.d2-tb td.zone .z-mng:hover { background:#e67e22; color:#fff; }
+  #d2MngLogTb { width:100%; border-collapse:collapse; font-size:12.5px; }
+  #d2MngLogTb th { background:#f2f7f5; color:#125a4e; font-weight:700; padding:5px 6px; border:1px solid #d5dfdc; white-space:nowrap; position:sticky; top:0; }
+  #d2MngLogTb td { padding:4px 6px; border:1px solid #e3e9e7; text-align:center; white-space:nowrap; }
+  #d2MngLogTb .tg { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; font-weight:800; }
+  #d2MngLogTb .tgS { background:#e3ecfb; color:#1f4fa3; } #d2MngLogTb .tgD { background:#f8d7d3; color:#a5281c; } #d2MngLogTb .tgR { background:#dff3ea; color:#0f6b4e; }
+  #d2MngTb { width:100%; border-collapse:collapse; font-size:13px; }
+  #d2MngTb th { background:#eaf2f0; color:#125a4e; font-weight:700; padding:6px 6px; border:1px solid #d5dfdc; white-space:nowrap; position:sticky; top:0; }
+  #d2MngTb td { padding:5px 6px; border:1px solid #e3e9e7; text-align:center; white-space:nowrap; }
+  #d2MngTb td.r { text-align:right; font-variant-numeric:tabular-nums; }
+  #d2MngTb tr.stD td { background:#fdf1f0; color:#8a3a32; }
+  #d2MngTb tr.stN td { background:#f6f7f8; color:#8b96a1; }
+  #d2MngTb .tg { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; font-weight:800; }
+  #d2MngTb .tgY { background:#dff3ea; color:#0f6b4e; } #d2MngTb .tgD { background:#f8d7d3; color:#a5281c; } #d2MngTb .tgN { background:#e6e9ec; color:#6b7783; }
+  #d2MngTb button { height:27px; padding:0 9px; border:1px solid #c5d0cc; border-radius:6px; background:#fff; font-size:12px; font-weight:700; cursor:pointer; margin:0 2px; white-space:nowrap; }
+  #d2MngTb button.red { color:#c0392b; border-color:#e5b5af; } #d2MngTb button.grn { color:#0f6b4e; border-color:#a9d6c4; }
+  #d2MngTb button.fill { background:#137a6c; color:#fff; border-color:#137a6c; }
+  #d2MngTb input[type=date] { height:27px; border:1px solid #c5d0cc; border-radius:6px; padding:0 6px; font-size:12.5px; font-weight:700; }
 
   /* ── 차수(배치)별 수량 컬럼 — 메인 그리드(이력조회와 동일 표기) ── */
   /* 좁은 칸 머리글이 「본사…」로 잘렸다 (2026-12-17 사용자 그림 「해상도 키우면 헤더 본사... 현상」) — 좁은 칸은 글자를 조금 줄이고 좌우 여백을 없애고 … 대신 그대로 보인다 */
@@ -580,9 +605,7 @@
       <input type="date" id="d2DateTo" onchange="d2DateDirty()" onclick="d2OpenCal(this)" onfocus="d2OpenCal(this)" title="클릭하여 달력 선택 — 고른 뒤 [조회]를 누르세요">
       <button class="btn-teal" id="d2BtnSearch" onclick="d2Load()" title="선택한 납기일자의 데이터를 DB에서 다시 조회합니다">🔍 조회</button>
       <span id="d2NeedMsg">← 날짜가 바뀌었습니다. [조회]를 누르세요</span>
-      <button class="btn-line" id="d2BtnToday" onclick="d2Today()">당일</button>
-      <button class="btn-line" id="d2BtnMonth" onclick="d2Month()">당월</button>
-      <button class="btn-line" id="d2BtnAll" onclick="d2All()" title="납기일자와 상관없이 DB 전체 자료를 납기일자별 블록으로 표시">전체</button>
+      <%-- [당일][당월][전체] 단추는 뺐다 (2026-12-25 사용자 요청) — 조회는 일주일까지만(D2_MAX_DAYS) --%>
     </div>
     <%-- 요약숫자(KPI)도 이 제목줄로 올렸다 (2026-08-28 요청 「표시부분을 위로 이동」) —
          조회조건 다음, 액션단추 앞. 아래 줄에는 안내(#d2Info)만 남고 할 말이 없으면 줄째로 감춰진다. --%>
@@ -620,6 +643,7 @@
       <button class="btn-line" onclick="d2Download('daily')" title="선택한 형식(출고장별/품목별)으로 출고일자별 출력">🏷️ 일자별 출력</button>
       <button class="btn-line" onclick="d2Download('sum')" title="선택한 형식(출고장별/품목별)으로 기간 합계 출력">🧮 합계 출력</button>
       <button class="btn-line" onclick="d2DownloadWhStock()" title="지금 조회한 발주현황표의 품목마다 납기수량과 창고별 재고(본사 A1 … 장서리 C1)·본사재고·전체재고·출고 뒤 재고를 엑셀로">🏬 창고별 재고 엑셀</button>
+      <button class="btn-line" onclick="d2MngOpenDeleted()" style="margin-left:auto; margin-right:60px" title="조회한 납기일자 기간에 삭제한 출고장을 보고 다시 살립니다">♻ 출고자료복구</button>
     </div>
   </div>
 
@@ -707,6 +731,45 @@
 <div class="d2-loading on" id="d2Loading">
   <div class="box col"><div class="row1"><span class="sp"></span><span id="d2LoadingMsg">출고현황 자료를 불러오는 중입니다…</span></div>
     <div class="lbar"><i></i></div><div class="lsub" id="d2LoadingSub"></div></div>
+</div>
+
+<!-- 선택 출고장 관리 모달 (2026-12-25) — 이력(납기일자·출고장·출고일자) · 삭제 · 복구 · 출고일자 변경 -->
+<div id="d2MngOverlay" style="display:none; position:fixed; inset:0; background:rgba(15,23,32,.5); z-index:9998; align-items:flex-start; justify-content:center;">
+  <div style="background:#fff; width:min(980px,96vw); margin-top:7vh; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.3);">
+    <div style="background:linear-gradient(135deg,#137a6c,#0e6657); color:#fff; padding:12px 18px; border-radius:12px 12px 0 0; display:flex; justify-content:space-between; align-items:center;">
+      <b style="font-size:15px" id="d2MngTitle">📝 출고자료변경</b>
+      <button onclick="d2MngClose()" style="background:none;border:none;color:#fff;font-size:22px;line-height:1;cursor:pointer">&times;</button>
+    </div>
+    <div style="padding:14px 18px 16px;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:13px; font-weight:700; color:#37475a">
+        <span>납기일자</span>
+        <input type="date" id="d2MngFrom" style="height:32px;border:1px solid var(--bd);border-radius:6px;padding:0 8px;font-weight:700">
+        <span>~</span>
+        <input type="date" id="d2MngTo" style="height:32px;border:1px solid var(--bd);border-radius:6px;padding:0 8px;font-weight:700">
+        <button class="btn-line" style="font-weight:800" onclick="d2MngLoad()">조회</button>
+        <label style="margin-left:10px; font-weight:600; cursor:pointer" title="다시 올려서 바뀌기 전의 옛 자료(업로드 이력)도 함께 봅니다"><input type="checkbox" id="d2MngN" onchange="d2MngDraw()"> 업로드 이력도 보기</label>
+        <span id="d2MngCnt" style="margin-left:auto; color:#6b7a89; font-weight:600"></span>
+      </div>
+      <div style="max-height:52vh; overflow:auto; border:1px solid #d5dfdc; border-radius:8px">
+        <table id="d2MngTb"><thead><tr><th>납기일자</th><th>출고장</th><th>출고일자</th><th>상태</th><th>줄 수</th><th>수량</th><th>올린 때</th><th>바꾼 때 · 사람</th><th>작업</th></tr></thead>
+          <tbody id="d2MngBody"><tr><td colspan="9" style="padding:18px;color:#8b96a1">불러오는 중…</td></tr></tbody></table>
+      </div>
+      <div style="margin-top:12px; font-size:13px; font-weight:800; color:#125a4e">📝 변경 기록 <span id="d2MngLogCnt" style="font-weight:600; color:#6b7a89"></span></div>
+      <div style="max-height:22vh; overflow:auto; border:1px solid #d5dfdc; border-radius:8px; margin-top:5px">
+        <table id="d2MngLogTb"><thead><tr><th>때</th><th>납기일자</th><th>구분</th><th>출고일자 (전 → 후)</th><th>줄 수</th><th>사람</th></tr></thead>
+          <tbody id="d2MngLogBody"><tr><td colspan="6" style="padding:12px;color:#8b96a1">—</td></tr></tbody></table>
+      </div>
+      <div id="d2MngAsk" style="display:none;margin-top:12px;padding:11px 13px;background:#fdecec;border:1px solid #f0b4b0;border-radius:8px">
+        <div id="d2MngAskMsg" style="font-size:13px;font-weight:800;color:#a5281c;line-height:1.5;margin-bottom:10px"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button class="btn-line" onclick="d2MngAskNo()">아니오</button>
+          <button class="btn-line" id="d2MngAskYes" style="background:#c0392b;color:#fff;border-color:#c0392b;font-weight:800" onclick="d2MngAskGo()">예</button>
+        </div>
+      </div>
+      <div style="margin-top:10px; font-size:12px; color:#6b7a89; line-height:1.6">※ 납기일자는 바꾸지 않습니다. 출고일자 변경·삭제·복구는 이 출고장(같은 입고장의 직송 줄 포함)에만 적용됩니다. 삭제한 자료는 [복구]로 되살릴 수 있습니다.</div>
+      <div style="display:flex; justify-content:flex-end; margin-top:10px"><button class="btn-line" onclick="d2MngClose()">닫기</button></div>
+    </div>
+  </div>
 </div>
 
 <!-- 사업장 출고 삭제 모달 (소프트 삭제 · 이력 보존) -->
@@ -1440,14 +1503,166 @@
     .catch(function(e){ d2Toast('⚠️ 삭제 통신오류: '+e.message); });
   }
 
-  // Ctrl+Del — 출고장 삭제 아이콘 켜기/끄기 토글 (기본 숨김)
-  document.addEventListener('keydown', function(e){
-    if(e.ctrlKey && (e.key==='Delete' || e.keyCode===46)){
-      e.preventDefault();
-      var on=document.body.classList.toggle('d2-del-on');
-      d2Toast(on ? '🗑️ 출고장 삭제 아이콘 켜짐 (Ctrl+Del 로 끄기)' : '출고장 삭제 아이콘 꺼짐');
-    }
-  });
+  /* Ctrl+Del · Ctrl+D 단축키는 없앴다 (2026-12-25 사용자) — 출고장 앞 체크칸 + 위쪽 [출고자료변경] 단추로 한다. */
+
+  /* ── 선택 출고장 관리 (2026-12-25) ─────────────────────────────────────────────
+       Ctrl+Del 은 모든 출고장에 🗑 를 켠다. 이쪽은 <고른 출고장 하나>만 —
+       출고장 칸에 마우스를 두거나 눌러 둔 채 Ctrl+D → 그 칸에 [⚙ 변경·삭제] 단추 → 창에서
+       이력(납기일자·출고장·출고일자) 보기 · 삭제 · 삭제분 복구 · 출고일자 변경. 납기일자는 안 바꾼다. */
+  var _d2MngSel=null, _d2Mng=null, _d2MngRows=[], _d2MngPend=null;
+  /* 출고장 앞 체크칸 — 하나만 고를 수 있다(다른 칸을 체크하면 앞의 것은 풀린다). 다시 그려도 체크가 남게 키(출고장+날짜)로 기억한다. */
+  function d2MngIsSel(zn, dt){ return !!(_d2MngSel && _d2MngSel.zn===zn && _d2MngSel.dt===dt); }
+  function d2MngChk(el){
+    var td=el.closest ? el.closest('td.zone') : null; if(!td) return;
+    var a=document.querySelectorAll('table.d2-tb td.zone .z-chk'), i;
+    for(i=0;i<a.length;i++){ if(a[i]!==el) a[i].checked=false; }
+    var b=document.querySelectorAll('table.d2-tb td.zone.zsel'); for(i=0;i<b.length;i++) b[i].classList.remove('zsel');
+    if(el.checked){ _d2MngSel={ zn:td.getAttribute('data-z')||'', dt:td.getAttribute('data-dt')||'' }; td.classList.add('zsel'); }
+    else _d2MngSel=null;
+  }
+  /* 위쪽 [출고자료변경] 단추 — 체크한 출고장의 창을 연다 */
+  function d2MngOpenSel(){
+    var td=null, tds=document.querySelectorAll('table.d2-tb td.zone[data-z]'), i;
+    if(_d2MngSel){ for(i=0;i<tds.length;i++){ if(tds[i].getAttribute('data-z')===_d2MngSel.zn && tds[i].getAttribute('data-dt')===_d2MngSel.dt){ td=tds[i]; break; } } }
+    if(!td){ d2Toast('⚠️ 먼저 바꿀 출고장 앞의 체크칸을 하나 체크해 주세요.'); return; }
+    if(!(td.getAttribute('data-cd')||'')){ d2Toast('⚠️ 이 줄은 물류센터코드가 없어 변경·삭제할 수 없습니다.'); return; }
+    d2MngOpen(td);
+  }
+  function d2MngYmd(v){ v=(''+(v||'')).replace(/[^0-9]/g,''); return v.length>=8 ? (v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6,8)) : ''; }
+  function d2MngOpen(td){
+    var zn=td.getAttribute('data-z')||'', cd=td.getAttribute('data-cd')||'', iw=td.getAttribute('data-iw')||'';
+    var dlv=(td.getAttribute('data-dlv')||'').split(',').map(d2MngYmd).filter(function(x){ return x; }).sort();
+    var dt=d2MngYmd(td.getAttribute('data-dt'));
+    var lab=(typeof d2ZoneLabText==='function' ? (d2ZoneLabText(zn.replace(/\s*직송$/,''))||zn) : zn).replace(/\s*배송$/,'');
+    _d2Mng={ zn:zn, dcCd:cd, inwh:iw, base:lab, code:cd+(iw?('-'+iw):''), label:lab+' ('+cd+(iw?('-'+iw):'')+')' };
+    d2Set('d2MngTitle', '📝 출고자료변경 — '+d2Esc(_d2Mng.label));
+    document.getElementById('d2MngFrom').value = dlv.length ? dlv[0] : dt;
+    document.getElementById('d2MngTo').value   = dlv.length ? dlv[dlv.length-1] : dt;
+    d2MngAskNo();
+    document.getElementById('d2MngOverlay').style.display='flex';
+    d2MngLoad();
+  }
+  /* ♻ 삭제 복구 — 지운 출고장은 표에서 사라져 체크할 수 없다 → 위쪽 단추로 <조회 기간의 삭제분 전부>를 연다 (2026-12-25) */
+  function d2MngOpenDeleted(){
+    var f=(document.getElementById('d2DateFrom')||{}).value||'', t=(document.getElementById('d2DateTo')||{}).value||'';
+    if(!f || !t){ d2Toast('⚠️ 먼저 납기일자를 넣어 주세요.'); return; }
+    _d2Mng={ all:true, dcCd:'', inwh:'', base:'', code:'', label:'삭제된 출고장' };
+    d2Set('d2MngTitle', '♻ 출고자료복구');
+    document.getElementById('d2MngFrom').value=f; document.getElementById('d2MngTo').value=t;
+    d2MngAskNo();
+    document.getElementById('d2MngOverlay').style.display='flex';
+    d2MngLoad();
+  }
+  /* 줄마다의 출고장 이름·코드 — 한 출고장 창에서는 고른 출고장, 삭제 복구 창에서는 그 줄의 것(「김해 1」= 센터명 축약 + 입고장) */
+  function d2MngRowZone(r){
+    if(_d2Mng && !_d2Mng.all) return { base:_d2Mng.base, code:_d2Mng.code, label:_d2Mng.label, dcCd:_d2Mng.dcCd, inwh:_d2Mng.inwh };
+    var cd=(''+(r.dcCd||'')), iw=(''+(r.inwh||'')), nm=(''+(r.dcNm||cd)).replace(/\s*물류센터$|\s*센터$/,'');
+    var base=nm+(iw?(' '+iw):''), code=cd+(iw?('-'+iw):'');
+    return { base:base, code:code, label:base+' ('+code+')', dcCd:cd, inwh:iw };
+  }
+  function d2MngClose(){ var o=document.getElementById('d2MngOverlay'); if(o) o.style.display='none'; d2MngAskNo(); }
+  function d2MngPost(url, o){
+    var b=Object.keys(o).map(function(k){ return encodeURIComponent(k)+'='+encodeURIComponent(o[k]==null?'':o[k]); }).join('&');
+    return fetch(CTX+url, { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'}, credentials:'same-origin', body:b })
+      .then(function(r){ return r.text(); }).then(function(t){ try{ return JSON.parse(t); }catch(e){ return { ok:false, msg:(t||'응답을 읽을 수 없습니다').replace(/<[^>]*>/g,'').slice(0,150) }; } });
+  }
+  function d2MngLoad(){
+    if(!_d2Mng) return;
+    var f=document.getElementById('d2MngFrom').value, t=document.getElementById('d2MngTo').value;
+    if(!f || !t){ d2Toast('⚠️ 납기일자를 넣어 주세요.'); return; }
+    if(f>t){ var x=f; f=t; t=x; }
+    d2Set('d2MngBody','<tr><td colspan="9" style="padding:18px;color:#8b96a1">불러오는 중…</td></tr>');
+    d2MngPost('/shipout/zoneHist.do', { dcCd:_d2Mng.dcCd, inwh:_d2Mng.inwh, dlvDtFrom:f, dlvDtTo:t, actionYn:(_d2Mng.all?'D':'') }).then(function(j){
+      if(!j || !j.ok){ _d2MngRows=[]; d2Set('d2MngBody','<tr><td colspan="9" style="padding:18px;color:#a5281c">불러오지 못했습니다 : '+d2Esc((j&&j.msg)||'오류')+'</td></tr>'); return; }
+      _d2MngRows=j.data||[]; d2MngDraw(); d2MngLogDraw(j);
+    }).catch(function(e){ d2Set('d2MngBody','<tr><td colspan="9" style="padding:18px;color:#a5281c">통신 오류 : '+d2Esc(e.message)+'</td></tr>'); });
+  }
+  function d2MngDraw(){
+    var showN=(document.getElementById('d2MngN')||{}).checked, h='', nY=0, nD=0, nN=0;
+    _d2MngRows.forEach(function(r, i){
+      var st=r.actionYn||'';
+      if(st==='Y') nY++; else if(st==='D') nD++; else nN++;
+      if(st!=='Y' && st!=='D' && !showN) return;
+      var tg = st==='Y' ? '<span class="tg tgY">사용 중</span>' : (st==='D' ? '<span class="tg tgD">삭제됨</span>' : '<span class="tg tgN">업로드 이력</span>');
+      var act='';
+      if(st==='Y') act='<button onclick="d2MngDtEdit('+i+')" title="납기일자는 그대로 두고 출고일자만 바꿉니다">출고일자 변경</button><button class="red" onclick="d2MngDel('+i+')">삭제</button>';
+      else if(st==='D') act='<button class="grn" onclick="d2MngRestore('+i+')" title="삭제한 자료를 다시 살립니다">복구</button>';
+      /* 출고장 칸 — 「김해 1」 굵게 + 배송(청록)·직송(빨강) 표 + 코드는 흐리게 (2026-12-25 「구분되게」) */
+      var nJ=(+r.jikCnt||0), nB=(+r.rowCnt||0)-nJ, Z=d2MngRowZone(r);
+      var zc='<b style="color:#0e6657;font-size:13.5px">'+d2Esc(Z.base)+'</b>'
+        +(nB>0?' <span class="tg tgY">배송'+(nJ>0?(' '+nB+'줄'):'')+'</span>':'')
+        +(nJ>0?' <span class="tg tgD">직송'+(nB>0?(' '+nJ+'줄'):'')+'</span>':'')
+        +' <span style="color:#8b96a1;font-size:11.5px">'+d2Esc(Z.code)+'</span>';
+      h+='<tr class="st'+d2Esc(st)+'"><td>'+d2Esc(d2MngYmd(r.dlvDt))+'</td><td style="text-align:left;background:#eef7f4">'+zc+'</td>'
+        +'<td id="d2MngDt'+i+'"><b>'+d2Esc(d2MngYmd(r.shpoutDt))+'</b></td><td>'+tg+'</td>'
+        +'<td class="r">'+d2Num(+r.rowCnt||0)+'</td><td class="r">'+d2Num(+r.qty||0)+'</td>'
+        +'<td>'+d2Esc(r.uploadDttm||'')+'</td><td>'+d2Esc((r.updDttm||'')+(r.updUser?(' · '+r.updUser):''))+'</td>'
+        +'<td id="d2MngAct'+i+'">'+act+'</td></tr>';
+    });
+    if(!h) h='<tr><td colspan="9" style="padding:18px;color:#8b96a1">'+(_d2Mng.all ? '이 납기일자 기간에는 삭제된 출고자료가 없습니다.' : _d2MngRows.length ? '사용 중이거나 삭제된 자료가 없습니다. (업로드 이력만 있습니다)' : '이 납기일자에는 이 출고장 자료가 없습니다.')+'</td></tr>';
+    d2Set('d2MngBody', h);
+    d2Set('d2MngCnt', '사용 중 '+nY+' · 삭제됨 '+nD+' · 업로드 이력 '+nN);
+  }
+  /* 변경 기록(TBL_SHIPOUT_ZONE_LOG) — 출고일자 변경은 전 → 후 날짜를 보여 준다. 표가 없으면(logOff) 그 사실을 알린다 */
+  function d2MngLogDraw(j){
+    if(j && j.logOff){ d2Set('d2MngLogCnt',''); d2Set('d2MngLogBody','<tr><td colspan="6" style="padding:12px;color:#a85a0c">기록용 표가 아직 없어 변경 기록이 남지 않습니다. (docs/sql/20261225_shipout_zone_log.sql 을 DB 에 한 번 실행해 주세요)</td></tr>'); return; }
+    var a=(j&&j.log)||[], NM={S:'출고일자 변경',D:'삭제',R:'복구'}, h='';
+    a.forEach(function(g){
+      var gb=g.chgGb||'', b=d2MngYmd(g.befDt), f=d2MngYmd(g.aftDt);
+      var dt = gb==='S' ? ('<span style="color:#8b96a1">'+d2Esc(b)+'</span> → <b>'+d2Esc(f)+'</b>') : d2Esc(b||f);
+      h+='<tr><td>'+d2Esc(g.regDttm||'')+'</td><td>'+d2Esc(d2MngYmd(g.dlvDt))+((_d2Mng&&_d2Mng.all)?(' <span style="color:#8b96a1;font-size:11.5px">'+d2Esc((g.dcCd||'')+(g.inwh?('-'+g.inwh):''))+'</span>'):'')+'</td><td><span class="tg tg'+d2Esc(gb)+'">'+d2Esc(NM[gb]||gb)+'</span></td>'
+        +'<td>'+dt+'</td><td>'+d2Num(+g.rowCnt||0)+'</td><td>'+d2Esc(g.regUser||'')+'</td></tr>';
+    });
+    d2Set('d2MngLogBody', h || '<tr><td colspan="6" style="padding:12px;color:#8b96a1">이 납기일자에는 변경 기록이 없습니다.</td></tr>');
+    d2Set('d2MngLogCnt', a.length ? ('· '+a.length+'건') : '');
+  }
+  function d2MngAskNo(){ var b=document.getElementById('d2MngAsk'); if(b) b.style.display='none'; _d2MngPend=null; }
+  function d2MngAskShow(msg, yes, fn){
+    _d2MngPend=fn; d2Set('d2MngAskMsg', msg);
+    var y=document.getElementById('d2MngAskYes'); if(y) y.textContent=yes;
+    document.getElementById('d2MngAsk').style.display='block';
+  }
+  function d2MngAskGo(){ var fn=_d2MngPend; d2MngAskNo(); if(fn) fn(); }
+  function d2MngDone(j, okMsg){
+    if(j && j.ok){
+      if((+j.count||0)>0) d2Toast(okMsg+' · '+j.count+'줄'+(j.stockErr?'<br>⚠ 재고 반영 실패 — [출고반영 재집계]를 눌러 주세요':''));
+      else d2Toast('ℹ️ 바뀐 줄이 없습니다. (이미 처리됐을 수 있습니다)');
+      d2MngLoad(); d2Load();
+    } else d2Toast('⚠️ '+d2Esc(((j&&j.msg)||'처리하지 못했습니다').toString().slice(0,160)));
+  }
+  function d2MngDel(i){
+    var r=_d2MngRows[i]; if(!r) return;
+    var sd=d2MngYmd(r.shpoutDt), Z=d2MngRowZone(r);
+    d2MngAskShow('⚠️ 출고일자 <u>'+d2Esc(sd)+'</u> 의 "<b>'+d2Esc(Z.label)+'</b>" 출고분을 삭제하시겠습니까? (나중에 [복구]할 수 있습니다)', '예, 삭제합니다', function(){
+      d2MngPost('/shipout/deleteShipoutZone.do', { dcCd:Z.dcCd, inwh:Z.inwh, shpoutDt:sd }).then(function(j){ d2MngDone(j, '🗑️ 삭제 완료'); })
+        .catch(function(e){ d2Toast('⚠️ 통신 오류 : '+d2Esc(e.message)); });
+    });
+  }
+  function d2MngRestore(i){
+    var r=_d2MngRows[i]; if(!r) return; var Z=d2MngRowZone(r);
+    d2MngAskShow('납기일자 <u>'+d2Esc(d2MngYmd(r.dlvDt))+'</u> · 출고일자 <u>'+d2Esc(d2MngYmd(r.shpoutDt))+'</u> 의 "<b>'+d2Esc(Z.label)+'</b>" 삭제분을 복구하시겠습니까?', '예, 복구합니다', function(){
+      d2MngPost('/shipout/zoneRestore.do', { dcCd:Z.dcCd, inwh:Z.inwh, dlvDt:d2MngYmd(r.dlvDt), shpoutDt:d2MngYmd(r.shpoutDt), jobSeq:r.jobSeq }).then(function(j){ d2MngDone(j, '♻️ 복구 완료'); })
+        .catch(function(e){ d2Toast('⚠️ 통신 오류 : '+d2Esc(e.message)); });
+    });
+  }
+  function d2MngDtEdit(i){
+    var r=_d2MngRows[i]; if(!r) return;
+    d2MngAskNo();
+    var cur=d2MngYmd(r.shpoutDt);
+    d2Set('d2MngDt'+i, '<input type="date" id="d2MngDtIn'+i+'" value="'+d2Esc(cur)+'">');
+    d2Set('d2MngAct'+i, '<button class="fill" onclick="d2MngDtSave('+i+')">저장</button><button onclick="d2MngDraw()">취소</button>');
+    var el=document.getElementById('d2MngDtIn'+i); if(el){ try{ el.focus(); }catch(e){} }
+  }
+  function d2MngDtSave(i){
+    var r=_d2MngRows[i]; if(!r) return;
+    var cur=d2MngYmd(r.shpoutDt), nv=(document.getElementById('d2MngDtIn'+i)||{}).value||'';
+    if(!nv){ d2Toast('⚠️ 새 출고일자를 넣어 주세요.'); return; }
+    if(nv===cur){ d2Toast('ℹ️ 출고일자가 지금과 같습니다.'); return; }
+    d2MngAskShow('납기일자 <u>'+d2Esc(d2MngYmd(r.dlvDt))+'</u> "<b>'+d2Esc(_d2Mng.label)+'</b>" 의 출고일자를 <u>'+d2Esc(cur)+'</u> → <u>'+d2Esc(nv)+'</u> 로 바꾸시겠습니까?', '예, 바꿉니다', function(){
+      d2MngPost('/shipout/zoneShpoutDtChg.do', { dcCd:_d2Mng.dcCd, inwh:_d2Mng.inwh, dlvDt:d2MngYmd(r.dlvDt), shpoutDt:cur, shpoutDtTo:nv }).then(function(j){ d2MngDone(j, '📅 출고일자 변경 완료'); })
+        .catch(function(e){ d2Toast('⚠️ 통신 오류 : '+d2Esc(e.message)); });
+    });
+  }
 
   /* == 출고장 × 품목 가로표 엑셀 (2026-08-28 요청) ==============================
        모양 : 행 = 출고장, 열 = 품목. 열은 <사업장 단위>로 묶여 머리줄에 사업장명이 병합되어 얹힌다.
@@ -2500,21 +2715,24 @@
        기준 : 시작 + 3개월 <보다 뒤>면 막는다 — 딱 3개월(1/16 ~ 4/16)까지는 된다.
        ⚠[전체]는 날짜를 <비우고> 부르는 별도 경로다 — 여기 걸리지 않는다(f·t 가 비면 통과).
        막을 때 [조회]의 강조는 그대로 둔다 — 아직 조회가 안 됐다는 표시라서. */
-  var D2_MAX_MONTHS = 3;
+  /* ★[2026-12-25 사용자 「일주일 이상 조회 못하게」] 종전 3개월 → 7일(시작일 포함). 날짜를 비운 «전체» 조회도 막는다. */
+  var D2_MAX_DAYS = 7;
   function d2RangeTooLong(){
     var f=(document.getElementById('d2DateFrom')||{}).value||'';
     var t=(document.getElementById('d2DateTo')||{}).value||'';
-    if(!f || !t || f > t) return null;                       // 전체·빈값·뒤집힌 값은 여기서 다루지 않는다
+    if(!f && !t) return { empty:true };                      // 전체(날짜 없음) — 이제 조회하지 않는다
+    if(!f || !t || f > t) return null;                       // 한쪽 빈값·뒤집힌 값은 d2DateClean 이 다룬다
     var a=new Date(f+'T00:00:00'), b=new Date(t+'T00:00:00');
-    var lim=new Date(a.getFullYear(), a.getMonth()+D2_MAX_MONTHS, a.getDate());
-    if(b<=lim) return null;
-    return { from:f, to:t, days:Math.round((b-a)/86400000)+1 };
+    var days=Math.round((b-a)/86400000)+1;
+    if(days<=D2_MAX_DAYS) return null;
+    return { from:f, to:t, days:days };
   }
   function d2Load(){
     d2DayRollover();   // 날이 바뀌었으면 옛 「내일」(=오늘)을 새 내일로 — 저장(logiShipDate) 전에 해야 다른 탭으로 안 번진다
     var over=d2RangeTooLong();
     if(over){
-      d2Toast('⚠️ 조회 기간은 <b>최대 '+D2_MAX_MONTHS+'개월</b>입니다.<br>지금 고른 기간 '+over.from+' ~ '+over.to+' ('+over.days+'일) 은 너무 깁니다 — 출고일자를 줄여 주세요.');
+      d2Toast(over.empty ? '⚠️ 납기일자를 넣어 주세요. (전체 조회는 할 수 없습니다 — <b>최대 '+D2_MAX_DAYS+'일</b>)'
+        : '⚠️ 조회 기간은 <b>최대 '+D2_MAX_DAYS+'일(일주일)</b>입니다.<br>지금 고른 기간 '+over.from+' ~ '+over.to+' ('+over.days+'일) 은 너무 깁니다 — 납기일자를 줄여 주세요.');
       d2LoadingOff();
       return;
     }
@@ -3841,16 +4059,19 @@
           /* 표시 = 「평택 1 배송 / 평택 1 직송」 + 센터별 바탕색 (2026-09-02) — data-z(키)·🗑 data-* 는 종전 그대로.
                사업장 보기(D2_UNIT='사업장')처럼 물류센터 낱알이 아니면 d2ZoneLabHtml 이 종전 표기+단위로 돌아간다. */
           var _zBg=d2CtrBg(zn);
-          var zoneCell='<td class="zone'+_jkC+'" rowspan="'+(1+bodyRows)+'" data-z="'+d2Esc(zn)+'" '
+          var zoneCell='<td class="zone'+_jkC+(d2MngIsSel(zn, (blockDate||from||''))?' zsel':'')+'" rowspan="'+(1+bodyRows)+'" data-z="'+d2Esc(zn)+'" '
+            +'data-cd="'+d2Esc(z.dcCd||'')+'" data-iw="'+d2Esc(z.inwh||'')+'" data-dt="'+d2Esc(blockDate||from||'')+'" data-dlv="'+d2Esc(Object.keys(z.dlv||{}).sort().join(','))+'" '
             +(_zBg?('style="background:'+_zBg+'" '):'')
-            +'onclick="d2ToggleZone(this.getAttribute(\'data-z\'))" title="'+d2Esc(zn)+' — 클릭하여 접기/펼치기">'
+            +'onclick="if(event.target&&event.target.closest&&event.target.closest(\'.z-chk,.z-mng\')) return; d2ToggleZone(this.getAttribute(\'data-z\'))" title="'+d2Esc(zn)+' — 클릭하여 접기/펼치기">'
+            +(z.dcCd?('<input type="checkbox" class="z-chk" title="출고자료변경 할 출고장 고르기 (하나만)" onclick="event.stopPropagation(); d2MngChk(this)"'+(d2MngIsSel(zn, (blockDate||from||''))?' checked':'')+'>'):'')
             +'<span class="zcaret">'+(coll?'▶':'▼')+'</span>'+d2ZoneLabHtml(zn, D2_UNIT)
             /* ★낱알에도 수량 (2026-09-02 「낱개에도 숫자」) — 합계 줄이 이름 옆에 (배송 X · 직송 Y) 를
                  보여 주는 것과 같은 자리. 값은 그 출고장 합계(z.tot)로, 오른쪽 차수 칸을 안 훑어도 읽힌다. */
             +'<span class="z-qty">'+d2Num(z.tot||0)+'</span>'
             +(z.dcCd?'<span class="z-dc">('+d2Esc(z.dcCd)+')</span>':'')
             +((D2_VIEW==='zone' && z.dcCd && !/\s직송$/.test(zn))?'<span class="z-del" title="이 출고장의 해당 출고일자 출고분을 삭제(이력 보존)" data-dt="'+d2Esc(blockDate||from||'')+'" data-cd="'+d2Esc(z.dcCd||'')+'" data-iw="'+d2Esc(z.inwh||'')+'" data-zn="'+d2Esc(zn)+'" onclick="event.stopPropagation(); d2DelZoneFromGrid(this)">🗑️</span>':'')
-            +(dl?'<span class="z-dlv">('+d2Esc(dl)+')</span>':'')+'</td>';
+            +(dl?'<span class="z-dlv">('+d2Esc(dl)+')</span>':'')
+            +(z.dcCd?'<span class="z-mng" title="이 출고장의 삭제 · 복구 · 출고일자 변경 · 변경 기록" onclick="event.stopPropagation(); d2MngOpenSel()">📝 출고자료변경</span>':'')+'</td>';
           // 출고장 소계(블록 상단) + 차수별 소계
           h+='<tr class="sub">'+zoneCell+'<td></td><td></td><td></td><td></td><td></td><td></td><td class="txt-l" colspan="3" data-z="'+d2Esc(zn)+'" '
             +'onclick="d2ToggleZone(this.getAttribute(\'data-z\'))" style="cursor:pointer" title="클릭하여 접기/펼치기">소계 '

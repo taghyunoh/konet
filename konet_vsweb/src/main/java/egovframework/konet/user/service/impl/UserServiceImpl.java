@@ -63,6 +63,12 @@ public class UserServiceImpl implements UserService {
 	@Override public int markShipoutHistory(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.markShipoutHistory(dto); }
 	@Override public int deleteShipoutZone(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.deleteShipoutZone(dto); }
 	@Override public java.util.List<String> selectShipoutDlvDtsDeleted(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.selectShipoutDlvDtsDeleted(dto); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectShipoutZoneHist(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.selectShipoutZoneHist(dto); }
+	@Override public int countShipoutZoneActive(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.countShipoutZoneActive(dto); }
+	@Override public int restoreShipoutZone(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.restoreShipoutZone(dto); }
+	@Override public int updateShipoutZoneShpoutDt(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.updateShipoutZoneShpoutDt(dto); }
+	@Override public int insertShipoutZoneLog(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.insertShipoutZoneLog(dto); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectShipoutZoneLog(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.selectShipoutZoneLog(dto); }
 	@Override public int getShipoutNextJobSeq(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.getShipoutNextJobSeq(dto); }
 	@Override public int insertShipoutMst(egovframework.konet.user.model.ShipoutDTO dto) throws Exception { return mapper.insertShipoutMst(dto); }
 	@Override public int insertShipoutMstBulk(java.util.List<egovframework.konet.user.model.ShipoutDTO> list) throws Exception { return mapper.insertShipoutMstBulk(list); }

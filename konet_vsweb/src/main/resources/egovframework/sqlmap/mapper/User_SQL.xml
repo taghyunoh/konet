@@ -641,6 +641,91 @@
 	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	]]></select>
 
+	<!-- ①-Z 선택 출고장 관리 (2026-12-25) — 납기현황표에서 출고장 하나를 골라 이력 보기 · 삭제분 복구 · 출고일자 변경.
+	       키 = 납기일자(DLV_DT) + 물류센터코드(DC_CD) + 입고장(INWH). 직송 줄은 같은 입고장이라 함께 움직인다(삭제와 같은 규칙).
+	       DC 발주·직접판매(PROD_KIND DC·TD)는 건드리지 않는다. -->
+	<select id="selectShipoutZoneHist" parameterType="egovframework.konet.user.model.ShipoutDTO" resultType="java.util.HashMap"><![CDATA[
+	  SELECT x.DLV_DT AS "dlvDt", x.SHPOUT_DT AS "shpoutDt", ISNULL(x.DC_CD,'') AS "dcCd", MAX(ISNULL(x.DC_NM,'')) AS "dcNm",
+	         ISNULL(x.INWH,'') AS "inwh", x.ACTION_YN AS "actionYn", x.JOB_SEQ AS "jobSeq",
+	         COUNT(*) AS "rowCnt", SUM(ISNULL(x.LABEL_QTY, ISNULL(x.CUR_QTY,0))) AS "qty",
+	         SUM(CASE WHEN ISNULL(x.ZONE,'') = N'직송' OR ISNULL(x.DLV_GB,'') = N'직송' THEN 1 ELSE 0 END) AS "jikCnt",
+	         CONVERT(varchar(16), MAX(x.UPLOAD_DTTM), 120) AS "uploadDttm",
+	         CONVERT(varchar(16), MAX(x.UPD_DTTM), 120) AS "updDttm", MAX(ISNULL(x.UPD_USER,'')) AS "updUser"
+	    FROM TBL_SHIPOUT_MST x
+	   /* 출고장을 주면 그 출고장의 이력 전부 / 안 주고 actionYn='D' 면 <모든 출고장의 삭제분>만 (2026-12-25 「삭제하면 복구할 수 없다」 — 지운 출고장은 표에서 사라져 고를 수 없으므로) */
+	   WHERE ( ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') <> ''
+	             AND ISNULL(x.DC_CD,'') = #{dcCd,jdbcType=VARCHAR}
+	             AND ISNULL(x.INWH,'') = ISNULL(#{inwh,jdbcType=VARCHAR},'') )
+	        OR ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = '' AND ISNULL(#{actionYn,jdbcType=VARCHAR},'') = 'D' AND x.ACTION_YN = 'D' ) )
+	     AND x.DLV_DT BETWEEN REPLACE(ISNULL(#{dlvDtFrom,jdbcType=VARCHAR},''),'-','') AND REPLACE(ISNULL(#{dlvDtTo,jdbcType=VARCHAR},''),'-','')
+	     AND ISNULL(x.PROD_KIND,'') NOT IN ('DC','TD')
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR x.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	   GROUP BY x.DLV_DT, x.SHPOUT_DT, ISNULL(x.DC_CD,''), ISNULL(x.INWH,''), x.ACTION_YN, x.JOB_SEQ
+	   ORDER BY x.DLV_DT DESC, ISNULL(x.DC_CD,''), ISNULL(x.INWH,''), x.JOB_SEQ DESC, x.ACTION_YN DESC
+	]]></select>
+
+	<!-- 복구 전 확인 — 같은 납기일자·출고장에 살아 있는 줄이 있으면 복구하면 두 번 잡힌다 -->
+	<select id="countShipoutZoneActive" parameterType="egovframework.konet.user.model.ShipoutDTO" resultType="int"><![CDATA[
+	  SELECT COUNT(*) FROM TBL_SHIPOUT_MST
+	   WHERE DLV_DT = REPLACE(ISNULL(#{dlvDt,jdbcType=VARCHAR},''),'-','')
+	     AND ISNULL(DC_CD,'') = ISNULL(#{dcCd,jdbcType=VARCHAR},'')
+	     AND ISNULL(INWH,'') = ISNULL(#{inwh,jdbcType=VARCHAR},'')
+	     AND ACTION_YN = 'Y'
+	     AND ISNULL(PROD_KIND,'') NOT IN ('DC','TD')
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	]]></select>
+
+	<!-- 삭제(D)한 출고장 줄 복구 — 그 배치(JOB_SEQ)의 삭제분만 다시 활성(Y)으로 -->
+	<update id="restoreShipoutZone" parameterType="egovframework.konet.user.model.ShipoutDTO"><![CDATA[
+	  UPDATE TBL_SHIPOUT_MST
+	     SET ACTION_YN = 'Y', UPD_DTTM = GETDATE(), UPD_USER = #{updUser,jdbcType=VARCHAR}, UPD_IP = #{updIp,jdbcType=VARCHAR}
+	   WHERE DLV_DT = REPLACE(ISNULL(#{dlvDt,jdbcType=VARCHAR},''),'-','')
+	     AND ISNULL(#{dlvDt,jdbcType=VARCHAR},'') <> ''
+	     AND ISNULL(DC_CD,'') = ISNULL(#{dcCd,jdbcType=VARCHAR},'')
+	     AND ISNULL(#{dcCd,jdbcType=VARCHAR},'') <> ''
+	     AND ISNULL(INWH,'') = ISNULL(#{inwh,jdbcType=VARCHAR},'')
+	     AND JOB_SEQ = #{jobSeq,jdbcType=INTEGER}
+	     AND ACTION_YN = 'D'
+	     AND ISNULL(PROD_KIND,'') NOT IN ('DC','TD')
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	]]></update>
+
+	<!-- 출고일자 변경 — 납기일자는 그대로, 그 출고장의 활성 줄 출고일자만 (shpoutDt = 지금 값, shpoutDtTo = 새 값) -->
+	<update id="updateShipoutZoneShpoutDt" parameterType="egovframework.konet.user.model.ShipoutDTO"><![CDATA[
+	  UPDATE TBL_SHIPOUT_MST
+	     SET SHPOUT_DT = REPLACE(#{shpoutDtTo,jdbcType=VARCHAR},'-',''), UPD_DTTM = GETDATE(), UPD_USER = #{updUser,jdbcType=VARCHAR}, UPD_IP = #{updIp,jdbcType=VARCHAR}
+	   WHERE DLV_DT = REPLACE(ISNULL(#{dlvDt,jdbcType=VARCHAR},''),'-','')
+	     AND ISNULL(#{dlvDt,jdbcType=VARCHAR},'') <> ''
+	     AND SHPOUT_DT = REPLACE(ISNULL(#{shpoutDt,jdbcType=VARCHAR},''),'-','')
+	     AND ISNULL(DC_CD,'') = ISNULL(#{dcCd,jdbcType=VARCHAR},'')
+	     AND ISNULL(#{dcCd,jdbcType=VARCHAR},'') <> ''
+	     AND ISNULL(INWH,'') = ISNULL(#{inwh,jdbcType=VARCHAR},'')
+	     AND ACTION_YN = 'Y'
+	     AND ISNULL(PROD_KIND,'') NOT IN ('DC','TD')
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	]]></update>
+
+	<!-- ①-Z 변경 기록 (TBL_SHIPOUT_ZONE_LOG · docs/sql/20261225_shipout_zone_log.sql) — 출고일자 변경(S)·삭제(D)·복구(R) 한 줄씩.
+	       shpoutDt = 바꾸기 전, shpoutDtTo = 바꾼 뒤, actionYn = 구분, rowNo = 줄 수. 표가 없으면 컨트롤러가 조용히 넘긴다. -->
+	<insert id="insertShipoutZoneLog" parameterType="egovframework.konet.user.model.ShipoutDTO"><![CDATA[
+	  INSERT INTO TBL_SHIPOUT_ZONE_LOG (COMP_CD, DLV_DT, DC_CD, INWH, CHG_GB, BEF_SHPOUT_DT, AFT_SHPOUT_DT, ROW_CNT, REG_DTTM, REG_USER, REG_IP)
+	  VALUES ( ISNULL(NULLIF(#{compCd,jdbcType=VARCHAR},''),'W1234567'),
+	           REPLACE(ISNULL(#{dlvDt,jdbcType=VARCHAR},''),'-',''), ISNULL(#{dcCd,jdbcType=VARCHAR},''), ISNULL(#{inwh,jdbcType=VARCHAR},''),
+	           #{actionYn,jdbcType=VARCHAR}, REPLACE(#{shpoutDt,jdbcType=VARCHAR},'-',''), REPLACE(#{shpoutDtTo,jdbcType=VARCHAR},'-',''),
+	           #{rowNo,jdbcType=INTEGER}, GETDATE(), #{updUser,jdbcType=VARCHAR}, #{updIp,jdbcType=VARCHAR} )
+	]]></insert>
+	<select id="selectShipoutZoneLog" parameterType="egovframework.konet.user.model.ShipoutDTO" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 300 g.LOG_SEQ AS "logSeq", g.DLV_DT AS "dlvDt", g.CHG_GB AS "chgGb", g.DC_CD AS "dcCd", g.INWH AS "inwh",
+	         ISNULL(g.BEF_SHPOUT_DT,'') AS "befDt", ISNULL(g.AFT_SHPOUT_DT,'') AS "aftDt", ISNULL(g.ROW_CNT,0) AS "rowCnt",
+	         CONVERT(varchar(16), g.REG_DTTM, 120) AS "regDttm", ISNULL(g.REG_USER,'') AS "regUser"
+	    FROM TBL_SHIPOUT_ZONE_LOG g
+	   WHERE ( ISNULL(#{dcCd,jdbcType=VARCHAR},'') = ''
+	        OR ( g.DC_CD = #{dcCd,jdbcType=VARCHAR} AND g.INWH = ISNULL(#{inwh,jdbcType=VARCHAR},'') ) )
+	     AND g.DLV_DT BETWEEN REPLACE(ISNULL(#{dlvDtFrom,jdbcType=VARCHAR},''),'-','') AND REPLACE(ISNULL(#{dlvDtTo,jdbcType=VARCHAR},''),'-','')
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR g.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	   ORDER BY g.LOG_SEQ DESC
+	]]></select>
+
 	<!-- ② 같은 (납품일자,물류센터)의 다음 배치 JOB_SEQ — ★①과 같은 키(출고일자 제외)여야 버전이 어긋나지 않는다 -->
 	<select id="getShipoutNextJobSeq" parameterType="egovframework.konet.user.model.ShipoutDTO" resultType="int"><![CDATA[
 	  SELECT ISNULL(MAX(JOB_SEQ),0)+1

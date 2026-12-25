@@ -31,6 +31,12 @@ public interface UserService {
 	java.util.List<String> selectShipoutActiveShpoutDts(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;  // 이력마감 전 (납품일자+물류센터) 활성배치의 출고일자 — 재고연동용
 	int markShipoutHistory(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
 	int deleteShipoutZone(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectShipoutZoneHist(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;   // 선택 출고장 이력(2026-12-25)
+	int countShipoutZoneActive(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
+	int restoreShipoutZone(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
+	int updateShipoutZoneShpoutDt(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
+	int insertShipoutZoneLog(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;   // 출고장 변경 기록(2026-12-25)
+	java.util.List<java.util.Map<String,Object>> selectShipoutZoneLog(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
 	java.util.List<String> selectShipoutDlvDtsDeleted(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;   // 삭제(D)한 출고장 줄의 납기일자(2026-09-23)   // 출고장+출고일자 활성분 소프트 삭제
 	int getShipoutNextJobSeq(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
 	int insertShipoutMst(egovframework.konet.user.model.ShipoutDTO dto) throws Exception;
