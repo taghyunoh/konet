@@ -40,6 +40,12 @@
   button{ width:100%; height:52px; margin-top:22px; border:0; border-radius:10px; background:var(--teal);
     color:#fff; font-size:20px; font-weight:700; font-family:inherit; }
   button:disabled{ opacity:.6; }
+  /* 📲 휴대폰에 설치 (2026-12-25 「연결만 되고 설치 메뉴가 안 뜸」) — 브라우저가 설치를 허락하면 단추, 아니면 그 브라우저의 설치 길 안내 */
+  .inst{ margin-top:22px; padding:14px 14px 12px; border:1px dashed #9cc7bd; border-radius:12px; background:rgba(255,255,255,.78); }
+  .inst b{ display:block; font-size:17px; color:var(--teal-d); margin-bottom:4px; }
+  .inst p{ margin:0; font-size:15.5px; line-height:1.55; color:var(--ink); }
+  .inst em{ font-style:normal; font-weight:700; color:var(--teal-d); }
+  .inst button{ height:46px; margin-top:10px; background:#fff; color:var(--teal-d); border:1.5px solid var(--teal); font-size:18px; }
 </style>
 </head>
 <body>
@@ -58,6 +64,11 @@
     <div class="save"><input type="checkbox" id="saveId"><label for="saveId" style="margin:0;font-weight:500;color:var(--ink)">회사코드·아이디 저장</label></div>
     <button type="submit" id="btn">로그인</button>
   </form>
+  <div class="inst" id="mInst" hidden>
+    <b>📲 휴대폰에 설치</b>
+    <p id="mInstTxt"></p>
+    <button type="button" id="mInstBtn" hidden></button>
+  </div>
 </div>
 <script>
 var CTX = '<%=request.getContextPath()%>';
@@ -121,6 +132,69 @@ function mLogin(){
   });
 }
 if('serviceWorker' in navigator){ navigator.serviceWorker.register(CTX+'/m/sw.js',{scope:CTX+'/m/'}).catch(function(){}); }
+
+/* ── 📲 휴대폰에 설치 ──
+   설치 메뉴는 «브라우저»가 띄운다 — 화면이 아무 말도 안 하면 카톡·네이버 앱 안 브라우저나 아이폰에서는 길이 안 보인다.
+   ① 브라우저가 설치를 허락하면(beforeinstallprompt) [앱 설치] 단추 ② 아니면 그 브라우저에서 설치하는 길을 글로 안내.
+   이미 설치해 연 화면(standalone)에서는 아무것도 안 보인다. */
+(function(){
+  var box=document.getElementById('mInst'), txt=document.getElementById('mInstTxt'), btn=document.getElementById('mInstBtn');
+  if(!box) return;
+  var standalone=false;
+  try{ standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone===true; }catch(e){}
+  if(standalone) return;
+  var ua=navigator.userAgent||'', here=location.href, deferred=null;
+  var isIOS=/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints>1);
+  var isAnd=/Android/i.test(ua);
+  var inKakao=/KAKAOTALK/i.test(ua);
+  var inApp=inKakao || /NAVER\(inapp|DaumApps|Line\/|FBAN|FBAV|Instagram|BAND\//i.test(ua);
+  var isSamsung=/SamsungBrowser/i.test(ua);
+  function show(html, label, fn){
+    txt.innerHTML=html;
+    if(label){ btn.textContent=label; btn.hidden=false; btn.onclick=fn; } else { btn.hidden=true; btn.onclick=null; }
+    box.hidden=false;
+  }
+  function guide(){
+    if(deferred) return;
+    if(inApp){
+      if(isAnd){
+        show('지금은 <em>앱 안의 브라우저</em>라 설치가 안 됩니다. 아래 단추로 <em>크롬</em>에서 연 뒤 설치하세요.', '크롬으로 열기', function(){
+          location.href = inKakao ? 'kakaotalk://web/openExternal?url='+encodeURIComponent(here)
+                                  : 'intent://'+here.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end';
+        });
+      } else if(inKakao){
+        show('지금은 <em>카카오톡 안의 브라우저</em>라 설치가 안 됩니다. 아래 단추로 <em>Safari</em>에서 연 뒤, 공유 단추 → <em>홈 화면에 추가</em>를 누르세요.', 'Safari 로 열기', function(){
+          location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(here);
+        });
+      } else {
+        show('지금은 <em>앱 안의 브라우저</em>라 설치가 안 됩니다. 화면의 ⋯ 메뉴에서 <em>Safari 로 열기</em>를 누른 뒤, 공유 단추 → <em>홈 화면에 추가</em>를 누르세요.');
+      }
+    } else if(isIOS){
+      show('화면 아래(또는 위)의 <em>공유 단추(네모에서 화살표가 올라가는 모양)</em>를 누르고 <em>홈 화면에 추가</em>를 고르세요.');
+    } else if(isSamsung){
+      show('화면 아래 <em>≡ 메뉴</em> → <em>현재 페이지 추가</em> → <em>홈 화면</em>을 누르세요. (주소창의 설치 아이콘 ⤓ 이 보이면 그것을 눌러도 됩니다)');
+    } else if(isAnd){
+      show('오른쪽 위 <em>⋮ 메뉴</em> → <em>앱 설치</em> 또는 <em>홈 화면에 추가</em>를 누르세요.');
+    } else {
+      show('주소창 오른쪽의 <em>설치 아이콘</em>을 누르거나, 브라우저 메뉴에서 <em>앱 설치</em>를 고르세요.');
+    }
+  }
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); deferred=e;
+    show('홈 화면에 아이콘을 만들어 앱처럼 씁니다.', '앱 설치', function(){
+      if(!deferred) return;
+      var d=deferred; deferred=null; btn.disabled=true;
+      d.prompt();
+      (d.userChoice||Promise.resolve({})).then(function(r){
+        btn.disabled=false;
+        if(r && r.outcome==='accepted'){ box.hidden=true; } else { deferred=d; }
+      }).catch(function(){ btn.disabled=false; });
+    });
+  });
+  window.addEventListener('appinstalled', function(){ deferred=null; box.hidden=true; });
+  /* 브라우저가 설치를 허락하는 신호는 화면이 뜬 뒤 조금 있다 온다 — 그때까지 안 오면 글 안내를 보인다 */
+  setTimeout(guide, inApp||isIOS ? 0 : 2500);
+})();
 </script>
 </body>
 </html>
