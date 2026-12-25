@@ -756,9 +756,10 @@
       </div>
       <div style="margin-top:12px; font-size:13px; font-weight:800; color:#125a4e">📝 변경 기록 <span id="d2MngLogCnt" style="font-weight:600; color:#6b7a89"></span></div>
       <div style="max-height:22vh; overflow:auto; border:1px solid #d5dfdc; border-radius:8px; margin-top:5px">
-        <table id="d2MngLogTb"><thead><tr><th>때</th><th>납기일자</th><th>구분</th><th>출고일자 (전 → 후)</th><th>줄 수</th><th>사람</th></tr></thead>
-          <tbody id="d2MngLogBody"><tr><td colspan="6" style="padding:12px;color:#8b96a1">—</td></tr></tbody></table>
+        <table id="d2MngLogTb"><thead><tr><th>변경일시</th><th>납기일자</th><th>출고장</th><th>구분</th><th>출고일자 (전 → 후)</th><th>줄 수</th><th>사람</th></tr></thead>
+          <tbody id="d2MngLogBody"><tr><td colspan="7" style="padding:12px;color:#8b96a1">—</td></tr></tbody></table>
       </div>
+      <div id="d2MngMsg" style="display:none;margin-top:12px;padding:10px 13px;background:#fff7e6;border:1px solid #f0cf8a;border-radius:8px;color:#7a4b00;font-size:13.5px;font-weight:700"></div>
       <div id="d2MngAsk" style="display:none;margin-top:12px;padding:11px 13px;background:#fdecec;border:1px solid #f0b4b0;border-radius:8px">
         <div id="d2MngAskMsg" style="font-size:13px;font-weight:800;color:#a5281c;line-height:1.5;margin-bottom:10px"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px">
@@ -1545,7 +1546,7 @@
   /* ♻ 삭제 복구 — 지운 출고장은 표에서 사라져 체크할 수 없다 → 위쪽 단추로 <조회 기간의 삭제분 전부>를 연다 (2026-12-25) */
   function d2MngOpenDeleted(){
     var f=(document.getElementById('d2DateFrom')||{}).value||'', t=(document.getElementById('d2DateTo')||{}).value||'';
-    if(!f || !t){ d2Toast('⚠️ 먼저 납기일자를 넣어 주세요.'); return; }
+    if(!f || !t){ d2MngSay('⚠️ 먼저 납기일자를 넣어 주세요.'); return; }
     _d2Mng={ all:true, dcCd:'', inwh:'', base:'', code:'', label:'삭제된 출고장' };
     d2Set('d2MngTitle', '♻ 출고자료복구');
     document.getElementById('d2MngFrom').value=f; document.getElementById('d2MngTo').value=t;
@@ -1569,7 +1570,7 @@
   function d2MngLoad(){
     if(!_d2Mng) return;
     var f=document.getElementById('d2MngFrom').value, t=document.getElementById('d2MngTo').value;
-    if(!f || !t){ d2Toast('⚠️ 납기일자를 넣어 주세요.'); return; }
+    if(!f || !t){ d2MngSay('⚠️ 납기일자를 넣어 주세요.'); return; }
     if(f>t){ var x=f; f=t; t=x; }
     d2Set('d2MngBody','<tr><td colspan="9" style="padding:18px;color:#8b96a1">불러오는 중…</td></tr>');
     d2MngPost('/shipout/zoneHist.do', { dcCd:_d2Mng.dcCd, inwh:_d2Mng.inwh, dlvDtFrom:f, dlvDtTo:t, actionYn:(_d2Mng.all?'D':'') }).then(function(j){
@@ -1605,16 +1606,26 @@
   }
   /* 변경 기록(TBL_SHIPOUT_ZONE_LOG) — 출고일자 변경은 전 → 후 날짜를 보여 준다. 표가 없으면(logOff) 그 사실을 알린다 */
   function d2MngLogDraw(j){
-    if(j && j.logOff){ d2Set('d2MngLogCnt',''); d2Set('d2MngLogBody','<tr><td colspan="6" style="padding:12px;color:#a85a0c">기록용 표가 아직 없어 변경 기록이 남지 않습니다. (docs/sql/20261225_shipout_zone_log.sql 을 DB 에 한 번 실행해 주세요)</td></tr>'); return; }
+    if(j && j.logOff){ d2Set('d2MngLogCnt',''); d2Set('d2MngLogBody','<tr><td colspan="7" style="padding:12px;color:#a85a0c">기록용 표가 아직 없어 변경 기록이 남지 않습니다. (docs/sql/20261225_shipout_zone_log.sql 을 DB 에 한 번 실행해 주세요)</td></tr>'); return; }
     var a=(j&&j.log)||[], NM={S:'출고일자 변경',D:'삭제',R:'복구'}, h='';
     a.forEach(function(g){
       var gb=g.chgGb||'', b=d2MngYmd(g.befDt), f=d2MngYmd(g.aftDt);
+      var gz=d2MngRowZone(g); if(_d2Mng && _d2Mng.all && !g.dcNm) gz.base='';   /* 이름을 못 찾으면 코드만 */
       var dt = gb==='S' ? ('<span style="color:#8b96a1">'+d2Esc(b)+'</span> → <b>'+d2Esc(f)+'</b>') : d2Esc(b||f);
-      h+='<tr><td>'+d2Esc(g.regDttm||'')+'</td><td>'+d2Esc(d2MngYmd(g.dlvDt))+((_d2Mng&&_d2Mng.all)?(' <span style="color:#8b96a1;font-size:11.5px">'+d2Esc((g.dcCd||'')+(g.inwh?('-'+g.inwh):''))+'</span>'):'')+'</td><td><span class="tg tg'+d2Esc(gb)+'">'+d2Esc(NM[gb]||gb)+'</span></td>'
+      h+='<tr><td>'+d2Esc(g.regDttm||'')+'</td><td>'+d2Esc(d2MngYmd(g.dlvDt))+'</td><td style="text-align:left"><b style="color:#0e6657">'+d2Esc(gz.base)+'</b> <span style="color:#8b96a1;font-size:11.5px">'+d2Esc(gz.code)+'</span></td><td><span class="tg tg'+d2Esc(gb)+'">'+d2Esc(NM[gb]||gb)+'</span></td>'
         +'<td>'+dt+'</td><td>'+d2Num(+g.rowCnt||0)+'</td><td>'+d2Esc(g.regUser||'')+'</td></tr>';
     });
-    d2Set('d2MngLogBody', h || '<tr><td colspan="6" style="padding:12px;color:#8b96a1">이 납기일자에는 변경 기록이 없습니다.</td></tr>');
+    d2Set('d2MngLogBody', h || '<tr><td colspan="7" style="padding:12px;color:#8b96a1">이 납기일자에는 변경 기록이 없습니다.</td></tr>');
     d2Set('d2MngLogCnt', a.length ? ('· '+a.length+'건') : '');
+  }
+  /* 창이 떠 있을 때의 안내는 <창 안>에 띄운다 — 아래쪽 토스트는 창 뒤에 가려 안 보였다 (2026-12-25) */
+  var _d2MngMsgT=null;
+  function d2MngSay(msg){
+    var o=document.getElementById('d2MngOverlay'), m=document.getElementById('d2MngMsg');
+    if(!o || !m || o.style.display==='none' || !o.style.display){ d2Toast(msg); return; }
+    m.innerHTML=msg; m.style.display='block';
+    if(_d2MngMsgT) clearTimeout(_d2MngMsgT);
+    _d2MngMsgT=setTimeout(function(){ m.style.display='none'; }, 5000);
   }
   function d2MngAskNo(){ var b=document.getElementById('d2MngAsk'); if(b) b.style.display='none'; _d2MngPend=null; }
   function d2MngAskShow(msg, yes, fn){
@@ -1625,24 +1636,24 @@
   function d2MngAskGo(){ var fn=_d2MngPend; d2MngAskNo(); if(fn) fn(); }
   function d2MngDone(j, okMsg){
     if(j && j.ok){
-      if((+j.count||0)>0) d2Toast(okMsg+' · '+j.count+'줄'+(j.stockErr?'<br>⚠ 재고 반영 실패 — [출고반영 재집계]를 눌러 주세요':''));
-      else d2Toast('ℹ️ 바뀐 줄이 없습니다. (이미 처리됐을 수 있습니다)');
+      if((+j.count||0)>0) d2MngSay(okMsg+' · '+j.count+'줄'+(j.stockErr?'<br>⚠ 재고 반영 실패 — [출고반영 재집계]를 눌러 주세요':''));
+      else d2MngSay('ℹ️ 바뀐 줄이 없습니다. (이미 처리됐을 수 있습니다)');
       d2MngLoad(); d2Load();
-    } else d2Toast('⚠️ '+d2Esc(((j&&j.msg)||'처리하지 못했습니다').toString().slice(0,160)));
+    } else d2MngSay('⚠️ '+d2Esc(((j&&j.msg)||'처리하지 못했습니다').toString().slice(0,160)));
   }
   function d2MngDel(i){
     var r=_d2MngRows[i]; if(!r) return;
     var sd=d2MngYmd(r.shpoutDt), Z=d2MngRowZone(r);
     d2MngAskShow('⚠️ 출고일자 <u>'+d2Esc(sd)+'</u> 의 "<b>'+d2Esc(Z.label)+'</b>" 출고분을 삭제하시겠습니까? (나중에 [복구]할 수 있습니다)', '예, 삭제합니다', function(){
       d2MngPost('/shipout/deleteShipoutZone.do', { dcCd:Z.dcCd, inwh:Z.inwh, shpoutDt:sd }).then(function(j){ d2MngDone(j, '🗑️ 삭제 완료'); })
-        .catch(function(e){ d2Toast('⚠️ 통신 오류 : '+d2Esc(e.message)); });
+        .catch(function(e){ d2MngSay('⚠️ 통신 오류 : '+d2Esc(e.message)); });
     });
   }
   function d2MngRestore(i){
     var r=_d2MngRows[i]; if(!r) return; var Z=d2MngRowZone(r);
     d2MngAskShow('납기일자 <u>'+d2Esc(d2MngYmd(r.dlvDt))+'</u> · 출고일자 <u>'+d2Esc(d2MngYmd(r.shpoutDt))+'</u> 의 "<b>'+d2Esc(Z.label)+'</b>" 삭제분을 복구하시겠습니까?', '예, 복구합니다', function(){
       d2MngPost('/shipout/zoneRestore.do', { dcCd:Z.dcCd, inwh:Z.inwh, dlvDt:d2MngYmd(r.dlvDt), shpoutDt:d2MngYmd(r.shpoutDt), jobSeq:r.jobSeq }).then(function(j){ d2MngDone(j, '♻️ 복구 완료'); })
-        .catch(function(e){ d2Toast('⚠️ 통신 오류 : '+d2Esc(e.message)); });
+        .catch(function(e){ d2MngSay('⚠️ 통신 오류 : '+d2Esc(e.message)); });
     });
   }
   function d2MngDtEdit(i){
@@ -1656,11 +1667,11 @@
   function d2MngDtSave(i){
     var r=_d2MngRows[i]; if(!r) return;
     var cur=d2MngYmd(r.shpoutDt), nv=(document.getElementById('d2MngDtIn'+i)||{}).value||'';
-    if(!nv){ d2Toast('⚠️ 새 출고일자를 넣어 주세요.'); return; }
-    if(nv===cur){ d2Toast('ℹ️ 출고일자가 지금과 같습니다.'); return; }
+    if(!nv){ d2MngSay('⚠️ 새 출고일자를 넣어 주세요.'); return; }
+    if(nv===cur){ d2MngSay('ℹ️ 출고일자가 지금과 같습니다.'); return; }
     d2MngAskShow('납기일자 <u>'+d2Esc(d2MngYmd(r.dlvDt))+'</u> "<b>'+d2Esc(_d2Mng.label)+'</b>" 의 출고일자를 <u>'+d2Esc(cur)+'</u> → <u>'+d2Esc(nv)+'</u> 로 바꾸시겠습니까?', '예, 바꿉니다', function(){
       d2MngPost('/shipout/zoneShpoutDtChg.do', { dcCd:_d2Mng.dcCd, inwh:_d2Mng.inwh, dlvDt:d2MngYmd(r.dlvDt), shpoutDt:cur, shpoutDtTo:nv }).then(function(j){ d2MngDone(j, '📅 출고일자 변경 완료'); })
-        .catch(function(e){ d2Toast('⚠️ 통신 오류 : '+d2Esc(e.message)); });
+        .catch(function(e){ d2MngSay('⚠️ 통신 오류 : '+d2Esc(e.message)); });
     });
   }
 

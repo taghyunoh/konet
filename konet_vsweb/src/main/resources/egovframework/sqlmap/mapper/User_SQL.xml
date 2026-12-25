@@ -716,6 +716,7 @@
 	]]></insert>
 	<select id="selectShipoutZoneLog" parameterType="egovframework.konet.user.model.ShipoutDTO" resultType="java.util.HashMap"><![CDATA[
 	  SELECT TOP 300 g.LOG_SEQ AS "logSeq", g.DLV_DT AS "dlvDt", g.CHG_GB AS "chgGb", g.DC_CD AS "dcCd", g.INWH AS "inwh",
+	         ISNULL((SELECT TOP 1 m.DC_NM FROM TBL_SHIPOUT_MST m WHERE m.DLV_DT = g.DLV_DT AND m.DC_CD = g.DC_CD AND ISNULL(m.DC_NM,'') <> ''),'') AS "dcNm",   /* 출고장 이름(2026-12-25 「작업이력에 출고장표시」) */
 	         ISNULL(g.BEF_SHPOUT_DT,'') AS "befDt", ISNULL(g.AFT_SHPOUT_DT,'') AS "aftDt", ISNULL(g.ROW_CNT,0) AS "rowCnt",
 	         CONVERT(varchar(16), g.REG_DTTM, 120) AS "regDttm", ISNULL(g.REG_USER,'') AS "regUser"
 	    FROM TBL_SHIPOUT_ZONE_LOG g
