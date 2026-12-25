@@ -170,7 +170,13 @@ if('serviceWorker' in navigator){ navigator.serviceWorker.register(CTX+'/m/sw.js
         show('지금은 <em>앱 안의 브라우저</em>라 설치가 안 됩니다. 화면의 ⋯ 메뉴에서 <em>Safari 로 열기</em>를 누른 뒤, 공유 단추 → <em>홈 화면에 추가</em>를 누르세요.');
       }
     } else if(isIOS){
-      show('화면 아래(또는 위)의 <em>공유 단추(네모에서 화살표가 올라가는 모양)</em>를 누르고 <em>홈 화면에 추가</em>를 고르세요.');
+      /* 아이폰은 여는 곳마다 공유 단추 자리가 다르고, QR 스캐너로 열면 아예 없다(2026-12-25 「QR 찍으면 공유가 안 뜸」) */
+      if(/CriOS|FxiOS|EdgiOS|Whale/i.test(ua)){
+        show('주소창 오른쪽의 <em>공유 단추</em>(없으면 <em>⋯ 메뉴 → 공유</em>)를 누르고 <em>홈 화면에 추가</em>를 고르세요. 안 보이면 이 주소를 <em>Safari</em>에서 여세요.');
+      } else {
+        show('<em>① 공유 단추가 안 보이면</em> — 화면 오른쪽 아래 <em>나침반 모양(Safari 로 열기)</em>을 먼저 누르세요. QR 스캐너로 열면 공유 단추가 없습니다.<br>'
+           + '<em>② Safari 에서</em> — 아래 <em>공유 단추</em>(네모에서 화살표가 올라가는 모양. 없으면 <em>⋯</em> 를 누르면 그 안에 있습니다) → 목록을 아래로 내려 <em>홈 화면에 추가</em>.');
+      }
     } else if(isSamsung){
       show('화면 아래 <em>≡ 메뉴</em> → <em>현재 페이지 추가</em> → <em>홈 화면</em>을 누르세요. (주소창의 설치 아이콘 ⤓ 이 보이면 그것을 눌러도 됩니다)');
     } else if(isAnd){
