@@ -4099,7 +4099,9 @@
 	           · 기간 귀속은 납품일자(없으면 판매일자) — 정산서·출고와 같은 기준. */
 	      UNION ALL
 	      SELECT d.PROD_CD AS itemCd, MAX(d.PROD_NM) AS itemNm,
-	             '' AS bizCd, N'(사업장 미상)' AS bizNm,
+	             /* ★[2026-12-25] 사업장 = 그 전표의 거래처 (사용자 「직접판매에 사업장 얼마 매출인지」·「매출마감도 사업장 검색되게」) —
+	                  종전엔 전부 '(사업장 미상)' 한 줄이라 사업장별 탭·사업장 검색에서 거래처가 안 갈렸다. 거래처별로 줄이 나뉠 뿐 합계는 그대로다. */
+	             ISNULL(m.CUST_CD,'') AS bizCd, ISNULL(NULLIF(MAX(m.CUST_NM),''), N'(사업장 미상)') AS bizNm,
 	             '' AS dcCd, N'직접판매(전표)' AS dcNm,
 	             MAX(m.CUST_CD) AS vendorCd, MAX(m.CUST_NM) AS vendorNm,
 	             SUM(CASE WHEN d.TRX_GB IN (N'반품',N'불량반품') THEN -ISNULL(d.QTY,0)     ELSE ISNULL(d.QTY,0)     END) AS outQty,
@@ -4145,7 +4147,7 @@
 	            OR ( ( ISNULL(#{fromDt,jdbcType=VARCHAR},'') = '' OR ISNULL(#{toDt,jdbcType=VARCHAR},'') = '' )
 	                 AND LEFT(ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT),6) = REPLACE(ISNULL(#{ym,jdbcType=VARCHAR},''),'-','') )
 	             )
-	       GROUP BY d.PROD_CD, ISNULL(ih3.IN_PRICE, ISNULL(pm3.IN_PRICE,0))
+	       GROUP BY d.PROD_CD, ISNULL(m.CUST_CD,''), ISNULL(ih3.IN_PRICE, ISNULL(pm3.IN_PRICE,0))
 	    ) t
 	   GROUP BY itemCd, bizCd, dcCd, vendorCd
 	   ORDER BY MAX(bizNm), itemCd

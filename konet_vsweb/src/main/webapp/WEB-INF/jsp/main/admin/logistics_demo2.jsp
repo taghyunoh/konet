@@ -1514,7 +1514,7 @@
   function _salesView(){   // 품목코드/품목명 검색 필터 (3탭 공통 — 집계 전 원천 행에 적용)
     var base=window.slcDcView ? slcDcView(_salesRows) : _salesRows;   /* 🏬 출고장 콤보(2026-11-18 · logi-oh.js) — 세 탭 공통 */
     if(!_salesQ) return base;
-    var biz=(_salesTab==='biz');   /* 사업장별 탭에서는 사업장 이름·코드도 찾는다(「꾸아」 → 꾸아 매장들과 프랜차이즈 합계 — 2026-11-18) */
+    var biz=true;   /* 사업장 이름·코드도 찾는다 — 세 탭 모두 (2026-12-25 「사업장 검색되게」 · 종전엔 사업장별 탭만, 2026-11-18) */
     return base.filter(function(r){
       return (''+(r.itemCd||'')).toLowerCase().indexOf(_salesQ)>=0 || (''+(r.itemNm||'')).toLowerCase().indexOf(_salesQ)>=0
           || (biz && ((''+(r.bizNm||'')).toLowerCase().indexOf(_salesQ)>=0 || (''+(r.bizCd||'')).toLowerCase().indexOf(_salesQ)>=0));
@@ -1566,7 +1566,6 @@
     Array.prototype.forEach.call(document.querySelectorAll('#salesTabs .ctab'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===t); });
     var fw=document.getElementById('bizFrWrap'), fc=document.getElementById('bizFrChk'), sq=document.getElementById('salesQ');
     if(fw) fw.style.display=(t==='biz')?'inline-flex':'none'; if(fc) fc.checked=_bizFrOn;
-    if(sq) sq.placeholder=(t==='biz')?'🔎 품목코드 / 품목명 / 사업장·프랜차이즈 검색':'🔎 품목코드 / 품목명 검색';
     salesRenderTab();
   }
   var _salesAllCollapsed=false;
@@ -1689,7 +1688,7 @@
     var rows=_salesView();   // 검색 적용 행 — 합계·소계·페이징 모두 이 기준
     // 전체 합계 (원천 finest 행 기준)
     var gQ=0,gS=0,gC=0,gM=0; rows.forEach(function(r){ gQ+=(+r.outQty||0); gS+=(+r.salesAmt||0); gC+=(+r.costAmt||0); gM+=(+r.marginAmt||0); });
-    if(!rows.length){ sum.textContent=(_salesRows.length&&_salesQ)?('\''+_salesQ+'\' 검색 결과가 없습니다. (품목코드/품목명)'):'해당 기간 출고 자료가 없습니다.'; wrap.innerHTML=''; wrap._lz=null; pg.innerHTML=''; return; }
+    if(!rows.length){ sum.textContent=(_salesRows.length&&_salesQ)?('\''+_salesQ+'\' 검색 결과가 없습니다. (품목코드/품목명/사업장)'):'해당 기간 출고 자료가 없습니다.'; wrap.innerHTML=''; wrap._lz=null; pg.innerHTML=''; return; }
     var totalRow='<tr class="close-total"><td colspan="'+lead0+'" style="text-align:left">■ 총합계</td>'+_salesNumCells(gQ,0,0,gS,gC,gM,false)+'</tr>';
 
     var head='<table class="logi-tb">'+thead+'<tbody>'+totalRow;
@@ -1864,8 +1863,8 @@
     var q=_statQ, tab=_statTab;
     return base.filter(function(r){
       if((''+(r.itemCd||'')).toLowerCase().indexOf(q)>=0 || (''+(r.itemNm||'')).toLowerCase().indexOf(q)>=0) return true;
+      if((''+(r.bizNm||'')).toLowerCase().indexOf(q)>=0 || (''+(r.bizCd||'')).toLowerCase().indexOf(q)>=0) return true;   /* 사업장 이름·코드 — 세 탭 모두 (2026-12-25 「여기도 사업장 검색되게」 · 종전엔 사업장별 탭만) */
       if(tab==='zone') return (''+(r.dcNm||'')).toLowerCase().indexOf(q)>=0 || (''+_zoneGroup(r)).toLowerCase().indexOf(q)>=0;
-      if(tab==='biz')  return (''+(r.bizNm||'')).toLowerCase().indexOf(q)>=0 || (''+(r.bizCd||'')).toLowerCase().indexOf(q)>=0;   /* 매장코드로도(2026-11-18) */
       return false;
     });
   }
@@ -4283,17 +4282,17 @@
               <div class="ohdc-pop" id="ohDcPop"></div>
             </div>
           </div>
-          <div class="fld" style="flex:0 0 170px"><label>품목코드/품목명</label><input type="text" id="slsItemCd" placeholder="전체 (부분검색)"></div>
+          <div class="fld" style="flex:0 0 200px"><label>품목·사업장 (코드/명)</label><input type="text" id="slsItemCd" placeholder="전체 (부분검색)" title="품목코드·품목명 또는 사업장코드·사업장명으로 찾습니다(부분일치). 사업장은 발주현황표(출고내역)에만 있어 사업장으로 찾으면 출고내역만 나옵니다." onkeydown="if(event.keyCode===13)ohQuery()"></div>
           <div class="fld" style="flex:0 0 90px"><button class="btn-teal" style="width:100%" onclick="ohQuery()">조회</button></div>
           <div class="fld" style="flex:0 0 auto; margin-left:auto">
             <span class="tipx" title="[관점 환산] 엑셀은 출고장 기준이라 우리 기준으로 뒤집어 담습니다.&#10;  입고량→우리 출고량 · 단가→우리 판매단가 · 매입금액→우리 매출액 · 입고일자→우리 출고일자&#10;  ※ 엑셀의 '매입금액'은 우리 매입이 아닙니다(우리 매입가는 상품관리가 담당).&#10;&#10;[읽는 규칙] 품목코드 없는 행(합계행)은 제외 · 발주번호 병합셀은 위 값 승계 · 수량은 소수/음수 보존 · 납품일자는 엑셀 값, 출고장만 파일명에서 인식.&#10;&#10;[저장 단위] (납품일자+출고장) 1배치. 같은 배치를 다시 올리면 기존 자료를 이력마감한 뒤 새로 적재(이전 자료는 이력으로 남음).&#10;&#10;[판매단가 이력] 저장 시 판매가 이력에도 반영(적용일자=납품일자=납기일자) → 매출마감 출고단가가 (마스터) 대신 (이력) 확정가로 잡힘. 같은 품목·같은 날 단가가 다르면 건너뜀.&#10;&#10;[조회기간] 진입 시=당일(오늘 하루) / 엑셀 업로드 시=납품일자가 속한 달 전체.&#10;  · 기간 버튼 — 당일 / 1주일(오늘 포함 최근 7일) / 해당월(1일~오늘, 말일 아님)&#10;  · 누르는 즉시 조회합니다. 그 밖의 기간은 날짜칸을 직접 고른 뒤 [조회]를 누르세요(버튼 강조가 자동으로 풀립니다).&#10;&#10;[기간 기준] 납품일자(=납기일자)로 양쪽을 맞춥니다. 출고내역은 출고일자로만 조회되는데 먼 지역이 하루 당겨 출고하므로, 앞뒤 한 달을 넉넉히 읽어 납기일자로 다시 걸러 정산과 같은 기간으로 맞춥니다.&#10;&#10;[대사 규칙] ★납기일자 + 출고장 + 품목코드 로 짝을 맞춥니다(합계 대 합계).&#10;  · 출고는 사업장이 여럿이면 자동으로 합쳐집니다(정산서에 사업장 칸이 없음).&#10;  · 짝 없는 출고 = 미정산(보냈는데 청구 안 됨) / 짝 없는 정산 = 출고미상(보낸 적 없는데 청구됨).&#10;  · 발주번호는 키로 쓰지 않습니다(참고 표시만) — 발주현황표에 비어 있는 행이 있고(2026-07 실측 4,184행 중 424행),&#10;    발주번호로 대사하면 매칭률이 88%→82%로 오히려 떨어집니다. 발주번호로만 짝이 맞는 금액은 0원이었습니다.">ℹ️ 도움말</span>
           </div>
         </div>
         <div class="close-tabs" id="ohTabs" style="margin:6px 0 0">
-          <button type="button" class="ctab on" data-t="dc"     onclick="ohTab('dc')" title="원천: 정산서 ∪ 출고내역(합집합) — 한쪽만 있어도 줄이 생깁니다.&#10;한 줄 = 출고장 1곳. 왼쪽 「출고건수·출고수량」=발주현황표 / 오른쪽 「정산행수·정산수량·평균단가·정산금액」=정산서.&#10;&#10;★출고장 줄을 클릭하면 ② 품목 탭으로 넘어가 그 출고장만 펼쳐 보여줍니다 — 차이가 난 품목을 바로 찾을 때.">🏭 출고장별 합계</button>
+          <button type="button" class="ctab on" data-t="dc"     onclick="ohTab('dc')" title="원천: 정산서 ∪ 출고내역(합집합) — 한쪽만 있어도 줄이 생깁니다.&#10;한 줄 = 출고장 1곳. 왼쪽 「출고건수·출고수량」=발주현황표 / 오른쪽 「정산행수·정산수량·평균단가·정산금액」=정산서.&#10;&#10;★출고장 줄을 클릭하면 「출고장 ▸ 품목」 탭으로 넘어가 그 출고장만 펼쳐 보여줍니다 — 차이가 난 품목을 바로 찾을 때.">🏭 출고장별 합계액</button>
+          <button type="button" class="ctab"    data-t="ship"   onclick="ohTab('ship')" title="원천: 출고내역(발주현황표) · 사업장축 · 출고수량 전용&#10;어느 점포로 얼마나 나갔나. 사업장 줄을 누르면 출고 원본행이 펼쳐집니다.&#10;&#10;※ 사업장별 정산금액은 만들지 않습니다.&#10;   정산서에 사업장 칸이 없어 쪼개면 추정이 되기 때문입니다.&#10;   금액은 ①출고장별 합계액 · ②출고장▸품목 에서 보세요.&#10;&#10;맨 오른쪽 「정산 대사」는 배분이 아니라 사실입니다 —&#10;   대사됨: 이 행의 납기일자·출고장·품목코드가 정산서에 있음&#10;   미정산: 보냈는데 정산서에 없음(청구 누락 후보)">🏢 출고장 ▸ 사업장</button>
           <button type="button" class="ctab"    data-t="item"   onclick="ohTab('item')" title="원천: 정산서 ∪ 출고내역(합집합) · 품목축&#10;①에서 난 차이가 어느 품목 때문인지 찾습니다. 출고장 머리행을 눌러 접기/펼치기.">🧾 출고장 ▸ 품목</button>
           <button type="button" class="ctab ctab-red" data-t="gap" onclick="ohTab('gap')" title="정산서가 왔는데 출고수량과 정산수량이 다른 품목만 모아 봅니다(2026-07-27 요청).&#10;· 정산서가 아직 안 온 건은 '차이'가 아니라 미정산이라 여기 안 나옵니다 — ①탭 상태 칸에서 보세요.&#10;· 차이가 큰 것부터 정렬되고, 출고장 소계(통합)도 함께 나옵니다.&#10;· 수량차이 = <b>정산수량 − 출고수량</b>  ( + 정산이 많음 = 과청구·출고기록 누락 후보 / − 출고가 많음 = 청구 누락 후보 )&#10;  ※ ①②③탭의 수량차이는 반대 방향(출고−정산)입니다.&#10;· 품목코드 앞 화살표(▶)를 누르면 <b>정산서 원본행 + 출고 원본행</b>이 펼쳐집니다.&#10;★대사는 <b>납품일자</b>만 비교합니다. 출고일자는 정산서와 출고장이 다를 수 있어 비교하지 않습니다&#10;   — 코네트에서 <b>김해·제주는 멀어서 미리 출고</b>하기 때문입니다(정상). 화면에서도 참고용(회색 괄호)으로만 보여 줍니다.">⚠️ 수량차이 품목</button>
-          <button type="button" class="ctab"    data-t="ship"   onclick="ohTab('ship')" title="원천: 출고내역(발주현황표) · 사업장축 · 출고수량 전용&#10;어느 점포로 얼마나 나갔나. 사업장 줄을 누르면 출고 원본행이 펼쳐집니다.&#10;&#10;※ 사업장별 정산금액은 만들지 않습니다.&#10;   정산서에 사업장 칸이 없어 쪼개면 추정이 되기 때문입니다.&#10;   금액은 ①출고장별 합계 · ②출고장▸품목 에서 보세요.&#10;&#10;맨 오른쪽 「정산 대사」는 배분이 아니라 사실입니다 —&#10;   대사됨: 이 행의 납기일자·출고장·품목코드가 정산서에 있음&#10;   미정산: 보냈는데 정산서에 없음(청구 누락 후보)">🏢 출고장 ▸ 사업장</button>
           <button type="button" class="ctab"    data-t="settle" onclick="ohTab('settle')" title="원천: 정산서(TBL_SALES_MST) 단독&#10;출고장이 보낸 엑셀 원본 행 그대로. 「출고수량」 한 열만 대사로 붙였습니다.">📋 정산서 원본(엑셀)</button>
           <button type="button" class="btn-line logi-xls" style="height:30px;margin-bottom:2px;margin-left:8px" onclick="ohExcel()" title="지금 켜져 있는 탭의 표를 그대로 엑셀로 저장합니다 — 묶음 · 소계 · 총합계 그대로. 접어 둔 묶음은 합계 줄만 나옵니다(화면에 아직 안 나온 줄까지 전부)">📥 엑셀출력</button>
           <span style="margin-left:auto"></span>
@@ -4338,8 +4337,8 @@
               <div class="ohdc-pop" id="spDcPop"></div>
             </div>
           </div>
-          <div class="fld" style="flex:0 0 200px"><label>품목코드/품목명</label>
-            <input type="text" id="spItem" placeholder="전체 (부분검색)" onkeydown="if(event.keyCode===13)spLoad()"></div>
+          <div class="fld" style="flex:0 0 200px"><label>품목·사업장 (코드/명)</label>
+            <input type="text" id="spItem" placeholder="전체 (부분검색)" title="품목코드·품목명 또는 사업장(거래처)코드·이름으로 찾습니다(부분일치). 정산서에는 사업장 칸이 없어, 사업장으로 찾으면 그 사업장으로 나간 품목의 정산서 줄(발주 전체 수량·금액)이 나옵니다." onkeydown="if(event.keyCode===13)spLoad()"></div>
           <div class="fld" style="flex:0 0 130px"><label>납품유형</label>
             <select id="spType" onchange="spRender()">
               <option value="">전체</option><option value="납품">납품</option><option value="반품">반품</option>
@@ -4395,7 +4394,8 @@
           <div class="fld" style="flex:0 0 150px"><label>마감월</label><input type="month" id="closeSalesYm" onchange="salesYmSync()"></div>
           <div class="fld" style="flex:0 0 160px"><label>시작일자</label><input type="date" id="closeSalesFrom"></div>
           <div class="fld" style="flex:0 0 160px"><label>종료일자</label><input type="date" id="closeSalesTo"></div>
-          <div class="fld" style="flex:0 0 110px; align-self:flex-end"><button class="btn-teal" style="width:100%" onclick="closeLoad('sales')">조회</button></div>
+          <div class="fld" style="flex:0 0 230px"><label>품목·사업장 (코드/명)</label><input type="search" id="salesQ" placeholder="전체 (부분검색)" title="품목코드·품목명 또는 사업장(거래처)코드·이름으로 찾습니다. 세 탭(출고장별·사업장별·품목코드) 모두에 적용되고, 치는 대로 걸러집니다. Esc = 검색 해제" oninput="salesSearch()" onkeydown="if(event.key==='Escape'){ this.value=''; salesSearch(); }"></div>
+          <div class="fld" style="flex:0 0 76px; min-width:76px; align-self:flex-end"><button class="btn-teal" style="width:100%" onclick="closeLoad('sales')">조회</button></div>
           <div class="fld" style="align-self:flex-end; margin-left:auto">
             <span class="tipx" title="[매출액 계산] 정산서(출고장이 준 청구금액) 우선 → 정산서가 아직 안 온 건만 판매단가로 계산합니다.&#10;총 매출액이 매출내역 화면과 항상 일치합니다(같은 기간으로 조회했을 때).&#10;&#10;[근거 배지 — 매출액이 어디서 왔나]&#10;  · 정산      = 정산서 금액이 이 줄 하나로 통째로 들어감. 표시 단가는 매출액÷출고수량 역산값&#10;                (정산수량과 출고수량이 다르면 정산서 단가와 달라 보입니다)  ★★★ 확정&#10;  · 정산안분  = 그 키의 출고가 여러 줄로 나뉘어(주로 사업장이 여러 곳) 정산금액을 출고수량 비율로 배분.&#10;                정산서엔 사업장 칸이 없어(발주 단위) 불가피합니다. 출고장별 탭에서는 합쳐져 정산서 금액과 일치.&#10;                출고수량 합이 0인 키(반품 상쇄)는 행수로 균등 배분.  ★★☆ 확정(배분)&#10;  · 이력      = 정산서 미도착. 판매단가 이력(적용일 ≤ 납품일자 중 최신, 공통가만)으로 계산한 추정  ★☆☆&#10;  · 마스터    = 정산서도 단가 이력도 없음 → 상품마스터 판매가. 마스터에도 없으면 0원  ☆☆☆ 가장 약함&#10;  · 출고미상  = 정산서엔 있는데 출고 자료가 없는 건. 매출액은 정산서 확정, 수량은 정산서 OUT_QTY,&#10;                매입액만 추정(정산수량×매입단가). 발주현황표를 올리면 정상 줄로 흡수됩니다&#10;&#10;[매입단가 배지] 대상이 매입가라 별개입니다 — 이력 / 마스터 / 추정(출고미상 줄). 매입엔 '정산'이 없습니다.&#10;&#10;[기간 귀속] 납품일자(DLV_DT) 기준 — 매출내역과 동일합니다. 정산서에는 출고일자가 없어 출고일자로 귀속하면 월 경계에서 어긋납니다.&#10;&#10;[출고장] 대시보드1 물류센터 그룹(왜관·김해·광주·제주·오산 → 오산센터).&#10;&#10;[검색] 품목코드/품목명 검색은 3탭 공통이며 합계·소계도 검색 결과 기준으로 다시 집계됩니다.">ℹ️ 도움말</span>
           </div>
@@ -4404,7 +4404,6 @@
           <button type="button" class="ctab on" data-t="zone" onclick="salesTab('zone')">🗂️ 출고장별 품목코드</button>
           <button type="button" class="ctab"    data-t="biz"  onclick="salesTab('biz')">🏢 사업장별 품목코드</button>
           <button type="button" class="ctab"    data-t="item" onclick="salesTab('item')">📦 품목코드</button>
-          <input type="search" class="cq" id="salesQ" placeholder="🔎 품목코드 / 품목명 검색" title="세 탭(출고장별·사업장별·품목코드) 모두에 적용됩니다. Esc = 검색 해제" oninput="salesSearch()" onkeydown="if(event.key==='Escape'){ this.value=''; salesSearch(); }">
           <div class="ohdc-wrap" id="slcDcWrap" style="flex:0 0 190px;margin-left:6px;margin-bottom:2px"><button type="button" class="btn-line" id="slcDcBtn" style="height:30px;padding:0 10px;font-size:12.5px" onclick="slcDcOpen(event)" title="출고장을 골라 봅니다 — 전체 · 하나만 · 여러 곳(체크). 세 탭(출고장별·사업장별·품목코드)의 합계가 함께 바뀝니다. 아무것도 안 고르면 전체입니다."><span>🏬 출고장</span><span class="arr"><b id="slcDcLbl">전체</b> ▾</span></button><div class="ohdc-pop" id="slcDcPop" style="top:33px"></div></div><%-- 출고장 다중선택(2026-11-18) — 동작은 logi-oh.js slcDc* --%>
           <label id="bizFrWrap" style="display:none;align-items:center;gap:5px;margin-left:10px;margin-bottom:2px;font-size:12.5px;font-weight:700;color:#8a5a00;cursor:pointer" title="사업장 이름의 브랜드가 같은 매장(2곳 이상)을 프랜차이즈로 묶어 합계 줄을 보여 줍니다 — 「꾸아(교대점)」 → 꾸아 · 「(온정돈까스)부산광안점」 → 온정돈까스. 끄면 매장만 나열합니다"><input type="checkbox" id="bizFrChk" onchange="bizFrToggle(this.checked)"> 🏷 프랜차이즈로 묶기</label>
           <span style="margin-left:auto"></span>
@@ -4506,7 +4505,7 @@
           <button type="button" class="ctab on" data-t="zone" onclick="statTab('zone')">🗂️ 출고장별</button>
           <button type="button" class="ctab"    data-t="biz"  onclick="statTab('biz')">🏢 사업장별</button>
           <button type="button" class="ctab"    data-t="item" onclick="statTab('item')">📦 품목별</button>
-          <input type="search" class="cq" id="statQ" placeholder="🔎 품목코드 / 품목명 · 출고장 · 사업장" title="세 탭(출고장별·사업장별·품목별) 모두에 적용됩니다 — 품목코드·품목명은 늘, 출고장별 탭에서는 출고장 이름, 사업장별 탭에서는 사업장 이름으로도 찾습니다. 위 KPI 카드는 거르지 않습니다(월 전체). Esc = 검색 해제" oninput="statSearch()" onkeydown="if(event.key==='Escape'){ this.value=''; statSearch(); }">
+          <input type="search" class="cq" id="statQ" placeholder="🔎 품목 · 사업장 (코드/명) · 출고장" title="세 탭(출고장별·사업장별·품목별) 모두에 적용됩니다 — 품목코드·품목명과 사업장(거래처)코드·이름은 어느 탭에서든, 출고장 이름은 출고장별 탭에서 찾습니다. 위 KPI 카드는 거르지 않습니다(월 전체). Esc = 검색 해제" oninput="statSearch()" onkeydown="if(event.key==='Escape'){ this.value=''; statSearch(); }">
           <div class="ohdc-wrap" id="stcDcWrap" style="flex:0 0 190px;margin-left:6px;margin-bottom:2px"><button type="button" class="btn-line" id="stcDcBtn" style="height:30px;padding:0 10px;font-size:12.5px" onclick="stcDcOpen(event)" title="출고장을 골라 봅니다 — 전체 · 하나만 · 여러 곳(체크). 세 탭(출고장별·사업장별·품목별)의 합계가 함께 바뀝니다. 위 KPI 카드는 그 달 전체 그대로입니다."><span>🏬 출고장</span><span class="arr"><b id="stcDcLbl">전체</b> ▾</span></button><div class="ohdc-pop" id="stcDcPop" style="top:33px"></div></div><%-- 출고장 다중선택(2026-11-18) — 매출마감과 같은 콤보 · 동작은 logi-oh.js stcDc* --%>
           <label id="statFrWrap" style="display:none;align-items:center;gap:5px;margin-left:10px;margin-bottom:2px;font-size:12.5px;font-weight:700;color:#8a5a00;cursor:pointer" title="사업장 이름의 브랜드가 같은 매장(2곳 이상)을 프랜차이즈로 묶어 합계 줄을 보여 줍니다 — 매출마감 「사업장별 품목코드」와 같은 설정입니다. 끄면 매장만 나열합니다"><input type="checkbox" id="statFrChk" onchange="bizFrToggle(this.checked)"> 🏷 프랜차이즈로 묶기</label>
           <span style="margin-left:auto"></span>
@@ -4595,7 +4594,7 @@
         <h3>2. 매출 관리</h3>
         <table><tbody>
           <tr><td class="m">매출내역</td><td>출고장이 준 <b>정산서(엑셀) = 우리가 받을 금액</b>. 올려서 우리 출고와 <b>대사</b>합니다(납기일자 + 출고장 + 품목코드).<details class="gx"><summary></summary><div class="gxb"><b>출고장이 준 정산서(엑셀)</b> = 우리가 <b>받을 금액</b>. 우리 출고와 나란히 놓고 <b>빠진 게 없는지 대사</b>합니다. 엑셀은 출고장 기준이라 뒤집어 담습니다(<b>입고량→출고량 · 단가→판매단가 · 매입금액→매출액</b>). 저장하면 판매가 이력에도 들어가 매출마감 단가가 <b>실제 확정가</b>가 됩니다.
-            <div style="margin-top:4px;color:#5a6b7a"><b>· 4탭</b> ①출고장별 합계(받을 금액·차이·상태) ②출고장▸품목 ③출고장▸사업장(수량만) ④정산서 원본. 모두 물류센터로 묶고 펼치면 개별 출고장.<br>
+            <div style="margin-top:4px;color:#5a6b7a"><b>· 4탭</b> ①출고장별 합계액(받을 금액·차이·상태) ②출고장▸품목 ③출고장▸사업장(수량만) ④정산서 원본. 모두 물류센터로 묶고 펼치면 개별 출고장.<br>
             <b>· 기간 버튼</b> 당일(기본)·1주일(최근 7일)·해당월(1일~오늘) 은 누르면 바로 조회, 그 밖은 날짜를 고르고 [조회].<br>
             <b>· 짝 맞추기</b> 납기일자+출고장+품목코드(합계 대 합계). 짝 없는 출고=<b style="color:#c0392b">미정산</b>(청구 누락 후보), 짝 없는 정산=<b style="color:#c0392b">출고미상</b>.</div></div></details></td></tr>
           <tr><td class="m">매출 반품내역</td><td>정산서 · 판매 등록 · 거래처 발주의 <b>반품 줄을 한 목록</b>으로(조회 전용 · 품목별 / 출고장·거래처별 / 월별 · 반품율).<details class="gx"><summary></summary><div class="gxb">반품을 <b>한 목록</b>으로 봅니다(조회 전용) — <b>정산서</b>의 반품 줄(출고장까지만 · 사업장은 정산서에 없음) · <b>판매 등록</b>의 반품·불량반품 줄 · <b>거래처 발주</b>(토더·대상·동원홈푸드)의 반품 줄. 기간·원천·출고장/거래처·검색으로 거르고, <b>품목별 · 출고장·거래처별 · 월별</b> 탭에서 줄을 누르면 내역이 펼쳐집니다. 엑셀은 지금 보는 탭 그대로.</div></details></td></tr>

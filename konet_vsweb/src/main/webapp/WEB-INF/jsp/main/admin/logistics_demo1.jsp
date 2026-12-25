@@ -5,7 +5,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-datenav.js?v=20261208"></script>
 <script src="${pageContext.request.contextPath}/asset/js/dc-map.js?v=20260916"></script>
 <%-- 상품 사진 «보기» (2026-12-24 「여기도 상품이미지 있으면 … 클릭하면 전체 보이게」) — 품목코드 칸(d2CodeTd)의 작은 그림 · 누르면 크게. 넣기·지우기는 상품코드 등록에서만 --%>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261225a"></script>
 <%--
   출고현황표(데시보드2) — 사이드바 iframe 패널로 로드되는 단독 화면 (logistics_demo.jsp 의 logiFrame 패턴)
   · 상단: 데시보드1과 공통 — 제목 + 액션버튼(엑셀업로드/매출·매입 업로드/출고데이타저장/출고장별 출력, 클릭 시 데시보드1로 전환하여 실행)

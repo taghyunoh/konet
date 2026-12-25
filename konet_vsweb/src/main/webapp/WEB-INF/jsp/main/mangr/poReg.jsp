@@ -35,7 +35,7 @@
      판매등록 거래명세표와 **같은 파일·같은 표**를 쓴다(docGb 로만 갈린다). --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/send-hist.js?v=20260910f"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/list-items.js?v=20261211"></script>   <%-- 목록 「상품코드 같이보기」 (2026-12-11) --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224c"></script>   <%-- 상품 사진 보기 — 명세 표·상품 선택 창 상품코드 앞 작은 사진, 누르면 크게 (2026-12-24) --%>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261225a"></script>   <%-- 상품 사진 보기 — 명세 표·상품 선택 창 상품코드 앞 작은 사진, 누르면 크게 (2026-12-24) --%>
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" crossorigin="anonymous"></script>
 <style>
   :root{ --bd:#dbe2ea; --teal:#137a6c; --bg:#f5f7f9; }

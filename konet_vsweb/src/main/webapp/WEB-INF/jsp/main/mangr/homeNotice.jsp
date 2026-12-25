@@ -7,7 +7,7 @@
 <title>업무 알림판</title>
 <script src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>   <%-- 공통 알림창(_alertBox·_toast) --%>
 <script src="${pageContext.request.contextPath}/asset/js/comp-set.js?v=20261209"></script>   <%-- 회사 설정(DB) — ⚡ 깜박임 기준 poBlinkDays --%>
-<script src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>   <%-- 상품 사진 보기 전용(ppvThumb·ppvLoad) — 입고예정 품목코드 앞 작은 그림 (2026-12-24) --%>
+<script src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261225a"></script>   <%-- 상품 사진 보기 전용(ppvThumb·ppvLoad) — 입고예정 품목코드 앞 작은 그림 (2026-12-24) --%>
 <!--
   ★글자 크기 (같은 날 사용자 「폰트도 한단계크게」) — 이 파일의 font-size 를 전부 1px 씩 올렸다(본문 14→15 · 줄 13.5→14.5 · 작은 글 12.5→13.5). 되돌리려면 전부 1px 내린다.
   공지사항 (2026-12-09 신설 — 사용자 「납기출고현황표 위에 공지사항 메뉴 추가하고 입고예정 보여주게 · 로그인 최초 뜨게(나중에 다른내용도 보여줄예정)」)

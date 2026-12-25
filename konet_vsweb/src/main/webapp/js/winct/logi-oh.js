@@ -19,7 +19,7 @@ var KONET_CTX = window.KONET_CTX || '';
 /* 상품 사진 «보기»(asset/js/prod-photo-view.js) — 품목별재고현황 품목코드 칸의 작은 그림 · 누르면 크게 (2026-12-24 「품목별재고현황에도 사진 있으면 구현해줘」).
      셸 JSP(logistics_demo2)에는 스크립트 줄을 더 못 넣어(_jspService 65,535) 여기서 불러온다. 조회(stkStatusLoad — JSP 안)할 때 사진 정보도 다시 읽게 그 함수를 감싼다. */
 (function(){
-  if(!window.ppvThumb){ var sc=document.createElement('script'); sc.src=KONET_CTX+'/asset/js/prod-photo-view.js?v=20261224b'; (document.head||document.documentElement).appendChild(sc); }
+  if(!window.ppvThumb){ var sc=document.createElement('script'); sc.src=KONET_CTX+'/asset/js/prod-photo-view.js?v=20261225a'; (document.head||document.documentElement).appendChild(sc); }
   var org=window.stkStatusLoad;
   if(typeof org==='function' && !org._ppv){ var w=function(){ try{ if(window.ppvLoad) window.ppvLoad(); }catch(e){} return org.apply(this, arguments); }; w._ppv=1; window.stkStatusLoad=w; }
 })();
@@ -4889,6 +4889,8 @@ function ssOutQty(o){
        · 화면 아래로 넘치지 않게 표 높이는 18행으로 맞추되, 창이 낮으면 뷰포트에서 자른다(_ohFit).
        · 입고내역 INB_PAGE·재고현황 STK_PAGE 등 다른 화면의 페이징에는 영향 없음. */
   var _ohSales=[], _ohShip=[], _ohTab='dc', _ohCol={}, _ohAllCol=false, OH_ROWS=KONET_GRID_ROWS;
+  var _ohCustQ=0;  // 검색어가 직접판매 거래처코드·거래처명으로 걸린 줄 수 (2026-12-25)
+  var _ohBizQ=0;   // 검색어가 사업장코드·사업장명으로 걸린 출고행 수 (2026-12-25)
   var _ohSalesAll=[], _ohShipAll=[];   // 출고장 선택 전 원본 — 선택은 화면에서만 거르므로 재조회 없이 되돌릴 수 있다
 
   /* 수량차이 칸 — 값의 부호로 색을 정한다 (2026-08-02 요청).
@@ -5019,18 +5021,33 @@ function ssOutQty(o){
     var pTrx=post('/mangr/salesTrxHist.do',
       'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t)+'&findData='+encodeURIComponent(ic))
       .catch(function(){ return []; });
-    Promise.all([pSales, pShip, pTrx]).then(function(a){
+    /* 직접판매는 거래처(custCd·custNm)로도 찾는다 (2026-12-25) — 서버 findData 는 품목만 보므로, 검색어가 있을 때만 전체를 한 번 더 읽어 화면에서 거래처로 거른다(서버 무변경). */
+    var pTrxAll = ic ? post('/mangr/salesTrxHist.do', 'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t)).catch(function(){ return []; }) : Promise.resolve([]);
+    Promise.all([pSales, pShip, pTrx, pTrxAll]).then(function(a){
       var fY=_ohYmd(f), tY=_ohYmd(t), icQ=ic.toLowerCase();
+      _ohCustQ=0;
+      if(icQ){ var tk=function(r){ return [r.dlvDt,r.dcNm,r.custCd,r.ordNo,r.ordItemNo,r.itemCd].join('|'); }, have={};
+        (a[2]||[]).forEach(function(r){ have[tk(r)]=1; });
+        (a[3]||[]).forEach(function(r){
+          if((''+(r.custCd||'')).toLowerCase().indexOf(icQ)<0 && (''+(r.custNm||'')).toLowerCase().indexOf(icQ)<0) return;
+          if(have[tk(r)]) return;
+          a[2].push(r); _ohCustQ++; }); }
       _ohSalesAll=(a[0]||[]).concat(a[2]||[]);
       /* 서브코드로 쳐도 같은 주코드(prodCd) 줄을 함께 — 친 코드와 똑같은 품목코드 줄의 주코드를 모은다 (2026-11-17) */
       var icMain={}; if(icQ) (a[1]||[]).concat(_ohSalesAll).forEach(function(r){ if((''+(r.itemCd||'')).toLowerCase()===icQ && r.prodCd) icMain[r.prodCd]=1; });
+      /* 사업장코드·사업장명으로도 찾는다 (2026-12-25 사용자 「사업장코드, 사업장명으로 검색되게」) — 사업장은 발주현황표(출고)에만 있다.
+         정산서에는 사업장 칸이 없어 사업장으로 걸린 줄은 출고내역만 나온다(_ohBizQ = 요약줄 안내용 건수). */
+      _ohBizQ=0;
       _ohShipAll=(a[1]||[]).filter(function(r){
         var d=_ohYmd(r.dlvDt)||_ohYmd(r.shpoutDt);
         if(fY && tY && (d<fY || d>tY)) return false;
         if(icQ && (''+(r.itemCd||'')).toLowerCase().indexOf(icQ)<0
                && (''+(r.itemNm||'')).toLowerCase().indexOf(icQ)<0
                && (''+(r.prodCd||'')).toLowerCase().indexOf(icQ)<0
-               && !icMain[r.prodCd]) return false;   /* 서브코드(삼성 코드) 줄도 주코드로 (2026-11-17) */
+               && !icMain[r.prodCd]){   /* 서브코드(삼성 코드) 줄도 주코드로 (2026-11-17) */
+          if((''+(r.bizCd||'')).toLowerCase().indexOf(icQ)<0 && (''+(r.bizNm||'')).toLowerCase().indexOf(icQ)<0) return false;
+          _ohBizQ++;
+        }
         return true;
       });
       ohDcApply();   // 출고장 선택 반영 + 드롭다운 목록 갱신 + 렌더
@@ -5251,6 +5268,8 @@ function ssOutQty(o){
                + ((!oo&&!so&&_ohSales.length&&_ohShip.length)?' · <span class="oh-ok">품목 전건 대사</span>':''); })()
       +(noKey ? ' · <span style="color:#c47f17;font-weight:700" title="납기일자·출고장·품목코드 중 빈 칸이 있어 대사키가 서지 않는 출고행입니다.">키 없는 출고 '+noKey.toLocaleString()+'행</span>' : '')
       +(!_ohShip.length && _ohSales.length ? ' · <span style="color:#c47f17;font-weight:700">이 기간 출고내역(발주현황표) 자료가 없습니다</span>' : '')
+      +(_ohBizQ ? ' · <span style="color:#1a73c7;font-weight:700" title="사업장코드·사업장명은 발주현황표(출고내역)에만 있습니다. 정산서에는 사업장 칸이 없어, 사업장으로 찾은 줄은 출고내역만 나오고 정산 쪽은 비어 보입니다(금액은 추정).">🔎 사업장으로 찾음 '+_ohBizQ.toLocaleString()+'행 (출고내역만)</span>' : '')
+      +(_ohCustQ ? ' · <span style="color:#1a73c7;font-weight:700" title="직접판매(판매전표·발주 등록)의 거래처코드·거래처명으로 찾은 줄입니다. 거래처별 매출은 「출고장 ▸ 사업장」 탭 아래 직접판매 묶음에서 봅니다.">🔎 직접판매 거래처로 찾음 '+_ohCustQ.toLocaleString()+'행</span>' : '')
       +_ohMixNote();
     if(_ohTab==='dc')          _ohRenderDc(G, wrap, oQ, sQ, sA);
     else if(_ohTab==='item')   _ohRenderItem(G, wrap, oQ, sQ, sA);
@@ -5632,7 +5651,7 @@ function ssOutQty(o){
         +'<th style="width:96px" title="이 줄이 어느 날짜 자료인지.&#10;여러 날이 섞이면 [N일] 로 묶어 보여 주고, 마우스를 올리면 날짜별 수량이 나옵니다.&#10;날짜마다 한 줄로 펴려면 총합계 줄의 [일자별로 나누기] 를 켜세요.">납품일자</th>'
         +'<th style="text-align:right">출고수량</th><th style="text-align:right">정산수량</th>'
         +'<th style="text-align:right" title="정산수량 − 출고수량&#10;+ 정산이 많음 = 청구가 더 됨(과청구·출고기록 누락 후보)&#10;− 출고가 많음 = 보냈는데 청구가 덜 됨(청구 누락 후보)">수량차이<br><span style="font-weight:400;font-size:10.5px">정산−출고</span></th><th style="text-align:right">판매단가</th>'
-        +'<th style="text-align:right" title="정산수량 × 판매단가&#10;정산서가 안 온 출고의 추정매출은 넣지 않습니다 — 여기는 실제로 청구된 금액만 봅니다.&#10;(추정까지 포함한 금액은 [출고장별 합계] 탭과 위 요약줄에 있습니다)">정산금액<br><span style="font-weight:400;font-size:10.5px">정산수량×단가</span></th></tr></thead><tbody>';
+        +'<th style="text-align:right" title="정산수량 × 판매단가&#10;정산서가 안 온 출고의 추정매출은 넣지 않습니다 — 여기는 실제로 청구된 금액만 봅니다.&#10;(추정까지 포함한 금액은 [출고장별 합계액] 탭과 위 요약줄에 있습니다)">정산금액<br><span style="font-weight:400;font-size:10.5px">정산수량×단가</span></th></tr></thead><tbody>';
     /* ★이 탭의 정산금액 = 정산수량 × 판매단가 (2026-08-02 확정).
          종전에는 `정산서금액 + 추정매출` 이라, 출고 6·정산 1 인 품목이 6×단가 로 찍혀
          "정산수량 1 인데 금액은 6개분" 으로 보였다(사용자 지적).
@@ -5925,9 +5944,29 @@ function ssOutQty(o){
      정산서에 없는 '어느 점포로 나갔나'를 세우고, 사업장을 펼치면 출고 원본행이 나온다. */
   function _ohRenderShip(wrap, oQ){
     var h='<table class="logi-tb"><thead><tr><th>사업장 / 품목</th><th>품목코드</th><th>발주번호</th><th>항번</th><th>출고일자</th>'
-        +'<th style="text-align:right">출고수량</th><th>정산 대사</th></tr></thead><tbody>';
-    if(!_ohShip.length){
-      _ohMount(wrap, h+_ohEmptyRow(7, '이 기간 출고내역(발주현황표) 자료가 없습니다',
+        +'<th style="text-align:right">출고수량</th><th style="text-align:right" title="직접판매(판매전표·발주 등록)만 거래처별 매출액을 보입니다. 출고장(정산서) 쪽은 사업장별 금액을 만들지 않습니다 — 금액은 합계·품목 탭.">매출액</th><th>정산 대사</th></tr></thead><tbody>';
+    /* 직접판매(판매전표 · 발주 등록 TD) = 거래처(사업장)별 매출 (2026-12-25 사용자 「직접판매에 사업장 얼마 매출인지 보고자 함」).
+       그 줄은 거래처(custCd·custNm)와 금액을 제 것으로 들고 와 추정이 아니다 — 출고장 쪽 「사업장별 정산금액은 안 만든다」(2026-07-22) 와 부딪히지 않는다.
+       묶음 = 직접판매(전표|대상…) ▸ 거래처(매출액 큰 순) ▸ 전표 줄. 접기키 ts:(묶음) · b:T|(거래처, 기본 접힘). */
+    var T=(function(){
+      var m={}, ord=[];
+      _ohSales.forEach(function(r){
+        if(r.trxYn!=='Y') return;
+        var dk=(''+(r.dcNm||'')).trim()||'직접판매';
+        var g=m[dk]; if(!g){ g=m[dk]={ dc:dk, rows:0, qty:0, amt:0, cOrd:[], c:{} }; ord.push(dk); }
+        var cn=(''+(r.custNm||'')).trim()||'(거래처 미지정)', ck=(''+(r.custCd||''))+'|'+cn;
+        var c=g.c[ck]; if(!c){ c=g.c[ck]={ key:ck, cd:r.custCd||'', nm:cn, rows:[], qty:0, amt:0 }; g.cOrd.push(ck); }
+        var q=(+r.outQty||0), a=(+r.saleAmt||0);
+        c.rows.push(r); c.qty+=q; c.amt+=a; g.rows++; g.qty+=q; g.amt+=a;
+      });
+      ord.sort(function(a,b){ return a.localeCompare(b,'ko'); });
+      ord.forEach(function(k){ m[k].cOrd.sort(function(a,b){ return (m[k].c[b].amt-m[k].c[a].amt) || m[k].c[a].nm.localeCompare(m[k].c[b].nm,'ko'); }); });
+      return ord.map(function(k){ return m[k]; });
+    })();
+    var tQ=0, tA=0; T.forEach(function(g){ tQ+=g.qty; tA+=g.amt; });
+    var TRX='<span style="color:#1a73c7;font-weight:700" title="판매등록 전표 · 발주 등록(대상·토더·동원홈푸드)으로 들어온 매출입니다. 그 판매가 곧 출고라 정산서 대사 대상이 아닙니다.">직접판매</span>';
+    if(!_ohShip.length && !T.length){
+      _ohMount(wrap, h+_ohEmptyRow(8, '이 기간 출고내역(발주현황표) 자료가 없습니다',
         '이 탭은 출고를 <b>출고장 ▸ 사업장(점포)</b> 으로 묶어, 어느 점포로 얼마나 나갔는지 보여줍니다.<br>'
         +'조회기간에 저장된 출고가 없어 띄울 행이 없습니다'
         +(_ohSales.length ? ' — 정산서는 <b>'+_ohSales.length.toLocaleString()+'행</b> 있으니 <b>발주현황표가 아직 안 올라온 날</b>입니다.' : '.')
@@ -5936,8 +5975,8 @@ function ssOutQty(o){
     }
     var B=_ohRollBiz(), tT={hit:0,unpaid:0,noKey:0};
     B.forEach(function(g){ tT.hit+=g.hit; tT.unpaid+=g.unpaid; tT.noKey+=g.noKey; });
-    h+='<tr class="close-total"><td colspan="5">■ 총합계 <span style="font-weight:600" title="사업장별 정산금액은 만들지 않습니다. 정산서는 발주 단위, 출고는 발주×사업장 단위라 쪼개면 추정이 됩니다. 금액은 ①②탭에서 보세요.">(출고수량 전용 · 금액은 ①②탭)</span></td>'
-      +'<td style="text-align:right">'+_ohQ(oQ)+'</td><td>'+_ohStat(tT)+'</td></tr>';
+    h+='<tr class="close-total"><td colspan="5">■ 총합계 <span style="font-weight:600" title="출고장 쪽은 사업장별 정산금액을 만들지 않습니다. 정산서는 발주 단위, 출고는 발주×사업장 단위라 쪼개면 추정이 됩니다. 금액은 「출고장별 합계액」·「출고장 ▸ 품목」 탭에서 보세요.&#10;직접판매는 거래처별 매출액을 그대로 보입니다(출고수량 합계에는 넣지 않습니다).">(출고장 = 출고수량 전용 · 금액은 합계·품목 탭'+(T.length?' / 직접판매 = 거래처별 매출 · 판매수량 '+_ohQ(tQ):'')+')</span></td>'
+      +'<td style="text-align:right">'+_ohQ(oQ)+'</td><td style="text-align:right">'+(T.length?_cnum(tA):'')+'</td><td>'+_ohStat(tT)+'</td></tr>';
     // 표시행 평면화 (4단: 물류센터 묶음(d3:) → 출고장(s:) → 사업장(b:) → 출고 원본행. 접힘 반영. 묶음이 2곳 이상일 때만 머리행)
     var L0s=[], lm={};
     B.forEach(function(g,gi){
@@ -5961,19 +6000,52 @@ function ssOutQty(o){
         });
       });
     });
+    T.forEach(function(g,ti){
+      list.push({t:'tg',ti:ti});
+      if(_ohIsCol2('ts:'+g.dc, _ohAllCol)) return;
+      g.cOrd.forEach(function(ck,ci){
+        list.push({t:'tb',ti:ti,ci:ci});
+        if(_ohIsCol2('b:T|'+g.dc+'|'+ck, true)) return;          // 거래처 하위(전표 줄)는 기본 접힘
+        g.c[ck].rows.forEach(function(x,xi){ list.push({t:'tr',ti:ti,ci:ci,xi:xi}); });
+      });
+    });
+    var tGrpRow=function(ti){
+      var g=T[ti], gk='ts:'+g.dc, gcol=_ohIsCol2(gk, _ohAllCol);
+      return '<tr class="close-grp" onclick="ohGrp(\''+encodeURIComponent(gk)+'\')"><td colspan="5">'
+        +'<span class="ccar">'+(gcol?'▶':'▼')+'</span> 🧾 '+_cesc(g.dc)
+        +' <span style="font-weight:600;color:#5a6b7a">('+g.cOrd.length+'개 거래처 · '+g.rows.toLocaleString()+'행)</span></td>'
+        +'<td style="text-align:right">'+_ohQ(g.qty)+'</td><td style="text-align:right">'+_cnum(g.amt)+'</td><td>'+TRX+'</td></tr>';
+    };
+    var tBizRow=function(ti,ci){
+      var g=T[ti], ck=g.cOrd[ci], c=g.c[ck], k='b:T|'+g.dc+'|'+ck, col=_ohIsCol2(k, true);
+      return '<tr class="close-sub" style="cursor:pointer" onclick="ohGrp(\''+encodeURIComponent(k)+'\')">'
+        +'<td class="txt-l" style="padding-left:24px"><span class="ccar">'+(col?'▶':'▼')+'</span> 🏢 '+_cesc(c.nm)
+        +' <span style="font-weight:600;color:#5a6b7a">('+c.rows.length+'행)</span></td>'
+        +'<td colspan="4" style="color:#9aa7b3">'+_cesc(c.cd)+'</td>'
+        +'<td style="text-align:right">'+_ohQ(c.qty)+'</td><td style="text-align:right;font-weight:700">'+_cnum(c.amt)+'</td><td>'+TRX+'</td></tr>';
+    };
+    var tDetRow=function(ti,ci,xi){
+      var g=T[ti], r=g.c[g.cOrd[ci]].rows[xi];
+      return '<tr><td class="txt-l" style="padding-left:46px">'+_cesc(r.itemNm)+((''+(r.trxGb||'')).indexOf('반품')>=0?' <span style="color:#c0392b">('+_cesc(r.trxGb)+')</span>':'')+'</td>'
+        +'<td>'+_cesc(r.itemCd)+'</td>'
+        +'<td>'+(_cesc(r.ordNo)||'<span style="color:#c9d2d0">—</span>')+'</td><td>'+_cesc(r.ordItemNo)+'</td>'
+        +'<td>'+_cesc(r.outDt||r.dlvDt)+'</td>'
+        +'<td style="text-align:right">'+_ohQ(+r.outQty||0)+'</td><td style="text-align:right">'+_cnum(+r.saleAmt||0)+'</td>'
+        +'<td>'+TRX+'</td></tr>';
+    };
     var L0Row=function(e){
       var col=_ohIsCol2('d3:'+e.label,false);
       return '<tr class="close-grp" onclick="ohGrp(\''+encodeURIComponent('d3:'+e.label)+'\')"><td colspan="5">'
         +'<span class="ccar">'+(col?'▶':'▼')+'</span> 🗂️ '+_cesc(e.label)
         +' <span style="font-weight:600;color:#5a6b7a">('+e.gis.length+'곳 · '+e.bizN+'개 사업장 · '+e.oRows.toLocaleString()+'행)</span></td>'
-        +'<td style="text-align:right">'+_ohQ(e.oQty)+'</td><td>'+_ohStat(e)+'</td></tr>';
+        +'<td style="text-align:right">'+_ohQ(e.oQty)+'</td><td></td><td>'+_ohStat(e)+'</td></tr>';
     };
     var grpRow=function(gi, ind){
       var g=B[gi], gk='s:'+g.dc, gcol=_ohIsCol2(gk, _ohAllCol);
       return '<tr class="close-grp" onclick="ohGrp(\''+encodeURIComponent(gk)+'\')"><td colspan="5"'+(ind?' style="padding-left:24px"':'')+'>'
         +'<span class="ccar">'+(gcol?'▶':'▼')+'</span> 🏭 '+_cesc(g.label)
         +' <span style="font-weight:600;color:#5a6b7a">('+g.bizOrd.length+'개 사업장 · '+g.oRows.toLocaleString()+'행)</span></td>'
-        +'<td style="text-align:right">'+_ohQ(g.oQty)+'</td><td>'+_ohStat(g)+'</td></tr>';
+        +'<td style="text-align:right">'+_ohQ(g.oQty)+'</td><td></td><td>'+_ohStat(g)+'</td></tr>';
     };
     var bizRow=function(gi,bi,ind){
       var g=B[gi], bk=g.bizOrd[bi], b=g.biz[bk], bcol=_ohIsCol2('b:'+g.dc+'|'+bk, true);
@@ -5981,23 +6053,24 @@ function ssOutQty(o){
         +'<td class="txt-l" style="padding-left:'+(ind?44:24)+'px"><span class="ccar">'+(bcol?'▶':'▼')+'</span> 🏢 '+_cesc(b.bizNm)
         +' <span style="font-weight:600;color:#5a6b7a">('+b.rows.length+'행)</span></td>'
         +'<td colspan="4" style="color:#9aa7b3">'+_cesc(b.bizCd)+'</td>'
-        +'<td style="text-align:right">'+_ohQ(b.oQty)+'</td><td>'+_ohStat(b)+'</td></tr>';
+        +'<td style="text-align:right">'+_ohQ(b.oQty)+'</td><td></td><td>'+_ohStat(b)+'</td></tr>';
     };
     var detRow=function(gi,bi,xi,ind){
       var g=B[gi], x=g.biz[g.bizOrd[bi]].rows[xi], r=x.r;
       // 이 행의 (납기일자·출고장·품목코드)가 정산서에 있느냐 — 사실만 표시(사업장별 금액 배분은 하지 않는다)
-      var st = x.hit ? '<span style="color:#137a6c;font-weight:700" title="이 행의 납기일자·출고장·품목코드가 정산서에 있습니다.&#10;금액은 품목 합계 단위라 ①②탭에서 보세요.">대사됨</span>'
+      var st = x.hit ? '<span style="color:#137a6c;font-weight:700" title="이 행의 납기일자·출고장·품목코드가 정산서에 있습니다.&#10;금액은 품목 합계 단위라 「출고장별 합계액」·「출고장 ▸ 품목」 탭에서 보세요.">대사됨</span>'
                      : (x.k ? '<span style="color:#c0392b;font-weight:700" title="보냈는데 정산서에 이 납기일자·출고장·품목이 없습니다 — 청구 누락 후보.">미정산</span>'
                             : '<span style="color:#9aa7b3" title="납기일자·출고장·품목코드 중 빈 칸이 있어 키가 서지 않습니다(정상 자료에는 없습니다).">키없음</span>');
       return '<tr><td class="txt-l" style="padding-left:'+(ind?66:46)+'px">'+_cesc(r.itemNm)+'</td>'
         +'<td>'+_cesc(r.itemCd)+'</td>'
         +'<td>'+(_cesc(r.ordNo)||'<span style="color:#c9d2d0">—</span>')+'</td><td>'+_cesc(r.ordItemNo)+'</td>'
         +'<td>'+_cesc(r.shpoutDt)+(_ohYmd(r.shpoutDt)!==_ohYmd(r.dlvDt)?' <span style="color:#c47f17" title="납기일자 '+_cesc(r.dlvDt)+' — 먼 지역은 하루 당겨 출고합니다">*</span>':'')+'</td>'
-        +'<td style="text-align:right">'+_ohQ(ssOutQty(r))+'</td>'
+        +'<td style="text-align:right">'+_ohQ(ssOutQty(r))+'</td><td></td>'
         +'<td>'+st+'</td></tr>';
     };
     _ohMount(wrap, h, list, function(r2){
-      return (r2.t==='G') ? L0Row(r2.e)
+      return (r2.t==='tg') ? tGrpRow(r2.ti) : (r2.t==='tb') ? tBizRow(r2.ti,r2.ci) : (r2.t==='tr') ? tDetRow(r2.ti,r2.ci,r2.xi)
+           : (r2.t==='G') ? L0Row(r2.e)
            : (r2.t==='g') ? grpRow(r2.gi, !!r2.e)
            : (r2.t==='b') ? bizRow(r2.gi,r2.bi, !!r2.e)
            : detRow(r2.gi,r2.bi,r2.xi, !!r2.e);
@@ -7421,7 +7494,7 @@ function ssOutQty(o){
     var v=function(id){ var e=document.getElementById(id); return e ? String(e.value||'').trim() : ''; };
     var on=document.querySelector('#ohTabs .ctab.on'), tab=on ? String(on.textContent||'').replace(/[^0-9A-Za-z가-힣▸()·\s]/g, '').replace(/\s+/g, ' ').trim() : '';
     var f=v('slsFrom'), t=v('slsTo'), q=v('slsItemCd'), dcE=document.getElementById('ohDcLbl'), dc=dcE ? String(dcE.textContent||'').trim() : '';
-    var cond=['납품일자 '+((f && t) ? (f+' ~ '+t) : (f||t||'전체')), '출고장 '+(dc||'전체')]; if(tab) cond.push('보기 '+tab); if(q) cond.push('품목 「'+q+'」');
+    var cond=['납품일자 '+((f && t) ? (f+' ~ '+t) : (f||t||'전체')), '출고장 '+(dc||'전체')]; if(tab) cond.push('보기 '+tab); if(q) cond.push('품목·사업장 「'+q+'」');
     lzExcel({ wrap:'ohWrap', title:'일자별/품목별 납품실적 조회'+(tab ? ' — '+tab : ''), cond:cond, sheet:'매출내역',
               file:'매출내역_'+(tab ? tab.replace(/[▸·\s]+/g, '_')+'_' : '')+((f && t) ? (f.replace(/-/g, '')+'-'+t.replace(/-/g, '')) : '전체') });
   }
@@ -7670,6 +7743,7 @@ function ssOutQty(o){
       if(Date.now()-t0<12000) setTimeout(poll,250);
     })();
   }
+  var _spBizN=0, _spCustN=0;   // 검색어가 사업장(출고 대사키) · 직접판매 거래처로 걸린 줄 수 (2026-12-25)
   function spLoad(){
     var f=(document.getElementById('spFrom')||{}).value||'';
     var t=(document.getElementById('spTo')||{}).value||'';
@@ -7686,12 +7760,36 @@ function ssOutQty(o){
         headers:{'Content-Type':'application/x-www-form-urlencoded'},
         body:'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t)+'&findData='+encodeURIComponent(ic) })
       .then(function(r){ return r.json(); }).then(function(j){ return ((j&&j.data)||[]).filter(function(r){ return r.trxYn==='Y'; })
-        .map(function(r){ var nm=(''+(r.dcNm||'')).replace(/^직접판매\(/,'').replace(/\)$/,''); if(nm==='전표' || !nm) nm='판매전표';
+        .map(spTrxMap); })
+      .catch(function(){ return []; });   /* 못 읽어도 정산서만으로 그린다 */
+    function spTrxMap(r){ var nm=(''+(r.dcNm||'')).replace(/^직접판매\(/,'').replace(/\)$/,''); if(nm==='전표' || !nm) nm='판매전표';
           return { dlvDt:r.dlvDt, outDt:r.outDt, dcNm:nm, dcCd:'', ordNo:r.ordNo, ordItemNo:r.ordItemNo, itemCd:r.itemCd, itemNm:r.itemNm, spec:r.spec||'', unit:'',
                    ordQty:r.outQty, settleQty:r.settleQty, settleAmt:r.saleAmt, outQty:r.outQty, salePrice:r.salePrice, saleAmt:r.saleAmt,
-                   dlvType:(/반품/.test(''+(r.trxGb||''))?'반품':'납품'), srcFile:(nm==='판매전표'?'판매등록 전표':'발주 등록('+nm+')'), uploadDttm:'', custNm:r.custNm||'', tdYn:'Y' }; }); })
-      .catch(function(){ return []; });   /* 못 읽어도 정산서만으로 그린다 */
-    Promise.all([pS,pT]).then(function(a){ _spRows=(a[0]||[]).concat(a[1]||[]);
+                   dlvType:(/반품/.test(''+(r.trxGb||''))?'반품':'납품'), srcFile:(nm==='판매전표'?'판매등록 전표':'발주 등록('+nm+')'), uploadDttm:'', custNm:r.custNm||'', custCd:r.custCd||'', tdYn:'Y' }; }
+    /* ★사업장(코드·이름)으로도 찾는다 (2026-12-25 사용자 「여기에서 사업장 검색되게」) — 서버 무변경, 검색어가 있을 때만 세 가지를 더 읽어 화면에서 거른다.
+         · 정산서에는 사업장 칸이 없다 → 발주현황표(출고)에서 그 사업장으로 나간 (납품일자+출고장+품목) 을 찾아, 같은 열쇠의 정산서 줄을 보인다(매출내역 대사키 _ohKey 와 같은 규칙).
+           ⚠그 줄의 수량·금액은 «그 발주 전체» 다 — 같은 날 같은 품목이 다른 사업장에도 나갔으면 함께 들어 있다(요약줄에 알린다).
+         · 직접판매(판매전표·발주 등록)는 거래처코드·거래처명으로 바로 찾는다(그 줄은 거래처 몫 그대로). */
+    var icQ=ic.trim().toLowerCase(), pX=Promise.resolve(null);
+    _spBizN=0; _spCustN=0;
+    if(icQ){
+      var pj=function(url, body){ return fetch(KONET_CTX+url, { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:body })
+        .then(function(r){ return r.json(); }).then(function(j){ return (j&&j.data)||[]; }).catch(function(){ return []; }); };
+      pX=Promise.all([
+        pj('/shipout/selectShipoutMst.do', 'dcYn=Y&shpoutDtFrom='+encodeURIComponent(_ohShift(f,-31))+'&shpoutDtTo='+encodeURIComponent(_ohShift(t,31))+'&dlvDtFrom='+encodeURIComponent(f)+'&dlvDtTo='+encodeURIComponent(t)),
+        pj('/sales/selectSalesMst.do', 'dlvDtFrom='+encodeURIComponent(f)+'&dlvDtTo='+encodeURIComponent(t)),
+        pj('/mangr/salesTrxHist.do', 'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t)) ]);
+    }
+    Promise.all([pS,pT,pX]).then(function(a){ _spRows=(a[0]||[]).concat(a[1]||[]);
+        if(a[2]){
+          var has=function(v){ return (''+(v||'')).toLowerCase().indexOf(icQ)>=0; };
+          var keys={}, kn=0; (a[2][0]||[]).forEach(function(r){ if(!has(r.bizCd) && !has(r.bizNm)) return; var k=_ohKey(r); if(k && !keys[k]){ keys[k]=1; kn++; } });
+          if(kn){ var seen={}; (a[0]||[]).forEach(function(r){ if(r.salesSeq!=null) seen[r.salesSeq]=1; });
+            (a[2][1]||[]).forEach(function(r){ if(seen[r.salesSeq] || !keys[_ohKey(r)]) return; r._bizHit=1; _spRows.push(r); _spBizN++; }); }
+          var tk=function(r){ return [r.dlvDt,r.custNm,r.ordNo,r.ordItemNo,r.itemCd].join('|'); }, th={};
+          (a[1]||[]).forEach(function(r){ th[tk(r)]=1; });
+          (a[2][2]||[]).forEach(function(r){ if(r.trxYn!=='Y' || (!has(r.custCd) && !has(r.custNm)) || th[tk(r)]) return; _spRows.push(spTrxMap(r)); _spCustN++; });
+        }
         /* 매입단가는 늦게 와도 화면을 막지 않는다 — 먼저 그리고, 도착하면 표만 다시 그린다 */
         spRender(); _spLoadInPrice(function(){ spRender(); }); })
       .catch(function(e){ if(sum) sum.textContent='통신오류: '+e.message; });
@@ -7872,6 +7970,8 @@ function ssOutQty(o){
       +' · 매입금액 <b>'+_cnum(tInAmt)+'</b>'
       +' · <span style="color:#a85700">매입원가 <b>'+_cnum(tCost)+'</b></span>'
       +(noCost?(' <span style="color:#c0392b;font-size:11.5px">※ 매입가 없는 품목 '+noCost+'행 제외</span>'):'')
+      +(_spBizN?(' · <span style="color:#1a73c7;font-weight:700" title="정산서에는 사업장 칸이 없습니다. 발주현황표(출고)에서 그 사업장으로 나간 납품일자·출고장·품목을 찾아, 같은 정산서 줄을 보여 줍니다.&#10;※ 그 줄의 수량·금액은 그 발주 전체입니다 — 같은 날 같은 품목이 다른 사업장에도 나갔으면 함께 들어 있습니다.">🔎 사업장으로 찾음 '+_spBizN.toLocaleString()+'행 (수량·금액은 발주 전체)</span>'):'')
+      +(_spCustN?(' · <span style="color:#1a73c7;font-weight:700" title="판매전표·발주 등록(대상·토더·동원홈푸드) 줄을 거래처코드·거래처명으로 찾았습니다.">🔎 직접판매 거래처로 찾음 '+_spCustN.toLocaleString()+'행</span>'):'')
 
     /* 칸 14개 — 머리글과 자료줄 수가 어긋나면 값이 통째로 밀린다(2026-08-02에 실제로 겪음). 늘릴 때 같이 고칠 것. */
     /* 칸 순서는 거래처(웰스토리) 화면과 같게 맞춘다 (2026-08-02 요청) —
@@ -8008,7 +8108,7 @@ function ssOutQty(o){
     var f=v('spFrom'), t=v('spTo'), it=v('spItem'), ty=v('spType');
     var dcE=document.getElementById('spDcLbl'), dc=dcE ? String(dcE.textContent||'').trim() : '';
     var cond=['납품일자 '+((f && t) ? (f+' ~ '+t) : (f||t||'전체')), '출고장 '+(dc||'전체'), '납품유형 '+(ty||'전체')];
-    if(it) cond.push('품목 「'+it+'」');
+    if(it) cond.push('품목·사업장 「'+it+'」');
     lzExcel({ wrap:'spWrap', title:'일자별/품목별 납품실적조회(발주번호)', cond:cond, sheet:'정산실적',
               file:'정산실적_'+((f && t) ? (f.replace(/-/g, '')+'-'+t.replace(/-/g, '')) : '전체')
                    +(ty ? '_'+ty : '')+((dc && dc!=='전체') ? '_'+dc.replace(/[\s]+/g, '') : '') });

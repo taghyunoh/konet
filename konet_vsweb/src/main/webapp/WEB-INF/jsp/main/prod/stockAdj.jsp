@@ -9,7 +9,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-message.js"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-popdrag.js?v=20260910b"></script>   <%-- 팝업 끌어 옮기기 — 실사 시점 창 (2026-11-23) --%>
 <%-- 상품 사진 «보기» (2026-12-24 「여기서도 사진 있으면 구현해줘」) — 상품코드 칸의 작은 그림 · 누르면 크게. 넣기·지우기는 상품코드 등록에서만 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261224b"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/prod-photo-view.js?v=20261225a"></script>
 <title>재고 일괄조정</title>
 <%-- 재고 일괄조정 (2026-08-19 신설)
      기존화면(거래처 시스템)의 [리스트조회] + [수정저장] 을 우리 구조로 옮긴 것.

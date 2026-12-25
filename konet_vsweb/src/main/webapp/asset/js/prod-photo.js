@@ -87,7 +87,7 @@
     var ph=has ? (_map[cd][1] || _map[cd][2]) : null;
     return (has ? '<button type="button" class="ppbtn ppth" draggable="true" data-cd="'+h(cd)+'" title="누르면 크게 봅니다 · 다른 상품의 사진 칸으로 끌면 그 상품에 복사됩니다"><img alt="보기" src="'+h(src(ph, true))+'"></button>' : '')
          + '<button type="button" class="ppsv" data-cd="'+h(cd)+'" title="'+(has ? '새 사진으로 바꿉니다 — 파일을 고르면 저장됩니다' : '사진 파일을 고르면 이 상품의 사진으로 저장됩니다')+'">'+(has ? '변경' : '저장')+'</button>';   /* 사진이 있으면 「변경」 (2026-12-23 「보기 있으면 변경」) */
-    /* ★[2026-12-22 「삭제기능」 → 곧바로 「삭제는 제거」] 줄의 [삭제] 단추는 넣었다가 뺐다. 사진 지우기는 수정 창의 「지우기」로만. 다시 권하지 말 것 */
+    /* ★[2026-12-22 「삭제기능」 → 곧바로 「삭제는 제거」] 줄의 [삭제] 단추는 넣었다가 뺐다. 사진 지우기는 수정 창의 「지우기」 + [변경] 확인창 오른쪽 위 [🗑 삭제](2026-12-25 사용자 요청, rowDel). 줄에 [삭제] 를 다시 권하지 말 것 */
   };
   /* 줄의 [저장] — 고른 파일을 그 상품의 대표 사진(1번 칸)으로 */
   function rowSave(cd, f){
@@ -104,7 +104,29 @@
     var go=function(){ _pickCd=cd; file().value=''; file().click(); };
     if(!(_map[cd] && _map[cd][1])){ go(); return; }
     var msg='['+h(cd)+'] '+h(prodNm(cd))+'<br>이미 사진이 있습니다 — <b>새 사진으로 바꿀까요?</b><br><span style="font-size:13px;color:#5b6b7a">바꾸면 지금 사진은 되살릴 수 없습니다.</span>';
-    if(W.confirmBox) W.confirmBox(msg, go, '바꾸기', '📷'); else if(W.confirm('이미 사진이 있습니다. 새 사진으로 바꿀까요?')) go();
+    /* ★[2026-12-25 사용자 「변경시 삭제 버튼추가 상단 우측에」] 이 확인창 왼쪽 위에 [🗑 삭제](같은 날 「삭제 좌측으로」) — 줄에는 여전히 [삭제] 단추를 두지 않는다(2026-12-22).
+         단추는 «글 칸 안»에 넣는다 — 확인창(ui-message)은 한 벌을 돌려쓰므로, 글이 바뀌면 단추도 함께 사라져 다른 확인창에 남지 않는다. 누르면 삭제 여부를 한 번 묻고 지운다. */
+    msg+='<button type="button" id="ppCfmDel" title="이 상품의 사진을 삭제합니다 — 삭제 여부를 한 번 묻습니다" style="position:absolute;top:10px;left:10px;height:29px;padding:0 10px;border:1px solid #e3b6b6;border-radius:8px;background:#fff;color:#c0392b;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap">🗑 삭제</button>';
+    if(W.confirmBox){ W.confirmBox(msg, go, '바꾸기', '📷');
+      /* ★[2026-12-25 사용자 「취소 버튼 닫기로」] 이 창에서만 [취소] → [닫기]. 확인창은 한 벌을 돌려쓰므로 창이 닫히면(=다음 확인창 전에) 글자를 [취소]로 되돌린다 */
+      var cb=D.getElementById('confirmCancel'), bd=D.getElementById('confirmBackdrop');
+      if(cb && bd && W.MutationObserver){ cb.textContent='닫기';
+        var mo=new MutationObserver(function(){ if(bd.style.display==='none' || !D.getElementById('ppCfmDel')){ cb.textContent='취소'; mo.disconnect(); } });
+        mo.observe(bd, { attributes:true, attributeFilter:['style'] }); mo.observe(D.getElementById('confirmMsg'), { childList:true }); }
+      var db=D.getElementById('ppCfmDel');
+      if(db){ if(db.parentNode && db.parentNode.parentNode) db.parentNode.parentNode.style.position='relative';
+        db.onclick=function(ev){ ev.stopPropagation(); var c=D.getElementById('confirmCancel'); if(c) c.click(); rowDel(cd); }; } }   /* 이 창을 닫고 삭제 여부를 묻는다 */
+    else if(W.confirm('이미 사진이 있습니다. 새 사진으로 바꿀까요?')) go();
+  }
+  /* 줄의 사진 지우기 — [변경] 확인창의 [🗑 삭제] 에서만 온다. 대표(1번) 칸을 지운다(추가 사진이 있으면 서버가 대표로 올린다 — 수정 창의 「지우기」와 같은 길 /prod/photoDel.do) */
+  function rowDel(cd){
+    cd=String(cd); if(!(_map[cd] && _map[cd][1])) return;
+    var go=function(){
+      post('/prod/photoDel.do', { prodCd:cd, sortNo:1 }).then(function(j){ put(cd, j.photos); paint(cd); if(_cur===cd) render(); })
+        .catch(function(e){ tst((e&&e.message)||'지우지 못했습니다.','err'); });
+    };
+    /* ★[2026-12-25 사용자 「삭제 여부 메세지 없음」] 삭제 여부를 한 번 묻고, [삭제] 를 누르면 바로 지운다(지운 뒤 알림 없음). 같은 날 잠깐 «묻지 않고 바로»로 바꿨다가 되돌렸다 — 묻는 창을 빼지 말 것 */
+    W.confirmBox('['+h(cd)+'] '+h(prodNm(cd))+'<br><b>사진을 삭제할까요?</b><br><span style="font-size:13px;color:#5b6b7a">삭제한 사진은 되살릴 수 없습니다.</span>', go, '삭제', '🗑️');
   }
   /* 목록 조건 「사진 있는 것만」 (2026-12-22 사용자 「체크로 사진등록내용 검색되게」) — prodcd.jsp 의 pcFilter 가 부른다 */
   W.ppHas=function(cd){ return !!_map[String(cd)]; };

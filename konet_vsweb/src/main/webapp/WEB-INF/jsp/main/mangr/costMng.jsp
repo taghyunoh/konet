@@ -88,6 +88,16 @@
   table.g th{ background:#d9edf7 !important; color:#1f2a37 !important; font-weight:700; font-size:12.5px; border:1px solid #9fb6c3 !important; padding:6px 6px; box-shadow:inset 0 -1px 0 #9fb6c3, inset 0 1px 0 #9fb6c3 !important; }
   table.g td{ border:1px solid #c9d3dc; padding:4px 6px; }
   table.g tr.sum td{ background:#fcf8e3 !important; color:#1f2a37; font-weight:800; }
+  /* 조회 진행 상자 (2026-12-25 「표 만들 때 진행바」) — 진행 현황(pipeline.jsp)과 같은 모양 */
+  .pl-ov{ position:fixed; left:0; top:0; right:0; bottom:0; z-index:60; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .pl-ov[hidden]{ display:none; }
+  .pl-ov .bx{ width:460px; max-width:92%; background:#fff; border:1px solid #c9d8d4; border-radius:12px; box-shadow:0 10px 30px rgba(15,60,55,.18); padding:16px 18px 12px; }
+  .pl-ov .tt{ font-weight:800; color:#0f6b5f; font-size:14px; margin-bottom:10px; }
+  .pl-ov .bar{ height:8px; background:#e8efed; border-radius:5px; overflow:hidden; }
+  .pl-ov .bar > i{ display:block; height:100%; width:0; border-radius:5px; background:linear-gradient(90deg,#0f6b5f,#3fbfae); transition:width .25s linear; }
+  .pl-ov .msg{ padding:10px 2px 0; color:#5a6b7a; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pl-ov .pct{ font-weight:800; color:#0f6b5f; margin-left:6px; }
+  .pl-ov .sec{ color:#8a98a8; }
 </style>
 </head>
 <body>
@@ -157,12 +167,35 @@ function ymTxt(s){ s=String(s||''); return s.length===6? s.slice(0,4)+'-'+s.slic
 function post(url, body){ return fetch(CTX+url,{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:body||'' }); }
 var _d=null;
 
+/* ── 조회 진행 상자 (2026-12-25 「표 만들 때 진행바」) — 서버가 몇 %인지 알려 주지 않는 한 번짜리 조회라,
+     % 는 «지난번에 걸린 시간»(localStorage) 어림이다(응답 전 최대 90%) · 응답이 오면 거둔다. 걸린 초도 함께.
+     key = 조회 종류(월별 표 'm' · 달 세부 'd') — 걸리는 시간이 달라 따로 기억한다. 늦게 온 옛 조회의 끝남은 무시(_cmSeq). ── */
+var _cmSeq=0, _cmT=null;
+function cmBusy(title, key){
+  var my=++_cmSeq, t0=Date.now(), est=1500;
+  try{ var v=+localStorage.getItem('konetCostMs.'+key); if(v>200 && v<120000) est=v; }catch(e){}
+  if(_cmT){ clearInterval(_cmT); _cmT=null; }
+  var ov=document.getElementById('plOv');
+  if(!ov){ ov=document.createElement('div'); ov.id='plOv'; ov.className='pl-ov'; document.body.appendChild(ov); }
+  ov.innerHTML='<div class="bx"><div class="tt">'+esc(title)+'</div><div class="bar"><i id="plBar"></i></div>'
+    +'<div class="msg"><span>자료를 집계하는 중…</span><span class="pct" id="plPct">0%</span><span class="sec" id="plSec"></span></div></div>';
+  ov.hidden=false;
+  _cmT=setInterval(function(){ var b=document.getElementById('plBar'); if(!b){ clearInterval(_cmT); _cmT=null; return; }
+    var el=Date.now()-t0, pct=el<est ? 85*el/est : 85+5*(1-Math.exp(-(el-est)/est));
+    b.style.width=pct.toFixed(1)+'%'; document.getElementById('plPct').textContent=Math.floor(pct)+'%';
+    document.getElementById('plSec').textContent=el>=1000 ? ' · '+Math.floor(el/1000)+'초' : ''; }, 200);
+  return function(ok){ if(my!==_cmSeq) return;
+    if(_cmT){ clearInterval(_cmT); _cmT=null; }
+    if(ok){ try{ var ms=Date.now()-t0; if(ms>100 && ms<120000) localStorage.setItem('konetCostMs.'+key, String(ms)); }catch(e){} }
+    ov.hidden=true; ov.innerHTML=''; };
+}
 function load(){
+  var fin=cmBusy('📊 원가 관리 집계 중', 'm'), det=false;
   document.getElementById('mBody').innerHTML='<tr><td colspan="10" class="c dim" style="padding:24px">불러오는 중…</td></tr>';
   post('/mangr/costBase.do','months='+encodeURIComponent(gv('months')||'6')+'&cur='+(document.getElementById('cur').checked?'Y':'N'))
     .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error((j&&j.error)||('HTTP '+r.status)); return j; }); })
-    .then(function(j){ _d=j; render(); if(dShowOn()){ var ms=(j.months||[]), has=ms.some(function(m){ return m.ym===_dYm; }); if(ms.length) dOpen(has?_dYm:ms[ms.length-1].ym); } })
-    .catch(function(e){ document.getElementById('mBody').innerHTML='<tr><td colspan="10" class="c neg" style="padding:24px">자료를 못 불러왔습니다 — '+esc(e.message)+'</td></tr>'; });
+    .then(function(j){ _d=j; render(); if(dShowOn()){ var ms=(j.months||[]), has=ms.some(function(m){ return m.ym===_dYm; }); if(ms.length){ det=true; dOpen(has?_dYm:ms[ms.length-1].ym); } } if(!det) fin(true); })   /* 세부까지 이어 읽으면 그쪽 진행 상자가 이어받는다 */
+    .catch(function(e){ fin(false); document.getElementById('mBody').innerHTML='<tr><td colspan="10" class="c neg" style="padding:24px">자료를 못 불러왔습니다 — '+esc(e.message)+'</td></tr>'; });
 }
 function render(){
   var j=_d, ms=j.months||[], sale=n(j.saleAmt), cost=n(j.costAmt), exp=n(j.expAmt), gross=sale-cost, net=gross-exp;
@@ -246,11 +279,11 @@ function dOpen(ym){
   document.getElementById('dTitle').textContent=ymTxt(ym)+' 세부'; document.getElementById('dSub').textContent='';
   document.getElementById('dHead').innerHTML=''; document.getElementById('dBody').innerHTML='<tr><td class="c dim" style="padding:22px">집계 중입니다… (정산서 대사 포함이라 몇 초 걸릴 수 있습니다)</td></tr>'; document.getElementById('dNote').textContent='';
   if(_d) render();   /* 고른 달 표시 */
-  var y=ymTxt(ym);
+  var y=ymTxt(ym), fin=cmBusy('📊 '+ymTxt(ym)+' 세부 집계 중', 'd');
   var p1=post('/shipout/selectClosing.do','ym='+encodeURIComponent(y)).then(function(r){ return r.json(); }).then(function(j){ _dRows=(j&&j.data)||[]; });
   var p2=post('/mangr/expenseMonth.do','ym='+encodeURIComponent(ym)).then(function(r){ return r.json(); }).then(function(j){ _dExp=j||null; }).catch(function(){ _dExp=null; });
-  Promise.all([p1,p2]).then(function(){ if(_dYm===ym){ dRender(); document.getElementById('dCard').scrollIntoView({behavior:'smooth',block:'start'}); } })
-    .catch(function(e){ document.getElementById('dBody').innerHTML='<tr><td class="c neg" style="padding:22px">세부를 못 불러왔습니다 — '+esc(e.message)+'</td></tr>'; });
+  Promise.all([p1,p2]).then(function(){ fin(true); if(_dYm===ym){ dRender(); document.getElementById('dCard').scrollIntoView({behavior:'smooth',block:'start'}); } })
+    .catch(function(e){ fin(false); document.getElementById('dBody').innerHTML='<tr><td class="c neg" style="padding:22px">세부를 못 불러왔습니다 — '+esc(e.message)+'</td></tr>'; });
 }
 function dClose(){ _dYm=''; document.getElementById('dCard').style.display='none'; var e=document.getElementById('dShow'); if(e) e.checked=false; if(_d) render(); }
 function dTab(k){ _dKind=k; Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(b){ b.classList.toggle('on', b.getAttribute('data-k')===k); }); dRender(); }
