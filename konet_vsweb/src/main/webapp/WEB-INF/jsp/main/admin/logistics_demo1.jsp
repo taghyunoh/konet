@@ -343,6 +343,7 @@
   table.d2-tb td.txt-l { text-align:left; }
   table.d2-tb td.num { text-align:right; font-variant-numeric:tabular-nums; }  /* [2026-08-20] 콘셉 : 세로로 자릿수가 맞아 눈으로 검산된다 */
   /* 「적정」 칸 발주 배지 (2026-10-22 사용자 「발주한 품목은 V 색을 다르게 · ㅁ 에 발주 수량·날짜(마우스 올리면)」) — 📦수량. 날짜·발주번호는 title 로 */
+  #d2CutTip { display:none; position:fixed; z-index:9000; max-width:560px; padding:4px 8px; border:1px solid #8f9aa5; border-radius:4px; background:#fff; color:#111; font-size:13px; font-weight:500; line-height:1.45; box-shadow:0 2px 6px rgba(0,0,0,.16); pointer-events:none; }
   table.d2-tb td.num.tight { padding-left:3px; padding-right:5px; }   /* 적정·현재고 — 100% 에서 안 잘리게 좌우 여백만 줄임 (2026-12-26) */
   table.d2-tb td.num .d2po { display:inline-block; margin-left:4px; padding:0 4px; border-radius:4px; background:#1e7a46; color:#fff; font-size:10.5px; font-weight:800; line-height:15px; vertical-align:1px; cursor:help; white-space:nowrap; }
   /* 출고장 셀(좌측 rowspan) — 데시보드1의 td.stick 속성(#f4f8f7 / teal / weight 600) + 클릭으로 접기/펼치기 */
@@ -921,9 +922,9 @@
     /* 폭 0.10 → 0.065 (2026-08-28 「조금 좁게」) — 들어가는 값이 브랜드 이름 한 마디라 넓을 이유가 없다.
        ⚠사용자가 열 경계를 끌어 조절한 적이 있으면 localStorage(D2_COLW) 값이 이 기본값을 이긴다. */
     {k:'match',nm:'매칭 사업장', f:0.054},
-    {k:'biz',  nm:'사업장', f:0.15},
-    {k:'code', nm:'품목코드', f:0.052},   /* 출고장 .155→.135 · 품목코드 .075→.062 (2026-12-17 「출고장, 품목코드 조금만 축소」) — 덜어낸 폭은 품목명으로 */
-    {k:'item', nm:'품목명', f:0.185}   /* 0.275 → 0.245 → 0.215 (2026-09-02 「품목명 조금 축소」+출고장 재확대) — 출고장 칸에 자리를 넘겼다 */
+    {k:'biz',  nm:'사업장', f:0.1435},   /* 0.15 → 0.138 → 0.142 → 0.1435(≈240px) (2026-12-26) — 품목코드로 넘겼다 */
+    {k:'code', nm:'품목코드', f:0.060},   /* 0.052 → 0.064 → 0.060 (2026-12-26 사진 있는 줄의 코드가 「10007938…」 로 잘려서) */   /* 출고장 .155→.135 · 품목코드 .075→.062 (2026-12-17 「출고장, 품목코드 조금만 축소」) — 덜어낸 폭은 품목명으로 */
+    {k:'item', nm:'품목명', f:0.1835}   /* 0.275 → 0.245 → 0.215 (2026-09-02 「품목명 조금 축소」+출고장 재확대) — 출고장 칸에 자리를 넘겼다 */
   ];
   var D2_COLS=D2_BASECOLS.slice();   // d2Render에서 매 렌더 시 [기준 + 차수컬럼]으로 재구성
   var D2_COLW={};   // {k: fraction(0~1)} — 사용자 조절값(localStorage). 합계 1 유지 → 항상 우측까지 채움
@@ -993,6 +994,26 @@
     });
   })();
   // 컬럼 폭 초기화(기본 비율로 복원) — 헤더 더블클릭 또는 버튼에서 호출
+  /* 「…」 으로 잘린 칸에 마우스를 대면 전체 글자를 띄운다 (2026-12-26 사용자 「...부분 마우스 대면 보이게」).
+     폭을 매번 재므로 열 폭·글자 크기를 바꿔도 맞다 — 안 잘린 칸에는 안 뜬다. 칸 설명(title)에 이미 같은 글자가 있으면 그쪽에 맡긴다. */
+  (function(){
+    var box=null, cur=null;
+    function hide(){ cur=null; if(box) box.style.display='none'; }
+    document.addEventListener('mouseover', function(e){
+      var td=(e.target && e.target.closest) ? e.target.closest('table.d2-tb td') : null;
+      if(td===cur) return;
+      hide(); if(!td) return; cur=td;
+      if(td.scrollWidth<=td.clientWidth+1 || td.querySelector('select')) return;
+      var t=(td.textContent||'').replace(/\s+/g,' ').trim(); if(!t || (td.title && td.title.indexOf(t)>=0)) return;
+      if(!box){ box=document.createElement('div'); box.id='d2CutTip'; document.body.appendChild(box); }
+      box.textContent=t; box.style.display='block';
+      var r=td.getBoundingClientRect(), w=box.offsetWidth, h=box.offsetHeight;
+      box.style.left=Math.max(4, Math.min(r.left, document.documentElement.clientWidth-w-6))+'px';
+      box.style.top=(r.top-h-3>=0 ? r.top-h-3 : r.bottom+3)+'px';
+    });
+    document.addEventListener('mouseleave', hide);
+    document.addEventListener('scroll', hide, true);
+  })();
   function d2ColReset(){ D2_COLW={}; try{ localStorage.removeItem('d2ColWidths15'); }catch(e){} d2Render(); d2Toast('↺ 컬럼 너비를 기본값으로 초기화했습니다'); }
 
   function d2Pad(n){ return (n<10?'0':'')+n; }
