@@ -343,6 +343,7 @@
   table.d2-tb td.txt-l { text-align:left; }
   table.d2-tb td.num { text-align:right; font-variant-numeric:tabular-nums; }  /* [2026-08-20] 콘셉 : 세로로 자릿수가 맞아 눈으로 검산된다 */
   /* 「적정」 칸 발주 배지 (2026-10-22 사용자 「발주한 품목은 V 색을 다르게 · ㅁ 에 발주 수량·날짜(마우스 올리면)」) — 📦수량. 날짜·발주번호는 title 로 */
+  table.d2-tb td.num.tight { padding-left:3px; padding-right:5px; }   /* 적정·현재고 — 100% 에서 안 잘리게 좌우 여백만 줄임 (2026-12-26) */
   table.d2-tb td.num .d2po { display:inline-block; margin-left:4px; padding:0 4px; border-radius:4px; background:#1e7a46; color:#fff; font-size:10.5px; font-weight:800; line-height:15px; vertical-align:1px; cursor:help; white-space:nowrap; }
   /* 출고장 셀(좌측 rowspan) — 데시보드1의 td.stick 속성(#f4f8f7 / teal / weight 600) + 클릭으로 접기/펼치기 */
   table.d2-tb td.zone { background:#f4f8f7; color:#178074; font-weight:600; text-align:left; vertical-align:top; position:sticky; left:0; z-index:2; cursor:pointer; }
@@ -388,6 +389,7 @@
   /* 좁은 칸 머리글이 「본사…」로 잘렸다 (2026-12-17 사용자 그림 「해상도 키우면 헤더 본사... 현상」) — 좁은 칸은 글자를 조금 줄이고 좌우 여백을 없애고 … 대신 그대로 보인다 */
   table.d2-tb thead th[data-ck="no"], table.d2-tb thead th[data-ck="safe"], table.d2-tb thead th[data-ck="stock"],
   table.d2-tb thead th[data-ck="hqsafe"], table.d2-tb thead th[data-ck="hqstock"] { font-size:12px; letter-spacing:-.04em; padding-left:1px; padding-right:1px; text-overflow:clip; }
+  table.d2-tb thead th[data-ck="no"], table.d2-tb thead th[data-ck="safe"], table.d2-tb thead th[data-ck="stock"] { font-size:14px; }   /* 12 → 14px, 옆 머리글과 같은 크기 (2026-12-26 「표시 한단계 크게」) */
   table.d2-tb th.bcol { line-height:1.15; }
   table.d2-tb th.bcol .hb-dt { display:block; font-size:10px; color:#8fa6b6; font-weight:700; margin-top:2px; }
   table.d2-tb th.bcol .cur { display:inline-block; background:var(--teal-dk); color:#fff; border-radius:9px; padding:0 6px; font-size:9.5px; margin-left:3px; vertical-align:1px; }
@@ -901,15 +903,15 @@
     /* 폭 0.14 → 0.175 → **0.205** (2026-09-02 「출고장 조금 확대」 두 번) — 합계 3단이 생기며 라벨이 길어져
        `왜관물류센터 합계 (배송 13 · 직송…` 처럼 잘렸다(td 가 nowrap+ellipsis 라 조용히 잘린다).
        늘린 만큼은 품목명(0.275→0.215)과 변동사항 칸(0.042→0.034)에서 덜어냈다. */
-    {k:'zone', nm:'출고장', f:0.135},   /* 0.205 → 0.155 (2026-12-17 「출고장 헤더를 조금 줄이고 적정, 현재고, 본사적정, 본사재고 한 선상으로」) — 본사 두 칸에 자리를 넘겼다 */
+    {k:'zone', nm:'출고장', f:0.121},   /* 0.135 → 0.112 → 0.121 (2026-12-26 「우측을 조금만 축소」) — 적정·현재고로 넘겼다 */   /* 0.205 → 0.155 (2026-12-17 「출고장 헤더를 조금 줄이고 적정, 현재고, 본사적정, 본사재고 한 선상으로」) — 본사 두 칸에 자리를 넘겼다 */
     {k:'no',   nm:'No',    f:0.026},   /* No~본사재고 다섯 칸을 조금씩 줄임 (2026-12-17 「표시부분 헤더 조금씩 줄여주세요」) — 덜어낸 폭은 품목명으로 */
     /* 현재고 (2026-08-07 요청 "No 뒤에") — 근거는 재고현황(①)과 같다: 수불원장 입고−출고.
        여기서 바로 보이면 "이만큼 나가는데 재고는 있나" 를 화면을 옮기지 않고 안다. */
     /* 적정재고 (2026-10-02 사용자 「현재고 앞에 적정재고 보여주고 미달이면 표시」) — 상품코드의 SAFE_STOCK(주코드 기준). 미달이면 빨간 「미달」.
        ⚠기준칸이 7 → 8칸이 됐다 — 전체합계·그룹·센터/입고장 소계·출고장 소계·묶음 합계 줄의 빈 칸/colspan 과 CSS 칸 번호를 함께 고쳤다.
        폭은 품목명에서 덜어 왔다(0.215 → 0.180). */
-        {k:'safe', nm:'적정', f:0.046},
-        {k:'stock',nm:'현재고', f:0.033},
+        {k:'safe', nm:'적정', f:0.054},   /* 0.046 → 0.060 → 0.054 (2026-12-26 글자 100% 에서 「300…」 으로 잘려서 — 📦배지까지 들어갈 폭) */
+        {k:'stock',nm:'현재고', f:0.039},   /* 0.033 → 0.042 → 0.039 (2026-12-26 「491 주」 가 잘려서) */
     /* 본사적정 · 본사재고 (2026-12-17) — 처음엔 현재고·적정 칸 둘째 줄 「본 n」이었다가 같은 날 별도 칸으로. ⚠기준칸 8 → 10칸 — 전체합계·그룹·소계 줄의 빈 칸/colspan 과 CSS 칸 번호를 함께 고쳤다 */
         {k:'hqsafe', nm:'본사적정', f:0.031},
         {k:'hqstock',nm:'본사재고', f:0.031},
@@ -1068,9 +1070,9 @@
     return { key:key, safe:safe, cur:q, low:(q<safe) };
   }
   function d2SafeCell(code){
-    if(!D2_STOCK) return '<td class="num" style="color:#c3ccd4">·</td>';
+    if(!D2_STOCK) return '<td class="num tight" style="color:#c3ccd4">·</td>';
     var s=d2SafeOf(code);
-    if(!s) return '<td class="num" style="color:#c3ccd4" title="적정재고가 없는 품목입니다 — 상품코드 등록에서 넣습니다.">·</td>';
+    if(!s) return '<td class="num tight" style="color:#c3ccd4" title="적정재고가 없는 품목입니다 — 상품코드 등록에서 넣습니다.">·</td>';
     /* 칸에는 숫자만(미달이면 빨강) — 「미달」 글자는 팁으로 옮겼다 (2026-10-02).
        미달이면 바탕색 : 발주목록에 올린 것 = 하늘색 · 아직 안 올린 것 = 주황색 (!important — 줄 강조색(노랑·줄무늬)에 안 덮이게) */
     var rq = s.low ? d2ReqOf(code) : '';
@@ -1087,7 +1089,7 @@
     var act = !s.low ? '' : (' data-cd="'+d2Esc(mk)+'" data-st="'+rq+'" onclick="d2PoReqOne(this)"');
     var how = !s.low ? '' : (rq==='Y' ? '' : (rq ? '\n▶ 누르면 발주목록에서 뺄지 묻습니다' : '\n▶ 누르면 이 품목을 발주목록에 올릴지 묻습니다'));
     var badge = po ? '<span class="d2po" title="'+d2Esc(d2PoTip(po))+'">📦'+d2Num(po.qty)+'</span>' : '';   /* 발주 잔량 배지 — 마우스를 올리면 발주일·번호·거래처 */
-    return '<td class="num" style="font-weight:700;'+bg+(s.low?'cursor:pointer;':'')+'color:'+(s.low?'#c0392b':'#37475a')+'"'+act+' title="적정재고 '+d2Num(s.safe)+' · 현재고 '+d2Num(s.cur)+tail+how+'">'+d2Num(s.safe)+badge+'</td>';
+    return '<td class="num tight" style="font-weight:700;'+bg+(s.low?'cursor:pointer;':'')+'color:'+(s.low?'#c0392b':'#37475a')+'"'+act+' title="적정재고 '+d2Num(s.safe)+' · 현재고 '+d2Num(s.cur)+tail+how+'">'+d2Num(s.safe)+badge+'</td>';
   }
   /* 지금 조회된 품목 가운데 미달인 것 — 주코드 기준으로 한 번씩만 */
   function d2ShortCodes(){
@@ -1344,16 +1346,16 @@
   function d2StockCell(code, fld){
     fld = fld || 'q';
     var c=(''+(code||'')).trim();
-    if(!D2_STOCK || !c) return '<td class="num" style="color:#c3ccd4">·</td>';
+    if(!D2_STOCK || !c) return '<td class="num tight" style="color:#c3ccd4">·</td>';
     var main=d2StockMain(c), o = main ? D2_STOCK[main] : null;
     if(o==null){ if(main) main=''; o=D2_STOCK[c]; }   /* 주코드에 아무 것도 없으면 제 코드라도(그때는 「주」 표시 없음) */
-    if(o==null) return '<td class="num" style="color:#c3ccd4" title="이 코드로도, 주코드로도 재고가 잡혀 있지 않습니다.">·</td>';
+    if(o==null) return '<td class="num tight" style="color:#c3ccd4" title="이 코드로도, 주코드로도 재고가 잡혀 있지 않습니다.">·</td>';
     var v=(+o[fld]||0), isQ=(fld==='q');
     var what = isQ ? '재고' : '입고';
     var tip = main ? ('이 코드는 매칭코드입니다. '+what+'는 주코드 '+main+' 에 잡혀 있어 그 값을 보여줍니다.')
                    : '재고현황과 같은 근거(수불원장)입니다.';
     var col = isQ ? (v<0?'#c0392b':'#137a6c') : '#137a6c';
-    return '<td class="num" style="font-weight:700;color:'+col+(isQ?';cursor:help':'')+'" title="'+d2Esc(tip)+(isQ ? '&#10;현재고 '+d2Num(v)+d2WhTip(c,false) : '')+'">'
+    return '<td class="num tight" style="font-weight:700;color:'+col+(isQ?';cursor:help':'')+'" title="'+d2Esc(tip)+(isQ ? '&#10;현재고 '+d2Num(v)+d2WhTip(c,false) : '')+'">'
          + (v===0 && !isQ ? '<span style="color:#c3ccd4;font-weight:400">0</span>' : d2Num(v))
          + (main ? ' <span style="font-size:12.5px;font-weight:600;color:#7d8a96;padding:0 2px;cursor:help">주</span>' : '')   /* ★「주」 글자 키움 (2026-09-10 「주 글자 조금 크게, 팁이 잘 선택 안 돼서」 — 10px 은 마우스가 안 걸렸다) */
          + '</td>';
