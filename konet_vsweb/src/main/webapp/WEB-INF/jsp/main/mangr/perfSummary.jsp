@@ -170,6 +170,9 @@
       <span id="psDtlTabs" style="display:none; margin-left:6px">
         <button class="btn btn-sm dtab on" id="psTabDate" onclick="psDtlTab('date')" title="전표 줄을 날짜 차례로 — 일자마다 「일 계」">📅 일자별</button>
         <button class="btn btn-sm dtab" id="psTabCust" onclick="psDtlTab('cust')" title="거래처마다 한 줄 — 검색 기간 합계와, 검색 기간과 무관한 전체 기간 합계">🏢 거래처합</button>
+        <%-- 거래처 검색 (2026-12-26) — 코드·이름. 두 탭·엑셀·인쇄가 같은 거르기를 쓴다. 지출 상세엔 탭과 함께 숨는다 --%>
+        <input type="search" id="psDtlQ" placeholder="🔍 거래처코드·거래처명" autocomplete="off" oninput="psDtlQIn()" onkeydown="if(event.key==='Escape'){ this.value=''; psDtlQIn(); }"
+               title="거래처코드나 거래처명 일부로 찾기 — 띄어 쓰면 모두 들어간 것만. Esc = 지우기" style="width:210px; height:26px; margin-left:8px; padding:0 8px; border:1px solid #b9c6d3; border-radius:6px; font-size:12px; vertical-align:middle; box-sizing:border-box">
       </span><span class="sp"></span>
       <button class="btn btn-red btn-sm" onclick="psXls('dtl')">엑셀 다운로드</button>
       <button class="btn btn-org btn-sm" onclick="psPrint()">인쇄</button>
@@ -437,7 +440,7 @@ function psAllLoad(){
     .then(function(j){ if(_all.key!==key) return; _all.rows=(j.rows||[]).map(psNorm).filter(function(r){ return r.src!=='PREV'; }); _all.busy=false; redraw(); })
     .catch(function(e){ if(_all.key!==key) return; _all.busy=false; _all.err=(e&&e.message)||'오류'; redraw(); });
 }
-function psAllRows(gb){ return (_all.rows && _all.key===_q) ? _all.rows.filter(function(r){ return r.gb===gb; }) : null; }
+function psAllRows(gb){ return (_all.rows && _all.key===_q) ? _all.rows.filter(function(r){ return r.gb===gb && psQHit(r); }) : null; }
 function dtSpan(list){ var a='', b=''; list.forEach(function(r){ var d=String(r.dt||''); if(!d) return; if(!a||d<a) a=d; if(!b||d>b) b=d; }); return a ? dl(a)+' ~ '+dl(b) : ''; }
 function custGroups(rows, gb){
   var m={}, list=[];
@@ -449,6 +452,22 @@ function custGroups(rows, gb){
   list.sort(function(a,b){ return (b.tot-a.tot) || a.cd.localeCompare(b.cd) || a.nm.localeCompare(b.nm); });
   return list;
 }
+/* 거래처 검색 (2026-12-26) — 상세 목록만 거른다(위 종합 실적·사원별 현황은 그대로). 화면·엑셀·전체 기간 묶음이 이 함수 하나를 쓴다 */
+var _dtlQ='', _dtlQT=null;
+function psQHit(r){
+  if(!_dtlQ) return true;
+  var t=(String(r.custCd||'')+' '+String(r.custNm||'')).toLowerCase(), z=t.replace(/\s+/g,'');
+  return _dtlQ.toLowerCase().split(/\s+/).every(function(w){ return t.indexOf(w)>=0 || z.indexOf(w)>=0; });
+}
+function psQLbl(){ return _dtlQ ? ' (거래처 검색 : '+_dtlQ+')' : ''; }
+function psDtlQIn(){
+  clearTimeout(_dtlQT);
+  _dtlQT=setTimeout(function(){
+    var q=document.getElementById('psDtlQ').value.trim(); if(q===_dtlQ) return;
+    _dtlQ=q; if(!_dtlGb || _dtlGb==='EXP') return;
+    psDtl(_dtlGb, true); var w=document.querySelector('.tbwrap.dtl'); if(w) w.scrollTop=0;
+  }, 200);
+}
 function psDtl(gb, keep){
   _dtlGb=gb;
   var tabs=document.getElementById('psDtlTabs');
@@ -457,7 +476,7 @@ function psDtl(gb, keep){
   if(tabs){ tabs.style.display='';
     document.getElementById('psTabDate').className='btn btn-sm dtab'+(cust?'':' on');
     document.getElementById('psTabCust').className='btn btn-sm dtab'+(cust?' on':''); }
-  var rows=_rows.filter(function(r){ return r.gb===gb; });
+  var rows=_rows.filter(function(r){ return r.gb===gb && psQHit(r); });
   rows.sort(function(a,b){ return (a.dt+a.custCd+a.trxNo).localeCompare(b.dt+b.custCd+b.trxNo); });
   var money=(gb==='RCV'||gb==='PAY');
   var dtLbl={SALE:'매출일자', RCV:'수금일자', PURCH:'매입일자', PAY:'지급일자'}[gb];
@@ -480,7 +499,7 @@ function psDtl(gb, keep){
     });
     if(cur) h+=sumLine(sumOf(dayRows), '일 계', 'dsum');
     h+=sumLine(sumOf(rows), '합 계 ('+cnt.toLocaleString()+'건)', 'tot');
-    if(!rows.length) h+='<tr><td class="msg" colspan="'+cols.length+'">'+GBL[gb]+' 전표가 없습니다.</td></tr>';
+    if(!rows.length) h+='<tr><td class="msg" colspan="'+cols.length+'">'+(_dtlQ?'「'+esc(_dtlQ)+'」 거래처의 ':'')+GBL[gb]+' 전표가 없습니다.</td></tr>';
     tit='📋 '+GBL[gb]+' 상세 · '+dl(_fr8)+' ~ '+dl(_to8)+' · '+cnt.toLocaleString()+'건';
   } else {
     /* ── [거래처합] 탭 — 거래처마다 한 줄. 위 = 검색 기간 합계, 아래 = «전체»(검색 기간과 무관 · 전 기간) 합계 */
@@ -491,7 +510,7 @@ function psDtl(gb, keep){
     var cg=custGroups(rows, gb);
     h+='<tr class="chd"><td colspan="'+cols.length+'">▣ 검색 기간 '+dl(_fr8)+' ~ '+dl(_to8)+' · 거래처 '+cg.length.toLocaleString()+'곳 <small style="font-weight:600">(합계 큰 순)</small></td></tr>';
     if(rows.length) h+=custLines(rows, 'csum')+totLine(rows, '합 계', 'tot');
-    else h+='<tr><td class="msg" colspan="'+cols.length+'">이 기간에 '+GBL[gb]+' 전표가 없습니다.</td></tr>';
+    else h+='<tr><td class="msg" colspan="'+cols.length+'">이 기간에 '+(_dtlQ?'「'+esc(_dtlQ)+'」 거래처의 ':'')+GBL[gb]+' 전표가 없습니다.</td></tr>';
     /* «전체 기간» 묶음 — 접어 둔다. 머리줄을 누르면 펼치고, 펼칠 때 비로소 전 기간을 읽는다 (2026-11-15 사용자 「전체 기간 보기는 접기로 하고 펼치기 기능」) */
     var aTip='검색일자와 무관하게 전 기간 '+GBL[gb]+' 전표를 거래처로 묶은 합계 — 담당사원·창고·상품 조건은 위 조회와 같습니다';
     var aHd=function(inner){ return '<tr class="chd all" onclick="psAllFold()"><td colspan="'+cols.length+'" title="'+aTip+' · 눌러서 '+(_allOpen?'접기':'펼치기')+'"><b>'+(_allOpen?'▾':'▸')+'</b> 전체 기간 '+inner+'</td></tr>'; };
@@ -504,14 +523,14 @@ function psDtl(gb, keep){
         var ag=custGroups(aRows, gb);
         h+=aHd(sm('(검색 기간과 무관'+(aRows.length?' · '+dtSpan(aRows):'')+')')+' · 거래처 '+ag.length.toLocaleString()+'곳 '+sm('(합계 큰 순 · 눌러서 접기)'));
         if(aRows.length) h+=custLines(aRows, 'csum acs')+totLine(aRows, '전체 합 계', 'tot atot');
-        else h+='<tr><td class="msg" colspan="'+cols.length+'">전 기간에 '+GBL[gb]+' 전표가 없습니다.</td></tr>';
+        else h+='<tr><td class="msg" colspan="'+cols.length+'">전 기간에 '+(_dtlQ?'「'+esc(_dtlQ)+'」 거래처의 ':'')+GBL[gb]+' 전표가 없습니다.</td></tr>';
       } else h+=aHd(sm('(검색 기간과 무관)')+' — '+(_all.err?'불러오지 못했습니다 : '+esc(_all.err)+' · [리스트조회]를 다시 눌러 주세요':'불러오는 중…'));
     }
     tit='📋 '+GBL[gb]+' 상세 · 거래처합 · '+dl(_fr8)+' ~ '+dl(_to8)+' · 거래처 '+cg.length.toLocaleString()+'곳 · '+cnt.toLocaleString()+'건';
   }
   document.getElementById('psDtl').innerHTML=h+'</tbody>';
   document.getElementById('psDtlTit').textContent=tit;
-  prnHead('prn3', GBL[gb]+(cust?' 거래처합':' 상세'));
+  prnHead('prn3', GBL[gb]+(cust?' 거래처합':' 상세')+psQLbl());
   var card=document.getElementById('psDtlCard'); card.style.display='block';
   if(!keep) card.scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -531,7 +550,7 @@ function psDtlTab(t){
   var w=document.querySelector('.tbwrap.dtl'); if(w) w.scrollTop=0;
 }
 function psDtlNm(){ return _dtlGb ? GBL[_dtlGb]+((_dtlTab==='cust' && _dtlGb!=='EXP')?' 거래처합':' 상세') : ''; }
-function psDtlClose(){ _dtlGb=''; document.getElementById('psDtlCard').style.display='none'; }
+function psDtlClose(){ _dtlGb=''; clearTimeout(_dtlQT); _dtlQ=''; document.getElementById('psDtlQ').value=''; document.getElementById('psDtlCard').style.display='none'; }
 
 /* ───────── 엑셀 — 매출장(salesLedger.jsp ledgerSheet)과 같은 서식 : 굴림 9 · 제목 17 굵게 가운데(2줄 병합) · 조회기간 줄(밑줄) · 머리글 하늘 · 본문 테두리 · 일계 연회색 · 합계 크림 ───────── */
 function xE(k){ var a=[]; for(var i=0;i<k;i++) a.push(''); return a; }
@@ -607,7 +626,7 @@ function xsDtlExp(){
 }
 function xsDtl(gb){
   if(gb==='EXP') return xsDtlExp();
-  var rows=_rows.filter(function(r){ return r.gb===gb; });
+  var rows=_rows.filter(function(r){ return r.gb===gb && psQHit(r); });
   rows.sort(function(a,b){ return (a.dt+a.custCd+a.trxNo).localeCompare(b.dt+b.custCd+b.trxNo); });
   var money=(gb==='RCV'||gb==='PAY'), dtLbl={SALE:'매출일자', RCV:'수금일자', PURCH:'매입일자', PAY:'지급일자'}[gb];
   function vals(s){ return money ? [s.cash+s.pcash, s.bank+s.pbank, s.card+s.pcard, s.etc+s.petc, s.rcvDc+s.payDc, gb==='RCV'?s.rcv:s.pay]
@@ -617,7 +636,7 @@ function xsDtl(gb){
   if(_dtlTab==='cust'){
     /* [거래처합] 탭 — 화면과 같은 줄 : 검색 기간 묶음 + 전체 기간 묶음(화면에 떠 있을 때만) */
     cols=['거래처코드','거래처명','담당사원','건수'].concat(numHd); ncol=cols.length;
-    H=xHead(GBL[gb]+' 거래처합', ncol); aoa=H.aoa; kinds=H.kinds;
+    H=xHead(GBL[gb]+' 거래처합'+psQLbl(), ncol); aoa=H.aoa; kinds=H.kinds;
     aoa.push(cols); kinds.push('h');
     var custLines=function(list){ custGroups(list, gb).forEach(function(g){ nmW=Math.max(nmW, Math.min(40, xW(g.nm)+2));
       aoa.push([g.cd, g.nm, g.mgrNm, g.rows.length].concat(vals(g.s))); kinds.push('csum'); }); };
@@ -634,7 +653,7 @@ function xsDtl(gb){
   }
   /* [일자별] 탭 — 전표 줄 + 일 계 + 합 계 (원래 모양) */
   cols = money ? [dtLbl,'코드','거래처코드','거래처명','담당사원','구분'].concat(numHd) : [dtLbl,'코드','거래처코드','거래처명','담당사원'].concat(numHd);
-  ncol=cols.length; H=xHead(GBL[gb]+' 상세', ncol); aoa=H.aoa; kinds=H.kinds;
+  ncol=cols.length; H=xHead(GBL[gb]+' 상세'+psQLbl(), ncol); aoa=H.aoa; kinds=H.kinds;
   aoa.push(cols); kinds.push('h');
   var cur='', day=[], cnt=0;
   function sumLine(list, lbl, k){ var s=sumOf(list); aoa.push([lbl,'','','','',''].slice(0, money?6:5).concat(vals(s))); kinds.push(k); }
