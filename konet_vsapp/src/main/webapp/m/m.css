@@ -34,7 +34,7 @@ main{ max-width:var(--wmax); margin:0 auto; padding:12px 12px calc(var(--tabh) +
 nav.tabbar{ position:fixed; left:0; right:0; bottom:0; z-index:30; background:#fff; border-top:1px solid var(--bd);
   padding-bottom:env(safe-area-inset-bottom); }
 nav.tabbar .in{ display:flex; max-width:var(--wmax); margin:0 auto; height:var(--tabh); }
-nav.tabbar a{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+nav.tabbar a{ flex:1 1 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   text-decoration:none; color:#4b5663; font-size:16px; font-weight:800; }
 /* 2026-09-13 「하단 메뉴바 폰트 한단계 크게 진하게」 — 14.5→16px · 600→800 · 안 고른 탭 글자 #6b7785→#4b5663 */
 nav.tabbar a i{ font-style:normal; font-size:22px; line-height:1; filter:grayscale(1); opacity:.8; }
@@ -171,7 +171,8 @@ main.has-savebar{ padding-bottom:calc(var(--tabh) + 96px + env(safe-area-inset-b
 
   .tile b{ font-size:23px; } .tile b.long{ font-size:19.5px; }
   .card{ padding:16px 18px; }
-  nav.tabbar a{ flex-direction:row; gap:8px; font-size:19px; }
+  nav.tabbar .in{ justify-content:center; gap:20px; }   /* 메뉴를 가운데로 모아 간격을 좁힌다 (2026-12-26) */
+  nav.tabbar a{ flex:0 0 auto; flex-direction:row; gap:5px; font-size:18px; }   /* 칸 폭 = 글자 길이만큼(위 flex:1 1 auto) — 「요약」만 간격이 넓던 것 (2026-12-26) */
   nav.tabbar a i{ font-size:22px; }
   nav.tabbar a .tbn{ position:static; }
   .sheet{ max-width:680px; }

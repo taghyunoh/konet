@@ -124,7 +124,7 @@ function mLogin(){
     }catch(e){}
     /* 판매·수금·재고 주소에서 로그인 화면이 떴으면(서버가 넘기지 않고 그 자리에서 보여 준다) 그 화면으로 되돌아간다 */
     var here=location.pathname.replace(/^.*\/m\//,'');
-    location.replace(/^(sales|settle|stock)\.do$/.test(here) ? location.pathname+location.search : CTX+'/m/index.do');
+    location.replace(/^(sales|settle|stock|whstock)\.do$/.test(here) ? location.pathname+location.search : CTX+'/m/index.do');
   })
   .catch(function(e){
     btn.disabled=false; btn.textContent='로그인';
@@ -146,6 +146,7 @@ if('serviceWorker' in navigator){ navigator.serviceWorker.register(CTX+'/m/sw.js
   var ua=navigator.userAgent||'', here=location.href, deferred=null;
   var isIOS=/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints>1);
   var isAnd=/Android/i.test(ua);
+  if(!isIOS && !isAnd) return;   /* PC 웹에서는 설치 칸을 안 보인다 — QR 로 여는 휴대폰에서만 (2026-12-26) */
   var inKakao=/KAKAOTALK/i.test(ua);
   var inApp=inKakao || /NAVER\(inapp|DaumApps|Line\/|FBAN|FBAV|Instagram|BAND\//i.test(ua);
   var isSamsung=/SamsungBrowser/i.test(ua);

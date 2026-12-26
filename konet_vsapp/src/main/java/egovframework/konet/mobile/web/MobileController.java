@@ -56,6 +56,12 @@ public class MobileController {
 		return loggedIn(session) ? ".raw/m/stock" : ".raw/m/login";
 	}
 
+	/** 창고별 재고 조회(2026-12-26, 아래 탭 「수금·지급」 자리) — 자료 = /prod/whStockList.do (PC 창고별 재고현황과 같은 조회) — 조회 전용 */
+	@RequestMapping(value = "/m/whstock.do")
+	public String whstock(HttpSession session) {
+		return loggedIn(session) ? ".raw/m/whstock" : ".raw/m/login";
+	}
+
 	/** 재고조정 내역(대표 확인용, 2026-09-14) — 담당자별 · 최근 순 · 누가 무엇을 몇에서 몇으로.
 	 *  자료 = /prod/stockAdjHisList.do (PC 재고 일괄조정 [조정 이력]과 같은 조회) — 조회 전용 */
 	@RequestMapping(value = "/m/adjhis.do")

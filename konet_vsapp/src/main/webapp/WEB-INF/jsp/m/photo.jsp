@@ -17,9 +17,9 @@
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
 <link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261126a">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261226b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261126a"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261226a"></script>
 <style>
   .pbtns{ display:flex; gap:8px; margin-top:10px; }
   .pbtns label{ flex:1; display:flex; align-items:center; justify-content:center; gap:6px; height:54px; border-radius:12px; font-size:17px; font-weight:800; cursor:pointer; user-select:none; }

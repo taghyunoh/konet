@@ -16,13 +16,13 @@
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
 <link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261126a">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261226b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261126a"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261226a"></script>
 <style>
   .btn2{ display:inline-block; margin-top:10px; height:34px; padding:0 14px; border:1px solid var(--teal); border-radius:8px;
     background:#fff; color:var(--teal-d); font:inherit; font-size:15.5px; font-weight:700; }
-  .quick{ display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:8px; margin-bottom:12px; }   /* 넷째 칸 = 휴가자조회 (2026-10-21) */
+  .quick{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }   /* 판매등록 · 휴가자조회 — 수금·지급은 뺐다 (2026-12-26) */
   .quick a{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 4px; border-radius:12px; background:#fff;
     border:1px solid var(--bd); text-decoration:none; color:var(--teal-d); font-size:16px; font-weight:800; }
   .quick a i{ font-style:normal; font-size:24px; }
@@ -54,8 +54,6 @@
 <main class="lay2"><%-- 태블릿 = 카드 두 단(m.css .lay2) --%>
   <nav class="quick span" aria-label="바로 가기">
     <a href="<%=request.getContextPath()%>/m/sales.do"><i>🧾</i>판매등록</a>
-    <a href="<%=request.getContextPath()%>/m/settle.do?gb=RCV"><i>💰</i>수금</a>
-    <a href="<%=request.getContextPath()%>/m/settle.do?gb=PAY"><i>💸</i>지급</a>
     <a href="<%=request.getContextPath()%>/m/leave.do"><i>🏖</i>휴가자조회</a>
   </nav>
   <section class="card"><h2>📒 그날 장부 <small id="dayLbl"></small></h2><div id="cDay" class="loading">불러오는 중…</div></section>
