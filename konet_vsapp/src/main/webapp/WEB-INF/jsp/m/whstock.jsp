@@ -30,6 +30,10 @@
     .sbar,.opts{ margin-left:max(0px, calc((100% - var(--wmax)) / 2)); margin-right:auto; }
   }
   .neg{ color:var(--red) !important; }
+  /* 창고별 합계 = 한 줄 세 칸, 같은 구역(창고코드 앞 글자 A·B·C)끼리 한 줄 — 구역이 바뀌면 새 줄 (2026-12-26) */
+  #sum.tiles{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #sum .tile.nl{ grid-column-start:1; }
+  @media (max-width:480px){ #sum.tiles{ gap:6px; } #sum .tile{ padding:8px; } #sum .tile span{ font-size:13.5px; letter-spacing:-.4px; } #sum .tile b{ font-size:18px; } }
   .tile.tap{ cursor:pointer; } .tile.on{ border-color:var(--teal-d); box-shadow:inset 0 0 0 1px var(--teal-d); background:var(--teal-l); }
   .wh{ padding:10px 2px; border-bottom:1px solid #edf2f0; }
   .wh .t{ display:flex; gap:8px; align-items:flex-start; }
@@ -101,6 +105,8 @@ function loadAlias(){
     if($('q').value) draw();
   }).catch(function(){});
 }
+/* 구역 = 창고코드 앞 글자(A1·A2 → A) */
+function zoneOf(c){ return String(c.cd||'').replace(/[0-9].*$/,''); }
 function pick(i){ var c=_cols[i], s=$('whSel'); if(!c) return; s.value=(s.value===c.cd)?'':c.cd; draw(); }
 function draw(){
   if(!_ready) return;
@@ -111,7 +117,7 @@ function draw(){
   hit.forEach(function(o){ _cols.forEach(function(c){ var q=o.q[c.cd]||0; if(q){ sum[c.cd]=(sum[c.cd]||0)+q; kinds[c.cd]=(kinds[c.cd]||0)+1; } }); });
   $('sum').className='tiles';
   $('sum').innerHTML=_cols.map(function(c,i){
-    return '<div class="tile tap'+(wc===c.cd?' on':'')+'" onclick="pick('+i+')"><span>'+esc(c.nm)+'</span><b class="'+((sum[c.cd]||0)<0?'red':'teal')+'">'+M.fmtQ(sum[c.cd]||0)+'</b><em>'+(kinds[c.cd]||0).toLocaleString()+'품목</em></div>';
+    return '<div class="tile tap'+(i>0 && zoneOf(c)!==zoneOf(_cols[i-1])?' nl':'')+(wc===c.cd?' on':'')+'" onclick="pick('+i+')"><span>'+esc(c.nm)+'</span><b class="'+((sum[c.cd]||0)<0?'red':'teal')+'">'+M.fmtQ(sum[c.cd]||0)+'</b><em>'+(kinds[c.cd]||0).toLocaleString()+'품목</em></div>';
   }).join('') || '<div class="empty">등록된 창고가 없습니다.</div>';
   var rows=hit.filter(function(o){
     if(!nz) return true;
