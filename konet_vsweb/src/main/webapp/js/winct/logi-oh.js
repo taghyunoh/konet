@@ -703,7 +703,7 @@ function ssOutQty(o){
   function konetTbFoldSync(on){
     var b=document.getElementById('konetTbFoldBtn'); if(!b) return;
     // iframe 이 뒤늦게(다른 화면을 보는 중에) 알려 올 수 있다 — 보임 여부는 그때도 화면 기준으로 다시 판단
-    b.style.display = document.querySelector('#panel-shipstatus2.show, #panel-shipstatus.show') ? '' : 'none';
+    b.style.display = document.querySelector('#panel-shipstatus.show') ? '' : 'none';   /* 납기출고현황표·납기세부조회는 화면 안 [조건접기]를 쓴다 — 위 단추는 숨김 (2026-12-26 「표시도 제거」) */
     b.innerHTML = on ? '▾ 조회조건 펼치기' : '▴ 조회조건 접기';
     b.title = on ? '접어 둔 검색 도구줄을 다시 폅니다'
                  : '검색 도구줄을 접습니다 — 출고일자·조회·요약숫자 줄은 그대로 남습니다 (표가 그만큼 넓게 보입니다)';
@@ -711,7 +711,7 @@ function ssOutQty(o){
   // 화면 전환 때(logiGo) : 접을 것이 있는 화면에서만 보이게 + 그 화면의 현재 상태로 글자 맞춤
   function konetTbFoldBtnUpd(){
     var b=document.getElementById('konetTbFoldBtn'); if(!b) return;
-    var onShip=!!document.querySelector('#panel-shipstatus2.show, #panel-shipstatus.show');
+    var onShip=!!document.querySelector('#panel-shipstatus.show');   /* 데시보드1 전용 — konetTbFoldSync 주석 참고 */
     b.style.display = onShip ? '' : 'none';
     var t=konetTbFoldTarget(); if(!t) return;
     var on=false;
