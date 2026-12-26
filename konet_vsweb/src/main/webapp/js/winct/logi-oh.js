@@ -3672,6 +3672,8 @@ function ssOutQty(o){
         }
         ssContractCheck(rows);                                   // ★계약 만료·임박 품목 알림 (2026-10-27)
         if(window.ssLoadShipoutFromDB) ssLoadShipoutFromDB();   // 저장 끝나면 출고일자로 DB 조회 1회 자동 실행
+        /* 납기출고현황표(iframe)도 다시 조회 (2026-12-26) — 종전엔 그 화면이 포커스를 받을 때마다 스스로 재조회했는데, 표를 누를 때도 돌아서 뺐다 */
+        try{ var _f2=document.getElementById('if-shipstatus2'); if(_f2 && _f2.contentWindow) _f2.contentWindow.postMessage({type:'konetAsqRefresh'}, '*'); }catch(e){}
         if(window.ssUpHistLoad) ssUpHistLoad();                 // 방금 올린 배치가 좌측 '올린 이력' 맨 위로 올라오게
         if(window.ssArchiveApplied) ssArchiveApplied(srcFile);  // 반영 끝난 엑셀은 상단 목록에서 「_반영됨」으로 치운다
       }

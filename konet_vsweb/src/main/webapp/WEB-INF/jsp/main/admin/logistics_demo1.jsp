@@ -262,11 +262,15 @@
          접으면 조회·엑셀 업로드까지 사라져 매번 펼쳤다 접어야 했다 — 접는 것은 도구줄(.d2-toolbar)
          + 안내줄(.d2-topbar)만. (한때 body.tb-fold .d2-head{display:none} 이 여기 있었다 — 되살리자는
          얘기가 나오면 이 이력부터 확인할 것.)
-     ★단추는 이 화면 안에 없다 — 셸(logistics_demo2.jsp) 맨 위 <자주 쓰는 메뉴> 줄의 [조회조건 접기].
+     ★단추는 제목줄(#d2TbFoldBtn, 아래) + 셸(logistics_demo2.jsp) 맨 위 <자주 쓰는 메뉴> 줄의 [조회조건 접기].
        2026-08-28: 제목줄 오른쪽 끝에 두었더니 폭이 좁은 창에서 화면 밖으로 잘려 못 눌렀다.
        접기 자체는 여기 d2TbFold 가 하고, 셸 단추가 iframe 의 그 함수를 부른다.
      ⚠.d2-topbar 는 #d2Card 의 형제(.d2-wrap 직속)라 카드 클래스로는 못 잡는다 → body 에도 같은 클래스를 건다. */
+  /* 2026-12-26 접기·펼치기 단추(#d2TbFoldBtn) — 도구줄 오른쪽 끝에 두었다가 같은 날 제목줄 맨 뒤([출고자료복구] 오른쪽)로 옮겼다. 제목줄은 접히지 않으므로 접어도 늘 보인다.
+     셸의 [조회조건 접기]와 같은 d2TbFold 를 불러 두 단추의 상태가 늘 같다. */
   #d2Card.tb-fold .d2-toolbar{ display:none; }
+  #d2TbFoldBtn{ min-width:92px; text-align:center; background:#e8f5f2; border-color:#a9d8cd; color:#137a6c; font-weight:700; white-space:nowrap; }
+  #d2TbFoldBtn:hover{ background:#d7ede8; }
   body.tb-fold .d2-topbar{ display:none !important; }
   /* 제목줄에 얹힌 요약숫자는 조금 좁게 — 제목+조회조건+요약+액션단추가 한 줄에 들어가야 한다.
      (1870px 실측: 제목 202 + 조회조건 647 + 요약 412 + 액션 567 = 여유가 거의 없다) */
@@ -316,6 +320,9 @@
   .card.d2-full .d2-scroll { flex:1 1 auto; }
   /* 그리드 스크롤 영역 = 남는 높이 전부. 데이터가 적으면 표가 그만큼만 차지(하단 빈공간은 카드 배경으로 채워짐) */
   .d2-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; border:1px solid var(--bd); border-radius:8px; }
+  /* 맨 아래 «끝» 표시 (2026-12-26 「제일 하단으로 갔을 때 끝인지 표시가 없어서」) — 마지막 줄 바로 뒤에 붙는다. 자료가 없을 때는 안 나온다 */
+  .d2-scroll:has(tbody tr):not(:has(.d2-empty))::after { content:"— 목록 끝 —"; display:block; position:sticky; left:0; margin:0; padding:9px 0 11px; text-align:center;
+    font-size:13px; font-weight:700; letter-spacing:.04em; color:#1c3d6e; background:#eaf2fc; border-top:2px solid #3b86d9; }
   /* 그리드 글자체 — 기준 13px, 그룹 12.5px, 출고장명 weight 600. table-layout:fixed = 컬럼폭 드래그 조절 */
   table.d2-tb { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; table-layout:fixed; }
   table.d2-tb th, table.d2-tb td { border-bottom:1px solid var(--bd); border-right:1px solid var(--bd); padding:6px 8px; text-align:center; background:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -353,7 +360,7 @@
   table.d2-tb td.zone .z-del:hover { opacity:1; transform:scale(1.15); }
   /* 선택 출고장 관리 (2026-12-25) — 출고장 칸에 마우스를 두고(또는 누르고) Ctrl+D → 그 칸에만 [⚙ 변경·삭제] 단추 */
   table.d2-tb td.zone.zsel { box-shadow: inset 0 0 0 2px #e67e22; }
-  table.d2-tb td.zone .z-chk { width:15px !important; height:15px !important; margin:0 9px 0 2px !important; vertical-align:-2px; cursor:pointer; accent-color:#e67e22; flex:none; position:relative; z-index:1; }
+  table.d2-tb td.zone .z-chk { width:15px !important; height:15px !important; margin:0 16px 0 2px !important; vertical-align:-2px; cursor:pointer; accent-color:#e67e22; flex:none; position:relative; z-index:1; }
   /* [📝 출고자료변경] — 체크한 출고장 칸에만 보인다 (2026-12-25) */
   #d2MngBtn { margin-left:auto; font-weight:700; }   /* 늘 보이고, 출고장을 체크해야 눌린다 (2026-12-26) */
   #d2MngBtn:disabled, #d2MngBtn:disabled:hover { background:#f3f5f5; border-color:#d5dcda; color:#a3adaa; cursor:not-allowed; }
@@ -405,7 +412,7 @@
   /* 전체 합계(맨 위) — 데시보드1 tr.ztot 속성.
      ★top:29px = 머리글(높이 30 고정, 위 thead th 주석)과 1px 겹침 — 배율 반올림 실틈으로
        자료 글자가 비치지 않게. 겹친 1px 은 z-index 4 인 머리글이 덮는다. */
-  table.d2-tb tr.tot td { background:#2f3b4a; color:#fff; font-weight:700; border-bottom:2px solid #232d39;   /* #11161d → #2f3b4a (2026-12-17 「검은 부분 살짝 연하게」) */ font-size:14.5px;   /* 13 → 14.5px (2026-12-17 「검은 부분 글자 폰트 조금 크게」) */
+  table.d2-tb tr.tot td { background:#1c3d6e; color:#fff; font-weight:700; border-bottom:2px solid #142e55;   /* #2f3b4a → 남색 #1c3d6e (2026-12-26 「하늘색과 대비·조화되는 색」 — 머리글 #3b86d9 와 같은 파랑 계열의 짙은 색) · #11161d → #2f3b4a (2026-12-17 「검은 부분 살짝 연하게」) */ font-size:14.5px;   /* 13 → 14.5px (2026-12-17 「검은 부분 글자 폰트 조금 크게」) */
                           height:34px;   /* 줄을 조금 크게 (2026-08-28 요청 「검은 전체출고장 합계폭 조금 확대」 — 표 셀에선 최소높이로 동작) */
                           position:sticky; top:29px; z-index:3; }   /* 헤더 바로 아래에 고정 — 스크롤해도 전체합계 유지 */
   /* 물류센터 대표그룹 행 — 데시보드1 tr.lgrp 속성 (▼ 그룹 헤더): 11.5px / weight 700 / teal */
@@ -496,7 +503,7 @@
   .note { font-size:12px; color:#6b7a89; margin-top:8px; }
   /* 출고일자별 독립 블록 (기간·전체 조회 시) — 날짜 배너 + 표. 여러 표가 세로로 쌓임 */
   .d2-datehdr { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; margin:14px 0 0; padding:7px 12px;
-                background:linear-gradient(135deg,#11161d,#243447); color:#fff; font-size:15px; font-weight:900; border-radius:8px 8px 0 0; }
+                background:linear-gradient(135deg,#142e55,#1f467d); /* #11161d,#243447 → 남색 (2026-12-26 「하늘색과 대비·조화되는 색」) */ color:#fff; font-size:15px; font-weight:900; border-radius:8px 8px 0 0; }
   .d2-datehdr:first-child { margin-top:0; }
   /* ★기간 조회(날짜 블록)에서 머리글이 날짜 배너 밑에 숨었다 (2026-12-17 사용자 그림 「헤더 스크롤시 고정되게」) — 배너도 머리글도 top:0 이라 배너(z 5)가 머리글을 덮었다.
        배너 높이를 36px 로 못박고, 배너 바로 뒤 표의 머리글은 그 아래(top 36px) · 전체 합계 줄은 그 아래(+29px)에 붙인다.
@@ -532,7 +539,8 @@
   #d2Ticker .tk-toggle:hover { background:rgba(255,255,255,.25); }
 
   /* 토스트 */
-  .d2-toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#1f2a37; color:#fff; border-radius:8px; padding:10px 18px; font-size:13px; z-index:9999; display:none; max-width:80vw; }
+  /* 아래쪽 → 화면 한가운데 (2026-12-26 「하단에 검은색으로 뜨는 메세지 중앙으로」) */
+  .d2-toast { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); background:#1f2a37; color:#fff; border-radius:10px; padding:14px 24px; font-size:14.5px; line-height:1.6; text-align:center; box-shadow:0 8px 28px rgba(0,0,0,.28); pointer-events:none; z-index:9999; display:none; max-width:80vw; }
   /* 조회 중 안내 — 진입/조회 시 DB 응답이 올 때까지 화면을 덮는다 (빈 표가 잠깐 보이는 것 방지)
      z-index 는 토스트(9999)·삭제모달(9998) 아래 */
   /* ★조회 중 안내는 '알림'일 뿐 클릭을 막지 않는다(pointer-events:none) — 2026-07-29.
@@ -657,7 +665,8 @@
         </span>
       </span>
       <button class="btn-line" id="d2MngBtn" disabled onclick="d2MngOpenSel()" title="출고장 앞 체크칸을 체크하면 눌립니다 — 체크한 출고장의 삭제 · 복구 · 출고일자 변경 · 변경 기록">📝 출고자료변경</button>
-      <button class="btn-line" onclick="d2MngOpenDeleted()" style="margin-right:60px" title="조회한 납기일자 기간에 삭제한 출고장을 보고 다시 살립니다">♻ 출고자료복구</button>
+      <button class="btn-line" onclick="d2MngOpenDeleted()" title="조회한 납기일자 기간에 삭제한 출고장을 보고 다시 살립니다">♻ 출고자료복구</button>
+      <button type="button" class="btn-line" id="d2TbFoldBtn" onclick="d2TbFold()" title="아래 도구줄을 접습니다 (표가 그만큼 넓게 보입니다)"><span class="a">▴</span><span class="t"> 조건접기</span></button>
     </div>
   </div>
 
@@ -2586,13 +2595,15 @@
     });
   }
 
-  // 업로드/저장 후 데시보드2로 돌아와 클릭하면(포커스 복귀) 자동 재조회 — 최신 데이터 반영 (3초 스로틀)
+  /* 포커스 복귀 시 «날이 바뀐 경우만» 다시 조회한다 (2026-12-26 「그리드 선택하다 보면 조회가 된다」).
+     종전엔 자료가 있으면 무조건 재조회라, 메뉴·다른 창을 만진 뒤 표를 누르기만 해도 조회가 돌고 선택이 풀렸다.
+     업로드 뒤 갱신은 업로드 쪽(logi-oh.js ssSaveShipoutToDB)이 konetAsqRefresh 로 직접 알려 준다. */
   var _d2FocusTm=0;
   window.addEventListener('focus', function(){
     var now=new Date().getTime();
     if(now-_d2FocusTm<3000) return;
     _d2FocusTm=now;
-    if(D2_UP || D2_SRC || d2Ymd(new Date())!==D2_TODAY) d2Load();   // 날이 바뀌었으면 자료 유무와 상관없이 다시 부른다
+    if(d2Ymd(new Date())!==D2_TODAY) d2Load();
   });
   /* 자정 넘김 — 포커스가 안 오는 경우(벽 모니터처럼 켜만 둔 화면)도 1분마다 보고, 날이 바뀌었으면 한 번 다시 부른다.
      d2Load 첫머리의 d2DayRollover 가 날짜칸을 새 「내일」로 옮긴다(손으로 고른 날짜면 그 날짜로 다시 부른다). */
@@ -2646,7 +2657,7 @@
   function d2ToggleGroup(g){ if(D2_GCOLL[g]) delete D2_GCOLL[g]; else D2_GCOLL[g]=1; d2Render(); }
   // 상단 접기/펼치기 — 도구줄(.d2-toolbar) + 안내줄(.d2-topbar)만 접는다. 대시보드(ssTbFold)와 같은 규칙.
   //  · ★제목줄(.d2-head = 출고일자·조회·요약숫자·엑셀 업로드)은 접지 않는다 (2026-08-28 「해당라인의 제외」 — CSS 주석 참고).
-  //  · ★단추는 이 화면 안에 없다 — 셸 맨 위 줄의 [조회조건 접기](konetTbFold)가 여기 d2TbFold 를 부른다.
+  //  · ★단추는 둘 — 제목줄 맨 뒤 #d2TbFoldBtn(2026-12-26) 과 셸 맨 위 줄의 [조회조건 접기](konetTbFold)가 여기 d2TbFold 를 부른다.
   //    (2026-08-28: 제목줄에 두었더니 좁은 창에서 잘려 못 눌렀다. 이 화면은 iframe 이라 제 폭을 못 넓힌다)
   //  · 조회바는 #d2Card 밖(형제)이라 body 클래스로 감춘다.
   //  · 저장키는 종전 그대로 konetD2TbFold — 이미 접어 둔 사용자는 다음 접속에 접힌 상태로 열린다.
@@ -2654,6 +2665,8 @@
     var c=document.getElementById('d2Card'); if(!c) return;
     c.classList.toggle('tb-fold', !!on);
     document.body.classList.toggle('tb-fold', !!on);
+    var fb=document.getElementById('d2TbFoldBtn');
+    if(fb){ fb.innerHTML='<span class="a">'+(on?'▾':'▴')+'</span><span class="t"> '+(on?'조건펼치기':'조건접기')+'</span>'; fb.title=on?'접어 둔 아래 도구줄(찾기·확대·대표출고장·발주목록)을 다시 폅니다':'아래 도구줄을 접습니다 (표가 그만큼 넓게 보입니다)'; }
     try{ localStorage.setItem('konetD2TbFold', on?'1':''); }catch(e){}
     // 셸 단추의 글자(접기 ↔ 펼치기)를 맞춰 준다. 셸 밖에서 단독으로 열려도 조용히 넘어간다.
     try{ if(window.parent && window.parent!==window && window.parent.konetTbFoldSync) window.parent.konetTbFoldSync(!!on); }catch(e){}
