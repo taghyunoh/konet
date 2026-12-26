@@ -355,8 +355,9 @@
   table.d2-tb td.zone.zsel { box-shadow: inset 0 0 0 2px #e67e22; }
   table.d2-tb td.zone .z-chk { width:15px !important; height:15px !important; margin:0 9px 0 2px !important; vertical-align:-2px; cursor:pointer; accent-color:#e67e22; flex:none; position:relative; z-index:1; }
   /* [📝 출고자료변경] — 체크한 출고장 칸에만 보인다 (2026-12-25) */
-  #d2MngBtn { visibility:hidden; margin-left:auto; border-color:#e67e22; color:#b9560b; font-weight:700; }   /* 체크한 출고장이 있을 때만 보인다 (2026-12-26 위쪽으로 이동) */
-  #d2MngBtn.on { visibility:visible; }
+  #d2MngBtn { margin-left:auto; font-weight:700; }   /* 늘 보이고, 출고장을 체크해야 눌린다 (2026-12-26) */
+  #d2MngBtn:disabled, #d2MngBtn:disabled:hover { background:#f3f5f5; border-color:#d5dcda; color:#a3adaa; cursor:not-allowed; }
+  #d2MngBtn.on { border-color:#e67e22; color:#b9560b; }
   #d2MngBtn.on:hover { background:#e67e22; color:#fff; }
   #d2MngLogTb { width:100%; border-collapse:collapse; font-size:12.5px; }
   #d2MngLogTb th { background:#f2f7f5; color:#125a4e; font-weight:700; padding:5px 6px; border:1px solid #d5dfdc; white-space:nowrap; position:sticky; top:0; }
@@ -655,7 +656,7 @@
           <button type="button" onclick="d2OutPick('wh')" title="지금 조회한 발주현황표의 품목마다 납기수량과 창고별 재고(본사 A1 … 장서리 C1)·본사재고·전체재고·출고 뒤 재고를 엑셀로">🏬 창고별 재고 출력</button>
         </span>
       </span>
-      <button class="btn-line" id="d2MngBtn" onclick="d2MngOpenSel()" title="체크한 출고장의 삭제 · 복구 · 출고일자 변경 · 변경 기록">📝 출고자료변경</button>
+      <button class="btn-line" id="d2MngBtn" disabled onclick="d2MngOpenSel()" title="출고장 앞 체크칸을 체크하면 눌립니다 — 체크한 출고장의 삭제 · 복구 · 출고일자 변경 · 변경 기록">📝 출고자료변경</button>
       <button class="btn-line" onclick="d2MngOpenDeleted()" style="margin-right:60px" title="조회한 납기일자 기간에 삭제한 출고장을 보고 다시 살립니다">♻ 출고자료복구</button>
     </div>
   </div>
@@ -1542,7 +1543,12 @@
     var b=document.querySelectorAll('table.d2-tb td.zone.zsel'); for(i=0;i<b.length;i++) b[i].classList.remove('zsel');
     if(el.checked){ _d2MngSel={ zn:td.getAttribute('data-z')||'', dt:td.getAttribute('data-dt')||'' }; td.classList.add('zsel'); }
     else _d2MngSel=null;
-    var btn=document.getElementById('d2MngBtn'); if(btn) btn.classList.toggle('on', !!_d2MngSel);
+    d2MngBtnSync();
+  }
+  /* 단추는 화면에 체크된 칸이 있을 때만 눌린다 — 다시 조회해 그 출고장이 사라지면 비활성으로 돌아간다 */
+  function d2MngBtnSync(){
+    var on=!!document.querySelector('table.d2-tb td.zone .z-chk:checked'), btn=document.getElementById('d2MngBtn');
+    if(btn){ btn.disabled=!on; btn.classList.toggle('on', on); }
   }
   /* 위쪽 [출고자료변경] 단추 — 체크한 출고장의 창을 연다 */
   function d2MngOpenSel(){
@@ -3740,6 +3746,7 @@
   })();
   function d2Render(){
     d2LoadingOff();   // 조회 중 안내 해제 (모든 조회 경로가 이 함수로 수렴)
+    setTimeout(d2MngBtnSync, 0);   // 표를 다 그린 뒤 [출고자료변경] 활성/비활성 맞춤
     d2VtSync();
     /* 현재고는 목록을 기다리게 하지 않는다 — 없으면 그 칸만 '·' 로 두고, 도착하면 한 번 더 그린다.
        ★재귀 조심 : D2_STOCK 이 채워진 뒤에만 다시 부르므로 두 번째에는 이 가지로 안 들어온다. */
