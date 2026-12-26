@@ -106,6 +106,13 @@
   .d2-vtab .vt:hover { background:#eef3f2; }
   .d2-vtab .vt.on { background:#137a6c; color:#fff; box-shadow:inset 0 -3px 0 rgba(0,0,0,.18); }
   /* 제목줄 콤보가 길어지면 그 줄이 통째로 접혀 「엑셀 보기/출력」 단추가 아랫줄로 내려간다 — 폭을 묶어 막는다 */
+  #d2OutBox { position:relative; display:inline-block; }
+  #d2OutBtn { background:#eaf2fd; border-color:#a9c8ee; color:#1f5fa8; font-weight:700; }   /* 옆 단추와 살짝 구분 (2026-12-26) */
+  #d2OutBtn:hover, #d2OutBtn[aria-expanded="true"] { background:#d6e6fa; }
+  #d2OutMenu { display:none; position:absolute; left:0; top:calc(100% + 4px); z-index:9000; min-width:180px; padding:5px; background:#fff; border:1px solid var(--bd); border-radius:8px; box-shadow:0 8px 24px rgba(20,40,60,.18); }
+  #d2OutMenu.on { display:block; }
+  #d2OutMenu button { display:block; width:100%; padding:9px 12px; border:0; border-radius:6px; background:none; color:#37475a; font-size:13px; font-weight:600; text-align:left; white-space:nowrap; cursor:pointer; }
+  #d2OutMenu button:hover, #d2OutMenu button:focus { background:#e6f4f1; color:#178074; outline:none; }
   .d2-head .actions select { max-width:150px; }
   /* 가로표 — 첫 칸(출고장)과 머리줄을 고정해 옆으로 밀어도 무엇의 값인지 보인다 */
   /* 글자 크기 (2026-08-28 「폰트 조금 크게」) — 표 13.5px / 품목 머리줄 12px.
@@ -348,10 +355,9 @@
   table.d2-tb td.zone.zsel { box-shadow: inset 0 0 0 2px #e67e22; }
   table.d2-tb td.zone .z-chk { width:15px !important; height:15px !important; margin:0 9px 0 2px !important; vertical-align:-2px; cursor:pointer; accent-color:#e67e22; flex:none; position:relative; z-index:1; }
   /* [📝 출고자료변경] — 체크한 출고장 칸에만 보인다 (2026-12-25) */
-  table.d2-tb td.zone .z-mng { display:none; margin:5px 0 0 14px; width:max-content; padding:2px 9px; border:1px solid #e67e22; border-radius:6px;
-    background:#fff7ec; color:#a85a0c; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; }
-  table.d2-tb td.zone.zsel .z-mng { display:block; }   /* 납기일자 줄 아래 — 칸이 좁아도 잘리지 않는다 (2026-12-25) */
-  table.d2-tb td.zone .z-mng:hover { background:#e67e22; color:#fff; }
+  #d2MngBtn { visibility:hidden; margin-left:auto; border-color:#e67e22; color:#b9560b; font-weight:700; }   /* 체크한 출고장이 있을 때만 보인다 (2026-12-26 위쪽으로 이동) */
+  #d2MngBtn.on { visibility:visible; }
+  #d2MngBtn.on:hover { background:#e67e22; color:#fff; }
   #d2MngLogTb { width:100%; border-collapse:collapse; font-size:12.5px; }
   #d2MngLogTb th { background:#f2f7f5; color:#125a4e; font-weight:700; padding:5px 6px; border:1px solid #d5dfdc; white-space:nowrap; position:sticky; top:0; }
   #d2MngLogTb td { padding:4px 6px; border:1px solid #e3e9e7; text-align:center; white-space:nowrap; }
@@ -640,10 +646,17 @@
                     border:1px solid var(--bd);border-radius:6px;height:35px;padding:0 10px;cursor:pointer;background:#fff;white-space:nowrap">
         <input type="checkbox" id="d2PrintCode" onchange="d2PrintCodeSave()" style="margin:0;cursor:pointer">품목코드
       </label>
-      <button class="btn-line" onclick="d2Download('daily')" title="선택한 형식(출고장별/품목별)으로 출고일자별 출력">🏷️ 일자별 출력</button>
-      <button class="btn-line" onclick="d2Download('sum')" title="선택한 형식(출고장별/품목별)으로 기간 합계 출력">🧮 합계 출력</button>
-      <button class="btn-line" onclick="d2DownloadWhStock()" title="지금 조회한 발주현황표의 품목마다 납기수량과 창고별 재고(본사 A1 … 장서리 C1)·본사재고·전체재고·출고 뒤 재고를 엑셀로">🏬 창고별 재고 엑셀</button>
-      <button class="btn-line" onclick="d2MngOpenDeleted()" style="margin-left:auto; margin-right:60px" title="조회한 납기일자 기간에 삭제한 출고장을 보고 다시 살립니다">♻ 출고자료복구</button>
+      <%-- 출력 단추 3개를 메뉴 하나로 (2026-12-26 「출력물선택 누르면 메뉴식으로」) --%>
+      <span id="d2OutBox">
+        <button type="button" class="btn-line" id="d2OutBtn" onclick="d2OutToggle()" aria-haspopup="true" aria-expanded="false" title="출력할 자료를 고릅니다">🖨️ 출력물선택 ▾</button>
+        <span id="d2OutMenu">
+          <button type="button" onclick="d2OutPick('daily')" title="선택한 형식(출고장별/품목별)으로 출고일자별 출력">🏷️ 일자별 출력</button>
+          <button type="button" onclick="d2OutPick('sum')" title="선택한 형식(출고장별/품목별)으로 기간 합계 출력">🧮 합계 출력</button>
+          <button type="button" onclick="d2OutPick('wh')" title="지금 조회한 발주현황표의 품목마다 납기수량과 창고별 재고(본사 A1 … 장서리 C1)·본사재고·전체재고·출고 뒤 재고를 엑셀로">🏬 창고별 재고 출력</button>
+        </span>
+      </span>
+      <button class="btn-line" id="d2MngBtn" onclick="d2MngOpenSel()" title="체크한 출고장의 삭제 · 복구 · 출고일자 변경 · 변경 기록">📝 출고자료변경</button>
+      <button class="btn-line" onclick="d2MngOpenDeleted()" style="margin-right:60px" title="조회한 납기일자 기간에 삭제한 출고장을 보고 다시 살립니다">♻ 출고자료복구</button>
     </div>
   </div>
 
@@ -677,7 +690,6 @@
           <button class="btn-line" onclick="d2ZoomOut()" title="축소">🔍－</button>
           <span class="zoomlbl" id="d2ZoomLbl">100%</span>
           <button class="btn-line" onclick="d2ZoomIn()" title="확대">🔍＋</button>
-          <button class="btn-line" id="d2BtnFull" onclick="d2FullExpand()" title="출고현황표를 화면 전체로 덮기">⛶ 전체화면</button>
           <button class="btn-line" id="d2BtnBasic" onclick="d2FullExit()" title="기본 화면 + 원래 크기로">⟲ 기본화면</button>
         </span>
       </div>
@@ -1415,6 +1427,16 @@
     }catch(e){}
   }
   // 출력 디스패처 — 형식 선택(출고장별/품목별) × 모드(일자별/합계)
+  // 출력물선택 메뉴 — 바깥을 누르거나 Esc 면 닫힌다
+  function d2OutShow(on){
+    var m=document.getElementById('d2OutMenu'), b=document.getElementById('d2OutBtn');
+    if(!m || !b) return;
+    m.classList.toggle('on', on); b.setAttribute('aria-expanded', on?'true':'false');
+  }
+  function d2OutToggle(){ d2OutShow(!document.getElementById('d2OutMenu').classList.contains('on')); }
+  function d2OutPick(k){ d2OutShow(false); if(k==='wh') d2DownloadWhStock(); else d2Download(k); }
+  document.addEventListener('click', function(e){ var x=document.getElementById('d2OutBox'); if(x && !x.contains(e.target)) d2OutShow(false); }, true);
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape') d2OutShow(false); });
   function d2Download(mode){
     var fmt=(document.getElementById('d2PrintFmt')||{}).value||'zone';
     if(fmt==='item') d2DownloadByItem(mode);
@@ -1520,6 +1542,7 @@
     var b=document.querySelectorAll('table.d2-tb td.zone.zsel'); for(i=0;i<b.length;i++) b[i].classList.remove('zsel');
     if(el.checked){ _d2MngSel={ zn:td.getAttribute('data-z')||'', dt:td.getAttribute('data-dt')||'' }; td.classList.add('zsel'); }
     else _d2MngSel=null;
+    var btn=document.getElementById('d2MngBtn'); if(btn) btn.classList.toggle('on', !!_d2MngSel);
   }
   /* 위쪽 [출고자료변경] 단추 — 체크한 출고장의 창을 연다 */
   function d2MngOpenSel(){
@@ -2452,7 +2475,7 @@
       }
       var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb, ws, '창고별재고');
       LIB.writeFile(wb, '발주현황표_창고별재고_'+String(dlab).replace(/[^0-9~]/g,'').replace('~','-')+'.xlsx');
-      d2Toast('📥 창고별 재고 엑셀 저장 완료 · '+dlab+' · 품목 '+list.length+'종');
+      d2Toast('📥 창고별 재고 출력 저장 완료 · '+dlab+' · 품목 '+list.length+'종');
     });
   }
 
@@ -4073,7 +4096,7 @@
           var zoneCell='<td class="zone'+_jkC+(d2MngIsSel(zn, (blockDate||from||''))?' zsel':'')+'" rowspan="'+(1+bodyRows)+'" data-z="'+d2Esc(zn)+'" '
             +'data-cd="'+d2Esc(z.dcCd||'')+'" data-iw="'+d2Esc(z.inwh||'')+'" data-dt="'+d2Esc(blockDate||from||'')+'" data-dlv="'+d2Esc(Object.keys(z.dlv||{}).sort().join(','))+'" '
             +(_zBg?('style="background:'+_zBg+'" '):'')
-            +'onclick="if(event.target&&event.target.closest&&event.target.closest(\'.z-chk,.z-mng\')) return; d2ToggleZone(this.getAttribute(\'data-z\'))" title="'+d2Esc(zn)+' — 클릭하여 접기/펼치기">'
+            +'onclick="if(event.target&&event.target.closest&&event.target.closest(\'.z-chk\')) return; d2ToggleZone(this.getAttribute(\'data-z\'))" title="'+d2Esc(zn)+' — 클릭하여 접기/펼치기">'
             +(z.dcCd?('<input type="checkbox" class="z-chk" title="출고자료변경 할 출고장 고르기 (하나만)" onclick="event.stopPropagation(); d2MngChk(this)"'+(d2MngIsSel(zn, (blockDate||from||''))?' checked':'')+'>'):'')
             +'<span class="zcaret">'+(coll?'▶':'▼')+'</span>'+d2ZoneLabHtml(zn, D2_UNIT)
             /* ★낱알에도 수량 (2026-09-02 「낱개에도 숫자」) — 합계 줄이 이름 옆에 (배송 X · 직송 Y) 를
@@ -4082,7 +4105,7 @@
             +(z.dcCd?'<span class="z-dc">('+d2Esc(z.dcCd)+')</span>':'')
             +((D2_VIEW==='zone' && z.dcCd && !/\s직송$/.test(zn))?'<span class="z-del" title="이 출고장의 해당 출고일자 출고분을 삭제(이력 보존)" data-dt="'+d2Esc(blockDate||from||'')+'" data-cd="'+d2Esc(z.dcCd||'')+'" data-iw="'+d2Esc(z.inwh||'')+'" data-zn="'+d2Esc(zn)+'" onclick="event.stopPropagation(); d2DelZoneFromGrid(this)">🗑️</span>':'')
             +(dl?'<span class="z-dlv">('+d2Esc(dl)+')</span>':'')
-            +(z.dcCd?'<span class="z-mng" title="이 출고장의 삭제 · 복구 · 출고일자 변경 · 변경 기록" onclick="event.stopPropagation(); d2MngOpenSel()">📝 출고자료변경</span>':'')+'</td>';
+            +'</td>';
           // 출고장 소계(블록 상단) + 차수별 소계
           h+='<tr class="sub">'+zoneCell+'<td></td><td></td><td></td><td></td><td></td><td></td><td class="txt-l" colspan="3" data-z="'+d2Esc(zn)+'" '
             +'onclick="d2ToggleZone(this.getAttribute(\'data-z\'))" style="cursor:pointer" title="클릭하여 접기/펼치기">소계 '
