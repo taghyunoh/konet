@@ -614,14 +614,14 @@
            CSS 상단 접기 주석 참고. --%>
     <div class="tb-left">
       <span style="font-size:20px">📅</span>
-      <label>납기일자</label>
+      <label>출고일자</label>
       <%-- ★날짜를 고르는 것만으로는 조회하지 않는다 (2026-08-28 요청) — d2DateDirty 는 [조회]를 눌러 달라고 표시만 한다.
            종전에는 onchange="d2Load()" 라 날짜를 만질 때마다 DB 조회가 돌았다.
            ※[당일][당월][전체]는 그 자체가 실행 단추라 종전대로 바로 조회한다. --%>
       <input type="date" id="d2DateFrom" onchange="d2DateDirty()" onclick="d2OpenCal(this)" onfocus="d2OpenCal(this)" title="클릭하여 달력 선택 — 고른 뒤 [조회]를 누르세요">
       <span style="color:#9aa7b3">~</span>
       <input type="date" id="d2DateTo" onchange="d2DateDirty()" onclick="d2OpenCal(this)" onfocus="d2OpenCal(this)" title="클릭하여 달력 선택 — 고른 뒤 [조회]를 누르세요">
-      <button class="btn-teal" id="d2BtnSearch" onclick="d2Load()" title="선택한 납기일자의 데이터를 DB에서 다시 조회합니다">🔍 조회</button>
+      <button class="btn-teal" id="d2BtnSearch" onclick="d2Load()" title="선택한 출고일자의 데이터를 DB에서 다시 조회합니다">🔍 조회</button>
       <span id="d2NeedMsg">← 날짜가 바뀌었습니다. [조회]를 누르세요</span>
       <%-- [당일][당월][전체] 단추는 뺐다 (2026-12-25 사용자 요청) — 조회는 일주일까지만(D2_MAX_DAYS) --%>
     </div>
@@ -1607,7 +1607,7 @@
   /* ♻ 삭제 복구 — 지운 출고장은 표에서 사라져 체크할 수 없다 → 위쪽 단추로 <조회 기간의 삭제분 전부>를 연다 (2026-12-25) */
   function d2MngOpenDeleted(){
     var f=(document.getElementById('d2DateFrom')||{}).value||'', t=(document.getElementById('d2DateTo')||{}).value||'';
-    if(!f || !t){ d2MngSay('⚠️ 먼저 납기일자를 넣어 주세요.'); return; }
+    if(!f || !t){ d2MngSay('⚠️ 먼저 출고일자를 넣어 주세요.'); return; }
     _d2Mng={ all:true, dcCd:'', inwh:'', base:'', code:'', label:'삭제된 출고장' };
     d2Set('d2MngTitle', '♻ 출고자료복구');
     document.getElementById('d2MngFrom').value=f; document.getElementById('d2MngTo').value=t;
@@ -2807,8 +2807,8 @@
     d2DayRollover();   // 날이 바뀌었으면 옛 「내일」(=오늘)을 새 내일로 — 저장(logiShipDate) 전에 해야 다른 탭으로 안 번진다
     var over=d2RangeTooLong();
     if(over){
-      d2Toast(over.empty ? '⚠️ 납기일자를 넣어 주세요. (전체 조회는 할 수 없습니다 — <b>최대 '+D2_MAX_DAYS+'일</b>)'
-        : '⚠️ 조회 기간은 <b>최대 '+D2_MAX_DAYS+'일(일주일)</b>입니다.<br>지금 고른 기간 '+over.from+' ~ '+over.to+' ('+over.days+'일) 은 너무 깁니다 — 납기일자를 줄여 주세요.');
+      d2Toast(over.empty ? '⚠️ 출고일자를 넣어 주세요. (전체 조회는 할 수 없습니다 — <b>최대 '+D2_MAX_DAYS+'일</b>)'
+        : '⚠️ 조회 기간은 <b>최대 '+D2_MAX_DAYS+'일(일주일)</b>입니다.<br>지금 고른 기간 '+over.from+' ~ '+over.to+' ('+over.days+'일) 은 너무 깁니다 — 출고일자를 줄여 주세요.');
       d2LoadingOff();
       return;
     }
