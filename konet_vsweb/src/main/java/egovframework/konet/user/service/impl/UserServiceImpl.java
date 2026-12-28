@@ -570,7 +570,11 @@ public class UserServiceImpl implements UserService {
 	@Override public int deleteSaleprice(egovframework.konet.user.model.ProdSalepriceDTO dto) throws Exception { return mapper.deleteSaleprice(dto); }
 
 	/* ===== 재고 수불 : 원장 입출력 후 현재고(TBL_STOCK_MST) 재집계 ===== */
-	@Override public java.util.List<egovframework.konet.user.model.StockLedgerDTO> selectStockLedgerList(egovframework.konet.user.model.StockLedgerDTO dto) throws Exception { return mapper.selectStockLedgerList(dto); }
+	@Override public java.util.List<egovframework.konet.user.model.StockLedgerDTO> selectStockLedgerList(egovframework.konet.user.model.StockLedgerDTO dto) throws Exception {
+		java.util.List<egovframework.konet.user.model.StockLedgerDTO> rows = mapper.selectStockLedgerList(dto);
+		LedgerSalesExt.attach(rows, mapper.selectStockLedgerSalesExt(dto));   // 정산서 출고 줄에도 서브코드별 수량 (2026-12-28)
+		return rows;
+	}
 	@Override public java.util.List<java.util.Map<String,Object>> selectStockLedgerInList(java.util.Map<String,Object> p) throws Exception { return mapper.selectStockLedgerInList(p); }
 	@Override public egovframework.konet.user.model.StockMstDTO selectStockMst(egovframework.konet.user.model.StockLedgerDTO dto) throws Exception { return mapper.selectStockMst(dto); }
 	@Override public int insertStockLedger(egovframework.konet.user.model.StockLedgerDTO dto) throws Exception {
