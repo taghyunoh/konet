@@ -4658,6 +4658,15 @@
              FROM TBL_SALES_MST v
             WHERE v.PROD_CD IN (SELECT x.PROD_CD FROM TBL_STOCK_LEDGER x WHERE x.PROD_SEQ = #{prodSeq}) ) u
    GROUP BY u.COMP_CD, u.PROD_CD, u.D;
+  /* ★발주현황표로 잡힌 출고의 서브코드·사업장 준비 (2026-12-28 「속도 확인해줘 서브 클릭시」) — 종전엔 원장 줄마다 TBL_SHIPOUT_MST 를 세 겹으로 되물어
+       품목 하나에 4~6초 걸렸다. 그 품목의 출고 줄만 임시 표 #SLX 에 한 번 모으고 아래 bizCd · extCds 가 여기서 읽는다. K = 납기일자(없으면 출고일자) · Q = 출고수량 */
+  IF OBJECT_ID('tempdb..#SLX') IS NOT NULL DROP TABLE #SLX;
+  SELECT s.COMP_CD, s.PROD_CD, ISNULL(NULLIF(s.DLV_DT,''),s.SHPOUT_DT) AS K, s.ITEM_CD, s.BIZ_NM, (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) AS Q
+    INTO #SLX
+    FROM TBL_SHIPOUT_MST s
+   WHERE s.ACTION_YN = 'Y' AND (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) > 0
+     AND s.PROD_CD IN (SELECT x.PROD_CD FROM TBL_STOCK_LEDGER x WHERE x.PROD_SEQ = #{prodSeq})
+     AND ISNULL(NULLIF(s.DLV_DT,''),s.SHPOUT_DT) IN (SELECT x.REF_NO FROM TBL_STOCK_LEDGER x WHERE x.PROD_SEQ = #{prodSeq} AND x.REF_GB = 'SHIPOUT' AND x.ACTION_YN = 'Y');
   SELECT l.LEDGER_SEQ AS ledgerSeq, l.PROD_SEQ AS prodSeq, l.PROD_CD AS prodCd, l.TRX_DT AS trxDt, l.IO_GB AS ioGb,
          l.QTY AS qty, l.UNIT_PRICE AS unitPrice, l.AMT AS amt, l.BAL_QTY AS balQty,
 	         l.VENDOR_CD AS vendorCd,
@@ -4669,11 +4678,11 @@
 	            같은 품목·출고일자의 사업장명을 모아 표시 (여러 곳이면 콤마 구분) */
 	         CASE WHEN l.REF_GB = 'SHIPOUT' THEN
 	              ISNULL(STUFF((SELECT DISTINCT ', ' + s.BIZ_NM
-	                              FROM TBL_SHIPOUT_MST s
-	                             WHERE s.ACTION_YN = 'Y' AND s.PROD_CD = l.PROD_CD
+	                              FROM #SLX s
+	                             WHERE s.PROD_CD = l.PROD_CD
 	                               AND s.COMP_CD = l.COMP_CD
-	                               AND ISNULL(NULLIF(s.DLV_DT,''),s.SHPOUT_DT) = l.REF_NO AND ISNULL(s.BIZ_NM,'') <> ''
-	                               AND (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) > 0   -- ★출고수량=라벨수량(2026-09-01)
+	                               AND s.K = l.REF_NO AND ISNULL(s.BIZ_NM,'') <> ''
+	                               AND s.Q > 0   -- ★출고수량=라벨수량(2026-09-01)
 	                               FOR XML PATH(''), TYPE).value('.','NVARCHAR(MAX)'), 1, 2, ''), l.BIZ_CD)
 	              ELSE l.BIZ_CD END AS bizCd,
 	         /* ★대체출고 내역 (2026-08-07 요청)
@@ -4692,25 +4701,25 @@
 	              대표 줄과 같은 칸에 세운다(2026-08-07 요청). 그래서 사업장까지 코드별로 나눠 담는다.
 	              구분자는 '|' 와 '~' — 사업장명에는 콤마·괄호가 들어가지만 이 둘은 안 쓰인다. */
 	         CASE WHEN l.REF_GB = 'SHIPOUT'
-	                   AND EXISTS (SELECT 1 FROM TBL_SHIPOUT_MST s2
-	                                WHERE s2.ACTION_YN = 'Y' AND s2.PROD_CD = l.PROD_CD
-	                                  AND s2.COMP_CD = l.COMP_CD AND ISNULL(NULLIF(s2.DLV_DT,''),s2.SHPOUT_DT) = l.REF_NO
-	                                  AND (CASE WHEN ABS(s2.CUR_QTY) > ABS(s2.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s2.SHPOUT_DT,''), s2.DLV_DT) THEN s2.CUR_QTY ELSE ISNULL(s2.LABEL_QTY, ISNULL(s2.CUR_QTY,0)) END) > 0   -- ★출고수량=라벨수량(2026-09-01)
+	                   AND EXISTS (SELECT 1 FROM #SLX s2
+	                                WHERE s2.PROD_CD = l.PROD_CD
+	                                  AND s2.COMP_CD = l.COMP_CD AND s2.K = l.REF_NO
+	                                  AND s2.Q > 0   -- ★출고수량=라벨수량(2026-09-01)
 	                                  AND ISNULL(s2.ITEM_CD,'') <> ISNULL(s2.PROD_CD,''))
 	              THEN STUFF((SELECT '|' + x.ITEM_CD + '(' + CAST(CAST(x.q AS INT) AS VARCHAR(12)) + ')~' + ISNULL(x.bizs,'')
-	                            FROM (SELECT s.ITEM_CD, SUM((CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END)) AS q,
+	                            FROM (SELECT s.ITEM_CD, SUM(s.Q) AS q,
 	                                         /* 그 코드로 나간 사업장 — 대표 줄 사업장 칸과 같은 규칙(중복 제거·콤마) */
 	                                         STUFF((SELECT DISTINCT ', ' + s3.BIZ_NM
-	                                                  FROM TBL_SHIPOUT_MST s3
-	                                                 WHERE s3.ACTION_YN = 'Y' AND s3.PROD_CD = l.PROD_CD
-	                                                   AND s3.COMP_CD = l.COMP_CD AND ISNULL(NULLIF(s3.DLV_DT,''),s3.SHPOUT_DT) = l.REF_NO
+	                                                  FROM #SLX s3
+	                                                 WHERE s3.PROD_CD = l.PROD_CD
+	                                                   AND s3.COMP_CD = l.COMP_CD AND s3.K = l.REF_NO
 	                                                   AND s3.ITEM_CD = s.ITEM_CD
-	                                                   AND (CASE WHEN ABS(s3.CUR_QTY) > ABS(s3.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s3.SHPOUT_DT,''), s3.DLV_DT) THEN s3.CUR_QTY ELSE ISNULL(s3.LABEL_QTY, ISNULL(s3.CUR_QTY,0)) END) > 0 AND ISNULL(s3.BIZ_NM,'') <> ''
+	                                                   AND s3.Q > 0 AND ISNULL(s3.BIZ_NM,'') <> ''
 	                                                 FOR XML PATH(''), TYPE).value('.','NVARCHAR(MAX)'), 1, 2, '') AS bizs
-	                                    FROM TBL_SHIPOUT_MST s
-	                                   WHERE s.ACTION_YN = 'Y' AND s.PROD_CD = l.PROD_CD
-	                                     AND s.COMP_CD = l.COMP_CD AND ISNULL(NULLIF(s.DLV_DT,''),s.SHPOUT_DT) = l.REF_NO
-	                                     AND (CASE WHEN ABS(s.CUR_QTY) > ABS(s.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(s.SHPOUT_DT,''), s.DLV_DT) THEN s.CUR_QTY ELSE ISNULL(s.LABEL_QTY, ISNULL(s.CUR_QTY,0)) END) > 0
+	                                    FROM #SLX s
+	                                   WHERE s.PROD_CD = l.PROD_CD
+	                                     AND s.COMP_CD = l.COMP_CD AND s.K = l.REF_NO
+	                                     AND s.Q > 0
 	                                   GROUP BY s.ITEM_CD) x
 	                           ORDER BY x.q DESC
 	                           FOR XML PATH(''), TYPE).value('.','NVARCHAR(MAX)'), 1, 1, '')
@@ -4919,6 +4928,7 @@
   IF OBJECT_ID('tempdb..#SOM_SD') IS NOT NULL DROP TABLE #SOM_SD;
   IF OBJECT_ID('tempdb..#SOM_OL') IS NOT NULL DROP TABLE #SOM_OL;
   IF OBJECT_ID('tempdb..#SOM_M') IS NOT NULL DROP TABLE #SOM_M;
+  IF OBJECT_ID('tempdb..#SOM_EA') IS NOT NULL DROP TABLE #SOM_EA;
   IF OBJECT_ID('tempdb..#SOM_SL0') IS NOT NULL DROP TABLE #SOM_SL0;
   IF OBJECT_ID('tempdb..#SOM_OL0') IS NOT NULL DROP TABLE #SOM_OL0;
     /* 하위 코드 → 주코드 (2026-11-24 — 짝 찾기만 주코드로 맞춘다, 조각 extMainMap 머리 주석) */
@@ -4970,6 +4980,9 @@
     DROP TABLE #SOM_E;
     SELECT IDENTITY(INT,1,1) AS LID, l.*, ISNULL(m.MK, l.PROD_CD) AS MK INTO #SOM_SL FROM #SOM_SL0 l LEFT JOIN #SOM_M m ON m.COMP_CD = l.COMP_CD AND m.CD = l.PROD_CD;
     SELECT o.*, ISNULL(m.MK, o.PROD_CD) AS MK INTO #SOM_OL FROM #SOM_OL0 o LEFT JOIN #SOM_M m ON m.COMP_CD = o.COMP_CD AND m.CD = o.PROD_CD;
+    /* 미리 출고 줄의 사업장(⑥에서 쓴다) — 종전엔 옮긴 몫 한 줄마다 #SOM_OL 전체(1년 58,000줄)를 훑었다. 한 번만 모은다 (2026-12-28 속도 : 1년 2.4 → 1.9초) */
+    SELECT o.COMP_CD, o.NDT, o.DLV_DT, o.DC_CD, o.PROD_CD, MIN(o.BIZ_CD) AS B, MAX(o.BIZ_NM) AS BN INTO #SOM_EA FROM #SOM_OL o WHERE o.EARLY = 1
+     GROUP BY o.COMP_CD, o.NDT, o.DLV_DT, o.DC_CD, o.PROD_CD HAVING COUNT(DISTINCT o.BIZ_CD) = 1;
   WITH SL AS ( SELECT * FROM #SOM_SL ), SD AS ( SELECT * FROM #SOM_SD ), OL AS ( SELECT * FROM #SOM_OL
   ), SJ AS (     /* 정산서 줄 × 같은 날·같은 품목 발주행 — MK = 찾은 순서(①발주번호 ②출고장+발주번호 빈 행 ③출고장 전체, 9=해당 없음) */
 	    SELECT l.LID, l.COMP_CD, l.DLV_DT, l.ORD_NO, l.PROD_CD, l.VQ, o.BIZ_CD, o.BIZ_NM, o.SQ, o.ORD_NO AS OORD, o.PROD_CD AS OPROD, o.DC_CD AS ODC, o.KIND AS OKIND,
@@ -5010,7 +5023,7 @@
 	    UNION ALL
 	    /* ⑥ 정산서 수량 가운데 «출고일자»로 옮긴 몫(#SLM — 2026-12-14 「정산서 와도 출고일자로」). 사업장 = 그 미리 출고 발주 줄이 한 사업장이면 그 사업장 */
 	    SELECT m.COMP_CD, m.X, ISNULL(a.B,''), ISNULL(a.BN, N'(정산서·미리 출고)'), m.PROD_CD, CAST(m.MQ AS DECIMAL(18,3)), 0
-	      FROM #SLM m OUTER APPLY ( SELECT MIN(o.BIZ_CD) AS B, MAX(o.BIZ_NM) AS BN FROM OL o WHERE o.EARLY = 1 AND o.COMP_CD = m.COMP_CD AND o.NDT = m.D AND o.DLV_DT = m.X AND o.DC_CD = m.DCK AND o.PROD_CD = m.PROD_CD HAVING COUNT(DISTINCT o.BIZ_CD) = 1 ) a
+	      FROM #SLM m LEFT JOIN #SOM_EA a ON a.COMP_CD = m.COMP_CD AND a.NDT = m.D AND a.DLV_DT = m.X AND a.DC_CD = m.DCK AND a.PROD_CD = m.PROD_CD
 	     WHERE m.X >= #{frDt} AND m.X <= #{toDt} AND ]]><include refid="dayCloseOk"><property name="c" value="m.COMP_CD"/><property name="d" value="m.X"/></include><![CDATA[
 	       AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	    UNION ALL
@@ -5479,18 +5492,20 @@
             화면은 출고가 발주 합보다 적을 때만 「발주 n → j (전체 m → k)」 를 수량 앞에 붙인다 */
          u.OQ AS ordQty, u.LQ AS lineOrdQty, u.LV AS lineOutQty,
          /* 그 납기일자의 원천이 처음 올라온 때 — 판매전표 줄은 근거가 달라 비운다 */
-         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE (SELECT TOP 1 f.M FROM #SOD_F f WHERE f.COMP_CD = u.COMP_CD AND f.D = u.DLV_DT) END AS srcDttm,
+         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE f.M END AS srcDttm,
          /* 그 납기일자의 재고 줄이 다시 만들어진 때(품목별재고현황 등록일시와 같은 값) */
-         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE (SELECT TOP 1 g.M FROM #SOD_L g WHERE g.COMP_CD = u.COMP_CD AND g.D = u.DLV_DT) END AS ledDttm,
+         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE g.M END AS ledDttm,
          /* 그 원천을 처음 올린 사람 · 그 재고 줄을 다시 만든 사람 (2026-11-22 — 품목별재고현황 등록자 칸 stkLedUser 와 같은 값) */
-         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE (SELECT TOP 1 f.U  FROM #SOD_F f WHERE f.COMP_CD = u.COMP_CD AND f.D = u.DLV_DT) END AS srcUser,
-         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE (SELECT TOP 1 f.UN FROM #SOD_F f WHERE f.COMP_CD = u.COMP_CD AND f.D = u.DLV_DT) END AS srcUserNm,
-         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE (SELECT TOP 1 g.U  FROM #SOD_L g WHERE g.COMP_CD = u.COMP_CD AND g.D = u.DLV_DT) END AS ledUser,
-         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE (SELECT TOP 1 g.UN FROM #SOD_L g WHERE g.COMP_CD = u.COMP_CD AND g.D = u.DLV_DT) END AS ledUserNm
+         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE f.U END AS srcUser,
+         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE f.UN END AS srcUserNm,
+         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE g.U END AS ledUser,
+         CASE WHEN u.SRC LIKE N'판매전표%' THEN NULL ELSE g.UN END AS ledUserNm
 	    FROM U u
 	    LEFT JOIN ( SELECT COMP_CD, BIZ_CD, MAX(MATCH_CD) AS MATCH_CD, MAX(MATCH_NM) AS MATCH_NM
 	                  FROM TBL_BIZI_MST WHERE ACTION_YN = 'Y' GROUP BY COMP_CD, BIZ_CD ) b
 	      ON b.BIZ_CD = u.BIZ_CD AND b.COMP_CD = u.COMP_CD
+	    LEFT JOIN #SOD_F f ON f.COMP_CD = u.COMP_CD AND f.D = u.DLV_DT   /* 날짜마다 한 줄 — 줄마다 여섯 번 되묻던 것을 조인으로 (2026-12-28 속도) */
+	    LEFT JOIN #SOD_L g ON g.COMP_CD = u.COMP_CD AND g.D = u.DLV_DT
 	   WHERE ( ISNULL(#{bizKey,jdbcType=VARCHAR},'') = '' OR ISNULL(NULLIF(b.MATCH_CD,''), u.BIZ_CD) = #{bizKey,jdbcType=VARCHAR} )
 	     AND ( ISNULL(#{bizNm,jdbcType=NVARCHAR},'')  = '' OR ISNULL(NULLIF(b.MATCH_NM,''), u.BIZ_NM) = #{bizNm,jdbcType=NVARCHAR} )
 	   ORDER BY u.DLV_DT DESC, CASE WHEN u.SRC IN (N'토더 발주', N'대상 발주', N'동원홈푸드 발주') OR u.SRC LIKE N'판매전표%' THEN 1 ELSE 0 END, mtNm, u.BIZ_NM, u.ITEM_CD

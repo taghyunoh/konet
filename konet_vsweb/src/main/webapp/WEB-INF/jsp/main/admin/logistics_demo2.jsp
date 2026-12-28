@@ -3993,7 +3993,7 @@
            서버측도 /mangr/compcd.do · /base/commcd.do 에서 s_admin_yn 가드로 직접 URL 접근 차단. --%>
       <%-- ★회사/사용자 관리는 관리자 회사 + 총괄관리자(s_main_gu='1') 둘 다여야 (2026-09-17). 공통코드 관리는 종전대로 관리자 회사 --%>
       <% if ("Y".equals(session.getAttribute("s_admin_yn")) && "1".equals(String.valueOf(session.getAttribute("s_main_gu")).trim())) { %>
-      <a class="mi" data-key="compcd" onclick="logiFrame('compcd','${pageContext.request.contextPath}/mangr/compcd.do', this)"><span class="ic">🏢</span>회사/사용자 관리</a><a class="mi" data-key="loginLog" onclick="logiFrame('loginLog','${pageContext.request.contextPath}/mangr/loginLog.do', this)"><span class="ic">🔐</span>로그인 이력</a>
+      <a class="mi" data-key="compcd" onclick="logiFrame('compcd','${pageContext.request.contextPath}/mangr/compcd.do', this)"><span class="ic">🏢</span>회사/사용자 관리</a><%-- 로그인 이력 메뉴 내림(2026-12-28 사용자 요청) — 기록(TBL_LOGIN_HIS)·화면(/mangr/loginLog.do)은 그대로 --%>
       <% } %>
       <%-- ★공통코드 관리도 관리자 회사 + 총괄관리자 둘 다여야 (2026-09-21 「공통코드도 총괄관리자만 보이게」). 서버도 /base/commcd.do 와 저장·삭제 6개에서 막는다 --%>
       <% if ("Y".equals(session.getAttribute("s_admin_yn")) && "1".equals(String.valueOf(session.getAttribute("s_main_gu")).trim())) { %>
