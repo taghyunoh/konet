@@ -46,7 +46,7 @@ public class LoginLogController {
 		String f = frDt.replaceAll("[^0-9]", ""), t = toDt.replaceAll("[^0-9]", "");
 		if (f.length() != 8 || t.length() != 8) { r.put("msg", "조회 기간을 넣어 주세요."); return r; }
 		try {
-			if (!svc.ready()) { r.put("msg", "로그인 이력 표(TBL_LOGIN_LOG)가 아직 없습니다. docs/sql/20261228_login_log.sql 을 실행해 주세요."); return r; }
+			if (!svc.ready()) { r.put("msg", "로그인 이력 표(TBL_LOGIN_HIS)가 아직 없습니다. docs/sql/20261228_login_his.sql 을 실행해 주세요."); return r; }
 			List<Map<String, Object>> rows = svc.list(s(session, "s_comp_cd"), f, t);
 			boolean more = rows.size() > MAX_ROWS;
 			r.put("rows", more ? rows.subList(0, MAX_ROWS) : rows);

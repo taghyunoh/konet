@@ -237,7 +237,7 @@ public class UserController {
 			} finally {
 				// 로그인 이력(2026-12-28) — 성공·실패 모두. 비밀번호까지 다 넣은 시도만 센다. 기록이 실패해도 로그인은 그대로
 				if (dto.getPassWd() != null && !dto.getPassWd().isEmpty())
-					loginLog.login(request, dto.getCompCd(), dto.getUserId(), res.get("error_code"), "M");
+					loginLog.login(request, dto.getCompCd(), dto.getUserId(), res.get("error_code"), res.get("error_mess"), "M");
 			}
 		}
 

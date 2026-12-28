@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>로그인 이력</title>
-<%-- 로그인 이력 (2026-12-28) — 기준정보관리 ▸ 로그인 이력. 총괄관리자만. 자료 /mangr/loginLogList.do · 표 docs/sql/20261228_login_log.sql --%>
+<%-- 로그인 이력 (2026-12-28) — 기준정보관리 ▸ 로그인 이력. 총괄관리자만. 자료 /mangr/loginLogList.do · 표 docs/sql/20261228_login_his.sql --%>
 <style>
   :root{ --bd:#dbe2ea; --teal:#137a6c; }
   *{ box-sizing:border-box; }
@@ -43,14 +43,13 @@
     <span class="cnt" id="cnt"></span>
   </div>
   <div class="card"><table>
-    <thead><tr><th>일시</th><th>아이디</th><th>이름</th><th>구분</th><th>실패 사유</th><th>접속</th><th>IP</th><th>기기 · 브라우저</th></tr></thead>
+    <thead><tr><th>일시</th><th>회사명</th><th>아이디</th><th>이름</th><th>구분</th><th>결과 내용</th><th>접속</th><th>IP</th><th>기기 · 브라우저</th></tr></thead>
     <tbody id="body"></tbody>
   </table></div>
 </div>
 <script>
 var CTX='${pageContext.request.contextPath}', ROWS=[], MORE=false;
 var GB={ S:'로그인', F:'실패', O:'로그아웃' };
-var FAIL={ '10000':'없는 아이디', '10002':'사용 중지 계정', '20000':'비밀번호 틀림', '90001':'처리 오류' };
 function el(id){ return document.getElementById(id); }
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); }
 function ymd(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
@@ -61,7 +60,7 @@ function dev(u){
   var b=/KAKAOTALK/i.test(u)?'카카오톡':/NAVER/i.test(u)?'네이버':/Edg/.test(u)?'엣지':/Whale/.test(u)?'웨일':/SamsungBrowser/.test(u)?'삼성 인터넷':/Chrome|CriOS/.test(u)?'크롬':/Firefox|FxiOS/.test(u)?'파이어폭스':/Safari/.test(u)?'사파리':'';
   return o+(b?' · '+b:'');
 }
-function msg(t){ el('body').innerHTML='<tr><td colspan="8" class="empty">'+esc(t)+'</td></tr>'; }
+function msg(t){ el('body').innerHTML='<tr><td colspan="9" class="empty">'+esc(t)+'</td></tr>'; }
 function render(){
   var g=el('gb').value, a=el('app').value, q=el('q').value.trim().toLowerCase();
   var L=ROWS.filter(function(r){
@@ -71,8 +70,8 @@ function render(){
   el('cnt').textContent=L.length.toLocaleString()+'건'+(f?' · 실패 '+f.toLocaleString()+'건':'')+(MORE?' (최근 5,000건까지만 — 기간을 줄여 주세요)':'');
   if(!L.length){ msg(ROWS.length?'조건에 맞는 이력이 없습니다.':'이 기간에는 로그인 이력이 없습니다.'); return; }
   el('body').innerHTML=L.map(function(r){
-    return '<tr><td>'+esc(r.regDttm)+'</td><td>'+esc(r.userId)+'</td><td>'+esc(r.userNm)+'</td><td><span class="tg '+esc(r.logGb)+'">'+esc(GB[r.logGb]||r.logGb)+'</span></td><td>'
-      +esc(r.logGb==='F'?(FAIL[r.failCd]||r.failCd):'')+'</td><td>'+(r.appGb==='M'?'모바일':'웹')+'</td><td>'+esc(r.connIp)+'</td><td title="'+esc(r.userAgent)+'">'+esc(dev(r.userAgent))+'</td></tr>';
+    return '<tr><td>'+esc(r.loginDttm)+'</td><td>'+esc(r.compNm)+'</td><td>'+esc(r.userId)+'</td><td>'+esc(r.userNm)+'</td><td><span class="tg '+esc(r.logGb)+'">'+esc(GB[r.logGb]||r.logGb)+'</span></td><td title="'+esc(r.resultCd)+'">'
+      +esc(r.resultMsg)+'</td><td>'+(r.appGb==='M'?'모바일':'웹')+'</td><td>'+esc(r.connIp)+'</td><td title="'+esc(r.userAgent)+'">'+esc(dev(r.userAgent))+'</td></tr>';
   }).join('');
 }
 function load(){
