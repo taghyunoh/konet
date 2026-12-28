@@ -3,6 +3,8 @@ package egovframework.konet.mobile.web;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.springframework.stereotype.Controller;
@@ -23,6 +25,9 @@ import org.springframework.web.bind.annotation.ResponseBody;
  */
 @Controller
 public class MobileController {
+
+	@Resource(name = "LoginLogService") // 로그인 이력(2026-12-28)
+	private egovframework.konet.loginlog.service.LoginLogService loginLog;
 
 	private static boolean loggedIn(HttpSession session) {
 		return session.getAttribute("q_user_id") != null && session.getAttribute("s_comp_cd") != null;
@@ -105,7 +110,8 @@ public class MobileController {
 
 	/** 로그아웃 → 그 자리에서 모바일 로그인 화면(넘기지 않는다 — 위 주석) */
 	@RequestMapping(value = "/m/logout.do")
-	public String logout(HttpSession session) {
+	public String logout(HttpSession session, HttpServletRequest request) {
+		loginLog.logout(request, "M");   // 세션을 지우기 전에 기록
 		session.invalidate();
 		return ".raw/m/login";
 	}

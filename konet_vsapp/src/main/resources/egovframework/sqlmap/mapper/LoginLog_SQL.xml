@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 로그인 이력 (2026-12-28) — 표 = docs/sql/20261228_login_log.sql (TBL_LOGIN_LOG).
+     ★이 파일과 egovframework.konet.loginlog 의 mapper·service 는 konet_vsweb · konet_vsapp 두 앱에 «똑같이» 있다. -->
+<mapper namespace="egovframework.konet.loginlog.mapper.LoginLogMapper">
+
+	<insert id="insertLoginLog" parameterType="java.util.HashMap"><![CDATA[
+	  INSERT INTO TBL_LOGIN_LOG (COMP_CD, USER_ID, LOG_GB, FAIL_CD, APP_GB, CONN_IP, USER_AGENT, REG_DTTM)
+	  VALUES (#{compCd,jdbcType=NVARCHAR}, #{userId,jdbcType=NVARCHAR}, #{logGb,jdbcType=VARCHAR}, #{failCd,jdbcType=VARCHAR},
+	          #{appGb,jdbcType=VARCHAR}, #{connIp,jdbcType=NVARCHAR}, #{userAgent,jdbcType=NVARCHAR}, GETDATE())
+	]]></insert>
+
+	<!-- 표가 있는지 — 없으면 화면이 만들어 달라고 안내한다 -->
+	<select id="selectLoginLogReady" resultType="int"><![CDATA[
+	  SELECT CASE WHEN OBJECT_ID('dbo.TBL_LOGIN_LOG','U') IS NULL THEN 0 ELSE 1 END
+	]]></select>
+
+	<!-- 기간 조회 — 내 회사 것만. 이름은 사용자 마스터에서 -->
+	<select id="selectLoginLog" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 5001
+	         CONVERT(VARCHAR(19), g.REG_DTTM, 120) AS regDttm, g.USER_ID AS userId,
+	         ISNULL((SELECT TOP 1 u.USER_NM FROM TBL_USER_MST u WHERE u.COMP_CD = g.COMP_CD AND LTRIM(RTRIM(u.USER_ID)) = g.USER_ID),'') AS userNm,
+	         g.LOG_GB AS logGb, ISNULL(g.FAIL_CD,'') AS failCd, g.APP_GB AS appGb,
+	         ISNULL(g.CONN_IP,'') AS connIp, ISNULL(g.USER_AGENT,'') AS userAgent
+	    FROM TBL_LOGIN_LOG g
+	   WHERE g.COMP_CD = #{compCd,jdbcType=NVARCHAR}
+	     AND g.REG_DTTM >= CONVERT(DATETIME, #{frDt,jdbcType=VARCHAR}, 112)
+	     AND g.REG_DTTM <  DATEADD(DAY, 1, CONVERT(DATETIME, #{toDt,jdbcType=VARCHAR}, 112))
+	   ORDER BY g.LOG_SEQ DESC
+	]]></select>
+</mapper>

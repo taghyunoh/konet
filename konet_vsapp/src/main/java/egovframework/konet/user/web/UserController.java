@@ -46,6 +46,9 @@ public class UserController {
 	@Resource(name = "UserService") // 서비스 선언
 	private UserService svc;
 
+	@Resource(name = "LoginLogService") // 로그인 이력(2026-12-28)
+	private egovframework.konet.loginlog.service.LoginLogService loginLog;
+
 	@Resource(name = "AdminService") // 환자(T_USER_TRAN) 처리용
 	private AdminService adminSvc;
 
@@ -231,6 +234,10 @@ public class UserController {
 				res.put("error_code", "90001");
 				res.put("error_mess", "로그인 처리 중 오류가 발생했습니다.");
 				return res;
+			} finally {
+				// 로그인 이력(2026-12-28) — 성공·실패 모두. 비밀번호까지 다 넣은 시도만 센다. 기록이 실패해도 로그인은 그대로
+				if (dto.getPassWd() != null && !dto.getPassWd().isEmpty())
+					loginLog.login(request, dto.getCompCd(), dto.getUserId(), res.get("error_code"), "M");
 			}
 		}
 
@@ -240,6 +247,7 @@ public class UserController {
 		@RequestMapping(value="/user/loginOutAct.do")
 		 public String UserLogOutProcess(@ModelAttribute("DTO") UserDTO dto, HttpServletRequest request, ModelMap model) throws Exception {
 
+			loginLog.logout(request, "M");   // 세션을 지우기 전에 기록(2026-12-28)
 			HttpSession session = request.getSession();
 			//세션 초기화
 			session.invalidate();
