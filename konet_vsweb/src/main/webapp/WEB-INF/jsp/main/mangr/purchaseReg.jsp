@@ -47,6 +47,8 @@
   .trx-st:empty{ display:none; }
   .trx-st.new{ background:#e2f5e9; color:#14693b; border:1px solid #9bd3b0; }
   .pu-row{ display:flex; gap:8px; align-items:flex-end; flex-wrap:nowrap; overflow-x:auto; margin-bottom:8px; }
+  #puDlvFld{ display:flex; align-items:center; gap:7px; flex:0 1 560px; min-width:260px; margin-left:10px; } #puDlvFld b{ font-size:12.5px; color:#b85c00; white-space:nowrap; }
+  #puDlvFld input{ flex:1; min-width:0; height:30px; padding:0 9px; border:1px solid #f5d3a6; border-radius:6px; background:#fffaf2; color:#8f5a22; font-size:13px; font-weight:600; font-family:inherit; }
   .pu-fld{ display:flex; flex-direction:column; gap:3px; }
   .pu-fld label{ font-size:12px; font-weight:700; color:#1f2a37; white-space:nowrap; }
   .pu-fld input, .pu-fld select{ height:32px; border:1px solid var(--pu-bd); border-radius:6px; padding:0 8px; font-size:13.5px; }
@@ -344,6 +346,8 @@
       <%-- 📥 거래내역서 엑셀 (2026-12-10 사용자 「매입등록하고, 판매등록에서 특정거래처별 거래내역서 각각 엑셀출력」) — 아래 목록의 검색기간 · 거래처 칸 그대로. 자리 = 작업 단추 줄 끝(같은 날 사용자 캡처 「위치 표시로 이동」 — 처음엔 [리스트조회] 옆). 거래처마다 시트 한 장(asset/js/trx-stmt.js) --%>
       <button class="pu-btn" onclick="konetTrxStmt({gb:'P', from:'puFrom', to:'puTo', find:'puFindNm', comp:this.getAttribute('data-comp'), btn:this})" data-comp="<c:out value='${sessionScope.s_comp_nm}'/>" title="업체에 주는 거래내역서를 엑셀로 받습니다 — 아래 목록의 검색기간 · 거래처 칸으로 — 매입 전표 상품 줄(일자 · 번호 · 상품명 · 규격 · 수량 · 단가 · 공급가액 · 부가세 · 합계, 날마다 일계 · 끝에 합계).&#10;거래처 칸에 이름을 넣으면 그 거래처만(여러 곳이 걸리면 거래처마다 시트 한 장), 비워 두면 한 번 묻고 모든 거래처를 시트 하나씩으로 냅니다.&#10;담당 · 내부 비고 · 거래처 코드는 싣지 않습니다.">📥 거래내역서 엑셀</button>
       <span id="puState" class="trx-st new"></span><span id="puNewLn" class="trx-st new" style="margin-left:6px"></span>
+      <%-- 입고처 (2026-12-29 「매입전환하면 여기도 보여야」 → 「메모가 길어서 아래 표시에」) — 연결된 발주서에 적은 «판매처로 바로 가는 곳». 보기만 — 발주서에 적었을 때만 나타난다(puDlvSync). 고치는 곳은 발주서 관리 --%>
+      <span id="puDlvFld" style="display:none"><b>📍 입고처</b><input type="text" id="puDlvTo" readonly tabindex="-1"></span>
       <span style="margin-left:auto; color:#8a97a4; font-size:11.5px"
             title="상품칸에 바로 입력해 ↑↓·Enter 로 고르고, Enter 로 다음 칸/다음 줄, ↑↓ 로 줄을 오갑니다">⌨ 상품칸 입력검색 · Enter 다음칸 · ↑↓ 줄이동 · Ctrl+S 저장 · Alt+N 신규</span>
     </div>
@@ -2412,7 +2416,7 @@ function puPick(i){
 }
 /* 서버에서 읽은 전표 1건을 상단 입력 영역에 그대로 얹는다 (선택·새로고침 공용) */
 function puApply(d){
-  _cur = d; _poDuePend={};
+  _cur = d; _poDuePend={}; _puDlvKey='?';   /* 입고처를 다시 읽게 (puDlvSync) */
   d._fixQ = puFixSum(d.items); d._fixDt = d.purchDt;   /* 불러온 순간의 품목별 수량·날짜 — 수정 저장 때 «달라진 품목»만 안내하려고 (2026-11-25 puFixGuard) */
   _curNet = n(d.totAmt) - n(d.payAmt) - n(d.dcAmt);   // 이 전표가 현잔고에 이미 반영해 둔 금액
   document.getElementById('puDt').value = fmtDt(d.purchDt);
@@ -3322,7 +3326,18 @@ function puPoiOpen(){
     .then(function(list){ document.getElementById('poiBody').innerHTML=list.map(puPoiHtml).join(''); });
 }
 /* 단추 색 = 연결 여부 (사용자 「일괄등록처럼 색깔 동일하게 — 있을 때·없을 때 색깔 구분」). 명세를 그릴 때마다 다시 본다 */
-function puPoiBtnSync(){ var b=document.getElementById('puPoiBtn'); if(!b) return; var k=puPoiSeqs().length;
+/* 입고처 (2026-12-29) — 명세 줄이 연결된 발주서들의 dlvTo. 명세를 그릴 때마다 불리므로 «연결 발주가 바뀌었을 때만» 읽는다(전표를 새로 열면 puApply 가 _puDlvKey 를 비워 다시 읽는다).
+     늦게 온 옛 답은 버린다. 못 읽으면 조용히 숨긴다(전표 입력을 막지 않는다) */
+var _puDlvKey='';
+function puDlvSync(){
+  var seqs=puPoiSeqs(), key=seqs.join(','); if(key===_puDlvKey) return; _puDlvKey=key;
+  var fld=document.getElementById('puDlvFld'), inp=document.getElementById('puDlvTo'); if(!fld||!inp) return;
+  fld.style.display='none'; inp.value=''; if(!seqs.length) return;
+  Promise.all(seqs.map(function(sq){ return post('/mangr/poDetail.do','poSeq='+encodeURIComponent(sq)).then(function(r){ return r.json(); }).then(function(j){ return String((j&&j.mst&&j.mst.dlvTo)||'').trim(); }).catch(function(){ return ''; }); }))
+    .then(function(L){ if(key!==_puDlvKey) return; var t=L.filter(function(x,i){ return x && L.indexOf(x)===i; }).join(' / '); if(!t) return;
+      inp.value=t; inp.title='입고처(판매처로 바로) : '+t+'\n발주서에 적은 내용입니다 — 고치려면 발주서 관리에서'; fld.style.display=''; });
+}
+function puPoiBtnSync(){ puDlvSync(); var b=document.getElementById('puPoiBtn'); if(!b) return; var k=puPoiSeqs().length;
   b.classList.toggle('teal', k>0); b.style.color=k?'':'#8a94a0'; b.textContent=k?'📋 발주서'+(k>1?' '+k+'장':''):'📋 발주서';
   b.title=k?'이 전표에 연결된 발주서 '+k+'장 — 발주 수량 · 기입고 · 잔량 · 이 전표 수량 · 🖨 발주서 인쇄':'이 전표에 연결된 발주서가 없습니다([발주분]으로 담거나 발주서관리 [매입전환]으로 만든 전표만)'; }
 function puPoiClose(){ document.getElementById('puPoiPop').classList.remove('on'); }
