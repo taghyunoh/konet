@@ -65,7 +65,8 @@
   <h2>🏬 창고 관리</h2>
   <div class="sub"><b>기본창고</b> = 출고 자동연동(발주현황표·정산서)과 창고를 안 고른 전표가 쓰는 창고. 매입·판매 전표와 재고 일괄조정은 전표마다 창고를 고릅니다.
     창고 사이에 물건을 옮기는 것은 <b>창고별재고관리 ▸ 창고별 재고현황</b>에서 품목 줄을 눌러 아래 칸으로 — 전체 재고는 그대로, 창고별 숫자만 옮겨집니다.<br>
-    <b>사업장</b>(본사 · 어비리 · 장서리 …)으로 창고를 묶습니다. 물건이 <b>처음 들어온 창고</b>는 매입 전표에서 고른 창고로 남고, 지사에서 본사로 보낼 때는 창고 이동으로 옮깁니다(지사 −, 본사 +).</div>
+    <b>사업장</b>(본사 · 어비리 · 장서리 …)으로 창고를 묶습니다. 물건이 <b>처음 들어온 창고</b>는 매입 전표에서 고른 창고로 남고, 지사에서 본사로 보낼 때는 창고 이동으로 옮깁니다(지사 −, 본사 +).<br>
+    <b>기타입고처</b> = 판매처로 바로 가는 발주의 받는 곳. 맨 아래 새 줄의 「본사」 칸에서 <b>기타입고처</b>를 고르고 추가하면 발주서의 「입고 창고」 콤보에 나옵니다. 재고는 세지 않습니다.</div>
 
   <div class="card">
     <div class="hd">🏬 창고 목록 <small>— 코드는 한 번 만들면 못 바꿉니다(원장이 코드에 매달립니다). 안 쓰는 창고는 「사용」을 끕니다(재고가 남아 있으면 못 끕니다)</small></div>
@@ -112,6 +113,7 @@
 </div>
 <script>
 var CTX='${pageContext.request.contextPath}';
+var _dl=[], _dlOk=false;   /* 기타입고처 (2026-12-29) — 창고가 아니다(다른 표 TBL_DLV_PLACE). 창고별 재고현황·창고 이동에는 안 나오고, 발주서·매입전환의 「입고 창고」 콤보에만 뜬다 */
 var _wh=[], _whQty={}, _siteOk=false;   /* _siteOk = DB 에 사업장 칸이 있는지(2026-12-16) — 없으면 사업장 칸을 감춘다 */
 function esc(s){ return (''+(s==null?'':s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function n(v){ var x=Number(String(v==null?'':v).replace(/,/g,'')); return isFinite(x)?x:0; }
@@ -126,8 +128,8 @@ function whNmOf(cd){ var w=_wh.filter(function(x){ return x.whCd===cd; })[0]; re
 
 /* ── 창고 목록 ── */
 function whLoad(){
-  post('/prod/whList.do','').then(function(r){ return r.json(); })
-    .then(function(j){ _wh=(j&&j.data)||[]; _whQty=(j&&j.qty)||{}; _siteOk=!!(j && j.siteOk==='Y'); renderWh(); fillMoveSel(); dcLoad(); })
+  Promise.all([ post('/prod/whList.do','').then(function(r){ return r.json(); }), post('/prod/dlvPlaceList.do','').then(function(r){ return r.json(); }).catch(function(){ return null; }) ])
+    .then(function(a){ var j=a[0], d=a[1]; _dlOk=!!(d && d.ok==='Y'); _dl=(d&&d.data)||[]; _wh=(j&&j.data)||[]; _whQty=(j&&j.qty)||{}; _siteOk=!!(j && j.siteOk==='Y'); renderWh(); fillMoveSel(); dcLoad(); })
     .catch(function(e){ document.getElementById('whBody').innerHTML='<tr><td colspan="9" class="empty" style="color:#c0392b">조회 오류 — '+esc(e.message)+'</td></tr>'; });
 }
 /* 사업장 묶음 (2026-12-16) — 같은 사업장 창고를 한 덩이로(차례가 가장 앞선 창고 순), 머리 줄에 본사 표시·창고 수·현재고 합. 사업장이 빈 창고는 맨 아래 「사업장 없음」 */
@@ -143,7 +145,7 @@ function renderWh(){
   var sw=document.getElementById('siteWarn'); if(sw) sw.style.display=so?'none':'';
   var dl=document.getElementById('siteList'); if(dl){ var seen={}; dl.innerHTML=_wh.map(function(w){ var k=w.siteNm||''; if(!k||seen[k]) return ''; seen[k]=1; return '<option value="'+esc(k)+'">'; }).join(''); }
   var siteTd=function(w){ return so ? '<td><input type="text" class="wsite" list="siteList" value="'+esc(w?(w.siteNm||''):'')+'" placeholder="본사 · 어비리 …"></td>'
-      +'<td><select class="whq"><option value="N"'+(!w||w.hqYn!=='Y'?' selected':'')+'>—</option><option value="Y"'+(w&&w.hqYn==='Y'?' selected':'')+'>본사</option></select></td>' : ''; };
+      +'<td><select class="whq"><option value="N"'+(!w||w.hqYn!=='Y'?' selected':'')+'>—</option><option value="Y"'+(w&&w.hqYn==='Y'?' selected':'')+'>본사</option>'+(w?'':'<option value="D">기타입고처</option>')+'</select></td>' : ''; };
   var rowOf=function(w){
     return '<tr class="'+(w.useYn==='Y'?'':'off')+'" data-cd="'+esc(w.whCd)+'"><td><b>'+esc(w.whCd)+'</b></td>'
       +'<td><input type="text" class="wnm" value="'+esc(w.whNm)+'"></td>'+siteTd(w)
@@ -161,12 +163,46 @@ function renderWh(){
       h+='<tr class="sgrp"><td colspan="9">🏢 '+(g.nm?esc(g.nm):'<span class="dim">사업장 없음</span>')+(g.hq?'<span class="hq">본사</span>':'')
         +'<small>창고 '+g.rows.length+'곳'+(on<g.rows.length?' (사용 '+on+')':'')+' · 현재고 합계 '+fmt(q)+'</small></td></tr>'+g.rows.map(rowOf).join(''); });
   } else h=_wh.map(rowOf).join('');
+  if(so && _dl.length) h+='<tr class="sgrp"><td colspan="9">📍 기타입고처<small>'+_dl.length+'곳 · 재고 없음 — 발주서의 「입고 창고」 콤보에만 나옵니다(창고별 재고현황·창고 이동에는 안 나옵니다)</small></td></tr>'+_dl.map(dlRow).join('');
   tb.innerHTML=h
   +'<tr data-new="1"><td><input type="text" class="wcd" placeholder="새 코드 (예 1A)" style="text-transform:uppercase"></td>'
-  +'<td><input type="text" class="wnm" placeholder="새 창고 이름 (예 본사 1A)"></td>'+siteTd(null)
+  +'<td><div style="display:flex;gap:6px"><input type="text" class="wnm" placeholder="새 창고 이름 (예 본사 1A)" style="flex:1 1 0;min-width:0"><input type="text" class="wad" maxlength="200" placeholder="주소 · 담당자 (인쇄에 찍힘)" style="display:none;flex:2 1 0;min-width:0"></div></td>'+siteTd(null)
   +'<td><select class="wdef"><option value="N">—</option><option value="Y">기본</option></select></td>'
   +'<td><input type="number" class="wso" value="50" style="text-align:right"></td><td><select class="wuse"><option value="Y">예</option><option value="N">아니오</option></select></td><td></td>'
   +'<td><button class="btn btn-teal" style="height:28px;padding:0 10px;font-size:12px" onclick="whSave(this)">＋ 추가</button></td></tr>';
+}
+/* ── 기타입고처 (2026-12-29) ── 새 줄의 「본사」 칸에서 「기타입고처」를 고르고 추가한다. 있는 줄은 이름·주소·순서·사용만 고친다 */
+function dlRow(d){
+  return '<tr class="'+(d.useYn==='Y'?'':'off')+'" data-dlv="'+esc(d.dlvCd)+'"><td><b>'+esc(d.dlvCd)+'</b></td>'
+    +'<td><div style="display:flex;gap:6px"><input type="text" class="wnm" maxlength="80" value="'+esc(d.dlvNm)+'" style="flex:1"><input type="text" class="wad" maxlength="200" value="'+esc(d.dlvAddr)+'" placeholder="주소 · 담당자 (인쇄에 찍힘)" style="flex:2"></div></td>'
+    +'<td class="dim">기타입고처</td><td class="dim">—</td><td class="dim">—</td>'
+    +'<td><input type="number" class="wso" value="'+n(d.sortOrd)+'" style="text-align:right"></td>'
+    +'<td><select class="wuse"><option value="Y"'+(d.useYn==='Y'?' selected':'')+'>예</option><option value="N"'+(d.useYn!=='Y'?' selected':'')+'>아니오</option></select></td>'
+    +'<td class="r dim">—</td><td style="white-space:nowrap"><button class="btn" style="height:28px;padding:0 10px;font-size:12px" onclick="dlSave(this)">저장</button> <button class="btn" style="height:28px;padding:0 8px;font-size:12px;color:#c0392b" onclick="dlDel(this)">삭제</button></td></tr>';
+}
+document.addEventListener('change', function(ev){ var t=ev.target; if(!t || !t.classList || !t.classList.contains('whq')) return; var tr=t.closest('tr'); if(!tr || !tr.getAttribute('data-new')) return;
+  var on=t.value==='D', s=tr.querySelector('.wsite'), f=tr.querySelector('.wdef'), nm=tr.querySelector('.wnm');
+  tr.querySelector('.wad').style.display=on?'':'none'; s.disabled=on; f.disabled=on; if(on){ s.value=''; f.value='N'; }
+  nm.placeholder=on?'받는 곳 이름 (예 ○○센터)':'새 창고 이름 (예 본사 1A)'; });
+function dlSave(btn){
+  var tr=btn.closest('tr'), isNew=!!tr.getAttribute('data-new'), v=function(c){ return String((tr.querySelector(c)||{}).value||'').trim(); };
+  var cd=isNew ? v('.wcd').toUpperCase() : tr.getAttribute('data-dlv');
+  if(!_dlOk){ _alertBox('기타입고처는 DB 스크립트(docs/sql/20261229_dlv_place.sql)를 실행한 뒤에 쓸 수 있습니다.', {icon:'⚠️'}); return; }
+  if(!/^[A-Z0-9_]{1,20}$/.test(cd)){ _alertBox('코드는 영문 대문자·숫자·_ 1~20자입니다.', {icon:'⚠️'}); return; }
+  if(!v('.wnm')){ _alertBox('입고처 이름을 넣으세요.', {icon:'⚠️'}); return; }
+  if(isNew && (_wh.some(function(w){ return w.whCd===cd; }) || _dl.some(function(d){ return d.dlvCd===cd; }))){ _alertBox('이미 있는 코드입니다 — '+esc(cd), {icon:'⚠️'}); return; }
+  btn.disabled=true;
+  post('/prod/dlvPlaceSave.do', { dlvCd:cd, dlvNm:v('.wnm'), dlvAddr:v('.wad'), sortOrd:n(v('.wso')), useYn:v('.wuse')||'Y' }, true)
+    .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t); }); })
+    .then(function(){ ok((isNew?'기타입고처를 추가했습니다 — ':'기타입고처를 저장했습니다 — ')+esc(v('.wnm'))); whLoad(); })
+    .catch(function(e){ btn.disabled=false; err('저장하지 못했습니다.<br><span style="font-size:13px">'+esc(e.message)+'</span>'); });
+}
+function dlDel(btn){
+  var tr=btn.closest('tr'), cd=tr.getAttribute('data-dlv'), d=_dl.filter(function(x){ return x.dlvCd===cd; })[0]||{};
+  ask('기타입고처 <b>'+esc(d.dlvNm||cd)+'</b> 을(를) 지울까요?<br><span style="font-size:13px;color:#3d4d5c">이미 저장한 발주서에 적힌 입고처는 그대로 남습니다.</span>', '삭제', true).then(function(go){ if(!go) return;
+    btn.disabled=true;
+    return post('/prod/dlvPlaceDelete.do', { dlvCd:cd }, true).then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t); }); }).then(function(){ ok('기타입고처를 지웠습니다'); whLoad(); });
+  }).catch(function(e){ btn.disabled=false; err('지우지 못했습니다.<br><span style="font-size:13px">'+esc(e.message)+'</span>'); });
 }
 /* 창고 삭제 (2026-12-16) — 확인 뒤 /prod/whDelete.do. 이력이 있는 창고는 서버가 409 로 이유를 돌려준다 */
 function whDel(btn){
@@ -182,6 +218,7 @@ function whDel(btn){
 }
 function whSave(btn){
   var tr=btn.closest('tr'), isNew=!!tr.getAttribute('data-new');
+  if(isNew && (tr.querySelector('.whq')||{}).value==='D'){ dlSave(btn); return; }   /* 기타입고처 (2026-12-29) */
   var cd=isNew ? String((tr.querySelector('.wcd')||{}).value||'').trim().toUpperCase() : tr.getAttribute('data-cd');
   var p={ whCd:cd, whNm:(tr.querySelector('.wnm')||{}).value||'', defaultYn:(tr.querySelector('.wdef')||{}).value||'N',
           sortOrd:n((tr.querySelector('.wso')||{}).value), useYn:(tr.querySelector('.wuse')||{}).value||'Y' };
@@ -190,7 +227,7 @@ function whSave(btn){
     if(other && (other.hqYn==='Y')!==(p.hqYn==='Y')){ _alertBox('사업장 <b>'+esc(p.siteNm)+'</b> 의 다른 창고('+esc(other.whCd)+')는 '+(other.hqYn==='Y'?'본사':'본사가 아닌 것')+'으로 되어 있습니다.<br><span style="font-size:13px">한 사업장의 창고는 본사 여부를 같게 두세요.</span>', {icon:'⚠️'}); return; } }
   if(!/^[A-Z0-9_]{1,20}$/.test(cd)){ _alertBox('코드는 영문 대문자·숫자·_ 1~20자입니다.', {icon:'⚠️'}); return; }
   if(!p.whNm.trim()){ _alertBox('창고 이름을 넣으세요.', {icon:'⚠️'}); return; }
-  if(isNew && _wh.some(function(w){ return w.whCd===cd; })){ _alertBox('이미 있는 코드입니다 — '+cd, {icon:'⚠️'}); return; }
+  if(isNew && (_wh.some(function(w){ return w.whCd===cd; }) || _dl.some(function(d){ return d.dlvCd===cd; }))){ _alertBox('이미 있는 코드입니다 — '+cd, {icon:'⚠️'}); return; }
   if(p.useYn==='N' && Math.round(n(_whQty[cd]||0))!==0){ _alertBox('<b>'+esc(cd)+'</b> 에 재고 '+fmt(_whQty[cd])+' 이 남아 있어 사용을 끌 수 없습니다.<br><span style="font-size:13px">먼저 창고 이동으로 옮기세요.</span>', {icon:'⚠️'}); return; }
   btn.disabled=true;
   post('/prod/whSave.do', p, true)

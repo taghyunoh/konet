@@ -10883,13 +10883,28 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	             AND M.PO_DT >= REPLACE(ISNULL(NULLIF(#{fromDt,jdbcType=VARCHAR},''),'00000000'),'-','')
 	             AND M.PO_DT <= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99999999'),'-','') ) )
 	]]></select>
-	<select id="selectPoDlvRecent" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
-	  SELECT TOP 50 M.DLV_TO AS dlvTo, MAX(M.PO_SEQ) AS poSeq
-	    FROM TBL_PO_MST M
-	   WHERE M.ACTION_YN = 'Y' AND ISNULL(M.DLV_TO,'') <> '' AND M.COMP_CD = #{compCd,jdbcType=VARCHAR}
-	   GROUP BY M.DLV_TO
-	   ORDER BY MAX(M.PO_SEQ) DESC
+	<!-- 기타입고처 (2026-12-29) — TBL_DLV_PLACE (docs/sql/20261229_dlv_place.sql). 창고 표와 따로라 재고 화면에는 안 나온다 -->
+	<select id="selectDlvPlaceList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT DLV_CD AS dlvCd, DLV_NM AS dlvNm, ISNULL(DLV_ADDR,'') AS dlvAddr, SORT_ORD AS sortOrd, USE_YN AS useYn
+	    FROM TBL_DLV_PLACE
+	   WHERE COMP_CD = #{compCd,jdbcType=VARCHAR}
+	     AND ( ISNULL(#{useOnly,jdbcType=VARCHAR},'') <> 'Y' OR USE_YN = 'Y' )
+	   ORDER BY SORT_ORD, DLV_CD
 	]]></select>
+	<update id="upsertDlvPlace" parameterType="java.util.HashMap"><![CDATA[
+	  MERGE TBL_DLV_PLACE AS t
+	  USING (SELECT #{compCd,jdbcType=VARCHAR} AS COMP_CD, #{dlvCd,jdbcType=VARCHAR} AS DLV_CD) AS s
+	  ON (t.COMP_CD = s.COMP_CD AND t.DLV_CD = s.DLV_CD)
+	  WHEN MATCHED THEN UPDATE SET
+	     t.DLV_NM=#{dlvNm,jdbcType=NVARCHAR}, t.DLV_ADDR=NULLIF(#{dlvAddr,jdbcType=NVARCHAR},N''), t.SORT_ORD=#{sortOrd,jdbcType=INTEGER}, t.USE_YN=#{useYn,jdbcType=VARCHAR},
+	     t.UPD_DTTM=CONVERT(VARCHAR(19),GETDATE(),120), t.UPD_USER=#{regUser,jdbcType=NVARCHAR}, t.UPD_IP=#{regIp,jdbcType=NVARCHAR}
+	  WHEN NOT MATCHED THEN INSERT (COMP_CD, DLV_CD, DLV_NM, DLV_ADDR, SORT_ORD, USE_YN, REG_DTTM, REG_USER, REG_IP)
+	     VALUES (s.COMP_CD, s.DLV_CD, #{dlvNm,jdbcType=NVARCHAR}, NULLIF(#{dlvAddr,jdbcType=NVARCHAR},N''), #{sortOrd,jdbcType=INTEGER}, #{useYn,jdbcType=VARCHAR},
+	             CONVERT(VARCHAR(19),GETDATE(),120), #{regUser,jdbcType=NVARCHAR}, #{regIp,jdbcType=NVARCHAR});
+	]]></update>
+	<delete id="deleteDlvPlace" parameterType="java.util.HashMap"><![CDATA[
+	  DELETE FROM TBL_DLV_PLACE WHERE COMP_CD = #{compCd,jdbcType=VARCHAR} AND DLV_CD = #{dlvCd,jdbcType=VARCHAR}
+	]]></delete>
 	<update id="updatePoDlv" parameterType="java.util.HashMap"><![CDATA[
 	  UPDATE TBL_PO_MST
 	     SET DLV_TO = NULLIF(#{dlvTo,jdbcType=NVARCHAR},N'')

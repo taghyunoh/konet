@@ -3344,7 +3344,6 @@ public class UserController {
 				for (Map<String,Object> r : rows) { if (r == null) continue; Object v = m.get(String.valueOf(r.get("poSeq"))); if (v != null) r.put("dlvTo", v); }
 			} catch (Exception e) { log.error(" poDlvFill ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
 		}
-		/* 전에 적은 입고처 — 입고처 칸의 고르기 목록 */
 		/* 입고처만 저장 (2026-12-29 매입전환 창 「없으면 입력도 가능하게」) — 발주서의 다른 칸은 건드리지 않는다. 회사(COMP_CD)로 막는다 */
 		@RequestMapping(value="/mangr/poDlvSet.do", method = RequestMethod.POST)
 		@ResponseBody
@@ -3360,14 +3359,42 @@ public class UserController {
 			} catch (Exception e) { log.error(" poDlvSet ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
 			return res;
 		}
-		@RequestMapping(value="/mangr/poDlvRecent.do", method = RequestMethod.POST)
+		/* ★기타입고처 (2026-12-29 「창고 관리에서 등록 · 창고별현황/이동에는 변동 없고 · 입고창고 콤보로」) — TBL_DLV_PLACE. 표가 없으면(DDL docs/sql/20261229_dlv_place.sql 전) ok=N · 빈 목록 */
+		@RequestMapping(value="/prod/dlvPlaceList.do", method = RequestMethod.POST)
 		@ResponseBody
-		public Map<String,Object> poDlvRecent(HttpSession session) {
-			Map<String,Object> res = new HashMap<String,Object>(); res.put("data", new java.util.ArrayList<Object>());
+		public Map<String,Object> dlvPlaceList(@RequestParam(value="useOnly", required=false) String useOnly, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>(); res.put("ok", "N"); res.put("data", new java.util.ArrayList<Object>());
 			if (session.getAttribute("s_comp_cd") == null) return res;
-			try { Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", session.getAttribute("s_comp_cd")); res.put("data", svc.selectPoDlvRecent(p)); }
-			catch (Exception e) { log.error(" poDlvRecent ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
+			try {
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); p.put("useOnly", "Y".equalsIgnoreCase(useOnly) ? "Y" : "");
+				res.put("data", svc.selectDlvPlaceList(p)); res.put("ok", "Y");
+			} catch (Exception e) { log.error(" dlvPlaceList ERROR (DDL 20261229_dlv_place.sql 실행 전이면 정상) : " + e.getMessage()); }
 			return res;
+		}
+		@RequestMapping(value="/prod/dlvPlaceSave.do", method = RequestMethod.POST)
+		public ResponseEntity<String> dlvPlaceSave(@RequestBody Map<String,Object> b, HttpServletRequest request, HttpSession session) {
+			try {
+				if (!adjLoggedIn(session) || session.getAttribute("s_comp_cd") == null) return ResponseEntity.status(401).body(ADJ_LOGIN_MSG);
+				String cd = poStr(b.get("dlvCd")).trim().toUpperCase(), nm = poStr(b.get("dlvNm")).trim(), ad = poStr(b.get("dlvAddr")).trim();
+				if (!cd.matches("[A-Z0-9_]{1,20}")) return ResponseEntity.status(400).body("코드는 영문 대문자·숫자·_ 1~20자입니다.");
+				if (nm.isEmpty()) return ResponseEntity.status(400).body("입고처 이름이 필요합니다.");
+				if (nm.length() > 80 || ad.length() > 200) return ResponseEntity.status(400).body("이름은 80자, 주소·담당자는 200자까지입니다.");
+				int so = 0; try { so = (int) Double.parseDouble(String.valueOf(b.get("sortOrd"))); } catch (Exception e) { so = 0; }
+				Map<String,Object> p = new HashMap<String,Object>();
+				p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); p.put("dlvCd", cd); p.put("dlvNm", nm); p.put("dlvAddr", ad);
+				p.put("sortOrd", so); p.put("useYn", "N".equals(b.get("useYn")) ? "N" : "Y");
+				p.put("regUser", String.valueOf(session.getAttribute("s_user_id"))); p.put("regIp", request.getRemoteAddr());
+				return ResponseEntity.ok(String.valueOf(svc.upsertDlvPlace(p)));
+			} catch (Exception e) { log.error(" dlvPlaceSave ERROR : " + e.getMessage()); return ResponseEntity.status(500).body("저장에 실패했습니다."); }
+		}
+		/* 지워도 이미 저장한 발주서의 입고처 글(DLV_TO)은 그대로 남는다 */
+		@RequestMapping(value="/prod/dlvPlaceDelete.do", method = RequestMethod.POST)
+		public ResponseEntity<String> dlvPlaceDelete(@RequestBody Map<String,Object> b, HttpSession session) {
+			try {
+				if (!adjLoggedIn(session) || session.getAttribute("s_comp_cd") == null) return ResponseEntity.status(401).body(ADJ_LOGIN_MSG);
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); p.put("dlvCd", poStr(b.get("dlvCd")).trim());
+				return ResponseEntity.ok(String.valueOf(svc.deleteDlvPlace(p)));
+			} catch (Exception e) { log.error(" dlvPlaceDelete ERROR : " + e.getMessage()); return ResponseEntity.status(500).body("지우지 못했습니다."); }
 		}
 		/* 로그인 알림 — 입고예정일이 3일 안쪽이거나 지났는데(30일 전까지) 아직 덜 들어온 발주서. 회사는 세션 것만. 칸·세션이 없으면 빈 목록(셸의 창이 안 뜬다) */
 		@RequestMapping(value="/mangr/poDueSoon.do", method = RequestMethod.POST)
