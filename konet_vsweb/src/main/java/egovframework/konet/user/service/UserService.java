@@ -466,6 +466,8 @@ public interface UserService {
 	java.util.List<java.util.Map<String,Object>> selectDlvPlaceList(java.util.Map<String,Object> p) throws Exception;   // 기타입고처 (2026-12-29)
 	int upsertDlvPlace(java.util.Map<String,Object> p) throws Exception;
 	int deleteDlvPlace(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectSlipDlvList(java.util.Map<String,Object> p) throws Exception;   // 판매·매입 전표의 기타입고처 (2026-12-29)
+	int updateSlipDlv(java.util.Map<String,Object> p) throws Exception;
 	int updatePoDlv(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDtlWhList(java.util.Map<String,Object> p) throws Exception;   // 줄별 입고 창고 (2026-12-18)
 	int updatePoDtlWhByRow(java.util.Map<String,Object> p) throws Exception;

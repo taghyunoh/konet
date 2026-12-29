@@ -10905,6 +10905,25 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	<delete id="deleteDlvPlace" parameterType="java.util.HashMap"><![CDATA[
 	  DELETE FROM TBL_DLV_PLACE WHERE COMP_CD = #{compCd,jdbcType=VARCHAR} AND DLV_CD = #{dlvCd,jdbcType=VARCHAR}
 	]]></delete>
+	<!-- 판매·매입 전표의 기타입고처 (2026-12-29) — DLV_TO (docs/sql/20261229_slip_dlv_to.sql). 이 칸을 보는 문장은 아래 둘뿐(컨트롤러가 try 로 감싼다 — 칸이 없어도 전표는 그대로 되게). gb : P 매입 · S 판매 -->
+	<select id="selectSlipDlvList" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+	  <choose>
+	    <when test="gb == 'P'.toString()">SELECT PURCH_SEQ AS seq, DLV_TO AS dlvTo FROM TBL_PURCHASE_MST</when>
+	    <otherwise>SELECT SALE_SEQ AS seq, DLV_TO AS dlvTo FROM TBL_SALES_TRX_MST</otherwise>
+	  </choose>
+	   WHERE ACTION_YN = 'Y' AND ISNULL(DLV_TO,'') &lt;&gt; '' AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	  <if test="seq != null"><choose>
+	    <when test="gb == 'P'.toString()">AND PURCH_SEQ = #{seq,jdbcType=BIGINT}</when>
+	    <otherwise>AND SALE_SEQ = #{seq,jdbcType=BIGINT}</otherwise>
+	  </choose></if>
+	</select>
+	<update id="updateSlipDlv" parameterType="java.util.HashMap">
+	  <choose>
+	    <when test="gb == 'P'.toString()">UPDATE TBL_PURCHASE_MST SET DLV_TO = NULLIF(#{dlvTo,jdbcType=NVARCHAR},N'') WHERE PURCH_SEQ = #{seq,jdbcType=BIGINT}</when>
+	    <otherwise>UPDATE TBL_SALES_TRX_MST SET DLV_TO = NULLIF(#{dlvTo,jdbcType=NVARCHAR},N'') WHERE SALE_SEQ = #{seq,jdbcType=BIGINT}</otherwise>
+	  </choose>
+	     AND ACTION_YN = 'Y' AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	</update>
 	<update id="updatePoDlv" parameterType="java.util.HashMap"><![CDATA[
 	  UPDATE TBL_PO_MST
 	     SET DLV_TO = NULLIF(#{dlvTo,jdbcType=NVARCHAR},N'')

@@ -281,7 +281,7 @@
            연결이 있어야 정보 현황 ▸ 진행 현황의 견적 「판매등록」 단계가 센다. 견적 없는 판매는 지금처럼 그대로 된다. --%>
       <button class="sa-btn teal" onclick="saQtOpen()" title="채택된 견적서를 골라 품목·단가를 담습니다.&#10;이 판매가 그 견적에서 나왔다는 연결이 함께 저장됩니다(진행 현황 ▸ 견적 판매등록).">📄 견적서</button>
       <div class="sa-fld" style="flex:0 0 120px"><label>담당자</label><input type="text" id="saMgrNm" readonly style="background:#f5f7f9"></div>
-      <div class="sa-fld" style="flex:0 0 130px"><label>창고</label><select id="saWhNm" title="이 전표의 창고 — 재고가 여기서 빠집니다(2026-09-16)"></select></div>
+      <div class="sa-fld" style="flex:0 0 130px"><label>창고<span id="saDpNote" style="color:#6b3fa0"></span></label><select id="saWhNm" onchange="saDpChange()" title="이 전표의 창고 — 재고가 여기서 빠집니다(기타입고처를 고르면 기본창고에서)"></select></div>
       <%-- 일괄등록 (2026-08-06 — 매입등록과 동일) — 거래처는 그대로 두고 일자만 바꿔 여러 상품을 일자별 전표로 저장 --%>
       <button class="sa-btn teal" onclick="saBatchOpen()" title="거래처가 선택된 상태에서 일자만 바꿔 여러 상품을 일자별 전표로 저장합니다">일괄등록</button>
       <%-- 납품일자 = 원장에 잡히는 날. 비우면 판매일자를 그대로 쓴다.
@@ -1330,22 +1330,49 @@ function saReload(){
 /* ★창고 셀렉트 (2026-09-16 P3) — 값 = 창고코드, 글자 = 이름. 목록은 /prod/whList.do(사용 중인 창고), 처음엔 기본창고.
      전표를 불러오면 saWhSet(저장된 코드·이름) 으로 맞춘다(옛 전표는 코드가 비어 이름 '물류창고' 만 있다 → 기본창고). */
 var _saWh=[];
+/* ★기타입고처 (2026-12-29 「판매등록·매입등록에도」) — 창고 관리에서 등록한 받는 곳(TBL_DLV_PLACE). 창고가 아니다 : 콤보 값 'D:코드'.
+     · saWhCd()·saWhNmTxt() 는 늘 «진짜 창고»를 준다(열어 둔 전표의 창고 _saDpWh, 새로 골랐으면 기본창고) — 재고·줄 창고·인쇄는 종전 그대로
+     · 전표에는 글(이름, 주소)이 DLV_TO 로 남는다. saDpVal() : 글 = 저장 · '' = 비움 · undefined = 안 보냄(목록에 없는 옛 글은 콤보를 바꾸기 전엔 지킨다) */
+var _saDp=[], _saDpWh='', _saDpChg=false;
+function saDpIs(){ var e=document.getElementById('saWhNm'); return !!e && String(e.value||'').indexOf('D:')===0; }
+function saDpTxt(d){ return d.dlvNm+(d.dlvAddr?', '+d.dlvAddr:''); }
+function saDpOf(){ var v=document.getElementById('saWhNm').value; return _saDp.filter(function(d){ return 'D:'+d.dlvCd===v; })[0]||null; }
+function saDpOpts(){ return _saDp.length ? '<optgroup label="기타입고처">'+_saDp.map(function(d){ return '<option value="D:'+esc(d.dlvCd)+'" title="'+esc(saDpTxt(d))+'">'+esc(d.dlvNm)+'</option>'; }).join('')+'</optgroup>' : ''; }
+function saDpHit(t){ t=String(t||'').trim(); if(!t) return null; var nm=t.split(',')[0].trim();
+  return _saDp.filter(function(d){ return saDpTxt(d)===t; })[0] || _saDp.filter(function(d){ return d.dlvNm===nm; })[0] || null; }
+function saDpVal(){ if(saDpIs()){ var d=saDpOf(); return d ? saDpTxt(d) : undefined; } return (_cur && _cur.dlvTo && !_saDpChg) ? undefined : ''; }
+function saDpReal(){ return _saWh.filter(function(w){ return _saDpWh && w.whCd===_saDpWh; })[0] || _saWh.filter(function(w){ return w.defaultYn==='Y'; })[0] || _saWh[0] || null; }
+function saDpMark(){
+  var e=document.getElementById('saWhNm'), h=document.getElementById('saDpNote'); if(!e) return; var on=saDpIs(), d=on?saDpOf():null, w=on?saDpReal():null;
+  e.style.background=on?'#f3ecff':''; e.style.color=on?'#6b3fa0':''; e.style.borderColor=on?'#c9b3ea':'';
+  Array.prototype.forEach.call(e.querySelectorAll('option, optgroup'), function(o){ o.style.background=on?'#fff':''; o.style.color=on?'#1f2a37':''; });
+  if(h){ h.textContent=on?' · 재고 '+((w||{}).whNm||'기본창고'):''; h.title=d?saDpTxt(d):''; } }
+function saDpChange(){ _saDpChg=true; _saDpWh=''; saDpMark(); }
+function saDpOff(){ if(saDpIs()){ var w=saDpReal(); saWhSet(w?w.whCd:'', ''); } _saDpChg=false; }   /* 새 전표·복사 — 앞 전표의 기타입고처가 따라가지 않게 */
+function saDpCell(o){ var t=String(o.dlvTo||'').trim(); return t ? '<span style="color:#6b3fa0;font-weight:700" title="'+esc('기타입고처 : '+t+'\n재고 : '+(o.whNm||''))+'">📍 '+esc(t.split(',')[0])+'</span>' : esc(o.whNm); }
+function saDpBad(t){ var j={}; try{ j=JSON.parse(t); }catch(e){} return j.dlvFail===true; }
+var saDPBAD='<br><span style="font-size:12.5px;color:#c0392b">⚠ 기타입고처는 저장되지 않았습니다(전표는 저장됨)</span>';
 function saWhLoad(){
+  post('/prod/dlvPlaceList.do','useOnly=Y').then(function(r){ return r.json(); }).then(function(j){ if(j&&j.ok==='Y') _saDp=j.data||[]; }).catch(function(){}).then(saWhLoad2); }
+function saWhLoad2(){
   fetch(CTX+'/prod/whList.do',{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'useOnly=Y' })
     .then(function(r){ return r.json(); }).then(function(j){
       _saWh=(j&&j.data)||[]; var e=document.getElementById('saWhNm'); if(!e) return;
       var cur=e.value;
-      e.innerHTML=_saWh.map(function(w){ return '<option value="'+w.whCd+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+w.whNm+'</option>'; }).join('');
-      if(cur && _saWh.some(function(w){ return w.whCd===cur; })) e.value=cur; else saWhSet('','');
+      e.innerHTML=_saWh.map(function(w){ return '<option value="'+w.whCd+'"'+(w.defaultYn==='Y'?' data-def="1"':'')+'>'+w.whNm+'</option>'; }).join('')+saDpOpts();
+      if(cur && Array.prototype.some.call(e.options, function(o){ return o.value===cur; })){ e.value=cur; saDpMark(); } else if(_cur) saWhSet(_cur.whCd, _cur.whNm, _cur.dlvTo); else saWhSet('','');
     }).catch(function(){});
 }
-function saWhCd(){ var e=document.getElementById('saWhNm'); return e ? (e.value||'') : ''; }
-function saWhNmTxt(){ var e=document.getElementById('saWhNm'); return (e && e.selectedIndex>=0) ? e.options[e.selectedIndex].text : ''; }
-function saWhSet(cd, nm){
+function saWhCd(){ var e=document.getElementById('saWhNm'); if(saDpIs()) return (saDpReal()||{}).whCd||''; return e ? (e.value||'') : ''; }
+function saWhNmTxt(){ var e=document.getElementById('saWhNm'); if(saDpIs()) return (saDpReal()||{}).whNm||''; return (e && e.selectedIndex>=0) ? e.options[e.selectedIndex].text : ''; }
+function saWhSet(cd, nm, dlv){
   var e=document.getElementById('saWhNm'); if(!e) return;
+  var dp=saDpHit(dlv); _saDpChg=false; _saDpWh=dp?(cd||''):'';
+  if(dp){ e.value='D:'+dp.dlvCd; saDpMark(); return; }   /* 기타입고처가 적힌 전표 (2026-12-29) */
   var hit=_saWh.filter(function(w){ return cd && w.whCd===cd; })[0] || _saWh.filter(function(w){ return nm && w.whNm===nm; })[0]
         || _saWh.filter(function(w){ return w.defaultYn==='Y'; })[0] || _saWh[0];
   if(hit) e.value=hit.whCd;
+  saDpMark();
 }
 function saLoadMasters(){
   saWhLoad();                                                     // 창고 목록(2026-09-16 P3)
@@ -1397,6 +1424,7 @@ window.konetShown=function(){
 
 /* ── 전표 입력 ────────────────────────────────────────── */
 function saNew(){
+  saDpOff();
   _cur = null; _curNet = 0; _rows = [];
   _shareUrl = '';                 /* 전표가 바뀌면 공개 주소도 다시 받는다 (2026-09-09) */
   _xrefNm = {};                       // 거래처가 비워지므로 그 거래처 표기표도 비운다
@@ -1749,7 +1777,7 @@ function saSave(){
     saleNo: document.getElementById('saNo').value,
     custCd: venCd, custNm: document.getElementById('saVenNm').value,
     mgrCd: document.getElementById('saMgrNm').dataset.cd||'', mgrNm: document.getElementById('saMgrNm').value,
-    whCd: saWhCd(), whNm: saWhNmTxt(),
+    whCd: saWhCd(), whNm: saWhNmTxt(), dlvTo: saDpVal(),
     totBoxQty:t.box, totEaQty:t.ea, totQty:t.qty,
     supplyAmt:t.sup, vatAmt:t.vat, totAmt:t.tot, dcAmt:n(document.getElementById('saDcAmt').value),
     payGb: document.getElementById('saPayGb').value, payAmt:n(document.getElementById('saPayAmt').value),
@@ -1765,7 +1793,7 @@ function saSave(){
     saAdjGuard(items).then(function(go){ return go ? saFixGuard(items) : false; }).then(function(go){ if(!go) return;   /* 재고조정 뒤 품목의 수량이 달라졌으면 한 번 묻는다 (2026-11-25) · 맞춘 날짜보다 앞 날짜면 한 번 알린다(saFixGuard) */
     post('/mangr/salesTrxSave.do', dto, true).then(function(r){
       return r.text().then(function(t2){ if(!r.ok) throw new Error(t2); return t2; });
-    }).then(function(){ swOk('저장했습니다.'); saNew(); saLoad(); })
+    }).then(function(t2){ swOk('저장했습니다.'+(saDpBad(t2)?saDPBAD:'')); saNew(); saLoad(); })
       .catch(function(e){ swErr('저장에 실패했습니다.<br><span style="font-size:12.5px;color:#3d4d5c">'+esc(e.message)+'</span>'); });
     });
   });
@@ -2032,7 +2060,7 @@ function saRowHtml(o, i){
     + '<td style="color:#5a6b7a; font-size:12.5px">'+esc(o.custCd)+'</td>'   /* 거래처 코드 (2026-10-19) */
     + '<td class="txt" style="text-align:left">'+esc(o.custNm)+'</td><td>'+esc(o.mgrNm)+'</td>'
     + '<td>'+n(o.prodCnt)+'</td><td class="num">'+fmt(o.totAmt)+'</td>'
-    + '<td>'+esc(o.whNm)+'</td><td>'+esc(o.regUser)+'</td></tr>'
+    + '<td>'+saDpCell(o)+'</td><td>'+esc(o.regUser)+'</td></tr>'
     + saItlRow(o, i);
 }
 /* ── ☑ 상품코드 같이보기 (2026-12-11) ── 전표 줄 밑에 그 전표의 품목 줄. 줄 자료는 기간의 매입·판매 명세 조회(/mangr/trxStatLines.do)에서 판매(gb S)만 골라 전표번호로 묶는다.
@@ -2233,7 +2261,7 @@ function saApply(d){
   /* 저장된 전표를 열 때도 그 거래처의 부가세 설정을 적용한다 —
      안 하면 직전에 보던 거래처의 설정이 남아 금액이 달리 보인다. */
   saVenVat(_vendors.filter(function(x){ return String(x.vendorCd)===String(d.custCd||''); })[0]);
-  saWhSet(d.whCd, d.whNm);
+  saWhSet(d.whCd, d.whNm, d.dlvTo);
   document.getElementById('saDlvDt').value = d.dlvDt ? fmtDt(d.dlvDt) : '';
   document.getElementById('saRemark').value = d.remark||'';
   document.getElementById('saPayGb').value = d.payGb||'외상';
@@ -2303,6 +2331,7 @@ function saCopyPick(cd){
     var d = j&&j.data; if(!d) return;
     saApply(d);                       // 명세를 그대로 올린 뒤
     _cur = null; _curNet = 0;         // 새 전표로 돌린다 — 현잔고에 반영된 게 없다
+    saDpOff();
     document.getElementById('saDt').value = dt;
     /* ★납품일자는 비운다(=판매일로 저장) — 원본 전표의 납품일자가 남으면 원장·수금에서 원본 날짜로 들어간다
          (2026-11-09 샐러드 플러스 12월 5장이 01-08 전표를 복사해 납품일자 20260108 로 저장 → 원장 12월에서 사라짐). */
@@ -3161,7 +3190,7 @@ function saBatchApply(){
             saleSeq:null, saleDt:d, dlvDt:d, saleNo:no,
             custCd:venCd, custNm:venNm,
             mgrCd: document.getElementById('saMgrNm').dataset.cd||'', mgrNm: document.getElementById('saMgrNm').value||'',
-            whCd: saWhCd(), whNm: saWhNmTxt(),
+            whCd: saWhCd(), whNm: saWhNmTxt(), dlvTo: saDpVal()||'',
             totBoxQty:t.box, totEaQty:t.ea, totQty:t.qty,
             supplyAmt:t.sup, vatAmt:t.vat, totAmt:t.tot, dcAmt:0,
             payGb: document.getElementById('saPayGb').value||'외상', payAmt:0,

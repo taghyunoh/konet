@@ -1859,7 +1859,7 @@ function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value;
   var over=_cv.filter(function(r){ return r.qty>0 && r.remain>=0 && r.qty>r.remain; }).length;
   var dlv=document.getElementById('cvDlv').value.trim(), dlvChg=dlv!==String(_cur.dlvTo||'').trim();   /* 입고처 — 바뀌었을 때만 발주서에 저장 */
   var run=function(){
-    var b={ poSeq:_cur.poSeq, purchDt:dt, whCd:cvWhCd(), whNm:cvWhNmTxt()||'물류창고', payGb:document.getElementById('cvPay').value, items:items };
+    var b={ poSeq:_cur.poSeq, purchDt:dt, whCd:cvWhCd(), whNm:cvWhNmTxt()||'물류창고', payGb:document.getElementById('cvPay').value, dlvTo:dlv, items:items };
     document.getElementById('cvGo').disabled=true;
     post('/mangr/poToPurchase.do', b, true).then(function(r){ return r.text().then(function(x){ if(!r.ok) throw new Error(x); return x; }); })
       .then(function(x){ var j={}; try{ j=JSON.parse(x); }catch(e){}

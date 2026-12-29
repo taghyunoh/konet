@@ -268,7 +268,7 @@
       <div class="pu-fld" style="flex:0 0 120px"><label>담당자</label><input type="text" id="puMgrNm" readonly style="background:#f5f7f9"></div>
       <%-- ★입고 창고를 눈에 띄게 (2026-12-16 사용자 「매입등록 화면 창고 칸도 구분되게 해줘요」) — 발주서 매입전환 창과 같은 모양 : 노란 띠 + 굵은 파란 글 · 사업장별 묶음 · 기본창고 ★.
            라벨 옆에 고른 창고의 사업장(본사 = 초록 · 지사 = 주황)이 붙는다(puWhMark). 띠는 box-shadow 라 줄 높이·옆 칸 자리를 안 바꾼다. --%>
-      <div class="pu-fld pu-whfld" id="puWhFld" style="flex:0 0 150px"><label title="이 전표 상품이 처음 들어온 창고 — 그 뒤 다른 창고로 옮긴 것은 줄 끝 창고 칸에 마우스를 올리면 보입니다">최초입고</label><select id="puWhNm" title="이 전표 상품이 처음 들어온 창고(최초입고) — 재고가 여기로 들어옵니다" onchange="puWhMark(); puLwSync()"></select></div>
+      <div class="pu-fld pu-whfld" id="puWhFld" style="flex:0 0 150px"><label title="이 전표 상품이 처음 들어온 창고 — 그 뒤 다른 창고로 옮긴 것은 줄 끝 창고 칸에 마우스를 올리면 보입니다">최초입고<span id="puDpNote" style="color:#6b3fa0"></span></label><select id="puWhNm" title="이 전표 상품이 처음 들어온 창고(최초입고) — 재고가 여기로 들어옵니다" onchange="puDpChange(); puWhMark(); puLwSync()"></select></div>
       <%-- 일괄등록 (2026-08-06 요청) — 거래처는 그대로 두고 일자만 바꿔 여러 상품을 한 번에 전표로 저장 --%>
       <button class="pu-btn teal" onclick="puBatchOpen()" title="거래처가 선택된 상태에서 일자만 바꿔 여러 상품을 한 번에 전표로 저장합니다">일괄등록</button>
       <%-- 발주서 (2026-10-30 사용자 「매입등록에서 해당 자료에 대하여 발주서 정보 보여줘요, 일괄등록 옆에」) — 이 전표의 줄이 들고 있는 발주 연결(poSeq)로 발주서를 읽어 보여 준다.
@@ -1055,7 +1055,31 @@ function puReload(){
 /* ★창고 셀렉트 (2026-09-16 P3) — 값 = 창고코드, 글자 = 이름. 목록은 /prod/whList.do(사용 중인 창고), 처음엔 기본창고.
      전표를 불러오면 puWhSet(저장된 코드·이름) 으로 맞춘다(옛 전표는 코드가 비어 이름 '물류창고' 만 있다 → 기본창고). */
 var _puWh=[];
+/* ★기타입고처 (2026-12-29 「판매등록·매입등록에도」) — 창고 관리에서 등록한 받는 곳(TBL_DLV_PLACE). 창고가 아니다 : 콤보 값 'D:코드'.
+     · puWhCd()·puWhNmTxt() 는 늘 «진짜 창고»를 준다(열어 둔 전표의 창고 _puDpWh, 새로 골랐으면 기본창고) — 재고·줄 창고·인쇄는 종전 그대로
+     · 전표에는 글(이름, 주소)이 DLV_TO 로 남는다. puDpVal() : 글 = 저장 · '' = 비움 · undefined = 안 보냄(목록에 없는 옛 글은 콤보를 바꾸기 전엔 지킨다) */
+var _puDp=[], _puDpWh='', _puDpChg=false;
+function puDpIs(){ var e=document.getElementById('puWhNm'); return !!e && String(e.value||'').indexOf('D:')===0; }
+function puDpTxt(d){ return d.dlvNm+(d.dlvAddr?', '+d.dlvAddr:''); }
+function puDpOf(){ var v=document.getElementById('puWhNm').value; return _puDp.filter(function(d){ return 'D:'+d.dlvCd===v; })[0]||null; }
+function puDpOpts(){ return _puDp.length ? '<optgroup label="기타입고처">'+_puDp.map(function(d){ return '<option value="D:'+esc(d.dlvCd)+'" title="'+esc(puDpTxt(d))+'">'+esc(d.dlvNm)+'</option>'; }).join('')+'</optgroup>' : ''; }
+function puDpHit(t){ t=String(t||'').trim(); if(!t) return null; var nm=t.split(',')[0].trim();
+  return _puDp.filter(function(d){ return puDpTxt(d)===t; })[0] || _puDp.filter(function(d){ return d.dlvNm===nm; })[0] || null; }
+function puDpVal(){ if(puDpIs()){ var d=puDpOf(); return d ? puDpTxt(d) : undefined; } return (_cur && _cur.dlvTo && !_puDpChg) ? undefined : ''; }
+function puDpReal(){ return _puWh.filter(function(w){ return _puDpWh && w.whCd===_puDpWh; })[0] || _puWh.filter(function(w){ return w.defaultYn==='Y'; })[0] || _puWh[0] || null; }
+function puDpMark(){
+  var e=document.getElementById('puWhNm'), h=document.getElementById('puDpNote'); if(!e) return; var on=puDpIs(), d=on?puDpOf():null, w=on?puDpReal():null;
+  e.style.background=on?'#f3ecff':''; e.style.color=on?'#6b3fa0':''; e.style.borderColor=on?'#c9b3ea':'';
+  Array.prototype.forEach.call(e.querySelectorAll('option, optgroup'), function(o){ o.style.background=on?'#fff':''; o.style.color=on?'#1f2a37':''; });
+  if(h){ h.textContent=on?' · 재고 '+((w||{}).whNm||'기본창고'):''; h.title=d?puDpTxt(d):''; } }
+function puDpChange(){ _puDpChg=true; _puDpWh=''; puDpMark(); }
+function puDpOff(){ if(puDpIs()){ var w=puDpReal(); puWhSet(w?w.whCd:'', ''); } _puDpChg=false; }   /* 새 전표·복사 — 앞 전표의 기타입고처가 따라가지 않게 */
+function puDpCell(o){ var t=String(o.dlvTo||'').trim(); return t ? '<span style="color:#6b3fa0;font-weight:700" title="'+esc('기타입고처 : '+t+'\n재고 : '+(o.whNm||''))+'">📍 '+esc(t.split(',')[0])+'</span>' : esc(o.whNm); }
+function puDpBad(t){ var j={}; try{ j=JSON.parse(t); }catch(e){} return j.dlvFail===true; }
+var puDPBAD='<br><span style="font-size:12.5px;color:#c0392b">⚠ 기타입고처는 저장되지 않았습니다(전표는 저장됨)</span>';
 function puWhLoad(){
+  post('/prod/dlvPlaceList.do','useOnly=Y').then(function(r){ return r.json(); }).then(function(j){ if(j&&j.ok==='Y') _puDp=j.data||[]; }).catch(function(){}).then(puWhLoad2); }
+function puWhLoad2(){
   fetch(CTX+'/prod/whList.do',{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'useOnly=Y' })
     .then(function(r){ return r.json(); }).then(function(j){
       _puWh=(j&&j.data)||[]; var e=document.getElementById('puWhNm'); if(!e) return;
@@ -1065,12 +1089,13 @@ function puWhLoad(){
       if(_puWh.some(function(w){ return w.siteNm; })){ var g={}, ord=[]; _puWh.forEach(function(w){ var k=w.siteNm||''; if(!g[k]){ g[k]=[]; ord.push(k); } g[k].push(w); });
         e.innerHTML=ord.map(function(k){ return '<optgroup label="'+esc(k||'사업장 없음')+'">'+g[k].map(one).join('')+'</optgroup>'; }).join(''); }
       else e.innerHTML=_puWh.map(one).join('');
-      if(cur && _puWh.some(function(w){ return w.whCd===cur; })){ e.value=cur; puWhMark(); } else puWhSet('','');
+      e.insertAdjacentHTML('beforeend', puDpOpts());
+      if(cur && Array.prototype.some.call(e.options, function(o){ return o.value===cur; })){ e.value=cur; puWhMark(); puDpMark(); } else if(_cur) puWhSet(_cur.whCd, _cur.whNm, _cur.dlvTo); else puWhSet('','');
       puLwColApply(); puLwSync();   /* 줄 창고 칸 — 창고가 둘 이상일 때만 (2026-12-16) */
     }).catch(function(){});
 }
-function puWhCd(){ var e=document.getElementById('puWhNm'); return e ? (e.value||'') : ''; }
-function puWhNmTxt(){ var e=document.getElementById('puWhNm'); return (e && e.selectedIndex>=0) ? String(e.options[e.selectedIndex].text||'').replace(/ ★$/,'') : ''; }   /* ★(기본창고 표시)는 이름이 아니다 — 전표·인쇄에 안 적히게 뗀다 (2026-12-16) */
+function puWhCd(){ var e=document.getElementById('puWhNm'); if(puDpIs()) return (puDpReal()||{}).whCd||''; return e ? (e.value||'') : ''; }
+function puWhNmTxt(){ var e=document.getElementById('puWhNm'); if(puDpIs()) return (puDpReal()||{}).whNm||''; return (e && e.selectedIndex>=0) ? String(e.options[e.selectedIndex].text||'').replace(/ ★$/,'') : ''; }   /* ★(기본창고 표시)는 이름이 아니다 — 전표·인쇄에 안 적히게 뗀다 (2026-12-16) */
 /* 라벨 옆 사업장 한마디 (2026-12-16) — 본사 창고 = 초록 「본사」, 지사 = 주황 「어비리」. 사업장이 없는 창고는 비운다 */
 /* ★매입 때는 창고를 고르지 않는다 (2026-12-17 사용자 「매입때 창고고르는 것도 없애고 창고이동시 지정하게」) — 매입은 늘 기본창고로 잡히고, 실제 어느 창고에 넣었는지는 「창고 이동」 화면에서 정한다.
      그래서 창고 칸은 감춘다. 이미 기본창고가 아닌 창고로 저장된 옛 전표를 열었을 때만 보인다(무엇인지 보이고 기본창고로 되돌릴 수 있게). */
@@ -1244,12 +1269,14 @@ function puLwApply(){
   puLwClose(); puRender();
   if(window._toast) _toast(o.prodCd+' — '+puLwLab(r.t)+' '+fmtQ(r.mq)+' · '+puLwLab(r.cur)+' '+fmtQ(r.rem)+' 로 나눴습니다');
 }
-function puWhSet(cd, nm){
+function puWhSet(cd, nm, dlv){
   var e=document.getElementById('puWhNm'); if(!e) return;
+  var dp=puDpHit(dlv); _puDpChg=false; _puDpWh=dp?(cd||''):'';
+  if(dp){ e.value='D:'+dp.dlvCd; puWhMark(); puDpMark(); return; }   /* 기타입고처가 적힌 전표 (2026-12-29) */
   var hit=_puWh.filter(function(w){ return cd && w.whCd===cd; })[0] || _puWh.filter(function(w){ return nm && w.whNm===nm; })[0]
         || _puWh.filter(function(w){ return w.defaultYn==='Y'; })[0] || _puWh[0];
   if(hit) e.value=hit.whCd;
-  puWhMark();
+  puWhMark(); puDpMark();
 }
 function puLoadMasters(){
   puWhLoad();                                                     // 창고 목록(2026-09-16 P3)
@@ -1302,6 +1329,7 @@ window.konetShown=function(){
 
 /* ── 전표 입력 ────────────────────────────────────────── */
 function puNew(){
+  puDpOff();
   _origOn=false; (function(c){ if(c) c.checked=false; })(document.getElementById('puOrigCk'));   // 새 전표는 편집 표로 (원본보기 2026-12-17)
   _cur = null; _curNet = 0; _rows = []; _rtRefClosed=''; _poDuePend={};
   var ub=document.getElementById('puUndoBtn'); if(ub) ub.style.display='none';   /* 신규 전표엔 원위치할 반품이 없다 */
@@ -1741,6 +1769,7 @@ function puWhGuard(items){
     + '<div style="display:inline-block;padding:7px 16px;border-radius:10px;background:#fff7d6;border:2px solid #e0b93a;font-size:19px;font-weight:800;color:#1b4f86">🏬 '+esc(solo ? solo.lab : nm)+'</div>'
     + (solo ? '<div style="margin-top:8px;color:#c0392b;font-weight:700">⚠ 전표 창고는 '+esc(nm)+' 인데<br>모든 줄('+solo.n+'줄 · 수량 '+fmtQ(solo.q)+')을 '+esc(solo.lab)+' 로 보냅니다</div>' : '')
     + (headNone ? '<div style="margin-top:4px;font-size:12.5px;color:#c0392b;font-weight:700">전표 창고('+esc(nm)+')로 들어가는 줄은 없습니다</div>' : '')
+    + (puDpIs() ? '<div style="margin-top:6px;font-size:13px;color:#6b3fa0;font-weight:700">📍 기타입고처 : '+esc((puDpOf()||{}).dlvNm||'')+' <span style="font-weight:400">(재고는 위 창고로)</span></div>' : '')
     + (!solo && w && w.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(w.siteNm)+(w.hqYn==='Y' && w.siteNm!=='본사'?' (본사)':'')+(w.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
     + (chg ? '<div style="margin-top:8px;color:#c0392b;font-weight:700;white-space:nowrap">⚠ 창고가 바뀝니다 : '+esc(oldNm)+' → '+esc(nm)+'</div><div style="font-size:12.5px;color:#c0392b">재고가 '+esc(nm)+' 쪽으로 옮겨 잡힙니다</div>' : '')
     + (split ? '<div style="margin:10px auto 0;display:inline-block;text-align:left;padding:8px 14px;border-radius:10px;background:#fff7e8;border:1px solid #f0cf9a;font-size:13.5px;line-height:1.8">'
@@ -1983,7 +2012,7 @@ function puSaveGo(){
     purchNo: document.getElementById('puNo').value,
     vendorCd: venCd, vendorNm: document.getElementById('puVenNm').value,
     mgrCd: document.getElementById('puMgrNm').dataset.cd||'', mgrNm: document.getElementById('puMgrNm').value,
-    whCd: puWhCd(), whNm: puWhNmTxt(),
+    whCd: puWhCd(), whNm: puWhNmTxt(), dlvTo: puDpVal(),
     totBoxQty:t.box, totEaQty:t.ea, totQty:t.qty,
     supplyAmt:t.sup, vatAmt:t.vat, totAmt:t.tot, dcAmt:n(document.getElementById('puDcAmt').value),
     payGb: document.getElementById('puPayGb').value, payAmt:n(document.getElementById('puPayAmt').value),
@@ -1993,7 +2022,7 @@ function puSaveGo(){
   /* 성공 여부를 promise 로 돌려준다 — 일괄등록이 '저장 후 팝업 유지' 흐름에서 결과를 봐야 한다(2026-08-06) */
   return post('/mangr/purchaseSave.do', dto, true).then(function(r){
     return r.text().then(function(t2){ if(!r.ok) throw new Error(t2); return t2; });
-  }).then(function(){ return puPoDueFlush(items); })   /* 발주분 창에서 고친 「남는 수량 입고예정일」 (2026-12-09) */
+  }).then(function(t2){ var bad=puDpBad(t2); return puPoDueFlush(items).then(function(dm){ return (dm||'')+(bad?puDPBAD:''); }); })   /* 발주분 창에서 고친 「남는 수량 입고예정일」 (2026-12-09) */
     .then(function(dm){ swOk('저장했습니다.'+(dm||'')); puNew(); puLoad(); return true; })
     .catch(function(e){ swErr('저장에 실패했습니다.<br><span style="font-size:12.5px;color:#3d4d5c">'+esc(e.message)+'</span>'); return false; });
 }
@@ -2067,7 +2096,7 @@ function puRowHtml(o, i){
     + (n(o.undoFromCnt)?' <span style="display:inline-block;font-size:11px;font-weight:800;color:#1b5e9e;background:#eaf2fb;border:1px solid #a9c4e3;border-radius:6px;padding:0 6px;margin-left:4px" title="그 반품을 원위치(재매입)한 줄 '+n(o.undoFromCnt)+'개">원위치 '+n(o.undoFromCnt)+'줄</span>':'')
     +'</td><td>'+esc(o.mgrNm)+'</td>'
     + '<td>'+n(o.prodCnt)+'</td><td class="num">'+fmt(o.totAmt)+'</td>'
-    + '<td onmouseenter="puTipList('+i+',this)" onmouseleave="puTipHide()" style="cursor:help">'+esc(o.whNm)+'</td><td>'+esc(o.regUser)+'</td></tr>'
+    + '<td onmouseenter="puTipList('+i+',this)" onmouseleave="puTipHide()" style="cursor:help">'+puDpCell(o)+'</td><td>'+esc(o.regUser)+'</td></tr>'
     + puItlRow(o, i);
 }
 /* ── ☑ 상품코드 같이보기 (2026-12-11) ── 전표 줄 밑에 그 전표의 품목 줄. 줄 자료는 기간의 매입·판매 명세 조회(/mangr/trxStatLines.do)에서 매입(gb P)만 골라 전표번호로 묶는다.
@@ -2426,7 +2455,7 @@ function puApply(d){
   /* 저장된 전표를 열 때도 그 거래처의 부가세 설정을 적용한다 —
      안 하면 직전에 보던 거래처의 설정이 남아 금액이 달리 보인다. */
   puVenVat(_vendors.filter(function(x){ return String(x.vendorCd)===String(d.vendorCd||''); })[0]);
-  puWhSet(d.whCd, d.whNm);
+  puWhSet(d.whCd, d.whNm, d.dlvTo);
   document.getElementById('puRemark').value = d.remark||'';
   document.getElementById('puPayGb').value = d.payGb||'외상';
   document.getElementById('puPayAmt').value = n(d.payAmt);
@@ -2482,6 +2511,7 @@ function puCopyPick(cd){
     var d = j&&j.data; if(!d) return;
     puApply(d);                       // 명세를 그대로 올린 뒤
     _cur = null; _curNet = 0;         // 새 전표로 돌린다 — 현잔고에 반영된 게 없다
+    puDpOff();
     document.getElementById('puDt').value = dt;
     if (ven) {
       var v = document.getElementById('puVenNm'); v.value = ven.vendorNm||''; v.dataset.cd = ven.vendorCd||'';
@@ -3235,7 +3265,7 @@ function puBatchApply(){
               purchSeq:null, purchDt:d, purchNo:no,
               vendorCd:venCd, vendorNm:venNm,
               mgrCd: document.getElementById('puMgrNm').dataset.cd||'', mgrNm: document.getElementById('puMgrNm').value||'',
-              whCd: puWhCd(), whNm: puWhNmTxt(),
+              whCd: puWhCd(), whNm: puWhNmTxt(), dlvTo: puDpVal()||'',
               totBoxQty:t.box, totEaQty:t.ea, totQty:t.qty,
               supplyAmt:t.sup, vatAmt:t.vat, totAmt:t.tot, dcAmt:0,
               payGb: document.getElementById('puPayGb').value||'외상', payAmt:0,

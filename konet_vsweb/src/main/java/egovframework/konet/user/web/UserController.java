@@ -3344,6 +3344,25 @@ public class UserController {
 				for (Map<String,Object> r : rows) { if (r == null) continue; Object v = m.get(String.valueOf(r.get("poSeq"))); if (v != null) r.put("dlvTo", v); }
 			} catch (Exception e) { log.error(" poDlvFill ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
 		}
+		/* ★판매·매입 전표의 기타입고처 (2026-12-29) — DLV_TO 는 따로 읽고 따로 쓴다. 칸이 없으면(DDL docs/sql/20261229_slip_dlv_to.sql 전) 오류를 삼키고 전표는 그대로 간다. gb : P 매입 · S 판매 */
+		private Map<String,String> slipDlvMap(String gb, Long seq, HttpSession session) {
+			Map<String,String> m = new HashMap<String,String>();
+			if (session.getAttribute("s_comp_cd") == null) return m;
+			try {
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("gb", gb); p.put("seq", seq); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
+				for (Map<String,Object> d : svc.selectSlipDlvList(p)) if (d != null && d.get("seq") != null) m.put(String.valueOf(d.get("seq")), poStr(d.get("dlvTo")));
+			} catch (Exception e) { log.error(" slipDlvMap ERROR (DDL 20261229_slip_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
+			return m;
+		}
+		/** 못 적었으면 true — 전표는 이미 저장됐다. dlvTo 가 null 이면(화면이 안 보냄 · 모바일) 건드리지 않는다 */
+		private boolean slipDlvFail(String gb, Long seq, String dlvTo, HttpSession session) {
+			if (dlvTo == null || seq == null || seq <= 0 || session.getAttribute("s_comp_cd") == null) return false;
+			String t = dlvTo.trim(); if (t.length() > 300) return true;
+			try {
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("gb", gb); p.put("seq", seq); p.put("dlvTo", t); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd")));
+				svc.updateSlipDlv(p); return false;
+			} catch (Exception e) { log.error(" slipDlv 저장 ERROR (DDL 20261229_slip_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); return !t.isEmpty(); }
+		}
 		/* 입고처만 저장 (2026-12-29 매입전환 창 「없으면 입력도 가능하게」) — 발주서의 다른 칸은 건드리지 않는다. 회사(COMP_CD)로 막는다 */
 		@RequestMapping(value="/mangr/poDlvSet.do", method = RequestMethod.POST)
 		@ResponseBody
@@ -4056,6 +4075,7 @@ public class UserController {
 				String u = String.valueOf(session.getAttribute("s_user_id"));
 				dto.setRegUser(u); dto.setUpdUser(u); dto.setRegIp(request.getRemoteAddr()); dto.setUpdIp(request.getRemoteAddr());
 				int n = svc.savePurchase(dto);
+				if (!poStr(body.get("dlvTo")).trim().isEmpty()) slipDlvFail("P", dto.getPurchSeq(), poStr(body.get("dlvTo")), session);   // 매입전환에서 고른 기타입고처를 전표에도 (2026-12-29)
 				Map<String,Object> q = new HashMap<String,Object>();
 				q.put("poSeq", poSeq); q.put("purchSeq", dto.getPurchSeq()); q.put("regUser", u);
 				svc.updatePoPurchSeq(q);   // 「마지막으로 만든 전표」 — 목록·상태 띠 표시용(입고·잔량은 명세 연결로 센다)
@@ -4499,7 +4519,10 @@ public class UserController {
 		@ResponseBody
 		public Map<String,Object> purchaseList(@ModelAttribute("DTO") egovframework.konet.user.model.PurchaseDTO dto, HttpSession session) throws Exception {
 			Map<String,Object> response = new HashMap<String,Object>();
-			response.put("data", svc.selectPurchaseList(dto));
+			java.util.List<egovframework.konet.user.model.PurchaseDTO> rows = svc.selectPurchaseList(dto);
+			Map<String,String> dm = slipDlvMap("P", null, session);   // 기타입고처 (2026-12-29)
+			if (!dm.isEmpty() && rows != null) for (egovframework.konet.user.model.PurchaseDTO r : rows) r.setDlvTo(dm.get(String.valueOf(r.getPurchSeq())));
+			response.put("data", rows);
 			return response;
 		}
 		/* 품목 매입이력 (2026-11-05 「매입등록도 같은 식으로 품목 검색」) — 품목 하나의 매입전표 줄 전부 */
@@ -4515,7 +4538,9 @@ public class UserController {
 		@ResponseBody
 		public Map<String,Object> purchaseDetail(@ModelAttribute("DTO") egovframework.konet.user.model.PurchaseDTO dto, HttpSession session) throws Exception {
 			Map<String,Object> response = new HashMap<String,Object>();
-			response.put("data", svc.selectPurchaseOne(dto));
+			egovframework.konet.user.model.PurchaseDTO one = svc.selectPurchaseOne(dto);
+			if (one != null) one.setDlvTo(slipDlvMap("P", one.getPurchSeq(), session).get(String.valueOf(one.getPurchSeq())));   // 기타입고처 (2026-12-29)
+			response.put("data", one);
 			response.put("lineWhOk", svc.purchLineWhOk() ? "Y" : "N");   // 줄별 창고 칸이 있는 DB 인지 — 화면이 「창고」 칸을 열지 정한다 (2026-12-16)
 			return response;
 		}
@@ -4578,7 +4603,8 @@ public class UserController {
 					it.setWhCd(lw);
 				}
 				int n = svc.savePurchase(dto);
-				return ResponseEntity.ok("{\"rows\":" + n + ",\"purchSeq\":" + dto.getPurchSeq() + ",\"purchNo\":\"" + dto.getPurchNo() + "\"}");
+				boolean dlvFail = slipDlvFail("P", dto.getPurchSeq(), dto.getDlvTo(), session);
+				return ResponseEntity.ok("{\"rows\":" + n + ",\"purchSeq\":" + dto.getPurchSeq() + ",\"purchNo\":\"" + dto.getPurchNo() + "\",\"dlvFail\":" + dlvFail + "}");
 			} catch (IllegalStateException e) { return ResponseEntity.status(409).body(e.getMessage()); }   // 업무 규칙 거절(날짜·번호 겹침 등) — 2026-11-16
 			  catch (Exception e) { log.error(" purchaseSave ERROR : " + e.getMessage()); return ResponseEntity.status(500).body(e.getMessage()); }
 		}
@@ -4933,7 +4959,10 @@ public class UserController {
 		@ResponseBody
 		public Map<String,Object> salesTrxList(@ModelAttribute("DTO") egovframework.konet.user.model.SalesTrxDTO dto, HttpSession session) throws Exception {
 			Map<String,Object> response = new HashMap<String,Object>();
-			response.put("data", svc.selectSalesTrxList(dto));
+			java.util.List<egovframework.konet.user.model.SalesTrxDTO> rows = svc.selectSalesTrxList(dto);
+			Map<String,String> dm = slipDlvMap("S", null, session);   // 기타입고처 (2026-12-29)
+			if (!dm.isEmpty() && rows != null) for (egovframework.konet.user.model.SalesTrxDTO r : rows) r.setDlvTo(dm.get(String.valueOf(r.getSaleSeq())));
+			response.put("data", rows);
 			return response;
 		}
 		/* 품목 판매이력 (2026-11-05 「판매등록도 발주서등록 검색처럼」) — 품목 하나의 판매전표 줄 전부 */
@@ -4949,7 +4978,9 @@ public class UserController {
 		@ResponseBody
 		public Map<String,Object> salesTrxDetail(@ModelAttribute("DTO") egovframework.konet.user.model.SalesTrxDTO dto, HttpSession session) throws Exception {
 			Map<String,Object> response = new HashMap<String,Object>();
-			response.put("data", svc.selectSalesTrxOne(dto));
+			egovframework.konet.user.model.SalesTrxDTO one = svc.selectSalesTrxOne(dto);
+			if (one != null) one.setDlvTo(slipDlvMap("S", one.getSaleSeq(), session).get(String.valueOf(one.getSaleSeq())));   // 기타입고처 (2026-12-29)
+			response.put("data", one);
 			return response;
 		}
 		/* ================= 거래명세서 보내기 (2026-09-09 신설) =================
@@ -5444,7 +5475,8 @@ public class UserController {
 				   화면이 보낸 담당자(거래처 담당자였던 값)는 쓰지 않는다 — 저장 길이 여럿(명세·일괄·카톡·엑셀 업로드)이라 관문에서 정한다. */
 				if (dto.getSaleSeq() == null || dto.getSaleSeq() <= 0) { dto.setMgrCd(u); dto.setMgrNm(empUserNm(session)); } else { dto.setMgrCd(null); dto.setMgrNm(null); }
 				int n = svc.saveSalesTrx(dto);
-				return ResponseEntity.ok("{\"rows\":" + n + ",\"saleSeq\":" + dto.getSaleSeq() + ",\"saleNo\":\"" + dto.getSaleNo() + "\"}");
+				boolean dlvFail = slipDlvFail("S", dto.getSaleSeq(), dto.getDlvTo(), session);
+				return ResponseEntity.ok("{\"rows\":" + n + ",\"saleSeq\":" + dto.getSaleSeq() + ",\"saleNo\":\"" + dto.getSaleNo() + "\",\"dlvFail\":" + dlvFail + "}");
 			} catch (IllegalStateException e) { return ResponseEntity.status(409).body(e.getMessage()); }   // 업무 규칙 거절(날짜·번호 겹침 등) — 2026-11-16
 			  catch (Exception e) { log.error(" salesTrxSave ERROR : " + e.getMessage()); return ResponseEntity.status(500).body(e.getMessage()); }
 		}

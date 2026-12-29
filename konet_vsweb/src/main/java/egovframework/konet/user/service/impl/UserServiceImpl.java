@@ -3664,6 +3664,8 @@ public class UserServiceImpl implements UserService {
 	@Override public java.util.List<java.util.Map<String,Object>> selectDlvPlaceList(java.util.Map<String,Object> p) throws Exception { return mapper.selectDlvPlaceList(p); }
 	@Override public int upsertDlvPlace(java.util.Map<String,Object> p) throws Exception { return mapper.upsertDlvPlace(p); }
 	@Override public int deleteDlvPlace(java.util.Map<String,Object> p) throws Exception { return mapper.deleteDlvPlace(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectSlipDlvList(java.util.Map<String,Object> p) throws Exception { return mapper.selectSlipDlvList(p); }
+	@Override public int updateSlipDlv(java.util.Map<String,Object> p) throws Exception { return mapper.updateSlipDlv(p); }
 	@Override public int updatePoDlv(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDlv(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDtlWhList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDtlWhList(p); }
 	@Override public int updatePoDtlWhByRow(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDtlWhByRow(p); }

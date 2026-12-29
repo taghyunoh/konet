@@ -85,6 +85,9 @@ public class SalesTrxDTO {
     public void setMgrNm(String mgrNm) { this.mgrNm = mgrNm; }
     public String getWhCd() { return whCd; }
     public void setWhCd(String whCd) { this.whCd = whCd; }
+    private String  dlvTo;         // 기타입고처 글 (2026-12-29) — null = 화면이 안 보냄(저장된 값 유지), 빈 글 = 지움. 재고는 안 본다
+    public String getDlvTo() { return dlvTo; }
+    public void setDlvTo(String dlvTo) { this.dlvTo = dlvTo; }
     public String getWhNm() { return whNm; }
     public void setWhNm(String whNm) { this.whNm = whNm; }
     public Double getTotBoxQty() { return totBoxQty; }
