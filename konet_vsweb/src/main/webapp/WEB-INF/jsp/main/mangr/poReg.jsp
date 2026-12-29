@@ -166,6 +166,10 @@
   table.g th, table.lst th{ background:#d9edf7 !important; color:#1f2a37 !important; font-weight:700; border:1px solid #9fb6c3 !important; box-shadow:inset 0 -1px 0 #9fb6c3, inset 0 1px 0 #9fb6c3; }
   table.g td, table.lst td{ border:1px solid #c9d3dc; }
   table.g tr.tot td{ background:#fcf8e3 !important; color:#1f2a37; font-weight:800; }
+/* 입고처 칸 색 구분 (2026-12-29 「색깔구분」) — 발주서 화면·매입전환 창 둘 다 옅은 주황. 적은 글은 진하게, 안내 글은 흐리게 */
+  input#dlvTo, input#cvDlv{ background:#fffaf2 !important; border:1px solid #f5d3a6 !important; color:#8f5a22 !important; font-weight:600; }
+  input#dlvTo::placeholder, input#cvDlv::placeholder{ color:#b99a78; font-weight:400; }
+  input#dlvTo:focus, input#cvDlv:focus{ outline:none; border-color:#e08a1e !important; box-shadow:0 0 0 2px rgba(224,138,30,.2); }
 </style>
 </head>
 <body>
@@ -212,6 +216,8 @@
       </table>
     </div>
     <div class="hd" style="margin-top:8px">
+      <%-- 입고처 (2026-12-29 사용자 「기존프로세스는 그대로 발주서 등록시 입고처만 등록할수있게」) — 판매처로 바로 가는 발주의 실제 받는 곳. 재고·매입전환은 위 「입고 창고」만 본다. 칸 = TBL_PO_MST.DLV_TO --%>
+      <label title="코네트로 들어오지 않고 판매처로 바로 가는 발주의 «실제 받는 곳»입니다(이름 · 주소 · 담당자).&#10;적으면 발주서 인쇄·카톡 공유의 「입고 장소」에 창고 이름 대신 이 글이 찍힙니다.&#10;재고·매입전환·판매등록은 바뀌지 않습니다 — 위 「입고 창고」 그대로입니다.&#10;코네트 창고로 들어오면 비워 두세요.">입고처</label><input type="text" id="dlvTo" list="dlvToList" maxlength="300" autocomplete="off" style="flex:.7; min-width:260px; height:30px" placeholder="판매처로 바로 갈 때만 — 받는 곳 이름 · 주소 · 담당자"><datalist id="dlvToList"></datalist>
       <label>비고</label><input type="text" id="remark" style="flex:1; min-width:300px" placeholder="발주서에 찍히는 비고">
     </div>
     <div class="bar">
@@ -423,8 +429,12 @@
     <div style="margin-top:10px; max-height:max(160px, calc(94vh - 300px)); overflow:auto; border:1px solid var(--bd)">
       <table class="g cvt" style="width:100%; min-width:640px"><thead><tr><th style="width:26px">#</th><th style="width:86px">코드</th><th>상품명</th><th style="width:36px">입수</th><th style="width:44px">발주</th><th style="width:48px">기입고</th><th style="width:44px">잔량</th><th class="cvin" style="width:62px" title="이번에 들어온 BOX 수 — 여기에 넣습니다">이번 BOX</th><th class="cvin" style="width:40px" title="이번에 들어온 낱개(EA) 수 — 여기에 넣습니다">EA</th><th style="width:48px">합계</th><th style="width:172px" title="[✕] = 그 줄 날짜 지우기. 이번에 다 안 들어오는 줄 — 남는 수량이 들어올 날. 고치면 매입전표를 만들 때 그 줄의 입고예정일로 적습니다(알림이 그 날로 뜹니다)">남는 수량 · 입고예정일</th><th id="cvLwTh" style="width:240px; display:none" title="줄 창고 — 이 줄만 위에서 고른 창고가 아닌 다른 창고로 넣을 때. 누르면 전체 또는 일부 수량을 다른 창고로 보냅니다">창고</th></tr></thead><tbody id="cvBody"></tbody></table>
     </div>
-    <div id="cvSum" style="margin-top:8px; font-size:13px; color:#37475a"></div>
-    <div style="margin-top:4px; font-size:12px; color:#6b7a89">「이번 입고」는 <b>잔량</b>으로 채워 둡니다. 안 들어온 줄은 0 으로 두면 전표에서 빠집니다. 잔량보다 많이 넣으면 <span style="color:#c0392b">초과 입고</span>로 표시하고 한 번 물을 뿐 막지 않습니다.<br>일부만 들어온 줄은 맨 끝 칸에 <b>남는 수량</b>이 보입니다 — 그 수량이 들어올 날을 <b>입고예정일</b>에 적어 두면 로그인 알림·공지사항에 그 날로 뜹니다. 몇 번에 나눠 들어와도 그때마다 다시 적으면 됩니다.</div>
+    <%-- 입고처 (2026-12-29 「여기에 있으면 따라오고 없으면 입력도 가능하게」) — 발주서의 입고처로 채우고, 고치거나 새로 적으면 전표를 만든 뒤 그 발주서에 저장한다(/mangr/poDlvSet.do). 재고는 입고 창고대로 --%>
+    <div style="display:flex; align-items:center; gap:10px 22px; flex-wrap:wrap; margin-top:8px">
+      <div id="cvSum" style="font-size:13px; color:#37475a"></div>
+      <label for="cvDlv" style="display:flex; align-items:center; gap:7px; flex:0 1 600px; font-size:13px; font-weight:700; color:#b85c00; white-space:nowrap" title="판매처로 바로 가는 발주의 실제 받는 곳입니다. 발주서에 적었으면 따라오고, 여기서 적으면 매입전표를 만들 때 발주서에도 저장됩니다. 재고는 입고 창고로 들어갑니다">📍 입고처
+        <input type="text" id="cvDlv" list="dlvToList" maxlength="300" autocomplete="off" data-nonav="1" placeholder="판매처로 바로 갈 때만 — 받는 곳 이름 · 주소 · 담당자" style="flex:1; min-width:0; height:28px; padding:0 9px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit; font-size:13px; color:#1f2d3a"></label>
+    </div>
     <div id="cvWarn" style="margin-top:12px; color:#c0392b; font-size:12.5px; display:none"></div>
   </div>
   <div class="pf"><button class="btn" onclick="cvClose()">취소</button> <button class="btn blue" id="cvGo" onclick="cvGo()">매입전표 만들기</button></div>
@@ -1440,7 +1450,7 @@ function poStatSet(kind, txt){ var el=document.getElementById('stat'); if(!el) r
   /* 'edit' = 아무것도 안 보인다 (2026-12-24 사용자 「기존수정중 … 내용 제거」 → 「발주서 회색 글도 제거」) — 어느 발주서인지는 위 번호 칸·아래 목록의 선택 줄이 말한다 */
   if(ed){ el.className='trx-st'; el.textContent=''; el.title=''; return; }   /* 회색 글(발주서 일자 - 번호 · 공유 N회 …)도 뺐다 — 사용자 「발주서 회색 글도 제거」(2026-12-24). 공유 횟수는 아래 목록 「카톡 공유」 칸·[전송이력]에 있다 */
   el.className='trx-st new'; el.textContent='🆕 신규 발주서'+(txt?' — '+txt:''); el.title='새 발주서입니다 — [저장]하면 새로 등록됩니다'; }
-function poNew(){ _cur=null; _rows=[]; _reqPend=[]; poWhSet('',''); document.getElementById('poDt').value=today(); document.getElementById('mgrNm').value='${sessionScope.s_user_nm}'; venPick('',''); document.getElementById('remark').value=''; document.getElementById('poNo').value=''; document.getElementById('dueDt').value=''; dueTagPaint(); poDtChanged(); render(); setButtons(); poCvStat(); poStatSet('new', ''); }
+function poNew(){ _cur=null; _rows=[]; _reqPend=[]; poWhSet('',''); document.getElementById('poDt').value=today(); document.getElementById('mgrNm').value='${sessionScope.s_user_nm}'; venPick('',''); document.getElementById('remark').value=''; document.getElementById('dlvTo').value=''; document.getElementById('poNo').value=''; document.getElementById('dueDt').value=''; dueTagPaint(); poDtChanged(); render(); setButtons(); poCvStat(); poStatSet('new', ''); }
 /* ── 입고예정일 (2026-12-08) ──
    dueDiff  = 오늘부터 예정일까지 날수(음수 = 지남) · 날짜가 아니면 null
    dueBadge = D-n 꼬리표 글 — 3일 안쪽 주황 · 오늘·지남 빨강 · 그보다 멀면 회색
@@ -1533,6 +1543,10 @@ function dueTagPaint(){ var e=document.getElementById('dueTag'), v=document.getE
   e.style.display=''; e.style.padding='0'; e.innerHTML=dueBadge(df); e.title=(df<=3)?'로그인할 때 「입고 예정 발주」 창에 뜨는 범위입니다(다 들어오면 빠집니다)':'예정일 3일 전부터 로그인할 때 알림 창에 뜹니다'; }
 function poDtChanged(){ if(_cur) return; var d=document.getElementById('poDt').value; if(!d) return; post('/mangr/poNextNo.do','poDt='+encodeURIComponent(d)).then(function(r){return r.json();}).then(function(j){ document.getElementById('poNo').value=(j&&j.data)||'0001'; }).catch(function(){}); }
 function setButtons(){ var on=!!(_cur&&_cur.poSeq); ['btnDel','btnPrint','btnXls','btnKakao','btnLink','btnCv'].forEach(function(id){ document.getElementById(id).disabled=!on; }); }
+/* 입고처 고르기 목록 = 전에 적은 입고처(최근 것부터) (2026-12-29) */
+function dlvToLoad(){ post('/mangr/poDlvRecent.do','').then(function(r){ return r.json(); }).then(function(j){
+  document.getElementById('dlvToList').innerHTML=((j&&j.data)||[]).map(function(x){ return '<option value="'+esc(x.dlvTo)+'"></option>'; }).join(''); }).catch(function(){}); }
+dlvToLoad();
 function poSave(){
   var venCd=document.getElementById('venNm').dataset.cd||'', venNm=document.getElementById('venNm').value||'';
   if(!document.getElementById('poDt').value){ toast('발주일자를 선택하세요.','⚠️'); return; }
@@ -1554,19 +1568,20 @@ function poSave(){
   var dto={ poSeq:_cur?_cur.poSeq:null, dueDt:dueV, poDt:document.getElementById('poDt').value, poNo:document.getElementById('poNo').value, vendorCd:venCd, vendorNm:venNm,
     /* 담당자 = 발주서를 처음 쓴 로그인 사용자(아이디·이름 한 쌍). 남의 발주서를 고쳐 저장해도 담당자는 안 바뀐다 — 종전엔 코드만 편집자 아이디로 바뀌어 「K002 마스터」 같은 어긋난 쌍이 생겼다(2026-11-11) */
     mgrCd:(_cur&&_cur.mgrCd)?_cur.mgrCd:'${sessionScope.s_user_id}', mgrNm:(_cur&&_cur.mgrCd)?(_cur.mgrNm||document.getElementById('mgrNm').value):'${sessionScope.s_user_nm}', totBoxQty:t.box, totEaQty:t.ea, totQty:t.qty, supplyAmt:t.sup, vatAmt:t.vat, totAmt:t.tot, dcAmt:t.dc,
-    remark:document.getElementById('remark').value, items:items };
+    remark:document.getElementById('remark').value, dlvTo:document.getElementById('dlvTo').value.trim(), items:items }, dlvFail=false;
   var whFail=false, lineWhFail=false, pw=document.getElementById('poWh'); if(pw && _cvWhOk) dto.whCd=pw.value||'';
   /* 줄별 입고 창고 (2026-12-18) — 창고 목록을 받았을 때만 보낸다(못 받았으면 whCd 를 빼 서버가 있던 값을 지킨다). 위 창고와 같은 값은 빈 값 */
   dto.items=items.map(function(o){ var c={}; for(var k in o) c[k]=o[k]; if(pw && _cvWhOk) c.whCd=lineWhOwn(o); else delete c.whCd; delete c.whNm; return c; });   /* 입고 창고 (2026-12-16) — 창고 목록을 받았을 때만 보낸다 */
-  post('/mangr/poSave.do', dto, true).then(function(r){ try{ dueFail=(r.headers.get('X-Po-Due')==='FAIL'); lineFail=(r.headers.get('X-Po-LineDue')==='FAIL'); whFail=(r.headers.get('X-Po-Wh')==='FAIL'); lineWhFail=(r.headers.get('X-Po-LineWh')==='FAIL'); }catch(e){} return r.text().then(function(x){ if(!r.ok) throw new Error(x); return x; }); })
+  post('/mangr/poSave.do', dto, true).then(function(r){ try{ dueFail=(r.headers.get('X-Po-Due')==='FAIL'); lineFail=(r.headers.get('X-Po-LineDue')==='FAIL'); whFail=(r.headers.get('X-Po-Wh')==='FAIL'); lineWhFail=(r.headers.get('X-Po-LineWh')==='FAIL'); dlvFail=(r.headers.get('X-Po-Dlv')==='FAIL'); }catch(e){} return r.text().then(function(x){ if(!r.ok) throw new Error(x); return x; }); })
     .then(function(seq){ seq=String(seq||'').replace(/[^0-9]/g,'');   /* 응답이 감싸여 와도 숫자만 */
       shLoad();   /* 저장하면 잔량(입고예정)이 늘어 미달이 풀린다 — 배지를 다시 센다 (2026-09-16) */
       rqMarkSaved(seq, items);   /* 발주목록에서 담은 줄 → 「등록」 (2026-10-02) */
       toast('발주서를 저장했습니다.<br><span style="font-size:12.5px;color:#3d4d5c">번호 '+esc(document.getElementById('poDt').value)+' - '+esc(document.getElementById('poNo').value)+'</span>'
         +(dueFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 입고예정일은 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261208_po_due_dt.sql 실행 필요).</span>':'')
         +(whFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 입고 창고는 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261216_po_wh.sql 실행 필요).</span>':'')
+        +(dlvFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 입고처는 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261229_po_dlv_to.sql 실행 필요).</span>':'')
         +(lineWhFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 줄별 입고 창고는 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261218_po_dtl_wh.sql 실행 필요).</span>':'')
-        +(lineFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 줄별 입고예정일은 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261209_po_dtl_due_dt.sql 실행 필요).</span>':''),'✅'); poLoad(seq); poOpen(seq); loadStockInfo(); })   // 저장한 발주가 곧 「최근 발주」가 되므로 다시 읽는다
+        +(lineFail?'<br><span style="font-size:12.5px;color:#c0392b">⚠ 줄별 입고예정일은 저장되지 않았습니다 — DB 에 칸이 아직 없습니다(20261209_po_dtl_due_dt.sql 실행 필요).</span>':''),'✅'); poLoad(seq); poOpen(seq); loadStockInfo(); dlvToLoad(); })   // 저장한 발주가 곧 「최근 발주」가 되므로 다시 읽는다
     .catch(function(e){ toast('저장에 실패했습니다.<br><span style="font-size:12.5px;color:#c0392b">'+esc(e.message)+'</span>','⚠️'); });
 }
 /* 삭제 — 연결된 매입전표가 있어도 막지 않는다(사용자 확정 「메시지 처리」). 무엇이 끊기는지만 확인창에 적는다 (2026-09-16 P1-b) */
@@ -1576,7 +1591,7 @@ function poDelete(){ if(!_cur) return; poLinked(_cur.poSeq, function(lk){
   post('/mangr/poDelete.do','poSeq='+_cur.poSeq).then(function(r){ if(!r.ok) return r.text().then(function(x){ throw new Error(x); }); toast('삭제했습니다.','✅'); poNew(); poLoad(); loadStockInfo(); }).catch(function(e){ toast('삭제 실패: '+esc(e.message),'⚠️'); }); }); }); }
 /* cb = 다 올린 뒤 부를 함수(선택) — 전송이력 [📂 전표 열기]가 연 뒤 이력 창을 다시 띄우는 데 쓴다 (2026-09-10) */
 function poOpen(seq, cb){ post('/mangr/poDetail.do','poSeq='+seq).then(function(r){return r.json();}).then(function(j){ var m=j&&j.mst; if(!m){ toast('발주서를 찾을 수 없습니다.','⚠️'); return; }
-  _cur=m; _reqPend=[]; document.getElementById('poDt').value=d8(m.poDt); document.getElementById('poNo').value=m.poNo||''; venPick(m.vendorCd||'', m.vendorNm||''); document.getElementById('remark').value=m.remark||'';
+  _cur=m; _reqPend=[]; document.getElementById('poDt').value=d8(m.poDt); document.getElementById('poNo').value=m.poNo||''; venPick(m.vendorCd||'', m.vendorNm||''); document.getElementById('remark').value=m.remark||''; document.getElementById('dlvTo').value=m.dlvTo||'';
   document.getElementById('dueDt').value=d8(String(m.dueDt||'').replace(/[^0-9]/g,'')); dueTagPaint();   /* 입고예정일 (2026-12-08) */
   poWhSet(m.whCd||'', m.whNm||'');   /* 입고 창고 (2026-12-16) */
   if(m.mgrNm) document.getElementById('mgrNm').value=m.mgrNm;
@@ -1599,7 +1614,7 @@ function poLoad(selSeq){
 function listRender(){ if(_ph.mode) return;   /* 품목 발주이력이 목록 자리를 쓰는 동안은 안 덮는다 (2026-11-05) */
   var h='', ts=0, tv=0, tt=0, fv=(document.getElementById('cvFilt')||{}).value||'', shown=0;
   _list.forEach(function(o,i){ if(fv && (poCvDone(o)?'Y':'N')!==fv) return; shown++; ts+=n(o.supplyAmt); tv+=n(o.vatAmt); tt+=n(o.totAmt);
-    h+='<tr data-seq="'+o.poSeq+'" onclick="poOpen('+o.poSeq+')"><td>'+d8(o.poDt)+'</td><td>'+esc(o.poNo)+'</td><td class="l">'+esc(o.vendorNm)+'</td><td>'+esc(o.mgrNm)+'</td><td>'+n(o.prodCnt)+'</td><td class="r">'+fmtQ(o.totQty)+'</td><td class="r">'+fmt(o.supplyAmt)+'</td><td class="r">'+fmt(o.vatAmt)+'</td><td class="r">'+fmt(o.totAmt)+'</td><td>'+(n(o.shareCnt)?('💬 '+n(o.shareCnt)):'')+'</td>'+poCvCell(o)+dueCell(o)+'<td>'+esc(o.whNm||'')+'</td><td title="'+(o.purchNo?('마지막 매입전표 '+d8(o.purchDt)+'-'+esc(o.purchNo)):'')+'">'+poRcvLbl(o)+'</td><td>'+esc(o.regUser)+'</td></tr>'+poItlRow(o); });
+    h+='<tr data-seq="'+o.poSeq+'" onclick="poOpen('+o.poSeq+')"><td>'+d8(o.poDt)+'</td><td>'+esc(o.poNo)+'</td><td class="l">'+esc(o.vendorNm)+'</td><td>'+esc(o.mgrNm)+'</td><td>'+n(o.prodCnt)+'</td><td class="r">'+fmtQ(o.totQty)+'</td><td class="r">'+fmt(o.supplyAmt)+'</td><td class="r">'+fmt(o.vatAmt)+'</td><td class="r">'+fmt(o.totAmt)+'</td><td>'+(n(o.shareCnt)?('💬 '+n(o.shareCnt)):'')+'</td>'+poCvCell(o)+dueCell(o)+'<td'+(o.dlvTo?(' title="입고처 : '+esc(o.dlvTo)+'"'):'')+'>'+esc(o.whNm||'')+(o.dlvTo?' <span style="color:#b85c00;font-weight:700">📍입고처</span>':'')+'</td><td title="'+(o.purchNo?('마지막 매입전표 '+d8(o.purchDt)+'-'+esc(o.purchNo)):'')+'">'+poRcvLbl(o)+'</td><td>'+esc(o.regUser)+'</td></tr>'+poItlRow(o); });
   document.getElementById('lbody').innerHTML=h||'<tr><td colspan="15" class="empty">발주서가 없습니다.</td></tr>';
   document.getElementById('cnt').innerHTML='<b>'+shown+'</b>건'+(fv?(' / 전체 '+_list.length):'')+' · 공급가 <b>'+fmt(ts)+'</b> · 부가세 <b>'+fmt(tv)+'</b> · 합계 <b>'+fmt(tt)+'</b>'; }
 /* ── ☑ 상품코드 같이보기 (2026-12-11) ── 발주서 줄 밑에 그 발주서의 품목 줄. 줄 자료 = /mangr/poLineList.do(목록과 같은 조건 — 기간 · 거래처명)를 발주서 번호로 묶는다.
@@ -1725,6 +1740,7 @@ function poExcel(){ if(!_cur) return; var t=calcAll(), aoa=[];
   aoa.push(cut(['합계','','','','',t.box,t.ea,t.qty,'',t.amt,t.dc,t.sup,t.vat,t.tot,t.svc,'',''])); aoa.push([]);
   /* 입고예정일 (2026-12-08 사용자 「엑셀에도 입고예정일 나오게」) — 인쇄와 같은 자리 : 비고 바로 위 한 줄. 예정일이 없으면 줄을 안 넣는다. 화면 칸 값(비고와 같은 기준) */
   var dueX=document.getElementById('dueDt').value||''; if(dueDiff(dueX)!=null){ var dxd=new Date(+dueX.slice(0,4), +dueX.slice(5,7)-1, +dueX.slice(8,10)); aoa.push(['입고예정일', dueX+' ('+['일','월','화','수','목','금','토'][dxd.getDay()]+')']); }
+  var dlvX=document.getElementById('dlvTo').value.trim(); if(dlvX) aoa.push(['입고처', dlvX]);   /* 적었을 때만 (2026-12-29) */
   aoa.push(['비고', document.getElementById('remark').value||'']);
   var P=window.parent, fn='발주서_'+(_cur.vendorNm||'')+'_'+(_cur.poDt||'')+'-'+(_cur.poNo||'')+'.xlsx';
   function byLib(LIB){ var ws=LIB.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:6},{wch:12},{wch:36},{wch:18},{wch:6},{wch:8},{wch:8},{wch:10},{wch:10},{wch:12},{wch:8},{wch:12},{wch:10},{wch:12},{wch:8},{wch:20},{wch:12}]; var wb=LIB.utils.book_new(); LIB.utils.book_append_sheet(wb,ws,'발주서'); LIB.writeFile(wb,fn); }
@@ -1792,6 +1808,7 @@ function cvOpen(){ if(!_cur){ toast('먼저 발주서를 저장하세요.','⚠�
     var q=(rem>0 && o.closeYn!=='Y')?rem:0, box=Math.floor(q/pack), ea=q-box*pack;
     return { poDtlSeq:o.poDtlSeq, prodCd:o.prodCd, prodNm:o.prodNm, packQty:pack, poQty:n(o.qty), inQty:inq, remain:rem, closeYn:o.closeYn||'N', box:box, ea:ea, qty:q, due:(lineDueOwn(o)||hdDue()), due0:(lineDueOwn(o)||hdDue()), lw:(o.whCd||'') }; });   /* due = 남는 수량의 입고예정일(고친 줄만 보낸다, 2026-12-09) */
   document.getElementById('cvInfo').innerHTML='<b>'+esc(_cur.vendorNm)+'</b> · 발주 '+d8(_cur.poDt)+'-'+esc(_cur.poNo)+' · 품목 '+_cv.length+'종';
+  document.getElementById('cvDlv').value=document.getElementById('dlvTo').value.trim();   /* 발주서 화면의 입고처가 따라온다(아직 저장 안 한 글도) */
   document.getElementById('cvDt').value=today();
   cvWhSet(_cur.whCd||'', _cur.whNm||'');   /* 발주서에 정한 입고 창고로, 없으면 «기본창고»로 시작 (2026-12-17 「기본으로 보여주고 창고이동해서 진행하게」 — 종전엔 없으면 앞에 고르던 창고가 남았다) */   /* 발주서에 정한 입고 창고로 시작(2026-12-16) — 없으면 고르던 대로 */
   /* 발주서에서 줄마다 정한 입고 창고로 시작 (2026-12-18) — 전표 창고와 다를 때만 */
@@ -1826,18 +1843,24 @@ function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value;
   var dues=_cv.filter(function(r){ return cvLeft(r)>0 && r.poDtlSeq && r.due!==r.due0; }), poDv=d8(_cur.poDt), badDue=dues.filter(function(r){ return r.due && r.due<poDv; })[0];
   if(badDue){ toast('입고예정일이 발주일자보다 빠른 줄이 있습니다.<br><span style="font-size:12.5px;color:#3d4d5c">'+esc(badDue.prodNm||badDue.prodCd)+' · 입고예정 '+esc(badDue.due)+' · 발주일자 '+esc(poDv)+'</span>','⚠️'); return; }
   var over=_cv.filter(function(r){ return r.qty>0 && r.remain>=0 && r.qty>r.remain; }).length;
+  var dlv=document.getElementById('cvDlv').value.trim(), dlvChg=dlv!==String(_cur.dlvTo||'').trim();   /* 입고처 — 바뀌었을 때만 발주서에 저장 */
   var run=function(){
     var b={ poSeq:_cur.poSeq, purchDt:dt, whCd:cvWhCd(), whNm:cvWhNmTxt()||'물류창고', payGb:document.getElementById('cvPay').value, items:items };
     document.getElementById('cvGo').disabled=true;
     post('/mangr/poToPurchase.do', b, true).then(function(r){ return r.text().then(function(x){ if(!r.ok) throw new Error(x); return x; }); })
       .then(function(x){ var j={}; try{ j=JSON.parse(x); }catch(e){}
-        var done=function(dm){ cvClose();
+        var fin=function(dm){ cvClose();
           toast('매입전표를 만들었습니다.<br><span style="font-size:13px;color:#3d4d5c">매입일자 '+esc(dt)+' · 전표번호 <b>'+esc(j.purchNo||'')+'</b> · 품목 '+esc(j.rows||'')+'줄 · 수량 '+fmtQ(j.qty||0)+'</span><br><span style="font-size:12px;color:#6b7a89">매입 등록 화면에서 확인·수정할 수 있습니다. 발주서의 입고·잔량은 바로 반영됩니다.</span>'+dm,'✅');
           poLoad(_cur.poSeq); poOpen(_cur.poSeq); loadStockInfo(); };
-        if(!dues.length){ done(''); return; }
-        var dueBad=function(m){ done('<br><span style="font-size:12.5px;color:#c0392b">⚠ 남는 수량의 입고예정일은 저장되지 않았습니다'+(m?' — '+esc(m):'')+'</span>'); };
+        /* 전표는 이미 만들어졌다 — 입고처 저장이 안 돼도 전표는 그대로 두고 알려만 준다. 끝날 때까지 [매입전표 만들기]는 잠겨 있게 약속(promise)을 돌려준다 */
+        var done=function(dm){ if(!dlvChg){ fin(dm); return; }
+          var bad=function(m){ fin(dm+'<br><span style="font-size:12.5px;color:#c0392b">⚠ 입고처는 저장되지 않았습니다'+(m?' — '+esc(m):'')+'</span>'); };
+          return post('/mangr/poDlvSet.do', { poSeq:_cur.poSeq, dlvTo:dlv }, true).then(function(r){ return r.json(); })
+            .then(function(d){ if(d && d.result==='OK'){ fin(dm+'<br><span style="font-size:12.5px;color:#b85c00">📍 입고처를 발주서에 '+(dlv?'저장했습니다':'비웠습니다')+'.</span>'); dlvToLoad(); } else bad(d&&d.msg); }, function(){ bad(''); }); };
+        if(!dues.length) return done('');
+        var dueBad=function(m){ return done('<br><span style="font-size:12.5px;color:#c0392b">⚠ 남는 수량의 입고예정일은 저장되지 않았습니다'+(m?' — '+esc(m):'')+'</span>'); };
         return post('/mangr/poLineDue.do', { poSeq:_cur.poSeq, items:dues.map(function(r){ return { poDtlSeq:r.poDtlSeq, dueDt:r.due }; }) }, true).then(function(r){ return r.json(); })
-          .then(function(d){ if(d && d.result==='OK') done('<br><span style="font-size:12.5px;color:#1d4f91">남는 수량의 입고예정일 <b>'+dues.length+'줄</b>을 적었습니다.</span>'); else dueBad(d&&d.msg); }, function(){ dueBad(''); }); })
+          .then(function(d){ if(d && d.result==='OK') return done('<br><span style="font-size:12.5px;color:#1d4f91">남는 수량의 입고예정일 <b>'+dues.length+'줄</b>을 적었습니다.</span>'); return dueBad(d&&d.msg); }, function(){ return dueBad(''); }); })
       .catch(function(e){ toast('매입전환 실패<br><span style="font-size:12.5px;color:#c0392b;white-space:pre-line">'+esc(e.message)+'</span>','⚠️'); })
       .finally(function(){ document.getElementById('cvGo').disabled=false; }); };
   /* ★만들기 전에 «창고가 맞는지» 묻는다 (2026-12-16 사용자 「창고가 맞는지 메세지 하고 진행하게」) — 늘 한 번. 초과 입고 경고도 이 창에 같이(확인창 두 번 안 뜨게).
@@ -1857,6 +1880,7 @@ function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value;
         +lg.map(function(x){ return '<div style="white-space:nowrap">🏬 <b>'+esc(x.lab)+'</b>'+(x.head?' <span style="color:#6b7a89">(전표 창고)</span>':'')+' — '+x.n+'줄 · 수량 <b>'+fmtQ(x.q)+'</b></div>'; }).join('')+'</div>' : '')
     +(!solo && !split && whW && whW.siteNm ? '<div style="font-size:12.5px;color:#6b7a89;margin-top:4px">'+esc(whW.siteNm)+(whW.hqYn==='Y' && whW.siteNm!=='본사'?' (본사)':'')+(whW.defaultYn==='Y'?' · 기본창고':'')+'</div>' : '')
     +(whDiff ? '<div style="margin-top:8px;color:#c0392b;font-weight:700;white-space:nowrap">⚠ 발주서의 입고 창고 : '+esc(_cur.whNm||poWhCd)+'</div>' : '')
+    +(dlv ? '<div style="margin-top:8px;font-size:13px;color:#b85c00;font-weight:700;word-break:break-all">📍 입고처 : '+esc(dlv)+'</div>' : '')
     +'<div style="margin-top:10px;font-size:13px;color:#3d4d5c">매입일자 '+esc(dt)+' · 품목 '+_cv.filter(function(r){ return r.qty>0; }).length+'종'+(items.length>_cv.filter(function(r){ return r.qty>0; }).length ? ' (전표 '+items.length+'줄)' : '')+' · 수량 '+fmtQ(tq)+'</div>'
     +(over ? '<div style="margin-top:6px;color:#c0392b;font-size:13px">잔량보다 많이 넣은 줄이 <b>'+over+'개</b> 있습니다(초과 입고)</div>' : '')
     +'<div style="margin-top:10px;font-weight:700">'+(split ? '창고별 수량이 맞습니까?' : '창고가 맞습니까?')+'</div>';

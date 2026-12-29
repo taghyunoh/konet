@@ -203,7 +203,7 @@
   /* [같은 날] 「비고 조금우측으로」 — 금액(…원) 바로 뒤에 붙어 읽혔다 → 비고 칸 안쪽 왼쪽 여백 28px(머리줄도 같이) */
   .pd-hd .rm{ padding-left:28px; }
   /* 입고예정지 = 발주서의 입고 창고 (2026-12-17 「금액, 비고 사이에 입고예정지도 보여줘」) — 정하지 않았으면 — */
-  .pd-i .wh{ text-align:center; font-size:13.5px; font-weight:700; color:#1b4f86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pd-i .wh.no{ color:#b3bdc7; font-weight:400; }
+  .pd-i .wh{ text-align:center; font-size:13.5px; font-weight:700; color:#1b4f86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pd-i .wh.no{ color:#b3bdc7; font-weight:400; } .pd-i .wh.dl{ color:#b85c00; text-align:left; }
   .pd-i .rm{ padding-left:28px; min-width:0; font-size:13.5px; color:#48606f; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pd-i .rm .mg{ color:#8794a1; }
   /* 탭 */
@@ -505,7 +505,9 @@ function hnPoRow(x){
         return it.indexOf('pn ls mul') >= 0 ? it
           : it + '<span class="tq"><b>'+num(x.totQty)+'</b></span>'   /* 덜 들어온 것은 같은 줄 수량 칸에 「입고 n · 남음 m」로 이미 보인다 */
                + '<span class="am"><b>'+num(x.totAmt)+'</b>원</span>'; })()
-    + '<span class="wh'+(x.whNm?'':' no')+'" title="'+esc(x.whNm ? '입고 창고 '+x.whNm : '입고 창고 미지정 발주서')+'">'+esc(x.whNm||'미지정')+'</span>'
+    /* 입고처(판매처로 바로 가는 발주의 받는 곳)를 적었으면 창고 대신 주황 📍 로 (2026-12-29 업무 알림판에 입고처 보이게) */
+    + (x.dlvTo ? '<span class="wh dl" title="'+esc('입고처(판매처로 바로) : '+x.dlvTo)+'">📍 '+esc(x.dlvTo)+'</span>'
+    : '<span class="wh'+(x.whNm?'':' no')+'" title="'+esc(x.whNm ? '입고 창고 '+x.whNm : '입고 창고 미지정 발주서')+'">'+esc(x.whNm||'미지정')+'</span>')
     /* 비고 — 첫 줄 상태 앞(칸은 늘 둔다 — 비어도 상태가 제자리에 오게). 길면 … 으로 줄이고 마우스를 올리면 전부 */
     + '<span class="rm" title="'+esc((x.mgrNm ? '담당 '+x.mgrNm : '')+(x.mgrNm && x.remark ? ' · ' : '')+(x.remark||''))+'">'
     +   (x.mgrNm ? '<span class="mg">담당 '+esc(x.mgrNm)+'</span>' : '')+(x.mgrNm && x.remark ? '<span class="mg"> · </span>' : '')+esc(x.remark||'')+'</span>'

@@ -3256,6 +3256,7 @@ public class UserController {
 			java.util.List<Map<String,Object>> rows = svc.selectPoList(p);
 			poDueFill(rows, p);   /* 입고예정일(dueDt)을 끼워 준다 (2026-12-08) */
 			poWhFill(rows, p);    /* 입고 창고(whCd·whNm) (2026-12-16) */
+			poDlvFill(rows, p);   /* 입고처(dlvTo) (2026-12-29) */
 			poDueNextFill(rows, p);   /* 줄에 예정일을 따로 적은 발주서 — 덜 들어온 줄의 가장 빠른 예정일(dueNext)·가짓수(dueKinds) (2026-12-09) */
 			res.put("data", rows);
 			return res;
@@ -3332,6 +3333,42 @@ public class UserController {
 				for (Map<String,Object> r : rows) { if (r == null) continue; Map<String,Object> v = wh.get(String.valueOf(r.get("poSeq"))); if (v != null) { r.put("whCd", v.get("whCd")); r.put("whNm", v.get("whNm")); } }
 			} catch (Exception e) { log.error(" poWhFill ERROR (DDL 20261216_po_wh.sql 실행 전이면 정상) : " + e.getMessage()); }
 		}
+		/* ★입고처 (2026-12-29 사용자 「기존프로세스는 그대로 발주서 등록시 입고처만 등록할수있게」) — 코네트를 안 거치고 판매처로 바로 가는 발주의 «실제 받는 곳» 글. 입고 창고와 같은 방식 :
+		   TBL_PO_MST.DLV_TO 는 따로 읽어 dlvTo 로 끼운다. 칸이 없으면(DDL docs/sql/20261229_po_dlv_to.sql 전) 오류를 삼키고 그대로 간다. 재고·매입전환은 이 값을 안 본다 */
+		private void poDlvFill(java.util.List<Map<String,Object>> rows, Map<String,Object> p) {
+			if (rows == null || rows.isEmpty()) return;
+			try {
+				Map<String,Object> m = new HashMap<String,Object>();
+				for (Map<String,Object> d : svc.selectPoDlvList(p)) { if (d != null && d.get("poSeq") != null) m.put(String.valueOf(d.get("poSeq")), d.get("dlvTo")); }
+				if (m.isEmpty()) return;
+				for (Map<String,Object> r : rows) { if (r == null) continue; Object v = m.get(String.valueOf(r.get("poSeq"))); if (v != null) r.put("dlvTo", v); }
+			} catch (Exception e) { log.error(" poDlvFill ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
+		}
+		/* 전에 적은 입고처 — 입고처 칸의 고르기 목록 */
+		/* 입고처만 저장 (2026-12-29 매입전환 창 「없으면 입력도 가능하게」) — 발주서의 다른 칸은 건드리지 않는다. 회사(COMP_CD)로 막는다 */
+		@RequestMapping(value="/mangr/poDlvSet.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poDlvSet(@RequestBody Map<String,Object> body, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>(); res.put("result", "FAIL");
+			if (session.getAttribute("s_comp_cd") == null) { res.put("msg", "로그인이 필요합니다."); return res; }
+			long poSeq = poLongOf(body.get("poSeq")); String dlvTo = poStr(body.get("dlvTo")).trim();
+			if (poSeq <= 0) { res.put("msg", "발주서 번호가 없습니다."); return res; }
+			if (dlvTo.length() > 300) { res.put("msg", "입고처는 300자까지 적을 수 있습니다."); return res; }
+			try {
+				Map<String,Object> p = new HashMap<String,Object>(); p.put("poSeq", poSeq); p.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); p.put("dlvTo", dlvTo);
+				svc.updatePoDlv(p); res.put("result", "OK");
+			} catch (Exception e) { log.error(" poDlvSet ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
+			return res;
+		}
+		@RequestMapping(value="/mangr/poDlvRecent.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> poDlvRecent(HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>(); res.put("data", new java.util.ArrayList<Object>());
+			if (session.getAttribute("s_comp_cd") == null) return res;
+			try { Map<String,Object> p = new HashMap<String,Object>(); p.put("compCd", session.getAttribute("s_comp_cd")); res.put("data", svc.selectPoDlvRecent(p)); }
+			catch (Exception e) { log.error(" poDlvRecent ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + e.getMessage()); }
+			return res;
+		}
 		/* 로그인 알림 — 입고예정일이 3일 안쪽이거나 지났는데(30일 전까지) 아직 덜 들어온 발주서. 회사는 세션 것만. 칸·세션이 없으면 빈 목록(셸의 창이 안 뜬다) */
 		@RequestMapping(value="/mangr/poDueSoon.do", method = RequestMethod.POST)
 		@ResponseBody
@@ -3386,6 +3423,7 @@ public class UserController {
 				try { rows = svc.selectPoDueBoardLine(p); }
 				catch (Exception le) { log.error(" poDueBoard line ERROR (DDL 20261209_po_dtl_due_dt.sql 실행 전이면 정상) : " + le.getMessage()); rows = svc.selectPoDueBoard(p); }
 				poWhFill(rows, p);   /* 입고예정지(입고 창고 whNm) — 2026-12-17 「업무알림판 금액·비고 사이에 입고예정지」. 칸이 없는 DB 면 조용히 건너뛴다 */
+				poDlvFill(rows, p);  /* 입고처(dlvTo) — 적은 발주만 입고예정지 칸에 창고 대신 보인다 (2026-12-29) */
 				res.put("data", rows); res.put("more", rows != null && rows.size() >= 1000 ? "Y" : "N");
 				res.put("result", "OK");
 			} catch (Exception e) { log.error(" poDueBoard ERROR : " + e.getMessage()); res.put("result", "FAIL"); res.put("msg", "입고 예정 발주를 읽지 못했습니다."); }
@@ -3419,7 +3457,7 @@ public class UserController {
 			Map<String,Object> p = new HashMap<String,Object>(); p.put("poSeq", poSeq);
 			Map<String,Object> res = new HashMap<String,Object>();
 			Map<String,Object> mst = svc.selectPoMst(p);
-			if (mst != null) { java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, p); poWhFill(one, p); }   /* 입고예정일 (2026-12-08) · 입고 창고 (2026-12-16) */
+			if (mst != null) { java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, p); poWhFill(one, p); poDlvFill(one, p); }   /* 입고예정일 (2026-12-08) · 입고 창고 (2026-12-16) */
 			res.put("mst", mst);
 			java.util.List<Map<String,Object>> its = svc.selectPoDtl(p);
 			poDtlDueFill(its, p);   /* 줄별 입고예정일 (2026-12-09) — 따로 적은 줄만 dueDt 가 실린다 */
@@ -3478,6 +3516,10 @@ public class UserController {
 				String dueDt = hasDue ? String.valueOf(body.get("dueDt") == null ? "" : body.get("dueDt")).replaceAll("[^0-9]", "") : "";
 				if (hasDue && dueDt.length() != 0 && dueDt.length() != 8) return ResponseEntity.status(400).body("입고예정일이 올바르지 않습니다.");
 				if (hasDue && dueDt.length() == 8 && dueDt.compareTo(poDt.replaceAll("[^0-9]", "")) < 0) return ResponseEntity.status(400).body("입고예정일이 발주일자보다 빠릅니다.");
+				/* 입고처 (2026-12-29) — 화면이 dlvTo 를 실어 보낼 때만 손댄다(빈 글 = 없음) */
+				boolean hasDlv = body.containsKey("dlvTo");
+				String dlvTo = hasDlv ? String.valueOf(body.get("dlvTo") == null ? "" : body.get("dlvTo")).trim() : "";
+				if (dlvTo.length() > 300) return ResponseEntity.status(400).body("입고처는 300자까지 적을 수 있습니다.");
 				/* 입고 창고 (2026-12-16) — 화면이 whCd 를 실어 보낼 때만 손댄다(빈 글 = 정하지 않음). 창고 표에 없는 코드는 저장 전에 돌려보낸다 */
 				boolean hasWh = body.containsKey("whCd");
 				String poWh = hasWh ? String.valueOf(body.get("whCd") == null ? "" : body.get("whCd")).trim().toUpperCase() : "";
@@ -3589,8 +3631,19 @@ public class UserController {
 						if (!poWh.isEmpty()) whFail = true;   /* 발주서는 저장됐다 — 입고 창고만 못 적었다 */
 					}
 				}
-				if (dueFail || lineFail || whFail || lineWhFail) {
+				boolean dlvFail = false;
+				if (hasDlv && seq > 0) {
+					try {
+						Map<String,Object> vp = new HashMap<String,Object>(); vp.put("poSeq", seq); vp.put("compCd", String.valueOf(session.getAttribute("s_comp_cd"))); vp.put("dlvTo", dlvTo);
+						svc.updatePoDlv(vp);
+					} catch (Exception ve) {
+						log.error(" poSave dlvTo ERROR (DDL 20261229_po_dlv_to.sql 실행 전이면 정상) : " + ve.getMessage());
+						if (!dlvTo.isEmpty()) dlvFail = true;   /* 발주서는 저장됐다 — 입고처만 못 적었다 */
+					}
+				}
+				if (dueFail || lineFail || whFail || lineWhFail || dlvFail) {
 					ResponseEntity.BodyBuilder ok = ResponseEntity.ok();
+					if (dlvFail) ok.header("X-Po-Dlv", "FAIL");
 					if (whFail) ok.header("X-Po-Wh", "FAIL");
 					if (dueFail) ok.header("X-Po-Due", "FAIL");
 					if (lineFail) ok.header("X-Po-LineDue", "FAIL");
@@ -3780,7 +3833,7 @@ public class UserController {
 			   예정일이 있을 때만 dueTxt(「2026년 12월 23일 (수)」)를 싣는다 — 없거나 칸이 아직 없으면(DDL 전) 그 줄 자체가 안 나온다 */
 			try {
 				Map<String,Object> dq = new HashMap<String,Object>(); dq.put("poSeq", mst.get("poSeq")); dq.put("compCd", mst.get("compCd"));
-				java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, dq); poWhFill(one, dq);   /* 입고 창고 → 인쇄 「입고 장소」(mst.whNm, 2026-12-16) */
+				java.util.List<Map<String,Object>> one = new java.util.ArrayList<Map<String,Object>>(); one.add(mst); poDueFill(one, dq); poWhFill(one, dq); poDlvFill(one, dq);   /* 입고 창고 → 인쇄 「입고 장소」(mst.whNm, 2026-12-16) */
 				String dd = mst.get("dueDt") == null ? "" : String.valueOf(mst.get("dueDt")).replaceAll("[^0-9]", "");
 				if (dd.length() == 8) {
 					java.util.Calendar cal = java.util.Calendar.getInstance(); cal.setLenient(false); cal.clear();

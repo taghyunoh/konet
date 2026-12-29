@@ -3660,6 +3660,9 @@ public class UserServiceImpl implements UserService {
 	@Override public int updatePoDueDt(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDueDt(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoWhList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoWhList(p); }
 	@Override public int updatePoWh(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoWh(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDlvList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDlvList(p); }
+	@Override public java.util.List<java.util.Map<String,Object>> selectPoDlvRecent(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDlvRecent(p); }
+	@Override public int updatePoDlv(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDlv(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDtlWhList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDtlWhList(p); }
 	@Override public int updatePoDtlWhByRow(java.util.Map<String,Object> p) throws Exception { return mapper.updatePoDtlWhByRow(p); }
 	@Override public java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception { return mapper.selectPoDueSoon(p); }

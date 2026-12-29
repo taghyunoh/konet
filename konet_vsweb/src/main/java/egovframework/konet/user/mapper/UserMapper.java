@@ -554,6 +554,9 @@ public interface UserMapper {
 	int updatePoDueDt(java.util.Map<String,Object> p) throws Exception;                                              // 예정일만 적는다(빈 값 = 지움)
 	java.util.List<java.util.Map<String,Object>> selectPoWhList(java.util.Map<String,Object> p) throws Exception;   // 발주서 입고 창고 (2026-12-16) — 목록 기간 또는 한 장
 	int updatePoWh(java.util.Map<String,Object> p) throws Exception;
+	java.util.List<java.util.Map<String,Object>> selectPoDlvList(java.util.Map<String,Object> p) throws Exception;    // 발주서 입고처(실제 받는 곳, 2026-12-29) — 목록 기간 또는 한 장
+	java.util.List<java.util.Map<String,Object>> selectPoDlvRecent(java.util.Map<String,Object> p) throws Exception;  // 전에 적은 입고처 — 고르기 목록
+	int updatePoDlv(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDtlWhList(java.util.Map<String,Object> p) throws Exception;   // 줄별 입고 창고 (2026-12-18)
 	int updatePoDtlWhByRow(java.util.Map<String,Object> p) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectPoDueSoon(java.util.Map<String,Object> p) throws Exception;   // 로그인 알림 — 예정일 임박·지남 + 덜 들어온 발주서

@@ -10870,6 +10870,31 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	     SET WH_CD = NULLIF(#{whCd,jdbcType=VARCHAR},'')
 	   WHERE PO_SEQ = #{poSeq,jdbcType=BIGINT} AND ACTION_YN = 'Y' AND COMP_CD = #{compCd,jdbcType=VARCHAR}
 	]]></update>
+	<!-- ★입고처 (2026-12-29 사용자 「기존프로세스는 그대로 발주서 등록시 입고처만 등록할수있게」) — TBL_PO_MST.DLV_TO (docs/sql/20261229_po_dlv_to.sql)
+	     코네트로 안 들어오고 판매처로 바로 가는 발주의 «실제 받는 곳» 글(이름·주소·담당자). 적어 두기만 한다 — 입고 창고·매입전환·판매·재고는 이 칸을 안 본다.
+	     입고 창고와 같은 원칙 : 이 칸을 보는 문장은 아래 셋뿐(컨트롤러가 try 로 감싼다 — 칸이 없는 DB 에서도 발주서 관리가 안 죽게) -->
+	<select id="selectPoDlvList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT M.PO_SEQ AS poSeq, M.DLV_TO AS dlvTo
+	    FROM TBL_PO_MST M
+	   WHERE M.ACTION_YN = 'Y' AND ISNULL(M.DLV_TO,'') <> ''
+	     AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR M.COMP_CD = #{compCd,jdbcType=VARCHAR} )
+	     AND ( ( ISNULL(#{poSeq,jdbcType=BIGINT},0) > 0 AND M.PO_SEQ = #{poSeq,jdbcType=BIGINT} )
+	        OR ( ISNULL(#{poSeq,jdbcType=BIGINT},0) = 0
+	             AND M.PO_DT >= REPLACE(ISNULL(NULLIF(#{fromDt,jdbcType=VARCHAR},''),'00000000'),'-','')
+	             AND M.PO_DT <= REPLACE(ISNULL(NULLIF(#{toDt,jdbcType=VARCHAR},''),'99999999'),'-','') ) )
+	]]></select>
+	<select id="selectPoDlvRecent" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 50 M.DLV_TO AS dlvTo, MAX(M.PO_SEQ) AS poSeq
+	    FROM TBL_PO_MST M
+	   WHERE M.ACTION_YN = 'Y' AND ISNULL(M.DLV_TO,'') <> '' AND M.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	   GROUP BY M.DLV_TO
+	   ORDER BY MAX(M.PO_SEQ) DESC
+	]]></select>
+	<update id="updatePoDlv" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_PO_MST
+	     SET DLV_TO = NULLIF(#{dlvTo,jdbcType=NVARCHAR},N'')
+	   WHERE PO_SEQ = #{poSeq,jdbcType=BIGINT} AND ACTION_YN = 'Y' AND COMP_CD = #{compCd,jdbcType=VARCHAR}
+	]]></update>
 	<!-- ★줄별 입고 창고 (2026-12-18 사용자 「발주서등록에서 창고예정지 전체 및 낱개 변경 가능 · 저장 가능하게」) — TBL_PO_DTL.WH_CD (docs/sql/20261218_po_dtl_wh.sql)
 	     비면 머리 입고 창고(TBL_PO_MST.WH_CD)를 따른다. 이 칸을 보는 문장은 아래 둘뿐(컨트롤러가 try 로 감싼다 — 칸이 없는 DB 에서도 발주서 관리가 안 죽게).
 	     저장은 줄을 지우고 다시 넣으므로 줄별 예정일과 같이 «저장 뒤 줄 번호(ROW_NO)»로 적는다 -->
