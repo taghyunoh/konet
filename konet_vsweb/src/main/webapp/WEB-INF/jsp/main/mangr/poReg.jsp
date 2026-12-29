@@ -440,21 +440,24 @@ var _cvWh=[];
 /* ★기타입고처 (2026-12-29 「입고창고에 콤보로 뜨길」) — 창고 관리에서 등록한 «판매처로 바로 가는 받는 곳». 창고가 아니다(TBL_DLV_PLACE).
      · 두 콤보(#poWh · #cvWh)의 맨 아래 묶음. 값 = 'D:코드', data-dlv = 「이름, 주소」 글 → 숨은 칸(#dlvTo · #cvDlv) → TBL_PO_MST.DLV_TO
      · 재고가 들어갈 창고는 따로 있다 : hdWh()·cvWhCd() 가 기본창고(또는 그 발주에 저장된 창고 _poDlvWh·_cvDlvWh)를 돌려준다
-     · 저장된 글이 목록에 없으면(이름을 고쳤거나 예전에 직접 적은 것) 그 글을 'D:~' 줄로 덧붙여 값을 지킨다 */
-var _dlvP=[], _poDlvWh='', _cvDlvWh='';
+     · 콤보에는 «창고 관리에 등록된 것만» 나온다(2026-12-29 「창고관리에서 등록된것만」). 저장된 글은 글 전체 → 이름(첫 쉼표 앞) 차례로 맞춰 보고,
+       없으면 콤보는 그 발주의 창고로 보이고 저장할 때 글이 빠진다. 목록을 못 받았을 때(_dlvOk=false)만 글을 그대로 지킨다 */
+var _dlvOk=false, _dlvP=[], _poDlvWh='', _cvDlvWh='';
 function isDlv(v){ return String(v||'').indexOf('D:')===0; }
 function dlvTxt(d){ return d.dlvNm+(d.dlvAddr?', '+d.dlvAddr:''); }
-function dlvOpts(){ return _dlvP.length ? '<optgroup label="📍 기타입고처">'+_dlvP.map(function(d){ return '<option value="D:'+esc(d.dlvCd)+'" data-dlv="'+esc(dlvTxt(d))+'" title="'+esc(dlvTxt(d))+'">📍 '+esc(d.dlvNm)+'</option>'; }).join('')+'</optgroup>' : ''; }
+function dlvOpts(){ return _dlvP.length ? '<optgroup label="기타입고처">'+_dlvP.map(function(d){ return '<option value="D:'+esc(d.dlvCd)+'" data-dlv="'+esc(dlvTxt(d))+'" title="'+esc(dlvTxt(d))+'">'+esc(d.dlvNm)+'</option>'; }).join('')+'</optgroup>' : ''; }
 function dlvDefWh(){ var w=_cvWh.filter(function(x){ return x.defaultYn==='Y'; })[0]||_cvWh[0]; return w ? w.whCd : ''; }
 function dlvOptTxt(e){ var o=e && e.selectedIndex>=0 ? e.options[e.selectedIndex] : null; return o && isDlv(o.value) ? (o.getAttribute('data-dlv')||'') : ''; }
-function dlvPick(e, txt){
-  Array.prototype.slice.call(e.options).forEach(function(o){ if(o.value==='D:~') o.remove(); });
-  var hit=Array.prototype.filter.call(e.options, function(o){ return isDlv(o.value) && o.getAttribute('data-dlv')===txt; })[0];
-  if(!hit){ hit=document.createElement('option'); hit.value='D:~'; hit.setAttribute('data-dlv',txt); hit.title=txt; hit.textContent='📍 '+(txt.length>24?txt.slice(0,24)+'…':txt); e.appendChild(hit); }
-  e.value=hit.value; }
+/* 글 칸(hid)에 맞는 등록된 입고처를 콤보에서 고른다 — 맞는 게 있으면 true */
+function dlvPick(e, hid){
+  var h=document.getElementById(hid), t=h.value; if(!t) return false;
+  var ds=Array.prototype.filter.call(e.options, function(o){ return isDlv(o.value); }), nm=t.split(',')[0].trim();
+  var hit=ds.filter(function(o){ return o.getAttribute('data-dlv')===t; })[0] || ds.filter(function(o){ return o.textContent.trim()===nm; })[0];
+  if(hit){ e.value=hit.value; h.value=hit.getAttribute('data-dlv'); return true; }
+  if(_dlvOk) h.value=''; return false; }
 function cvDlvSync(){ document.getElementById('cvDlv').value=dlvOptTxt(document.getElementById('cvWh')); _cvDlvWh=''; }
 function cvWhLoad(){
-  post('/prod/dlvPlaceList.do','useOnly=Y').then(function(r){ return r.json(); }).then(function(j){ _dlvP=(j&&j.data)||[]; }).catch(function(){}).then(cvWhLoad2); }
+  post('/prod/dlvPlaceList.do','useOnly=Y').then(function(r){ return r.json(); }).then(function(j){ _dlvP=(j&&j.data)||[]; _dlvOk=!!(j&&j.ok==='Y'); }).catch(function(){}).then(cvWhLoad2); }
 function cvWhLoad2(){
   fetch(CTX+'/prod/whList.do',{ method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'useOnly=Y' })
     .then(function(r){ return r.json(); }).then(function(j){
@@ -603,7 +606,7 @@ function poWhFill(){
 }
 function poWhSet(cd, nm){
   var e=document.getElementById('poWh'); if(!e) return; cd=cd||'';
-  var dl=document.getElementById('dlvTo').value; _poDlvWh=dl?cd:''; if(dl){ dlvPick(e, dl); poWhColor(); return; }   /* 기타입고처가 적힌 발주 (2026-12-29) */
+  _poDlvWh=''; if(dlvPick(e, 'dlvTo')){ _poDlvWh=cd; poWhColor(); return; }   /* 기타입고처가 적힌 발주 (2026-12-29) */
   if(cd && !Array.prototype.some.call(e.options, function(o){ return o.value===cd; })){ var o=document.createElement('option'); o.value=cd; o.textContent=String(nm||cd).replace(/ \(사용 안 함\)$/,'')+' (사용 안 함)'; e.appendChild(o); }
   e.value=cd; poWhColor();
 }
@@ -633,7 +636,7 @@ function cvWhNote(){
 }
 function cvWhSet(cd, nm){
   var e=document.getElementById('cvWh'); if(!e) return;
-  var dl=document.getElementById('cvDlv').value; _cvDlvWh=dl?(cd||''):''; if(dl){ dlvPick(e, dl); return; }   /* 기타입고처 (2026-12-29) */
+  _cvDlvWh=''; if(dlvPick(e, 'cvDlv')){ _cvDlvWh=cd||''; return; }   /* 기타입고처 (2026-12-29) */
   var hit=_cvWh.filter(function(w){ return cd && w.whCd===cd; })[0] || _cvWh.filter(function(w){ return nm && w.whNm===nm; })[0]
         || _cvWh.filter(function(w){ return w.defaultYn==='Y'; })[0] || _cvWh[0];
   if(hit) e.value=hit.whCd;
