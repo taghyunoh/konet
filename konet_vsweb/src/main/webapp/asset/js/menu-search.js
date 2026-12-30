@@ -15,6 +15,17 @@
   if (window.konetMenuSearch) return;
   window.konetMenuSearch = true;
 
+  /* 회사 메일(하이웍스) 열기 (2026-12-30 사용자 「메일함이 열려 있는데 또 열린다」) — 이름 붙인 탭 하나(konetHiworksMail)만 쓴다.
+     이미 열려 있으면 주소를 다시 넣지 않고 그 탭으로 옮겨만 간다(쓰던 메일이 지워지지 않게). 바깥 사이트라 주소를 읽으면 오류가 난다 = 메일함이 열려 있다는 뜻.
+     물류 메뉴로 연 탭만 찾는다 — 주소창·즐겨찾기로 직접 연 탭은 브라우저가 알려 주지 않는다 */
+  window.konetMailOpen = function () {
+    var w = window.open('', 'konetHiworksMail'), blank = false;
+    if (!w) { window.open('https://mails.office.hiworks.com/', '_blank'); return; }
+    try { blank = !w.location.href || w.location.href === 'about:blank'; } catch (e) { blank = false; }
+    if (blank) w.location.href = 'https://mails.office.hiworks.com/';
+    try { w.focus(); } catch (e) {}
+  };
+
   /* ★메뉴 이름이 바뀌면 — 자주 쓰는 메뉴는 «이름»으로 localStorage 에 남아 있어, 옛 이름으로 담아 둔 칩이 조용히 사라지고 자리만 차지한다.
      옛 이름 → 새 이름으로 한 번 옮겨 준다(고정 목록·표시 순서·사용 횟수). 이미 새 이름이 있으면 옛 것만 뺀다. 옮긴 뒤 줄을 다시 그린다.
      2026-11-19 재고흐름조회 → 재고내용분석 (사용자 「재고흐름조회 --> 재고내용분석 으로」). 메뉴 이름을 또 바꾸면 여기 한 줄을 더한다 */

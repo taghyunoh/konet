@@ -3627,7 +3627,7 @@
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ceo-lines.js?v=20261203"></script>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/emp-badge.js?v=<%=_ebJsVer%>"></script>
 <%-- 메뉴 검색 (2026-11-19 「상단에 검색 기능 — 메뉴 내용·간단한 설명 보여 주고 클릭하면 들어가게」) — 상단 줄 오른쪽 검색 칸. 마크업·스타일·동작 전부 이 파일 안(JSP 크기 한도 때문). 고치면 v= 를 올린다 --%>
-<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261230"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/menu-search.js?v=20261230b"></script>
 </head>
 <body>
 <%-- 좌측 메뉴 접힘 상태를 <그리기 전에> 입힌다 (2026-08-05) —
@@ -4007,8 +4007,8 @@
     <div class="grp">카톡 업무</div>
     <a class="mi" data-key="talkBoard" onclick="logiFrame('talkBoard','${pageContext.request.contextPath}/talk/board.do', this)" title="카톡 대화 내보내기 파일을 올려 주문·문의·문제 건으로 관리합니다"><span class="ic">🗂</span>카톡 업무 대장<span class="emp-badge" id="talkBadge" style="display:none"></span></a>
     <%-- 회사 메일 (2026-12-30 사용자 「물류에 회사 메일 메뉴 추가」) — 가비아 하이웍스 웹메일(konet@kotline.co.kr)을 새 탭으로. 로그인은 하이웍스에서 따로(안 돼 있으면 로그인 화면 → 메일함). ★코네트 전용 로그인 주소(login…/kotline.co.kr?loginUrl=)로 열면 로그인돼 있어도 암호를 또 물어 메일함 주소로 바로 연다.
-         우리 화면(panel)이 아니라 바깥 사이트라 logiFrame 을 쓰지 않는다. 쓰던 메일이 지워지지 않게 늘 새 탭(_blank) --%>
-    <a class="mi" data-key="coMail" onclick="window.open('https://mails.office.hiworks.com/','_blank','noopener')" title="회사 메일(하이웍스)을 새 창으로 엽니다 — 로그인은 하이웍스에서 따로 합니다"><span class="ic">📧</span>회사 메일</a>
+         우리 화면(panel)이 아니라 바깥 사이트라 logiFrame 을 쓰지 않는다. 여는 함수 konetMailOpen = menu-search.js (이미 연 메일함 탭이 있으면 그 탭으로) --%>
+    <a class="mi" data-key="coMail" onclick="konetMailOpen()" title="회사 메일(하이웍스)을 새 창으로 엽니다 — 로그인은 하이웍스에서 따로 합니다"><span class="ic">📧</span>회사 메일</a>
     <div class="grp">견적서</div>
     <%-- 견적서관리 (2026-09-17 — 사용자 「메뉴 원래 견적서관리로 이동」) : 「견적서 목록」이 실제 화면(mangr/quoteMng.jsp, panel-quoteMng). 작성·출력은 아직 예정. --%>
     <a class="mi has-sub" data-sub="quote" onclick="logiToggleSub('quote', this)"><span class="ic">📝</span>견적서관리<span class="caret">▶</span></a>
