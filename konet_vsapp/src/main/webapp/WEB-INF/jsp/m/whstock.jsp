@@ -15,9 +15,9 @@
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
 <link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261226b">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231h">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261231a"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261231h"></script>
 <style>
   .sbar{ display:flex; gap:6px; max-width:560px; margin:10px auto 0; }
   .sbar input{ flex:1; height:42px; border:0; border-radius:10px; padding:0 12px; font-size:17.5px; min-width:0; color:var(--ink); }
@@ -25,7 +25,8 @@
   .opts{ display:flex; align-items:center; gap:14px; max-width:560px; margin:8px auto 0; font-size:16px; }
   .opts label{ display:flex; align-items:center; gap:6px; }
   .opts input{ width:17px; height:17px; accent-color:#fff; }
-  .opts select{ height:32px; border:0; border-radius:8px; padding:0 8px; font-size:16px; max-width:60%; }
+  .opts .qrb{ margin-left:auto; } .opts label{ white-space:nowrap; }
+  .opts select{ min-width:0; height:32px; border:0; border-radius:8px; padding:0 8px; font-size:16px; max-width:60%; }
   @media (min-width:768px){
     .sbar,.opts{ margin-left:max(0px, calc((100% - var(--wmax)) / 2)); margin-right:auto; }
   }
@@ -63,6 +64,7 @@
   <div class="opts">
     <select id="whSel" onchange="draw()" aria-label="창고"><option value="">전체 창고</option></select>
     <label><input type="checkbox" id="nz" checked onchange="draw()">재고 있는 것만</label>
+    <button type="button" class="qrb" onclick="scan()">📷 QR 찍기</button>
   </div>
 </header>
 
@@ -134,6 +136,18 @@ function draw(){
       +'<div class="chips">'+_cols.filter(function(c){ return !!(o.q[c.cd]||0); }).map(function(c){
         return '<span'+(wc===c.cd?' class="on"':'')+'>'+esc(c.nm)+'<b'+(o.q[c.cd]<0?' class="neg"':'')+'>'+M.fmtQ(o.q[c.cd])+'</b></span>'; }).join('')+'</div></div>';
   }).join('')+'</div>'+(rows.length>MAX?'<p class="note">앞 '+MAX+'품목만 보입니다(전체 '+rows.length.toLocaleString()+'). 상품코드나 품명으로 좁혀 주세요.</p>':'');
+}
+
+/* QR 찍기 — 박스의 품목코드(서브코드도 된다)를 읽어 그 품목만 보인다. 재고가 없는 품목이면 「재고 있는 것만」 을 끈다 (2026-12-31) */
+function scan(){
+  M.scan(function(t){
+    if(!_ready){ _toast('재고를 불러오는 중입니다. 잠시 뒤 다시 찍어 주세요.','error'); return; }
+    var k=M.norm(t), cd=_alias[k]||'', o=_list.filter(function(x){ return cd ? x.cd===cd : M.norm(x.cd)===k; })[0];
+    if(!o){ _toast('재고 자료에 없는 코드입니다 : '+esc(t.slice(0,60)),'error'); return; }
+    $('q').value=t; $('whSel').value='';
+    if(!_cols.some(function(c){ return !!(o.q[c.cd]||0); })) $('nz').checked=false;
+    draw(); window.scrollTo(0,0);
+  });
 }
 
 /* ---------- 시작 ---------- */

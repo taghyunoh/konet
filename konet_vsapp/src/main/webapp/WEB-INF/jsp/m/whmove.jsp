@@ -17,9 +17,9 @@
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
 <link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261226b">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231h">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261231a"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261231h"></script>
 <style>
   /* 찾기 · 창고 · 체크 = 한 줄 (2026-12-31). 좁은 폰에서는 체크만 아래로 내려간다. 넓은 화면은 위 탭(.seg)과 왼쪽·오른쪽 끝을 맞춘다 */
   .flt{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; max-width:560px; margin:10px auto 0; font-size:16px; }
@@ -28,6 +28,7 @@
   .flt .sel{ flex:0 1 auto; display:flex; align-items:center; gap:8px; height:42px; border:0; border-radius:10px; padding:0 12px; background:#fff; color:var(--ink); font-size:16px; min-width:118px; max-width:45%; white-space:nowrap; }
   .flt .sel span{ overflow:hidden; text-overflow:ellipsis; } .flt .sel::after{ content:"▾"; margin-left:auto; color:var(--mute); }
   .flt label{ display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .flt .qrb{ margin-left:auto; }
   .flt input[type=checkbox]{ width:17px; height:17px; accent-color:#fff; }
   @media (min-width:768px){ .flt{ flex-wrap:nowrap; margin-left:max(0px, calc((100% - var(--wmax)) / 2)); margin-right:auto; } }
   .it{ padding:11px 2px; border-bottom:1px solid #edf2f0; cursor:pointer; }
@@ -79,6 +80,7 @@
     <form class="flt" onsubmit="$('q').blur(); return false;"><input type="search" id="q" placeholder="상품코드 · 품명 · 규격" autocomplete="off" enterkeyhint="search" oninput="draw()">
       <button type="button" class="sel" onclick="pickSel('whSel','창고 선택')"><span id="whSelT">전체 창고</span></button><select id="whSel" onchange="draw()" aria-label="창고"><option value="">전체 창고</option></select>
       <label><input type="checkbox" id="onlyOut" onchange="draw()">기본창고 밖 재고만</label>
+      <button type="button" class="qrb" onclick="scan()">📷 QR 찍기</button>
     </form>
   </div>
   <div id="hdHs" hidden>
@@ -185,6 +187,15 @@ function draw(){
   }).join('')+'</div>'+(v.length>MAX?'<p class="note">앞 '+MAX+'품목만 보입니다. 상품코드나 품명으로 좁혀 주세요.</p>':'');
 }
 $('body').onclick=function(e){ var r=e.target.closest('.it'); if(r) openItem(r.getAttribute('data-cd')); };
+
+/* QR 찍기 — 박스의 품목코드(서브코드도 된다)를 읽어 그 품목을 바로 연다 (2026-12-31) */
+function scan(){
+  M.scan(function(t){
+    if(!_ready){ _toast('재고를 불러오는 중입니다. 잠시 뒤 다시 찍어 주세요.','error'); return; }
+    var k=M.norm(t), o=_by['_'+t] || _by['_'+(_alias[k]||'')] || _list.filter(function(x){ return M.norm(x.cd)===k; })[0];
+    if(o) openItem(o.cd); else _toast('재고 자료에 없는 코드입니다 : '+esc(t.slice(0,60)),'error');
+  });
+}
 
 /* ---------- 창고별 줄 (PC 오른쪽) : 현재 창고 고정 → 옮길 창고 · 수량 · 비고 ---------- */
 function itemDraw(){

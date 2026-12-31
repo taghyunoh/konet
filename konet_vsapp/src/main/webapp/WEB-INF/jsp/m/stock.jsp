@@ -18,9 +18,9 @@
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
 <link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261226b">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231h">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261231a"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261231h"></script>
 <style>
   .sbar{ display:flex; gap:6px; max-width:560px; margin:10px auto 0; }
   .sbar input{ flex:1; height:42px; border:0; border-radius:10px; padding:0 12px; font-size:17.5px; min-width:0; color:var(--ink); }
@@ -28,7 +28,8 @@
   .opts{ display:flex; align-items:center; gap:14px; max-width:560px; margin:8px auto 0; font-size:16px; }
   .opts label{ display:flex; align-items:center; gap:6px; }
   .opts input{ width:17px; height:17px; accent-color:#fff; }
-  .opts select{ height:32px; border:0; border-radius:8px; padding:0 8px; font-size:16px; }
+  .opts .qrb{ margin-left:auto; } .opts label{ white-space:nowrap; }
+  .opts select{ min-width:0; height:32px; border:0; border-radius:8px; padding:0 8px; font-size:16px; }
   @media (min-width:768px){   /* 태블릿 — 검색줄을 제목 왼쪽 끝에 맞춘다(m.css 의 .datebar 와 같은 규칙) */
     .sbar,.opts{ margin-left:max(0px, calc((100% - var(--wmax)) / 2)); margin-right:auto; }
   }
@@ -59,6 +60,7 @@
     <select id="sortGb" onchange="if(_lastQ) search()" aria-label="정렬">
       <option value="CD">코드순</option><option value="NM">이름순</option><option value="QTY">재고 많은 순</option>
     </select>
+    <button type="button" class="qrb" onclick="scan()">📷 QR 찍기</button>
   </div>
 </header>
 
@@ -68,7 +70,7 @@
 
 <script>
 var $=M.$, n=M.n, esc=M.esc;
-var _prodBy={}, _alias=null, _list=[], _lastQ='';
+var _prodBy={}, _alias=null, _list=[], _lastQ='', _prods=Promise.resolve();
 
 function loadProds(){
   return M.form('/prod/prodList.do',{ findData:'' }).then(function(res){
@@ -86,7 +88,12 @@ function loadAlias(){
   }).catch(function(){ return {}; });
 }
 
-function search(){
+/* QR 찍기 — 박스의 품목코드(서브코드도 된다)로 조회하고 그 상품 상세를 바로 연다. 재고 0 이어도 나오게 「재고 있는 것만」 은 끈다 (2026-12-31) */
+function scan(){
+  M.scan(function(t){ $('q').value=t; $('zeroExc').checked=false; search(t); });
+}
+
+function search(qr){
   var q=$('q').value.trim(); $('q').blur();
   if(!q){ _alertBox('상품코드나 품명을 넣으세요.<br><span style="font-size:14.5px">전체 조회는 느려서 막아 두었습니다.</span>',{icon:'🔎'}); return; }
   _lastQ=q;
@@ -109,6 +116,8 @@ function search(){
         +'<small>'+esc(o.prodCd)+(o.spec?' · '+esc(o.spec):'')+' · <b style="color:#0e6657">입수 '+n(o.packQty)+'</b></small></div>'
         +'<div class="v'+(neg?' neg':'')+'">'+M.fmtQ(o.curQty)+'<small>'+boxEa(o)+'</small></div></div>';
     }).join('')+'</div>'+(_list.length>200?'<p class="note">앞 200품목만 보입니다(전체 '+_list.length.toLocaleString()+'). 검색어를 더 좁혀 주세요.</p>':'');
+    if(qr){ var cd=M.norm(r.hit?r.hit.main:q), L=_list, ix=L.map(function(o){ return M.norm(o.prodCd); }).indexOf(cd);
+      if(ix>=0) _prods.then(function(){ if(L===_list) detail(ix); }); }   // 단가까지 읽힌 뒤에 연다
   }).catch(function(e){ el.innerHTML='<div class="err">조회하지 못했습니다. '+esc(M.errMsg(e))+'<button type="button" onclick="search()">다시</button></div>'; });
 }
 function boxEa(o){ var b=n(o.boxQty), e=n(o.eaQty); if(!b && !e) return '재고 없음'; return (b?M.fmt0(b)+'BOX':'')+(b&&e?' ':'')+(e?M.fmt0(e)+'EA':''); }
@@ -146,7 +155,7 @@ function detail(i){
 
 /* ---------- 시작 ---------- */
 M.tabbar('stock');
-M.session().then(function(){ loadProds(); }).catch(function(){});
+M.session().then(function(){ _prods=loadProds(); }).catch(function(){});
 </script>
 </body>
 </html>
