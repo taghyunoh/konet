@@ -7839,6 +7839,20 @@ function ssOutQty(o){
       if(Date.now()-t0<12000) setTimeout(poll,250);
     })();
   }
+  /* 검색어가 사업장·거래처·묶음 이름으로 걸린 줄 — 품목명 뒤에 그 이름을 붙인다 (2026-12-31 사용자 「정산실적도 품목명 뒤에 사업장 이름 붙여줘」).
+     · 정산서 줄(_why) = 발주현황표에서 그 사업장으로 나간 줄과 대사키가 같은 것 → 그 사업장 이름
+     · 직접판매 줄(tdYn) = 그 줄의 거래처. 품목코드·품목명에 검색어가 든 줄에는 붙이지 않는다. 표시만 — 수량·금액 그대로. */
+  function _spWhy(r){
+    var q=((_spHint && _spHint.ic) || '').toLowerCase(); if(!q) return [];
+    if(r._why && r._why.length) return r._why;
+    var has=function(v){ return (''+(v||'')).toLowerCase().indexOf(q)>=0; };
+    if(r.tdYn==='Y' && r.custNm && !has(r.itemCd) && !has(r.itemNm)) return [r.custNm];
+    return [];
+  }
+  function _spWhyTag(r){
+    var a=_spWhy(r); if(!a.length) return '';
+    return ' <span style="color:#b26a00;font-size:11.5px;font-weight:500">🏢 '+_cesc(a.slice(0,2).join(', ')+(a.length>2 ? ' 외 '+(a.length-2)+'곳' : ''))+'</span>';
+  }
   var _spHint=null;   // 지금 조회의 검색어·기간 — 결과가 없으면 「언제 자료가 있는지」 안내에 쓴다 (2026-12-31)
   var _spBizN=0, _spCustN=0;   // 검색어가 사업장(출고 대사키) · 직접판매 거래처로 걸린 줄 수 (2026-12-25)
   function spLoad(){
@@ -7882,9 +7896,10 @@ function ssOutQty(o){
     Promise.all([pS,pT,pX]).then(function(a){ _spRows=(a[0]||[]).concat(a[1]||[]);
         if(a[2]){
           var has=function(v){ return (''+(v||'')).toLowerCase().indexOf(icQ)>=0; };
-          var keys={}, kn=0; (a[2][0]||[]).forEach(function(r){ if(!has(r.bizCd) && !has(r.bizNm)) return; var k=_ohKey(r); if(k && !keys[k]){ keys[k]=1; kn++; } });
+          var keys={}, kn=0; (a[2][0]||[]).forEach(function(r){ if(!has(r.bizCd) && !has(r.bizNm)) return; var k=_ohKey(r); if(!k) return; if(!keys[k]){ keys[k]={}; kn++; }
+            var bn=(''+(r.bizNm||r.bizCd||'')).trim(); if(bn) keys[k][bn]=1; });   /* 걸린 사업장 이름도 모은다 — 품목명 뒤에 붙인다 (2026-12-31) */
           if(kn){ var seen={}; (a[0]||[]).forEach(function(r){ if(r.salesSeq!=null) seen[r.salesSeq]=1; });
-            (a[2][1]||[]).forEach(function(r){ if(seen[r.salesSeq] || !keys[_ohKey(r)]) return; r._bizHit=1; _spRows.push(r); _spBizN++; }); }
+            (a[2][1]||[]).forEach(function(r){ if(seen[r.salesSeq] || !keys[_ohKey(r)]) return; r._bizHit=1; r._why=Object.keys(keys[_ohKey(r)]); _spRows.push(r); _spBizN++; }); }
           var tk=function(r){ return [r.dlvDt,r.custNm,r.ordNo,r.ordItemNo,r.itemCd].join('|'); }, th={};
           (a[1]||[]).forEach(function(r){ th[tk(r)]=1; });
           (a[2][2]||[]).forEach(function(r){ if(r.trxYn!=='Y' || (!has(r.custCd) && !has(r.custNm) && !has(r.dcNm)) || th[tk(r)]) return; _spRows.push(spTrxMap(r)); _spCustN++; });
@@ -8172,7 +8187,7 @@ function ssOutQty(o){
       return '<tr><td title="'+_cesc(srcTip)+'" style="cursor:help">'+_cesc(_ohDateFmt(r.dlvDt))+'</td><td>'+_cesc(_ohDateFmt(r.outDt))+'</td>'
         +'<td>'+_cesc(r.dcNm||'')+'</td><td>'+_cesc(r.ordNo||'')+'</td>'
         +'<td>'+_cesc(r.itemCd||'')+'</td>'
-        +'<td class="txt-l sp-nm" title="'+_cesc(r.itemNm||'')+'">'+_cesc(r.itemNm||'')+'</td>'
+        +'<td class="txt-l sp-nm" title="'+_cesc(r.itemNm||'')+(_spWhy(r).length ? '&#10;🏢 '+_cesc(_spWhy(r).join(', ')).replace(/"/g,'&quot;') : '')+'">'+_cesc(r.itemNm||'')+_spWhyTag(r)+'</td>'
         +'<td class="txt-l sp-spec" title="'+_cesc(r.spec||'')+'">'+_cesc(r.spec||'')+'</td>'
         +'<td>'+_cesc(r.unit||'')+'</td>'
         +'<td style="text-align:right">'+_ohQ(r.ordQty)+'</td>'

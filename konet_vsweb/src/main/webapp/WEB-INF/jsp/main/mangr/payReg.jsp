@@ -458,10 +458,26 @@ function svRowHtml(o,i){
     + '<td>'+esc(o.payGb)+'</td><td class="num">'+fmt(o.amt)+'</td><td class="num">'+fmt(o.dcAmt)+'</td>'
     + '<td>'+esc(o.regUser)+'</td><td style="text-align:left">'+esc(o.remark)+'</td></tr>';
 }
+/* ★지급 내역이 없는 거래처도 «원장»을 볼 수 있게 (2026-12-31 사용자 「지급등록 화면도 똑같이」 — 수금등록 rcvReg.jsp 와 같은 규칙) —
+     원장은 목록 줄을 눌러야 떴는데, 아래 검색칸에 거래처명을 넣어 조회한 결과가 0건이면 누를 줄이 없었다.
+     ⇒ 검색한 이름에 맞는 거래처가 하나면 곧바로 그 거래처를 골라 원장·현잔고를 보이고(위 거래처 칸이 비어 있고 수정 중이 아닐 때만),
+        여럿이면 「전표가 없습니다」 밑에 거래처 단추를 늘어놓는다 — 누르면 svCustPick() (위 [거래처] 로 고른 것과 같다). */
+function svNoRowCust(){
+  var q=String(document.getElementById('svFind').value||'').replace(/\s+/g,'').toLowerCase(); if(!q) return '';
+  var hit=(_vendors||[]).filter(function(v){ return String(v.vendorNm||'').replace(/\s+/g,'').toLowerCase().indexOf(q)>=0 || String(v.vendorCd||'').toLowerCase()===q; });
+  if(!hit.length) return '';
+  var c=document.getElementById('svCustNm');
+  if(hit.length===1 && !_cur && !(c.dataset.cd||'')){
+    var o=hit[0]; c.value=o.vendorNm||''; c.dataset.cd=o.vendorCd||''; svBal(o.vendorCd); svLedger(o.vendorCd);
+    return '<div style="margin-top:6px;color:#0f6b5e">「'+esc(o.vendorNm)+'」 의 원장을 오른쪽에 보였습니다.</div>';
+  }
+  return '<div style="margin-top:8px;color:#3d4d5c">원장을 볼 거래처를 누르세요'+(hit.length>12?' (맞는 거래처 '+hit.length+'곳 중 12곳 — 이름을 더 적으면 줄어듭니다)':'')+'</div><div style="margin-top:6px">'
+    + hit.slice(0,12).map(function(o){ return '<button class="sv-btn" style="height:26px;margin:2px 3px;font-size:12.5px" title="이 거래처를 골라 원장·현잔고를 봅니다" onclick="svCustPick(\''+esc(String(o.vendorCd)).replace(/'/g,'')+'\')">'+esc(o.vendorNm)+' <span style="color:#8a97a3">'+esc(o.vendorCd)+'</span></button>'; }).join('')+'</div>';
+}
 function svListRender(){
   document.getElementById('svTotal').textContent = _list.length;
   var tb = document.getElementById('svListBody');
-  if(!_list.length){ tb.innerHTML='<tr><td colspan="11" class="sv-msg">전표가 없습니다.</td></tr>'; _lShown=0; svPager(); svSum(); return; }
+  if(!_list.length){ tb.innerHTML='<tr><td colspan="11" class="sv-msg">전표가 없습니다.'+svNoRowCust()+'</td></tr>'; _lShown=0; svPager(); svSum(); return; }
   _lShown = Math.min(LIST_ROWS, _list.length);
   tb.innerHTML = _list.slice(0,_lShown).map(function(o,i){ return svRowHtml(o,i); }).join('');
   svBind(); svPager(); svSum();

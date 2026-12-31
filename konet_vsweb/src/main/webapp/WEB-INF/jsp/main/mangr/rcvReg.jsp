@@ -509,10 +509,26 @@ function svRowHtml(o,i){
     + '<td>'+esc(o.payGb)+'</td><td class="num">'+fmt(o.amt)+'</td><td class="num">'+fmt(o.dcAmt)+'</td>'
     + '<td>'+esc(o.regUser)+'</td><td style="text-align:left">'+esc(o.remark)+'</td></tr>';
 }
+/* ★수금 내역이 없는 거래처도 «원장»을 볼 수 있게 (2026-12-31 사용자 「수금 내역없으면 원장 볼수가 없음」) —
+     원장은 목록 줄을 눌러야 떴는데, 아래 검색칸에 거래처명을 넣어 조회한 결과가 0건이면 누를 줄이 없었다.
+     ⇒ 검색한 이름에 맞는 거래처가 하나면 곧바로 그 거래처를 골라 원장·현잔고를 보이고(위 거래처 칸이 비어 있고 수정 중이 아닐 때만),
+        여럿이면 「전표가 없습니다」 밑에 거래처 단추를 늘어놓는다 — 누르면 svCustPick() (위 [거래처] 로 고른 것과 같다). */
+function svNoRowCust(){
+  var q=String(document.getElementById('svFind').value||'').replace(/\s+/g,'').toLowerCase(); if(!q) return '';
+  var hit=(_vendors||[]).filter(function(v){ return String(v.vendorNm||'').replace(/\s+/g,'').toLowerCase().indexOf(q)>=0 || String(v.vendorCd||'').toLowerCase()===q; });
+  if(!hit.length) return '';
+  var c=document.getElementById('svCustNm');
+  if(hit.length===1 && !_cur && !(c.dataset.cd||'')){
+    var o=hit[0]; c.value=o.vendorNm||''; c.dataset.cd=o.vendorCd||''; svBal(o.vendorCd); svLedger(o.vendorCd);
+    return '<div style="margin-top:6px;color:#0f6b5e">「'+esc(o.vendorNm)+'」 의 원장을 오른쪽에 보였습니다.</div>';
+  }
+  return '<div style="margin-top:8px;color:#3d4d5c">원장을 볼 거래처를 누르세요'+(hit.length>12?' (맞는 거래처 '+hit.length+'곳 중 12곳 — 이름을 더 적으면 줄어듭니다)':'')+'</div><div style="margin-top:6px">'
+    + hit.slice(0,12).map(function(o){ return '<button class="sv-btn" style="height:26px;margin:2px 3px;font-size:12.5px" title="이 거래처를 골라 원장·현잔고를 봅니다" onclick="svCustPick(\''+esc(String(o.vendorCd)).replace(/'/g,'')+'\')">'+esc(o.vendorNm)+' <span style="color:#8a97a3">'+esc(o.vendorCd)+'</span></button>'; }).join('')+'</div>';
+}
 function svListRender(){
   document.getElementById('svTotal').textContent = _list.length;
   var tb = document.getElementById('svListBody');
-  if(!_list.length){ tb.innerHTML='<tr><td colspan="11" class="sv-msg">전표가 없습니다.</td></tr>'; _lShown=0; svPager(); svSum(); return; }
+  if(!_list.length){ tb.innerHTML='<tr><td colspan="11" class="sv-msg">전표가 없습니다.'+svNoRowCust()+'</td></tr>'; _lShown=0; svPager(); svSum(); return; }
   _lShown = Math.min(LIST_ROWS, _list.length);
   tb.innerHTML = _list.slice(0,_lShown).map(function(o,i){ return svRowHtml(o,i); }).join('');
   svBind(); svPager(); svSum();
@@ -716,11 +732,12 @@ function svLedger(cd){
   tb.innerHTML='<tr><td colspan="8" class="sv-msg">불러오는 중…</td></tr>';
   /* 통합 묶음의 대표면 소속 거래처 원장도 같이 받아 날짜순으로 합친다 — 줄마다 거래처 이름(cnm) (2026-11-05) */
   var cds=arGroupCodes(cd), grp=cds.length>1;
-  if(grp) document.getElementById('lgCust').textContent=(document.getElementById('svCustNm').value||cd)+' (통합 '+cds.length+'곳)';
+  if(grp) document.getElementById('lgCust').textContent=(cds[0]!==String(cd) ? (arGroupMainNm(cd)||cds[0])+' — '+(document.getElementById('svCustNm').value||cd)+' 포함' : (document.getElementById('svCustNm').value||cd))+' (통합 '+cds.length+'곳)';
   Promise.all(cds.map(function(c){ return post('/mangr/custLedger.do','custCd='+encodeURIComponent(c)).then(function(r){ return r.json(); }).then(function(j){ return ((j&&j.data)||[]).map(function(o){ o.cnm=grp?(function(){ var v=_vendors.filter(function(x){ return String(x.vendorCd)===c; })[0]; return v?v.vendorNm:c; })():''; o.ccd=c; return o; }); }); })).then(function(ls){
     if(_lgCd!==String(cd)) return;   // 그새 다른 거래처를 골랐으면 버린다
     var l=[]; ls.forEach(function(x){ l=l.concat(x); });
-    if(grp) l.sort(function(a,b){ return String(a.dt)<String(b.dt)?-1:(String(a.dt)>String(b.dt)?1:(a.cnm<b.cnm?-1:(a.cnm>b.cnm?1:0))); });
+    /* 같은 날짜 안에서는 «거래처 통합 화면에서 정한 순서»(대표 먼저, 소속은 저장된 차례) — 종전에는 이름순 (2026-12-31 사용자 「소속 거래처 나열 순서를 정하게」) */
+    if(grp) l.sort(function(a,b){ return String(a.dt)<String(b.dt)?-1:(String(a.dt)>String(b.dt)?1:(cds.indexOf(a.ccd)-cds.indexOf(b.ccd))); });
     if(!l.length){ tb.innerHTML='<tr><td colspan="8" class="sv-msg">거래 내역이 없습니다.</td></tr>'; document.getElementById('lgFoot').innerHTML=''; return; }
     var h='', bal=0, mm=null, m=z(), t=z();
     function z(){ return {s:0,d:0,r:0,p:0,y:0,c:0}; }
@@ -813,7 +830,13 @@ var _ar=[], _arLoaded=false, _arBusy=false, _arTab='lg';
      미수 현황 : 대표 거래처 줄 = 묶음 전체 합계(통합) + 그 밑에 소속 거래처(대표 포함) 줄 = 분리. 대표 줄을 누르면 대표 거래처가 전표에 올라간다.
      현잔고·잔고 수금 : 대표 거래처를 고르면 묶음 전체 원장 합(통합) */
 function arGroups(){ try{ var g=(window.konetSet && konetSet._raw && konetSet._raw.custGrp && konetSet._raw.custGrp.groups)||[]; return g.filter(function(x){ return x && x.mainCd && (x.members||[]).length; }); }catch(e){ return []; } }
-function arGroupCodes(cd){ cd=String(cd||''); var g=arGroups().filter(function(x){ return String(x.mainCd)===cd; })[0]; if(!g) return [cd]; return [cd].concat((g.members||[]).map(function(m){ return String(m.cd||m); }).filter(function(c){ return c && c!==cd; })); }
+/* ★소속 거래처를 골라도 «묶음 전체»를 돌려준다 (2026-12-31 사용자 「통합인데 같이 안보이네요」 — 삼성웰스토리 제주를 고르면 제주 원장만 떴다).
+     종전에는 대표 코드일 때만 묶음을 폈다. 이제 소속 코드면 [대표, 소속…] — 대표를 골랐을 때와 같은 목록·같은 차례 */
+function arGroupCodes(cd){ cd=String(cd||''); var mem=function(x){ return (x.members||[]).map(function(m){ return String(m.cd||m); }); };
+  var g=arGroups().filter(function(x){ return String(x.mainCd)===cd; })[0] || arGroups().filter(function(x){ return mem(x).indexOf(cd)>=0; })[0];
+  if(!g) return [cd]; var main=String(g.mainCd); return [main].concat(mem(g).filter(function(c){ return c && c!==main; })); }
+/* 묶음의 대표 이름 — 소속 거래처를 골랐을 때 원장 제목에 「대표 (통합 n곳)」 로 적는다. 묶음이 아니면 '' */
+function arGroupMainNm(cd){ var c=arGroupCodes(cd); if(c.length<2) return ''; var g=arGroups().filter(function(x){ return String(x.mainCd)===c[0]; })[0]; return g ? (g.mainNm||c[0]) : ''; }
 function arGroupify(list){
   var gs=arGroups(); if(!gs.length) return list;
   var byCd={}; list.forEach(function(o){ byCd[o.custCd]=o; });

@@ -480,6 +480,8 @@
     <button class="btn" onclick="ctOpen()" title="삼성웰스토리 계약 엑셀(품목코드 · 계약단가 · 납품기간)을 올립니다.&#10;신규코드는 상품코드로 새로 만들고, 기존코드는 계약 이력을 쌓아 납품 시작일부터 계약단가를 적용합니다.">📄 계약 엑셀</button>
     <button class="btn" onclick="rcOpen()" title="삭제한 상품코드를 보고 되살립니다">♻ 삭제 목록</button>
     <button class="btn" onclick="pcExcel()">📥 엑셀 출력</button>
+    <%-- 🔳 QR코드 (2026-12-31 사용자 「상품등록에서 QR코드생성 추가」) — 고른 상품의 QR 을 새 창에 띄워 인쇄·PNG·SVG 저장. 함수는 asset/js/prod-qr.js --%>
+    <button class="btn" onclick="pcQrSel()" title="고른 상품의 QR코드를 만듭니다 — 새 창에서 크기·장수를 고르고 인쇄하거나 그림 파일(PNG·SVG)로 저장합니다.&#10;QR 안에는 상품코드가 들어 있어, 모바일 [QR 찍기]로 찍으면 그 품목이 바로 열립니다.">🔳 QR코드</button>
     <span class="cnt" id="cnt">0건</span>
   </div>
   <%-- 「이 코드만 보기」 띠 (2026-10-27) — 발주현황표 업로드 뒤 계약 알림의 [상품코드 등록에서 보기] 가 넘긴 코드들만 목록에 남겼을 때 보인다 --%>
@@ -3257,6 +3259,7 @@ function pcStopSend(url, body, okMsg){
     .catch(function(e){ toast(e.message||'처리하지 못했습니다.','err'); });
 }
 </script>
+<script src="${pageContext.request.contextPath}/asset/js/prod-qr.js?v=20261231k"></script>   <%-- 상품 QR코드 (2026-12-31) --%>
 <script src="${pageContext.request.contextPath}/asset/js/prod-photo.js?v=20261225d"></script>   <%-- 상품 사진 (2026-12-22) — 수정 창의 사진 칸 · 목록의 작은 그림 · 크게 보기 --%>
 
 <%-- ───────── ♻ 삭제 목록 (2026-08-17 요청) ─────────

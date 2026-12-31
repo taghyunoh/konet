@@ -41,6 +41,10 @@
   .dd div small{ color:var(--gray); margin-left:6px; } .dd div.no{ color:var(--gray); cursor:default; } .dd div.no:hover{ background:none; }
   .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px 4px 10px; border-radius:14px; background:#e6f4f1; color:#0f6457; font-size:13px; font-weight:700; }
   .chip small{ font-weight:400; color:var(--gray); } .chip b{ cursor:pointer; color:var(--red); }
+  /* 소속 순서 (2026-12-31) — 번호 · ◀ ▶ · 끌어다 놓기 */
+  .chip{ cursor:grab; } .chip.over{ outline:2px dashed var(--teal); outline-offset:1px; }
+  .chip i.no{ font-style:normal; display:inline-block; min-width:18px; height:18px; line-height:18px; text-align:center; border-radius:9px; background:#0f6457; color:#fff; font-size:11.5px; }
+  .chip u.mv{ text-decoration:none; cursor:pointer; color:#0f6457; font-size:11px; padding:0 1px; } .chip u.mv:hover{ color:#000; } .chip u.mv.off{ color:#b9c7c4; cursor:default; }
   .x{ margin-left:auto; height:26px; padding:0 8px; border:1px solid var(--bd); border-radius:6px; background:#fff; font-size:12px; cursor:pointer; color:var(--red); }
   .hint{ font-size:12px; color:var(--gray); }
   .empty{ padding:22px; text-align:center; color:var(--gray); border:1px dashed var(--bd); border-radius:10px; }
@@ -55,7 +59,7 @@
     <span class="hint" id="info"></span>
   </div>
   <div id="list"></div>
-  <div class="hint">이름이나 코드를 치면 목록이 뜨고, 누르면 들어갑니다.</div>
+  <div class="hint">이름이나 코드를 치면 목록이 뜨고, 누르면 들어갑니다. 소속 거래처의 순서는 ◀ ▶ 를 누르거나 끌어다 놓아 바꿉니다(번호 = 순서) — [저장] 을 눌러야 반영됩니다.</div>
 </div>
 <script>
 var CTX='${pageContext.request.contextPath}';
@@ -87,7 +91,12 @@ function render(){
       +'<div class="row"><label>대표 거래처</label><span class="pick"><input type="text" class="main" id="mainIn'+i+'" value="'+esc(g.mainCd?venNm(g.mainCd)+' '+g.mainCd:'')+'" placeholder="이름/코드 입력" autocomplete="off" oninput="dd('+i+',\'main\',this.value)" onfocus="dd('+i+',\'main\',\'\')" onblur="ddHide(this)"><div class="dd" id="ddMain'+i+'"></div></span>'
       +'<button class="x" onclick="delGrp('+i+')">✕ 묶음 삭제</button></div>'
       +'<div class="row"><label>소속 거래처</label><span class="pick"><input type="text" id="memIn'+i+'" placeholder="이름/코드 입력 → 목록에서 선택" autocomplete="off" oninput="dd('+i+',\'mem\',this.value)" onfocus="dd('+i+',\'mem\',this.value)" onblur="ddHide(this)" onkeydown="ddKey(event,'+i+')"><div class="dd" id="ddMem'+i+'"></div></span>'
-      +g.members.map(function(m,j){ return '<span class="chip">└ '+esc(m.nm||venNm(m.cd))+' <small>'+esc(m.cd)+'</small> <b onclick="delMem('+i+','+j+')" title="빼기">✕</b></span>'; }).join('')
+      /* ★소속 거래처의 «순서»를 정한다 (2026-12-31 사용자 「소속 거래처 나열 순서를 정하게 해줘」) — 칩 앞의 번호가 순서. ◀ ▶ 로 한 칸씩, 또는 칩을 끌어다 놓아 옮긴다.
+           저장하면 이 순서가 그대로 남고(members 배열 차례), 수금등록의 통합 원장·미수 현황이 같은 날짜 안에서 이 순서로 늘어놓는다 */
+      +g.members.map(function(m,j){ var n=g.members.length; return '<span class="chip" draggable="true" data-g="'+i+'" data-j="'+j+'" ondragstart="memDrag(event,'+i+','+j+')" ondragover="memOver(event,'+i+')" ondragleave="this.classList.remove(\'over\')" ondrop="memDrop(event,'+i+','+j+')" title="끌어서 순서를 바꿀 수 있습니다">'
+        +'<i class="no">'+(j+1)+'</i>'+esc(m.nm||venNm(m.cd))+' <small>'+esc(m.cd)+'</small>'
+        +' <u class="mv'+(j===0?' off':'')+'" onclick="moveMem('+i+','+j+',-1)" title="앞으로">◀</u><u class="mv'+(j===n-1?' off':'')+'" onclick="moveMem('+i+','+j+',1)" title="뒤로">▶</u>'
+        +' <b onclick="delMem('+i+','+j+')" title="빼기">✕</b></span>'; }).join('')
       +'</div></div>'; }).join('');
   document.getElementById('info').textContent=_groups.length+'묶음 · 소속 '+_groups.reduce(function(a,g){ return a+g.members.length; },0)+'곳';
 }
@@ -120,6 +129,13 @@ function addGrp(){ _groups.push({ mainCd:'', members:[] }); render(); var inp=do
 function delGrp(i){ var g=_groups[i]; var go=function(){ _groups.splice(i,1); render(); };
   if(window._confirmBox) _confirmBox({ msg:'<b>'+esc(g.mainCd?venNm(g.mainCd):'(대표 없음)')+'</b> 묶음을 뺄까요?<br><small>저장을 눌러야 반영됩니다.</small>', icon:'🗑', okText:'빼기', okColor:'red', onOk:go }); else if(confirm('뺄까요?')) go(); }
 function delMem(i,j){ _groups[i].members.splice(j,1); render(); }
+/* 소속 순서 바꾸기 — ◀ ▶ 한 칸씩 · 끌어다 놓기(같은 묶음 안에서만). 저장을 눌러야 반영된다 */
+function moveMem(i,j,d){ var m=_groups[i].members, k=j+d; if(k<0 || k>=m.length) return; var t=m[j]; m[j]=m[k]; m[k]=t; render(); }
+var _drag=null;
+function memDrag(e,i,j){ _drag={ g:i, j:j }; try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', i+':'+j); }catch(x){} }
+function memOver(e,i){ if(!_drag || _drag.g!==i) return; e.preventDefault(); e.currentTarget.classList.add('over'); }
+function memDrop(e,i,j){ e.preventDefault(); e.currentTarget.classList.remove('over'); if(!_drag || _drag.g!==i || _drag.j===j){ _drag=null; return; }
+  var m=_groups[i].members, t=m.splice(_drag.j,1)[0]; m.splice(j,0,t); _drag=null; render(); }
 function save(){
   var out=[], seen={};
   for(var i=0;i<_groups.length;i++){ var g=_groups[i];
