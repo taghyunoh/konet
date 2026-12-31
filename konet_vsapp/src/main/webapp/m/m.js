@@ -259,17 +259,30 @@
     if(nm==='NotReadableError') return '다른 앱이 카메라를 쓰고 있습니다. 그 앱을 닫고 다시 눌러 주세요.';
     return '카메라를 열지 못했습니다. '+(nm||'');
   }
+  /* 카메라는 찍을 때마다 껐다 켜면 연속으로 찍을 때 검은 화면·초점 맞추기로 놓친다 (2026-12-31 「연속해서 … 가끔 인식못함」).
+     그래서 창을 닫아도 15초는 켜 둔 채 다시 쓰고, 그 뒤나 화면을 벗어나면 끈다. */
+  var _cam=null, _camT=0;
+  function camOff(){ clearTimeout(_camT); if(_cam) _cam.getTracks().forEach(function(t){ t.stop(); }); _cam=null; }
+  function camLive(){ var k=_cam && _cam.getVideoTracks()[0]; return !!k && k.readyState==='live' && !k.muted; }
+  function camOpen(){
+    clearTimeout(_camT); if(camLive()) return Promise.resolve(_cam);
+    camOff();
+    return navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } } })
+      .then(function(s){ _cam=s; return s; });
+  }
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) camOff(); });
+  window.addEventListener('pagehide',camOff);
   var _scanOn=false;
   M.scan = function(onText){
     if(_scanOn) return; _scanOn=true;
-    var el=document.createElement('div'), st=null, tm=0, done=false; el.className='scan'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','QR 찍기');
+    var el=document.createElement('div'), tm=0, done=false; el.className='scan'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','QR 찍기');
     el.innerHTML='<video playsinline muted autoplay></video><div class="fr"></div><p>카메라를 여는 중…</p><button type="button">닫기</button>';
     document.body.appendChild(el);
     var v=el.querySelector('video'), msg=el.querySelector('p'), fr=el.querySelector('.fr'), cv=document.createElement('canvas'), cx=cv.getContext('2d',{ willReadFrequently:true });
     function hide(){ if(document.hidden) close(); }
     function close(){
       if(done) return; done=true; _scanOn=false; clearTimeout(tm); document.removeEventListener('visibilitychange',hide);
-      if(st) st.getTracks().forEach(function(t){ t.stop(); }); v.srcObject=null; el.remove();
+      v.srcObject=null; el.remove(); clearTimeout(_camT); if(_cam) _camT=setTimeout(camOff,15000);
     }
     el.querySelector('button').onclick=close;
     document.addEventListener('visibilitychange',hide);
@@ -279,7 +292,7 @@
        그동안은 찾은 자리만 이어서 보고(느린 폰에서도 빠르게) 나머지 조각은 한 번에 둘씩만 살펴 더 큰 것이 있으면 바꾼다.
        GRACE(1.2초) 안에 다시 읽히면 손떨림·초점으로 놓친 것은 봐준다 (2026-12-31 「잘안읽킴」).
        폰에 QR 읽기 기능(BarcodeDetector · 안드로이드 크롬)이 있으면 그것을 쓰고, 없으면(아이폰) jsQR 로 읽는다. */
-    var HOLD=1500, GRACE=1200, lock=null, since=0, seen=0, turn=0, det=null;
+    var HOLD=1500, GRACE=1200, lock=null, since=0, seen=0, turn=0, det=null, none=0, vt=null, vAt=0, again=0;
     var WIN=[[0,0,1]], wk=document.createElement('canvas'), wx=wk.getContext('2d',{ willReadFrequently:true });
     [0,.15,.3].forEach(function(y){ [0,.15,.3].forEach(function(x){ WIN.push([x,y,.7]); }); });
     [0,.25,.5].forEach(function(y){ [0,.25,.5].forEach(function(x){ WIN.push([x,y,.5]); }); });
@@ -311,6 +324,7 @@
     function found(L,at){   // 한 바퀴 읽은 결과 → 이어서 셀지, 끝낼지
       if(done) return;
       var now=Date.now(), b=best(L);
+      none=b ? 0 : none+1;
       if(b){
         if(!lock || lock.t!==b.t){ if(!lock || b.s>lock.s*1.15 || now-seen>GRACE/2){ lock=b; since=at; seen=now; } }
         else { lock=b; seen=now; if(now-since>=HOLD){ close(); if(navigator.vibrate) navigator.vibrate(60); onText(b.t); return; } }
@@ -319,12 +333,26 @@
       fr.classList.toggle('on',!!lock); msg.textContent=lock ? '읽는 중… 그대로 들고 계세요' : '네모 안에서 가장 큰 QR을 읽습니다';
       tm=setTimeout(tick,30);
     }
+    function mark(n){   // 네모 가운데 가로 네 줄의 점 값 — 살아 있는 카메라는 미세하게라도 늘 달라진다
+      var D=cx.getImageData(0,(n>>1)-2,n,4).data, h=7, i; for(i=0;i<D.length;i+=4) h=(h*31+D[i]*3+D[i+1]*5+D[i+2])|0; return h;
+    }
+    function frozen(n){   // 영상이 멈췄거나 안 나오면 다시 틀고, 그래도 안 되면 카메라를 새로 연다
+      var now=Date.now(), k=_cam && _cam.getVideoTracks()[0], ok=k && k.readyState==='live', c=n ? mark(n) : null;
+      if(ok && n && c!==vt){ vt=c; vAt=now; return false; }
+      if(ok && (now-vAt<1500 || again>=4)){ tm=setTimeout(tick,40); return true; }   // 새 장면이 아니면 읽지 않는다 (앞서 찍은 것이 다시 읽히지 않게)
+      vAt=now; if(again++>=4){ fail({ scanMsg:'카메라 화면이 나오지 않습니다. 닫고 다시 눌러 주세요.' }); return true; }
+      if(again===1 && ok){ v.play().catch(function(){}); tm=setTimeout(tick,40); return true; }
+      msg.textContent='카메라를 다시 여는 중…'; lock=null; fr.classList.remove('on'); camOff();
+      start().then(function(){ if(done) return; msg.textContent='네모 안에서 가장 큰 QR을 읽습니다'; tick(); },fail);
+      return true;
+    }
     function tick(){
       if(done) return;
-      var n=shot(); if(!n){ tm=setTimeout(tick,120); return; }
+      var n=shot(); if(frozen(n)) return;
       var at=Date.now();
-      if(det){
-        det.detect(cv).then(function(R){
+      /* 폰 기능으로 몇 번 못 찾으면 한 번 걸러 jsQR 로도 찾아본다 */
+      if(det && !(!lock && none>=4 && none%2 && window.jsQR)){
+        Promise.race([ det.detect(cv), new Promise(function(ok,no){ setTimeout(no,2000); }) ]).then(function(R){
           found(R.map(function(r){ var t=String(r.rawValue||'').trim(); return t && r.cornerPoints.length===4 ? hit(t,r.cornerPoints,1/n,0,0) : null; }).filter(Boolean),at);
         }).catch(function(){ if(done) return; det=null; loadJsQR().then(tick,fail); });   // 폰 기능이 안 되면 jsQR 로
         return;
@@ -335,28 +363,33 @@
       (function step(){   // 한 조각씩 나눠 읽어 화면이 멈추지 않게
         if(done) return;
         if(!Q.length){ found(L,at); return; }
-        var h=readWin(Q.shift(),n); if(h) L.push(h);
+        var h=readWin(Q.shift(),n); if(h){ L.push(h); det=null; }   // 폰 기능이 못 찾은 것을 찾았으면 이쪽으로 계속
         tm=setTimeout(step,0);
       })();
     }
-    function fail(e){ if(done) return; if(st) st.getTracks().forEach(function(t){ t.stop(); }); el.classList.add('bad'); msg.textContent=camMsg(e); }
+    function fail(e){ if(done) return; camOff(); el.classList.add('bad'); msg.textContent=camMsg(e); }
     function reader(){   // 폰에 있는 QR 읽기 기능 확인
       if(!window.BarcodeDetector) return loadJsQR();
       return window.BarcodeDetector.getSupportedFormats().then(function(F){
         if(F.indexOf('qr_code')<0) return loadJsQR();
-        det=new window.BarcodeDetector({ formats:['qr_code'] });
+        det=new window.BarcodeDetector({ formats:['qr_code'] }); loadJsQR().catch(function(){});
       }).catch(function(){ det=null; return loadJsQR(); });
     }
     function focus(){   // 가까운 것에 계속 초점을 맞추게 (되는 폰만)
       try{
-        var k=st.getVideoTracks()[0], c=k.getCapabilities && k.getCapabilities();
+        var k=_cam.getVideoTracks()[0], c=k.getCapabilities && k.getCapabilities();
         if(c && c.focusMode && c.focusMode.indexOf('continuous')>=0) k.applyConstraints({ advanced:[{ focusMode:'continuous' }] }).catch(function(){});
       }catch(e){}
     }
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ el.classList.add('bad'); msg.textContent='이 화면에서는 카메라를 쓸 수 없습니다. 사파리나 크롬, 또는 설치한 코네트 앱에서 열어 주세요.'; return; }
-    Promise.all([ navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } } })
-        .then(function(s){ st=s; if(done){ s.getTracks().forEach(function(t){ t.stop(); }); return; } v.srcObject=s; focus(); return v.play(); }), reader() ])
-      .then(function(){ if(done) return; msg.textContent='네모 안에서 가장 큰 QR을 읽습니다'; tick(); })
+    function start(){
+      return camOpen().then(function(s){
+        if(done){ if(!_scanOn){ clearTimeout(_camT); _camT=setTimeout(camOff,15000); } return; }
+        v.srcObject=s; vt=null; vAt=Date.now(); focus(); var y=v.play(); if(y) y.catch(function(){});   // play() 가 끝나지 않는 폰이 있어 기다리지 않는다
+      });
+    }
+    Promise.all([ start(), reader() ])
+      .then(function(){ if(done) return; msg.textContent='네모 안에서 가장 큰 QR을 읽습니다'; vAt=Date.now(); tick(); })
       .catch(fail);
   };
 
