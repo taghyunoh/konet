@@ -18,7 +18,7 @@
      거래처 선택 창 : 제목줄을 잡고 끈다(검색칸 위는 제외) · 자리 기억 · 더블클릭 = 처음 자리 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-popdrag.js?v=20260910b"></script>
 <script type="text/javascript">konetPopDrag('.sv-pop');</script>
-<script type="text/javascript">konetGridGrip('svListWrap', 'svSumBox', 'rcvRegList'); konetGridGrip('lgWrap', 'lgFootWrap', 'rcvRegLedger'); konetGridGrip('svDayWrap', 'svDayWrap', 'rcvRegDay');</script>
+<script type="text/javascript">konetGridGrip('svListWrap', 'svSumBox', 'rcvRegList'); konetGridGrip('lgWrap', 'lgFootWrap', 'rcvRegLedger'); konetGridGrip('svDayWrap', 'svDayWrap', 'rcvRegDay'); konetGridGrip('arWrap', 'arWrap', 'rcvRegAr'); konetGridGrip('ssWrap', 'ssFootWrap', 'rcvRegSs');   /* 미수 현황·삼성웰스토리 미수현황도 (2026-12-31) */</script>
 <!--
   수금등록 — 홀세일닥터 '수금 등록' 이관 (2026-07-25 신설)
     · 원천 : TBL_SETTLE_TRX (TRX_GB='RCV'). 지급등록과 같은 테이블·같은 쿼리를 쓴다
@@ -268,7 +268,7 @@
           <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="ssDaysSave()">저장</button>
           <label style="font-size:12.5px; display:flex; align-items:center; gap:4px"><input type="checkbox" id="ssOnly" checked onchange="ssRender()"> 미수 있는 기간만</label>
           <button type="button" class="sv-btn" id="ssFoldAll" style="height:30px; padding:0 10px; font-size:12.5px" onclick="ssFoldAll()" title="모든 출고장의 기간 줄을 펴거나 접습니다 — 출고장 줄을 누르면 그 출고장만">▼ 모두 펼치기</button>
-          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="ssLoad(true)" title="서버에서 다시 읽습니다">🔄</button>
+          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="ssLoad(true)" title="새로고침">🔄</button>
           <span id="ssInfo" style="margin-left:auto; font-size:12.5px; color:#5a6b7a"></span>
         </div>
         <%-- 원장과 같은 모양 (2026-12-31 사용자 「이미지 스타일로 삼성미수현황도」) — 매출 · DC · 수금 칸을 따로, 달마다 [월 계], 합계는 스크롤 밖 아래에 고정(.sv-lgfoot) --%>
@@ -292,7 +292,7 @@
         <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px; flex-wrap:wrap">
           <input type="search" id="arQ" placeholder="🔎 거래처명 / 코드" title="거래처명·코드 부분일치(영타로 쳐도 한글로 봅니다). Esc = 지우기" oninput="arRender()" onkeydown="if(event.key==='Escape'){ this.value=''; arRender(); }">
           <label style="font-size:12.5px; display:flex; align-items:center; gap:4px"><input type="checkbox" id="arOnly" checked onchange="arRender()"> 미수 있는 곳만</label>
-          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="arLoad(true)" title="서버에서 다시 읽습니다(저장·삭제 뒤에는 저절로 다시 읽습니다)">🔄</button>
+          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="arLoad(true)" title="새로고침">🔄</button>
           <span id="arInfo" style="margin-left:auto; font-size:12.5px; color:#5a6b7a"></span>
         </div>
         <div class="sv-list" id="arWrap" style="max-height:max(440px, 52vh)">

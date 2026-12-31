@@ -17,7 +17,7 @@
      거래처 선택 창 : 제목줄을 잡고 끈다(검색칸 위는 제외) · 자리 기억 · 더블클릭 = 처음 자리 --%>
 <script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/ui-popdrag.js?v=20260910b"></script>
 <script type="text/javascript">konetPopDrag('.sv-pop');</script>
-<script type="text/javascript">konetGridGrip('svListWrap', 'svSumBox', 'payRegList'); konetGridGrip('lgWrap', 'lgFootWrap', 'payRegLedger'); konetGridGrip('pdWrap', 'pdWrap', 'payRegPd');</script>
+<script type="text/javascript">konetGridGrip('svListWrap', 'svSumBox', 'payRegList'); konetGridGrip('lgWrap', 'lgFootWrap', 'payRegLedger'); konetGridGrip('pdWrap', 'pdWrap', 'payRegPd'); konetGridGrip('apWrap', 'apWrap', 'payRegAp');   /* 미지급 현황도 (2026-12-31 사용자 「여기도 막대로 축소확대하게」) */</script>
 <!--
   지급등록 — 홀세일닥터 '지급 등록' 이관 (2026-07-25 신설)
     · 원천 : TBL_SETTLE_TRX (TRX_GB='PAY'). 수금등록과 같은 테이블·같은 쿼리를 쓴다
@@ -246,7 +246,7 @@
         <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px; flex-wrap:wrap">
           <input type="search" id="apQ" placeholder="🔎 매입처명 / 코드" title="매입처명·코드 부분일치(영타로 쳐도 한글로 봅니다). Esc = 지우기" oninput="apRender()" onkeydown="if(event.key==='Escape'){ this.value=''; apRender(); }">
           <label style="font-size:12.5px; display:flex; align-items:center; gap:4px"><input type="checkbox" id="apOnly" checked onchange="apRender()"> 미지급 있는 곳만</label>
-          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="apLoad(true)" title="서버에서 다시 읽습니다(저장·삭제 뒤에는 저절로 다시 읽습니다)">🔄</button>
+          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="apLoad(true)" title="새로고침">🔄</button>
           <span id="apInfo" style="margin-left:auto; font-size:12.5px; color:#5a6b7a"></span>
         </div>
         <div class="sv-list" id="apWrap" style="max-height:max(440px, 52vh)">
