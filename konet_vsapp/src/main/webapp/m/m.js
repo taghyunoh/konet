@@ -273,6 +273,8 @@
   document.addEventListener('visibilitychange',function(){ if(document.hidden) camOff(); });
   window.addEventListener('pagehide',camOff);
   var _scanOn=false;
+  /* 읽기 도구는 화면이 열리면 미리 받아 둔다 — 처음 찍을 때 기다리지 않게 */
+  window.addEventListener('load',function(){ setTimeout(function(){ if(document.querySelector('.qrb')) loadJsQR().catch(function(){}); },800); });
   M.scan = function(onText){
     if(_scanOn) return; _scanOn=true;
     var el=document.createElement('div'), tm=0, done=false; el.className='scan'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','QR 찍기');
@@ -288,18 +290,22 @@
     document.addEventListener('visibilitychange',hide);
     /* 네모(.fr) 안에 QR 이 여러 개면 가장 크게 보이는 것을 읽는다 (크기가 비슷하면 가운데에 가까운 것).
        jsQR 은 한 장에서 하나만 읽고 여러 개가 보이면 못 읽기도 해서, 네모를 여러 조각(전체·7할·5할)으로 나눠 읽어 모은다.
-       비추자마자 읽히지 않게, 같은 것을 HOLD(1.5초) 동안 비춰야 끝낸다.
+       비추자마자 읽히지 않게, 같은 것을 HOLD(1초) 동안 비춰야 끝낸다.
        그동안은 찾은 자리만 이어서 보고(느린 폰에서도 빠르게) 나머지 조각은 한 번에 둘씩만 살펴 더 큰 것이 있으면 바꾼다.
-       GRACE(1.2초) 안에 다시 읽히면 손떨림·초점으로 놓친 것은 봐준다 (2026-12-31 「잘안읽킴」).
+       GRACE(0.9초) 안에 다시 읽히면 손떨림·초점으로 놓친 것은 봐준다 (2026-12-31 「잘안읽킴」).
        폰에 QR 읽기 기능(BarcodeDetector · 안드로이드 크롬)이 있으면 그것을 쓰고, 없으면(아이폰) jsQR 로 읽는다. */
-    var HOLD=1500, GRACE=1200, lock=null, since=0, seen=0, turn=0, det=null, none=0, vt=null, vAt=0, again=0;
+    /* ZOOM : 아이폰은 15~25cm 보다 가까우면 초점이 안 맞아 흐려진다. 화면을 2배로 보여 떨어져서 찍게 하고,
+       읽는 자리도 그만큼 좁아 빨라진다 (2026-12-31 「아이폰인데 인식이 너무 오래 걸리고」 · 1.5초 → 1초) */
+    var ZOOM=2, t0=0; v.style.transform='scale('+ZOOM+')';
+    var HOLD=1000, GRACE=900, lock=null, since=0, seen=0, turn=0, det=null, none=0, vt=null, vAt=0, again=0;
     var WIN=[[0,0,1]], wk=document.createElement('canvas'), wx=wk.getContext('2d',{ willReadFrequently:true });
     [0,.15,.3].forEach(function(y){ [0,.15,.3].forEach(function(x){ WIN.push([x,y,.7]); }); });
     [0,.25,.5].forEach(function(y){ [0,.25,.5].forEach(function(x){ WIN.push([x,y,.5]); }); });
     function shot(){   // 화면의 네모 자리만 떠 온다. 영상은 화면을 꽉 채워(cover) 보이므로 그 배율로 되돌려 계산한다
       var w=v.videoWidth, h=v.videoHeight; if(!w || !h || v.readyState<2) return 0;
-      var f=fr.getBoundingClientRect(), k=Math.max(el.clientWidth/w, el.clientHeight/h), a=f.width/k, n=Math.min(Math.round(a),800);
+      var f=fr.getBoundingClientRect(), k=Math.max(el.clientWidth/w, el.clientHeight/h)*ZOOM, a=f.width/k, n=Math.min(Math.round(a),800);
       cv.width=cv.height=n; cx.drawImage(v,(f.left-(el.clientWidth-w*k)/2)/k,(f.top-(el.clientHeight-h*k)/2)/k,a,a,0,0,n,n);
+      bg.width=bg.height=400; bx.drawImage(v,(f.left-f.width/2-(el.clientWidth-w*k)/2)/k,(f.top-f.height/2-(el.clientHeight-h*k)/2)/k,a*2,a*2,0,0,400,400);
       return n;
     }
     function best(L){
@@ -312,32 +318,37 @@
       return { t:t, x:X, y:Y, s:(Math.hypot(P[0].x-P[2].x,P[0].y-P[2].y)+Math.hypot(P[1].x-P[3].x,P[1].y-P[3].y))*z,
                d:Math.hypot(X-.5,Y-.5) };
     }
+    /* 가까이 대서 QR 이 네모보다 크게 비칠 때 : 네모의 2배 넓이를 따로 읽되, 네모를 거의 덮고 가운데 있는 것만 받는다 */
+    var BIG=[-.5,-.5,2], bg=document.createElement('canvas'), bx=bg.getContext('2d',{ willReadFrequently:true });
     function around(o,k){   // 찾은 QR 둘레만 (한 변의 k배) — 작거나 흐린 것도 크게 보고, 조금 움직여도 따라간다
       var w=Math.min(1,o.s/2.83*k); return [Math.max(0,Math.min(1-w,o.x-w/2)),Math.max(0,Math.min(1-w,o.y-w/2)),w];
     }
     function readWin(W,n){
-      var sz=W[2]*n, m=Math.min(Math.round(sz),400);
-      wk.width=wk.height=m; wx.drawImage(cv,W[0]*n,W[1]*n,sz,sz,0,0,m,m);
-      var r=window.jsQR(wx.getImageData(0,0,m,m).data,m,m,{ inversionAttempts:'dontInvert' }), t=r && String(r.data||'').trim(), q=t && r.location;
-      return t ? hit(t,[q.topLeftCorner,q.topRightCorner,q.bottomRightCorner,q.bottomLeftCorner],W[2]/m,W[0],W[1]) : null;
+      var sz=W[2]*n, m=Math.min(Math.round(sz),400), X=wx;
+      if(W===BIG){ X=bx; m=bg.width; } else { wk.width=wk.height=m; wx.drawImage(cv,W[0]*n,W[1]*n,sz,sz,0,0,m,m); }
+      var r=window.jsQR(X.getImageData(0,0,m,m).data,m,m,{ inversionAttempts:'dontInvert' }), t=r && String(r.data||'').trim(), q=t && r.location;
+      var o=t ? hit(t,[q.topLeftCorner,q.topRightCorner,q.bottomRightCorner,q.bottomLeftCorner],W[2]/m,W[0],W[1]) : null;
+      return o && W===BIG && (o.s/2.83<.75 || o.d>.4) ? null : o;
     }
     function found(L,at){   // 한 바퀴 읽은 결과 → 이어서 셀지, 끝낼지
       if(done) return;
       var now=Date.now(), b=best(L);
       none=b ? 0 : none+1;
       if(b){
-        if(!lock || lock.t!==b.t){ if(!lock || b.s>lock.s*1.15 || now-seen>GRACE/2){ lock=b; since=at; seen=now; } }
+        if(!lock || lock.t!==b.t){ if(!lock || b.s>lock.s*1.15){   // 잡은 것보다 작은 것으로는 바꾸지 않는다 (놓치면 GRACE 뒤에 새로 찾는다)
+          lock=b; since=at; seen=now; } }
         else { lock=b; seen=now; if(now-since>=HOLD){ close(); if(navigator.vibrate) navigator.vibrate(60); onText(b.t); return; } }
       }
       if(lock && now-seen>GRACE) lock=null;
-      fr.classList.toggle('on',!!lock); msg.textContent=lock ? '읽는 중… 그대로 들고 계세요' : '네모 안에서 가장 큰 QR을 읽습니다';
+      fr.classList.toggle('on',!!lock); msg.textContent=lock ? '읽는 중… 그대로 들고 계세요' : (now-t0>3000 ? '흐리면 폰을 20~30cm 떼어 보세요' : '네모 안에서 가장 큰 QR을 읽습니다');
+      if(lock) t0=now;
       tm=setTimeout(tick,30);
     }
-    function mark(n){   // 네모 가운데 가로 네 줄의 점 값 — 살아 있는 카메라는 미세하게라도 늘 달라진다
-      var D=cx.getImageData(0,(n>>1)-2,n,4).data, h=7, i; for(i=0;i<D.length;i+=4) h=(h*31+D[i]*3+D[i+1]*5+D[i+2])|0; return h;
+    function mark(){   // 네모 둘레까지 띄엄띄엄 본 점 값 — 살아 있는 카메라는 미세하게라도 늘 달라진다
+      var D=bx.getImageData(0,0,bg.width,bg.height).data, h=7, i; for(i=0;i<D.length;i+=52) h=(h*31+D[i]*3+D[i+1]*5+D[i+2])|0; return h;
     }
     function frozen(n){   // 영상이 멈췄거나 안 나오면 다시 틀고, 그래도 안 되면 카메라를 새로 연다
-      var now=Date.now(), k=_cam && _cam.getVideoTracks()[0], ok=k && k.readyState==='live', c=n ? mark(n) : null;
+      var now=Date.now(), k=_cam && _cam.getVideoTracks()[0], ok=k && k.readyState==='live', c=n ? mark() : null;
       if(ok && n && c!==vt){ vt=c; vAt=now; return false; }
       if(ok && (now-vAt<1500 || again>=4)){ tm=setTimeout(tick,40); return true; }   // 새 장면이 아니면 읽지 않는다 (앞서 찍은 것이 다시 읽히지 않게)
       vAt=now; if(again++>=4){ fail({ scanMsg:'카메라 화면이 나오지 않습니다. 닫고 다시 눌러 주세요.' }); return true; }
@@ -358,12 +369,15 @@
         return;
       }
       var Q, L=[], i;
-      if(!lock) Q=WIN.slice();
-      else { Q=[around(lock,1.7),around(lock,2.4)]; for(i=0;i<2;i++){ turn=(turn+1)%WIN.length; Q.push(WIN[turn]); } }
+      if(!lock) Q=[WIN[0],BIG].concat(WIN.slice(1));
+      else if(lock.s/2.83>=.7) Q=[BIG,WIN[0]];
+      else { Q=[around(lock,1.35),around(lock,1.7),around(lock,2.4)];   // 좁게도 봐서 바로 옆 QR 이 끼지 않게
+        for(i=0;i<2;i++){ turn=(turn+1)%WIN.length; Q.push(WIN[turn]); } }
       (function step(){   // 한 조각씩 나눠 읽어 화면이 멈추지 않게
         if(done) return;
         if(!Q.length){ found(L,at); return; }
-        var h=readWin(Q.shift(),n); if(h){ L.push(h); det=null; }   // 폰 기능이 못 찾은 것을 찾았으면 이쪽으로 계속
+        var h=readWin(Q.shift(),n); if(h){ L.push(h); det=null; if(!lock && L.length===1 && Q.length>=WIN.length-1) Q=[]; }   // 전체에서 바로 찾았으면 나머지 조각은 이어서 볼 때 살핀다
+          // 폰 기능이 못 찾은 것을 찾았으면 이쪽으로 계속
         tm=setTimeout(step,0);
       })();
     }
@@ -389,7 +403,7 @@
       });
     }
     Promise.all([ start(), reader() ])
-      .then(function(){ if(done) return; msg.textContent='네모 안에서 가장 큰 QR을 읽습니다'; vAt=Date.now(); tick(); })
+      .then(function(){ if(done) return; msg.textContent='네모 안에서 가장 큰 QR을 읽습니다'; vAt=t0=Date.now(); tick(); })
       .catch(fail);
   };
 

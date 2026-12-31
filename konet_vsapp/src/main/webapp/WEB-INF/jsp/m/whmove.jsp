@@ -17,9 +17,9 @@
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
 <link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231i">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261231i"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261231j"></script>
 <style>
   /* 찾기 · 창고 · 체크 = 한 줄 (2026-12-31). 좁은 폰에서는 체크만 아래로 내려간다. 넓은 화면은 위 탭(.seg)과 왼쪽·오른쪽 끝을 맞춘다 */
   .flt{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; max-width:560px; margin:10px auto 0; font-size:16px; }
