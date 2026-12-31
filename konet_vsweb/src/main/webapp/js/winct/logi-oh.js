@@ -4994,6 +4994,7 @@ function ssOutQty(o){
     var f=(document.getElementById('slsFrom')||{}).value||'', t=(document.getElementById('slsTo')||{}).value||'';
     var ic=((document.getElementById('slsItemCd')||{}).value||'').trim();
     var sum=document.getElementById('ohSum'); if(sum) sum.textContent='조회 중…';
+    _ohHintHtml=''; _ohHintSeq++;
     qBusy('ohWrap','ohPager','정산서와 출고내역을 맞춰 보는 중입니다…');
     var post=function(url, body){
       return fetch(KONET_CTX+''+url, { method:'POST',
@@ -5013,7 +5014,9 @@ function ssOutQty(o){
     var OH_WIN=31;
     var pShip = (f && t)
       ? post('/shipout/selectShipoutMst.do', 'dcYn=Y&shpoutDtFrom='+encodeURIComponent(_ohShift(f,-OH_WIN))+'&shpoutDtTo='+encodeURIComponent(_ohShift(t,OH_WIN))
-             +'&dlvDtFrom='+encodeURIComponent(f)+'&dlvDtTo='+encodeURIComponent(t))   /* ★납품일자 범위는 서버가 거른다 (2026-11-20 속도 — 하루 조회에 두 달치 5,053줄·6.3MB 를 받아 209줄만 쓰던 것 → 209줄, 서버 1.7→0.33초). 옛 서버는 이 값을 무시하고 아래 화면 거르기가 종전대로 맞춘다 */
+             +'&dlvDtFrom='+encodeURIComponent(f)+'&dlvDtTo='+encodeURIComponent(t)
+             +(ic ? '&ohFind='+encodeURIComponent(ic) : ''))   /* 검색어도 서버가 먼저 거른다 (2026-12-31 속도 — 「대상」 14줄을 보려고 두 달치 9,490줄을 받던 것). 옛 서버는 무시하고, 아래 화면 거르기는 그대로라 결과는 같다 */
+             /* ★납품일자 범위는 서버가 거른다 (2026-11-20 속도 — 하루 조회에 두 달치 5,053줄·6.3MB 를 받아 209줄만 쓰던 것 → 209줄, 서버 1.7→0.33초). 옛 서버는 이 값을 무시하고 아래 화면 거르기가 종전대로 맞춘다 */
       : post('/shipout/selectShipoutMst.do', 'dcYn=Y');
     /* ★dcYn=Y (2026-09-17) — DC 발주(입고예약서·발주서로 넣은 PROD_KIND='DC')도 대사에 넣는다. 대시보드·납기현황은 이 값을 안 보내 뺀다. */
     /* 판매전표(직접판매) — 정산서 밖에서 직접 판 건. 서버가 정산서 행과 같은 모양으로 준다(2026-07-25 요청).
@@ -5031,7 +5034,8 @@ function ssOutQty(o){
       if(icQ){ var tk=function(r){ return [r.dlvDt,r.dcNm,r.custCd,r.ordNo,r.ordItemNo,r.itemCd].join('|'); }, have={};
         (a[2]||[]).forEach(function(r){ have[tk(r)]=1; });
         (a[3]||[]).forEach(function(r){
-          if((''+(r.custCd||'')).toLowerCase().indexOf(icQ)<0 && (''+(r.custNm||'')).toLowerCase().indexOf(icQ)<0) return;
+          /* 묶음 이름(직접판매(대상)·(동원홈푸드)·(토더)·(전표))으로도 찾는다 — 그 묶음 안의 줄이 모두 나온다 (2026-12-31 「대상, 동원 검색되게 … 토더 마찬가지로」) */
+          if((''+(r.custCd||'')).toLowerCase().indexOf(icQ)<0 && (''+(r.custNm||'')).toLowerCase().indexOf(icQ)<0 && (''+(r.dcNm||'')).toLowerCase().indexOf(icQ)<0) return;
           if(have[tk(r)]) return;
           a[2].push(r); _ohCustQ++; }); }
       _ohSalesAll=(a[0]||[]).concat(a[2]||[]);
@@ -5039,7 +5043,7 @@ function ssOutQty(o){
       var icMain={}; if(icQ) (a[1]||[]).concat(_ohSalesAll).forEach(function(r){ if((''+(r.itemCd||'')).toLowerCase()===icQ && r.prodCd) icMain[r.prodCd]=1; });
       /* 사업장코드·사업장명으로도 찾는다 (2026-12-25 사용자 「사업장코드, 사업장명으로 검색되게」) — 사업장은 발주현황표(출고)에만 있다.
          정산서에는 사업장 칸이 없어 사업장으로 걸린 줄은 출고내역만 나온다(_ohBizQ = 요약줄 안내용 건수). */
-      _ohBizQ=0;
+      _ohBizQ=0; _ohFindQ=icQ||'';
       _ohShipAll=(a[1]||[]).filter(function(r){
         var d=_ohYmd(r.dlvDt)||_ohYmd(r.shpoutDt);
         if(fY && tY && (d<fY || d>tY)) return false;
@@ -5053,8 +5057,78 @@ function ssOutQty(o){
         return true;
       });
       ohDcApply();   // 출고장 선택 반영 + 드롭다운 목록 갱신 + 렌더
+      if(ic && f && t && !_ohSalesAll.length && !_ohShipAll.length) _ohFindHint(ic, f, t);   // 이 기간엔 없음 → 언제부터 조회해야 나오는지
     }).catch(function(e){ qFail('ohWrap','조회 오류 — '+_cesc(e.message)); ssToast('⚠️ 조회 오류: '+e.message); });
   }
+  /* 검색어가 조회 기간에 하나도 없을 때 — 그 자료가 있는 날짜를 찾아 «언제부터 조회해야 나오는지» 알려 준다
+     (2026-12-31 사용자 「검색 기간내 없으면 언제부터 검색해야 나온다고 메세지」). 서버 /mangr/salesFindRange.do (읽기 전용) — 옛 서버면 조용히 넘어간다. */
+  var _ohHintHtml='', _ohHintSeq=0;
+  function _ohFindHint(ic, f, t){
+    var my=_ohHintSeq, wrap=document.getElementById('ohWrap'), e=(typeof _cesc==='function') ? _cesc : function(v){ return String(v).replace(/[&<>"']/g,''); };
+    var box=function(h){ return '<div style="margin:18px auto;max-width:760px;padding:18px 22px;border:1px solid #f0d9a8;border-radius:10px;background:#fffaf0;color:#37475a;font-size:13.5px;line-height:1.9;text-align:center">'+h+'</div>'; };
+    var dt=function(v){ v=String(v||''); return v.length===8 ? v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6) : v; };
+    var btn=function(a,b,lb){ return ' <button type="button" class="btn btn-teal" style="height:30px;padding:0 14px;font-size:13px;margin-left:6px" onclick="ohHintGo(\''+a+'\',\''+b+'\')">'+lb+'</button>'; };
+    var put=function(h){ if(my!==_ohHintSeq) return; _ohHintHtml=h; if(wrap && !_ohSales.length && !_ohShip.length) wrap.innerHTML=h; };
+    put(box('🔎 「<b>'+e(ic)+'</b>」 자료가 어느 날짜에 있는지 찾는 중입니다…'));
+    fetch(KONET_CTX+'/mangr/salesFindRange.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t)+'&findData='+encodeURIComponent(ic) })
+      .then(function(r){ if(!r.ok) throw new Error('x'); return r.json(); })
+      .then(function(j){
+        var d=j && j.data; if(!d || j.error){ put(''); return; }
+        var n=+d.cnt||0, hd='「<b>'+e(ic)+'</b>」 — 조회 기간(<b>'+e(f)+' ~ '+e(t)+'</b>)에는 자료가 없습니다.<br>';
+        if(!n){ put(box('「<b>'+e(ic)+'</b>」 — <b style="color:#c0392b">어느 기간에도 자료가 없습니다.</b><br>검색어(품목·사업장·거래처 이름이나 코드)를 확인해 주세요.')); return; }
+        var h='';
+        if(d.prevDt) h+='가장 가까운 앞 자료는 <b style="color:#0e6657">'+dt(d.prevDt)+'</b> 입니다 → 시작일을 <b>'+dt(d.prevDt)+'</b> 로 당기면 나옵니다.'+btn(dt(d.prevDt), '', dt(d.prevDt)+' 부터 조회')+'<br>';
+        if(d.nextDt) h+='가장 가까운 뒤 자료는 <b style="color:#0e6657">'+dt(d.nextDt)+'</b> 입니다 → 종료일을 <b>'+dt(d.nextDt)+'</b> 까지 늘리면 나옵니다.'+btn('', dt(d.nextDt), dt(d.nextDt)+' 까지 조회')+'<br>';
+        if(!h){ put(''); return; }
+        put(box(hd+h+'<span style="font-size:12.5px;color:#7a8794">이 검색어의 전체 자료 : '+dt(d.minDt)+' ~ '+dt(d.maxDt)+' · '+n.toLocaleString()+'줄</span>'));
+      }).catch(function(){ put(''); });
+  }
+  window.ohHintGo=function(a, b){
+    var F=document.getElementById('slsFrom'), T=document.getElementById('slsTo');
+    if(a && F) F.value=a; if(b && T) T.value=b; ohQuery();
+  };
+  /* 같은 안내를 정산실적·매출마감에도 (2026-12-31 사용자 「정산실적도 특정검색없으면 메세지, 매출마감도」).
+     konetFindHint(o) — 표 자리에 넣을 안내 HTML 을 바로 돌려준다(처음엔 「찾는 중」, 답이 오면 o.put() 으로 다시 그리게 한다 · 같은 조건은 기억).
+       o.id 화면('sp'/'cs') · o.scr 서버 구분(settle/close) · o.ic 검색어 · o.f/o.t 기간 · o.month 달 단위 단추(매출마감) · o.wait 치는 중 기다림(ms) */
+  var _fhC={}, _fhT={};
+  window.konetFindHint=function(o){
+    var e=(typeof _cesc==='function') ? _cesc : function(v){ return String(v).replace(/[&<>"']/g,''); };
+    var key=[o.id,o.ic,o.f,o.t].join('|'); if(_fhC[key]!=null) return _fhC[key];
+    var box=function(h){ return '<div style="margin:18px auto;max-width:760px;padding:18px 22px;border:1px solid #f0d9a8;border-radius:10px;background:#fffaf0;color:#37475a;font-size:13.5px;line-height:1.9;text-align:center">'+h+'</div>'; };
+    var dt=function(v){ v=String(v||''); return v.length===8 ? v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6) : v; };
+    var btn=function(js, lb){ return ' <button type="button" class="btn btn-teal" style="height:30px;padding:0 14px;font-size:13px;margin-left:6px" onclick="'+js+'">'+lb+'</button>'; };
+    var near=function(d, back){
+      var y=dt(d), ym=y.slice(0,7), go=o.month ? btn("konetHintGo('"+o.id+"','"+ym+"','')", ym.slice(0,4)+'년 '+(+ym.slice(5))+'월 마감 보기')
+              : (back ? btn("konetHintGo('"+o.id+"','"+y+"','')", y+' 부터 조회') : btn("konetHintGo('"+o.id+"','','"+y+"')", y+' 까지 조회'));
+      return '가장 가까운 '+(back?'앞':'뒤')+' 자료는 <b style="color:#0e6657">'+y+'</b> 입니다'+(o.month ? '.' : (back ? ' → 시작일을 그 날짜로 당기면 나옵니다.' : ' → 종료일을 그 날짜까지 늘리면 나옵니다.'))+go+'<br>';
+    };
+    clearTimeout(_fhT[o.id]);
+    _fhT[o.id]=setTimeout(function(){
+      fetch(KONET_CTX+'/mangr/salesFindRange.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+          body:'fromDt='+encodeURIComponent(o.f)+'&toDt='+encodeURIComponent(o.t)+'&findData='+encodeURIComponent(o.ic)+'&scr='+encodeURIComponent(o.scr||'') })
+        .then(function(r){ if(!r.ok) throw new Error('x'); return r.json(); })
+        .then(function(j){
+          var d=j && j.data, h='';
+          if(d && !j.error){
+            var n=+d.cnt||0;
+            if(!n) h=box('「<b>'+e(o.ic)+'</b>」 — <b style="color:#c0392b">어느 기간에도 자료가 없습니다.</b><br>검색어(품목·사업장·거래처 이름이나 코드)를 확인해 주세요.');
+            else{
+              var b=(d.prevDt?near(d.prevDt,true):'')+(d.nextDt?near(d.nextDt,false):'');
+              if(b) h=box('「<b>'+e(o.ic)+'</b>」 — '+(o.month?'이 마감 기간':'조회 기간')+'(<b>'+e(o.f)+' ~ '+e(o.t)+'</b>)에는 자료가 없습니다.<br>'+b
+                    +'<span style="font-size:12.5px;color:#7a8794">이 검색어의 전체 자료 : '+dt(d.minDt)+' ~ '+dt(d.maxDt)+'</span>');
+            }
+          }
+          _fhC[key]=h; if(o.put) o.put();
+        }).catch(function(){ _fhC[key]=''; if(o.put) o.put(); });
+    }, o.wait||0);
+    return box('🔎 「<b>'+e(o.ic)+'</b>」 자료가 어느 날짜에 있는지 찾는 중입니다…');
+  };
+  window.konetHintGo=function(id, a, b){
+    var set=function(i, v){ var el=document.getElementById(i); if(el && v) el.value=v; };
+    if(id==='sp'){ set('spFrom', a); set('spTo', b); spLoad(); }
+    else if(id==='cs'){ set('closeSalesYm', a); if(typeof salesYmSync==='function') salesYmSync(); if(typeof closeLoad==='function') closeLoad('sales'); }
+  };
   function slsQuery(){ ohQuery(); }   // 저장 직후 재조회 (기존 호출부 유지)
 
   // 출고장 → {정산 합계, 출고 합계} 로 접어 담기 (탭 공통 소스)
@@ -5243,7 +5317,7 @@ function ssOutQty(o){
     _ohUpdAllBtn();   // 라벨(접기/펼치기)이 현재 상태와 어긋나지 않게 매 렌더마다 맞춘다
     if(!_ohSales.length && !_ohShip.length){
       sum.innerHTML=_ohSrcChip()+'조회된 자료가 없습니다. (정산 엑셀 저장분·발주현황표 출고 모두 없음)';
-      wrap.innerHTML=''; wrap._lz=null; if(pg) pg.innerHTML=''; return;   // 남아있던 '더 붙일 행'도 함께 버린다
+      wrap.innerHTML=_ohHintHtml||''; wrap._lz=null; if(pg) pg.innerHTML=''; return;   // 남아있던 '더 붙일 행'도 함께 버린다
     }
     /* sQ/sA = 정산수량·정산금액(직접판매 포함).
        tQ/tA = 그중 직접판매(전표)분. 수량차이는 대사 대상만 봐야 하므로 sQ 에서 tQ 를 뺀 값으로 잰다
@@ -5271,7 +5345,7 @@ function ssOutQty(o){
       +(noKey ? ' · <span style="color:#c47f17;font-weight:700" title="납기일자·출고장·품목코드 중 빈 칸이 있어 대사키가 서지 않는 출고행입니다.">키 없는 출고 '+noKey.toLocaleString()+'행</span>' : '')
       +(!_ohShip.length && _ohSales.length ? ' · <span style="color:#c47f17;font-weight:700">이 기간 출고내역(발주현황표) 자료가 없습니다</span>' : '')
       +(_ohBizQ ? ' · <span style="color:#1a73c7;font-weight:700" title="사업장코드·사업장명은 발주현황표(출고내역)에만 있습니다. 정산서에는 사업장 칸이 없어, 사업장으로 찾은 줄은 출고내역만 나오고 정산 쪽은 비어 보입니다(금액은 추정).">🔎 사업장으로 찾음 '+_ohBizQ.toLocaleString()+'행 (출고내역만)</span>' : '')
-      +(_ohCustQ ? ' · <span style="color:#1a73c7;font-weight:700" title="직접판매(판매전표·발주 등록)의 거래처코드·거래처명으로 찾은 줄입니다. 거래처별 매출은 「출고장 ▸ 사업장」 탭 아래 직접판매 묶음에서 봅니다.">🔎 직접판매 거래처로 찾음 '+_ohCustQ.toLocaleString()+'행</span>' : '')
+      +(_ohCustQ ? ' · <span style="color:#1a73c7;font-weight:700" title="직접판매(판매전표·발주 등록)의 묶음 이름(대상·토더·동원홈푸드·전표)이나 거래처코드·거래처명으로 찾은 줄입니다. 거래처별 매출은 「출고장 ▸ 사업장」 탭 아래 직접판매 묶음에서 봅니다.">🔎 직접판매 묶음·거래처로 찾음 '+_ohCustQ.toLocaleString()+'행</span>' : '')
       +_ohMixNote();
     if(_ohTab==='dc')          _ohRenderDc(G, wrap, oQ, sQ, sA);
     else if(_ohTab==='item')   _ohRenderItem(G, wrap, oQ, sQ, sA);
@@ -5565,7 +5639,27 @@ function ssOutQty(o){
        2단 = 개별 출고장 (정산서·거래처가 출고장별이므로 돈은 여기가 기준 — 클릭하면 ②품목 드릴다운)
        묶음이 실제로 생기는 그룹(2곳 이상)만 머리행을 만들고, 용인·평택처럼 혼자인 곳은 그냥 한 줄.
        접기키 'd:' + 그룹라벨, 기본 = 펼침(개별 출고장·상태가 바로 보이는 게 이 표의 목적이라). */
+  /* 검색어가 «사업장·거래처 이름(코드)»로 걸린 줄 — 출고장 이름 뒤에 그 이름을 붙여 왜 나왔는지 보이게
+     (2026-12-31 사용자 「우리는 검색이유」 → 「매출내역도 사업장 이름 보이게」). 이 탭은 출고장·날짜 합계라 사업장 칸이 없다.
+     품목코드·품목명으로 걸린 줄에는 붙이지 않는다. 표시만 — 수량·금액은 그대로. 열쇠 = 출고장 / 날짜|출고장 */
+  var _ohFindQ='';
+  function _ohWhyMap(){
+    var q=_ohFindQ, m={}; if(!q) return m;
+    var has=function(v){ return (''+(v||'')).toLowerCase().indexOf(q)>=0; };
+    var add=function(r, nm){ nm=(''+(nm||'')).trim(); if(!nm) return;
+      var k=_ohDcOf(r)||'(출고장 미지정)', d=_ohYmd(r.dlvDt)||'';
+      (m[k]=m[k]||{})[nm]=1; (m[d+'|'+k]=m[d+'|'+k]||{})[nm]=1; };
+    _ohShip.forEach(function(r){ if(has(r.itemCd) || has(r.itemNm) || has(r.prodCd)) return; if(has(r.bizNm) || has(r.bizCd)) add(r, r.bizNm||r.bizCd); });
+    _ohSales.forEach(function(r){ if(r.trxYn!=='Y' || has(r.itemCd) || has(r.itemNm)) return; if(has(r.custNm) || has(r.custCd)) add(r, r.custNm||r.custCd); });
+    return m;
+  }
+  function _ohWhyTag(w){
+    var a=w ? Object.keys(w) : []; if(!a.length) return '';
+    var txt=a.slice(0,2).join(', ')+(a.length>2 ? ' 외 '+(a.length-2)+'곳' : '');
+    return ' <span style="color:#b26a00;font-size:11.5px;font-weight:500" title="검색어가 사업장·거래처 이름(코드)에 걸려 나온 줄입니다 — '+_cesc(a.join(', ')).replace(/"/g,'&quot;')+'">🏢 '+_cesc(txt)+'</span>';
+  }
   function _ohRenderDc(G, wrap, oQ, sQ, sA){
+    var WHY=_ohWhyMap();
     // 출고장 칸 넓히기(2026-07-27) — 머리글(th)은 그대로 두고 자료칸(tbody td)에만 최소폭을 준다.
     //   테이블 클래스 oh-dc 로 이 표만 겨냥한다(.logi-tb 는 다른 표와 공용이라 전역으로 주면 안 된다).
     var h='<table class="logi-tb oh-dc"><thead><tr><th>출고장</th>'
@@ -5597,7 +5691,7 @@ function ssOutQty(o){
     // 줄 전체가 아니라 '상태' 칸을 눌렀을 때만 ②탭으로 이동한다(2026-07-22 요청) — 실수 이동 방지
     var kidRow=function(g, indent){
       return '<tr title="원표기: '+_cesc(Object.keys(g.raw).join(' / '))+'">'
-        +'<td class="txt-l"'+(indent?' style="padding-left:26px"':'')+'><b>'+_cesc(_ohDcLabel(g))+'</b>'+ohDcFixBtn(g)+'</td>'
+        +'<td class="txt-l"'+(indent?' style="padding-left:26px"':'')+'><b>'+_cesc(_ohDcLabel(g))+'</b>'+ohDcFixBtn(g)+_ohWhyTag(WHY[g.dc])+'</td>'
         +_ohDcCells(g)+_ohStCell(g)+'</tr>';
     };
     GL.forEach(function(gg){
@@ -5632,7 +5726,7 @@ function ssOutQty(o){
           +_ohStCellGrp(dSt)+'</tr>');
         if(!dCol) D.kids.forEach(function(g){
           R.push('<tr title="원표기: '+_cesc(Object.keys(g.raw).join(' / '))+'">'
-            +'<td class="txt-l" style="padding-left:40px"><b>'+_cesc(_ohDcLabel(g))+'</b></td>'
+            +'<td class="txt-l" style="padding-left:40px"><b>'+_cesc(_ohDcLabel(g))+'</b>'+_ohWhyTag(WHY[D.date+'|'+g.dc])+'</td>'
             +_ohDcCells(g)+_ohStCell(g)+'</tr>');
         });
       });
@@ -7745,12 +7839,15 @@ function ssOutQty(o){
       if(Date.now()-t0<12000) setTimeout(poll,250);
     })();
   }
+  var _spHint=null;   // 지금 조회의 검색어·기간 — 결과가 없으면 「언제 자료가 있는지」 안내에 쓴다 (2026-12-31)
   var _spBizN=0, _spCustN=0;   // 검색어가 사업장(출고 대사키) · 직접판매 거래처로 걸린 줄 수 (2026-12-25)
   function spLoad(){
     var f=(document.getElementById('spFrom')||{}).value||'';
     var t=(document.getElementById('spTo')||{}).value||'';
     var ic=(document.getElementById('spItem')||{}).value||'';
     var sum=document.getElementById('spSum'); if(sum) sum.textContent='조회 중…';
+    _spHint={ ic:ic.trim(), f:f, t:t };
+    if(typeof qBusy==='function') qBusy('spWrap','spPager','정산실적을 불러오는 중입니다…');   // 진행바 (2026-12-31)
     var pS=fetch(KONET_CTX+'/sales/selectSalesMst.do', { method:'POST', credentials:'same-origin',
         headers:{'Content-Type':'application/x-www-form-urlencoded'},
         body:'dlvDtFrom='+encodeURIComponent(f)+'&dlvDtTo='+encodeURIComponent(t)+'&itemCd='+encodeURIComponent(ic) })
@@ -7790,11 +7887,11 @@ function ssOutQty(o){
             (a[2][1]||[]).forEach(function(r){ if(seen[r.salesSeq] || !keys[_ohKey(r)]) return; r._bizHit=1; _spRows.push(r); _spBizN++; }); }
           var tk=function(r){ return [r.dlvDt,r.custNm,r.ordNo,r.ordItemNo,r.itemCd].join('|'); }, th={};
           (a[1]||[]).forEach(function(r){ th[tk(r)]=1; });
-          (a[2][2]||[]).forEach(function(r){ if(r.trxYn!=='Y' || (!has(r.custCd) && !has(r.custNm)) || th[tk(r)]) return; _spRows.push(spTrxMap(r)); _spCustN++; });
+          (a[2][2]||[]).forEach(function(r){ if(r.trxYn!=='Y' || (!has(r.custCd) && !has(r.custNm) && !has(r.dcNm)) || th[tk(r)]) return; _spRows.push(spTrxMap(r)); _spCustN++; });
         }
         /* 매입단가는 늦게 와도 화면을 막지 않는다 — 먼저 그리고, 도착하면 표만 다시 그린다 */
         spRender(); _spLoadInPrice(function(){ spRender(); }); })
-      .catch(function(e){ if(sum) sum.textContent='통신오류: '+e.message; });
+      .catch(function(e){ if(sum) sum.textContent='통신오류: '+e.message; if(typeof qFail==='function') qFail('spWrap','조회 오류 — '+e.message); });
   }
   /* 납품유형 — **입고량 부호로만** 판정한다 (2026-08-02 사용자 확정: "마이너스만 반품").
        ★정산서 원본의 DLV_TYPE 은 판정에 쓰지 않는다 — 비어 오거나 실제 부호와 어긋나는 자료가 있어,
@@ -7973,7 +8070,7 @@ function ssOutQty(o){
       +' · <span style="color:#a85700">매입원가 <b>'+_cnum(tCost)+'</b></span>'
       +(noCost?(' <span style="color:#c0392b;font-size:11.5px">※ 매입가 없는 품목 '+noCost+'행 제외</span>'):'')
       +(_spBizN?(' · <span style="color:#1a73c7;font-weight:700" title="정산서에는 사업장 칸이 없습니다. 발주현황표(출고)에서 그 사업장으로 나간 납품일자·출고장·품목을 찾아, 같은 정산서 줄을 보여 줍니다.&#10;※ 그 줄의 수량·금액은 그 발주 전체입니다 — 같은 날 같은 품목이 다른 사업장에도 나갔으면 함께 들어 있습니다.">🔎 사업장으로 찾음 '+_spBizN.toLocaleString()+'행 (수량·금액은 발주 전체)</span>'):'')
-      +(_spCustN?(' · <span style="color:#1a73c7;font-weight:700" title="판매전표·발주 등록(대상·토더·동원홈푸드) 줄을 거래처코드·거래처명으로 찾았습니다.">🔎 직접판매 거래처로 찾음 '+_spCustN.toLocaleString()+'행</span>'):'')
+      +(_spCustN?(' · <span style="color:#1a73c7;font-weight:700" title="판매전표·발주 등록(대상·토더·동원홈푸드) 줄을 묶음 이름(대상·토더·동원홈푸드·전표)이나 거래처코드·거래처명으로 찾았습니다.">🔎 직접판매 묶음·거래처로 찾음 '+_spCustN.toLocaleString()+'행</span>'):'')
 
     /* 칸 14개 — 머리글과 자료줄 수가 어긋나면 값이 통째로 밀린다(2026-08-02에 실제로 겪음). 늘릴 때 같이 고칠 것. */
     /* 칸 순서는 거래처(웰스토리) 화면과 같게 맞춘다 (2026-08-02 요청) —
@@ -8042,7 +8139,9 @@ function ssOutQty(o){
            [📥 엑셀출력](lzExcel)이 <앞 조회 자료>를 내보냈다(화면 0행인데 엑셀 120줄 — 실측). 스크롤해도 옛 줄이 다시 붙지 않게 된다. */
       wrap._lz=null;
       wrap.innerHTML=head+totRow+'<tr><td colspan="17" style="text-align:center;color:#9aa7b3;padding:22px">'
-        +'조회된 정산서 자료가 없습니다. (기간·품목·납품유형을 확인하세요)</td></tr></tbody></table>';
+        +'조회된 정산서 자료가 없습니다. (기간·품목·납품유형을 확인하세요)</td></tr></tbody></table>'
+        +((!_spRows.length && _spHint && _spHint.ic && _spHint.f && _spHint.t)
+            ? konetFindHint({ id:'sp', scr:'settle', ic:_spHint.ic, f:_spHint.f, t:_spHint.t, put:function(){ if(!_spRows.length) spRender(); } }) : '');
       var pg0=document.getElementById('spPager'); if(pg0) pg0.innerHTML='';
       return;
     }

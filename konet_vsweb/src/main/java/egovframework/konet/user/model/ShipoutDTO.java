@@ -126,6 +126,9 @@ public class ShipoutDTO {
 	public void setDlvDt(String dlvDt) { this.dlvDt = dlvDt; }
 	public String getShpoutDt() { return shpoutDt; }
 	public void setShpoutDt(String shpoutDt) { this.shpoutDt = shpoutDt; }
+	private String ohFind;   // 매출내역 검색어 — selectShipoutMst 가 서버에서 거른다 (조회 전용 · 2026-12-31)
+	public String getOhFind() { return ohFind; }
+	public void setOhFind(String ohFind) { this.ohFind = ohFind; }
 	public String getFindData() { return findData; }
 	public void setFindData(String findData) { this.findData = findData; }
 	public String getShpoutDtFrom() { return shpoutDtFrom; }

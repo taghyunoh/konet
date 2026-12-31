@@ -992,6 +992,8 @@
           값을 보낼 때만 서버에서 거른다 — 납품일자가 비면 출고일자로(화면 규칙과 같음). 안 보내는 다른 화면은 종전과 같다. 자바 DTO 에 dlvDtFrom/To 는 이미 있다. */
      AND ( ISNULL(#{dlvDtFrom,jdbcType=VARCHAR},'') = '' OR ISNULL(#{dlvDtTo,jdbcType=VARCHAR},'') = ''
         OR ISNULL(NULLIF(LTRIM(RTRIM(t.DLV_DT)),''), t.SHPOUT_DT) BETWEEN REPLACE(#{dlvDtFrom,jdbcType=VARCHAR},'-','') AND REPLACE(#{dlvDtTo,jdbcType=VARCHAR},'-','') )
+     /* ⚠검색어는 여기서 거르지 않는다 (2026-12-31 실측) — 이 WHERE 에 검색 조건을 넣으면 실행 계획이 바뀌어 1.5초 → 3~8초로 느려졌다.
+          매출내역 검색어(ohFind)는 조회한 뒤 자바(UserServiceImpl.ohFindFilter)에서 거른다. */
    ORDER BY t.SHPOUT_DT DESC, t.BIZ_NM, t.ITEM_NM, t.ROW_NO;
 	  DROP TABLE #SHM_D; DROP TABLE #SHM_L; DROP TABLE #SHM_R; DROP TABLE #SHM_U; DROP TABLE #SHM_A; DROP TABLE #SHM_S; DROP TABLE #SHM_F; DROP TABLE #SHM_J; DROP TABLE #SHM_K;
 	]]></select>
@@ -8258,6 +8260,68 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	       trxYn='Y' = 이 행이 전표에서 왔다는 표시. 화면은 이 표시를 보고 대사키를 만들지 않는다
 	                   (출고 자료에 짝이 있을 수 없으니 '출고미상'으로 잡히면 안 된다).
 	     기간은 정산서와 같게 납품일자(없으면 판매일자) 기준. -->
+	<!-- 매출내역 「이 기간엔 없음 → 언제부터 조회해야 나오는지」 (2026-12-31 사용자 「검색 기간내 없으면 언제부터 검색해야 나온다고 메세지」).
+	     검색어가 걸리는 자료의 날짜를 네 갈래(정산서 · 발주현황표 출고 · 판매전표 · 발주 등록 TD)에서 모아 처음·끝·줄 수와, 조회 기간 바로 앞(prevDt)·바로 뒤(nextDt) 날짜를 준다.
+	     거르는 규칙은 화면(logi-oh.js ohQuery)과 같은 칸 — 품목·사업장·직접판매 거래처·직접판매 묶음 이름. 결과가 0건일 때만 불린다(읽기 전용). -->
+	<!-- 매출내역 검색 — 친 코드와 «똑같은» 정산서 품목코드 줄의 주코드 (서브코드로 쳐도 같은 주코드 출고 줄을 함께 보이려고 · 2026-12-31) -->
+	<select id="selectSalesProdOfItem" parameterType="java.util.HashMap" resultType="java.lang.String"><![CDATA[
+	  SELECT DISTINCT t.PROD_CD FROM TBL_SALES_MST t
+	   WHERE t.ACTION_YN = 'Y' AND t.COMP_CD = #{compCd,jdbcType=VARCHAR} AND t.ITEM_CD = #{itemCd,jdbcType=NVARCHAR} AND ISNULL(t.PROD_CD,'') <> ''
+	]]></select>
+	<select id="selectSalesFindRange" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT MIN(x.d) AS minDt, MAX(x.d) AS maxDt, COUNT(*) AS cnt,
+	         MAX(CASE WHEN x.d < REPLACE(#{fromDt,jdbcType=VARCHAR},'-','') THEN x.d END) AS prevDt,
+	         MIN(CASE WHEN x.d > REPLACE(#{toDt,jdbcType=VARCHAR},'-','')   THEN x.d END) AS nextDt
+	    FROM (
+	      SELECT t.DLV_DT AS d
+	        FROM TBL_SALES_MST t
+	       WHERE t.ACTION_YN = 'Y' AND t.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	         AND ISNULL(#{scr,jdbcType=VARCHAR},'') <> 'close'   /* 매출마감(scr=close)은 출고에서 출발한다 — 정산서만 있는 날짜는 세지 않는다 (2026-12-31) */
+	         AND ( CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(t.ITEM_CD,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(t.ITEM_NM,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(t.PROD_CD,''))) > 0
+	            OR EXISTS (SELECT 1 FROM TBL_PROD_MST pm WHERE pm.PROD_CD = t.PROD_CD AND pm.ACTION_YN = 'Y' AND pm.COMP_CD = t.COMP_CD
+	                          AND CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(pm.PROD_NM)) > 0)
+	            OR EXISTS (SELECT 1 FROM TBL_EXT_ITEM_MST e WHERE e.ACTION_YN = 'Y' AND e.COMP_CD = t.COMP_CD AND e.PROD_CD = t.PROD_CD
+	                          AND ( e.EXT_ITEM_CD = #{findData,jdbcType=NVARCHAR} OR e.ADD_ITEM_CD = #{findData,jdbcType=NVARCHAR} )) )
+	      UNION ALL
+	      SELECT ISNULL(NULLIF(LTRIM(RTRIM(o.DLV_DT)),''), o.SHPOUT_DT)
+	        FROM TBL_SHIPOUT_MST o
+	       WHERE o.ACTION_YN = 'Y' AND o.COMP_CD = #{compCd,jdbcType=VARCHAR} AND ISNULL(o.PROD_KIND,'') <> 'TD'
+	         /* 정산실적(scr=settle)은 정산서 화면 — 출고내역은 «사업장»으로 걸린 날짜만 센다(품목은 정산서 쪽에서 센다) (2026-12-31) */
+	         AND ( ( ISNULL(#{scr,jdbcType=VARCHAR},'') <> 'settle'
+	                 AND ( CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.ITEM_CD,''))) > 0
+	                    OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.ITEM_NM,''))) > 0
+	                    OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.PROD_CD,''))) > 0 ) )
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.BIZ_CD,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.BIZ_NM,''))) > 0 )
+	      UNION ALL
+	      SELECT ISNULL(NULLIF(m.DLV_DT,''), m.SALE_DT)
+	        FROM TBL_SALES_TRX_DTL d
+	        JOIN TBL_SALES_TRX_MST m ON m.SALE_SEQ = d.SALE_SEQ AND m.ACTION_YN = 'Y' AND m.COMP_CD = d.COMP_CD
+	       WHERE d.ACTION_YN = 'Y' AND d.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	         AND ( CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(d.PROD_CD,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(d.PROD_NM,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(m.CUST_CD,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(m.CUST_NM,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), N'직접판매(전표)') > 0
+	            OR EXISTS (SELECT 1 FROM TBL_EXT_ITEM_MST e WHERE e.ACTION_YN = 'Y' AND e.COMP_CD = d.COMP_CD AND e.PROD_CD = d.PROD_CD
+	                          AND ( e.EXT_ITEM_CD = #{findData,jdbcType=NVARCHAR} OR e.ADD_ITEM_CD = #{findData,jdbcType=NVARCHAR} )) )
+	      UNION ALL
+	      SELECT o.DLV_DT
+	        FROM TBL_SHIPOUT_MST o
+	       WHERE o.ACTION_YN = 'Y' AND o.COMP_CD = #{compCd,jdbcType=VARCHAR} AND o.PROD_KIND = 'TD' AND ISNULL(o.DLV_DT,'') <> ''
+	         AND ( CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.ITEM_CD,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.PROD_CD,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.ITEM_NM,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(o.BIZ_CD,''))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(ISNULL(NULLIF(o.RCV_NM,''), ISNULL(o.BIZ_NM,'')))) > 0
+	            OR CHARINDEX(LOWER(#{findData,jdbcType=NVARCHAR}), LOWER(N'직접판매(' + ISNULL(NULLIF(o.DC_NM,''), o.DC_CD) + N')')) > 0
+	            OR EXISTS (SELECT 1 FROM TBL_EXT_ITEM_MST e WHERE e.ACTION_YN = 'Y' AND e.COMP_CD = o.COMP_CD AND e.PROD_CD = o.PROD_CD
+	                          AND ( e.EXT_ITEM_CD = #{findData,jdbcType=NVARCHAR} OR e.ADD_ITEM_CD = #{findData,jdbcType=NVARCHAR} )) )
+	    ) x
+	   WHERE ISNULL(x.d,'') <> ''
+	]]></select>
 	<select id="selectSalesTrxHist" parameterType="egovframework.konet.user.model.SalesTrxDTO" resultType="java.util.HashMap"><![CDATA[
 	  /* ★[2026-10-31] 판매전표 + 발주 등록(TD : 대상·토더·동원홈푸드) 두 갈래 — 매출내역·정산 그래프가 「직접판매」 줄로 함께 본다
 	       (사용자 「판매등록이든 대상등록이든 하나만 할 예정 — 재고든 매출이든 모두 적용」). 종전엔 판매전표만 와서 대상 발주가 매출내역에 안 보였다.

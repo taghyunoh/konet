@@ -2895,6 +2895,31 @@ public class UserServiceImpl implements UserService {
 	@Override public java.util.List<java.util.Map<String,Object>> selectSalesReturnBase(java.util.Map<String,Object> p) throws Exception { return mapper.selectSalesReturnBase(p); }   // 반품율의 분모(2026-11-18)
 	@Override public java.util.List<java.util.Map<String,Object>> selectPurchReturnList(java.util.Map<String,Object> p) throws Exception { return mapper.selectPurchReturnList(p); }   // 매입 반품내역(2026-11-18)
 	@Override public java.util.List<java.util.Map<String,Object>> selectPurchReturnBase(java.util.Map<String,Object> p) throws Exception { return mapper.selectPurchReturnBase(p); }   // 매입 반품율의 분모(2026-11-18)
+	/* ★매출내역 검색 속도 (2026-12-31) — 검색어를 넣어도 두 달치 출고내역 9,490줄을 다 보내 화면이 걸렀다(「대상」 14줄을 보려고 수 MB).
+	   조회는 종전 그대로 하고(SQL 에 조건을 넣으면 계획이 바뀌어 1.5초 → 3~8초), 보내기 전에 여기서 거른다.
+	   규칙 = 화면 logi-oh.js ohQuery 와 같다 : 품목코드·품목명·주코드·사업장코드·사업장명 부분일치(대소문자 무시)
+	          + 친 코드와 똑같은 품목코드 줄(출고·정산서)의 주코드. 화면도 같은 규칙으로 한 번 더 거르므로 결과는 종전과 같다. */
+	@Override public java.util.List<egovframework.konet.user.model.ShipoutDTO> selectShipoutMstFind(egovframework.konet.user.model.ShipoutDTO dto, String compCd) throws Exception {
+		java.util.List<egovframework.konet.user.model.ShipoutDTO> all = mapper.selectShipoutMst(dto);
+		String q = dto.getOhFind() == null ? "" : dto.getOhFind().trim();
+		if (q.isEmpty() || all == null || all.isEmpty()) return all;
+		java.util.Map<String,Object> p = new java.util.HashMap<String,Object>(); p.put("compCd", compCd); p.put("itemCd", q);
+		return ohFindFilter(all, q, mapper.selectSalesProdOfItem(p));
+	}
+	public static java.util.List<egovframework.konet.user.model.ShipoutDTO> ohFindFilter(java.util.List<egovframework.konet.user.model.ShipoutDTO> all, String find, java.util.Collection<String> salesProd) {
+		String q = find.toLowerCase();
+		java.util.Set<String> main = new java.util.HashSet<String>();
+		if (salesProd != null) for (String s : salesProd) if (s != null && !s.isEmpty()) main.add(s);
+		for (egovframework.konet.user.model.ShipoutDTO r : all)
+			if (r.getItemCd() != null && r.getItemCd().toLowerCase().equals(q) && r.getProdCd() != null && !r.getProdCd().isEmpty()) main.add(r.getProdCd());
+		java.util.List<egovframework.konet.user.model.ShipoutDTO> out = new java.util.ArrayList<egovframework.konet.user.model.ShipoutDTO>();
+		for (egovframework.konet.user.model.ShipoutDTO r : all)
+			if (ohHas(r.getItemCd(), q) || ohHas(r.getItemNm(), q) || ohHas(r.getProdCd(), q) || ohHas(r.getBizCd(), q) || ohHas(r.getBizNm(), q)
+					|| (r.getProdCd() != null && main.contains(r.getProdCd()))) out.add(r);
+		return out;
+	}
+	private static boolean ohHas(String v, String q) { return v != null && v.toLowerCase().indexOf(q) >= 0; }
+	@Override public java.util.List<java.util.Map<String,Object>> selectSalesFindRange(java.util.Map<String,Object> p) throws Exception { return mapper.selectSalesFindRange(p); }   // 매출내역 — 검색어가 있는 날짜 범위 (2026-12-31)
 	@Override public java.util.List<java.util.Map<String,Object>> selectSalesTrxHist(egovframework.konet.user.model.SalesTrxDTO dto) throws Exception { return mapper.selectSalesTrxHist(dto); }
 
 	/* ===== 납품분 / 납품분 제외 — 2026-07-31 ===== */

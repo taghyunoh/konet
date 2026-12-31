@@ -1393,7 +1393,9 @@
        wrap 안에 그리므로 화면 마크업은 손대지 않는다. 진행률을 알 수 없어 무한 바(퍼센트 없음). */
   function qBusy(wrapId, pagerId, msg){
     var w=document.getElementById(wrapId);
-    if(w){ w._lz=null; w.style.maxHeight=''; w.innerHTML='<div class="qprog"><i></i></div><div class="qmsg">'+(msg||'조회 중…')+'</div>'; }
+    if(w){ w._lz=null; w.style.maxHeight=''; w.innerHTML='<div class="qbox"><div class="qprog"><i></i></div><div class="qmsg">'+(msg||'조회 중…')+'<small></small></div></div>';
+      /* 가는 줄 대신 상자 안 굵은 바 + 걸린 시간(초) (2026-12-31 「줄로 진행표시 말고」). 표가 그려져 상자가 사라지면 시계도 멈춘다 */
+      var s=w.querySelector('small'), t0=Date.now(), iv=setInterval(function(){ if(!s.isConnected){ clearInterval(iv); return; } s.textContent=' ('+Math.round((Date.now()-t0)/1000)+'초)'; }, 1000); }
     var p=pagerId&&document.getElementById(pagerId); if(p) p.innerHTML='';
   }
   function qFail(wrapId, msg){
@@ -1516,8 +1518,29 @@
     var biz=true;   /* 사업장 이름·코드도 찾는다 — 세 탭 모두 (2026-12-25 「사업장 검색되게」 · 종전엔 사업장별 탭만, 2026-11-18) */
     return base.filter(function(r){
       return (''+(r.itemCd||'')).toLowerCase().indexOf(_salesQ)>=0 || (''+(r.itemNm||'')).toLowerCase().indexOf(_salesQ)>=0
-          || (biz && ((''+(r.bizNm||'')).toLowerCase().indexOf(_salesQ)>=0 || (''+(r.bizCd||'')).toLowerCase().indexOf(_salesQ)>=0));
+          || (biz && ((''+(r.bizNm||'')).toLowerCase().indexOf(_salesQ)>=0 || (''+(r.bizCd||'')).toLowerCase().indexOf(_salesQ)>=0))
+          /* 직접판매 묶음 이름(대상·동원홈푸드·토더·직접판매(전표))으로도 — 그 묶음 줄이 모두 나온다. 매출내역과 같은 규칙 (2026-12-31 「여기도 검색조건 동일하게」) */
+          || ((/^(DAESANG|DONGWON|TODER|TRX)$/.test(''+(r.dcCd||'')) || /^직접판매/.test(''+(r.dcNm||''))) && (''+(r.dcNm||'')).toLowerCase().indexOf(_salesQ)>=0);
     });
+  }
+  /* 검색어가 «사업장 이름·코드»로 걸린 줄 — 품목명 뒤에 그 사업장을 붙여 왜 나왔는지 보이게 (2026-12-31 「우리는 검색이유」 → 「품목명 뒤에 사업장 이름 붙여줘」).
+     출고장별·품목코드 탭에는 사업장 칸이 없어 이유가 안 보였다. 품목코드·품목명으로 걸린 줄에는 붙이지 않는다. 표시만 — 금액·줄 수는 그대로. */
+  function _salesWhyMark(rows, agg, keyFn){
+    if(!_salesQ) return;
+    var has=function(v){ return (''+(v||'')).toLowerCase().indexOf(_salesQ)>=0; }, m={};
+    rows.forEach(function(r){
+      /* 묶음 이름(토더·대상·동원홈푸드·직접판매)으로 걸린 줄에도 그 줄의 사업장을 붙인다 (2026-12-31 「여기에도 사업장 표시 품목명 뒤에」) */
+      var grp=(/^(DAESANG|DONGWON|TODER|TRX)$/.test(''+(r.dcCd||'')) || /^직접판매/.test(''+(r.dcNm||''))) && has(r.dcNm);
+      if(has(r.itemCd) || has(r.itemNm) || !(has(r.bizNm) || has(r.bizCd) || grp)) return;
+      var k=keyFn(r), nm=(''+(r.bizNm||r.bizCd||'')).trim(); if(!nm) return;
+      (m[k]=m[k]||{})[nm]=1;
+    });
+    agg.forEach(function(o){ var w=m[keyFn(o.s)]; o.why=w?Object.keys(w):null; });
+  }
+  function _salesWhyTag(o){
+    if(!o.why || !o.why.length) return '';
+    var all=o.why.join(', '), txt=o.why.slice(0,2).join(', ')+(o.why.length>2 ? ' 외 '+(o.why.length-2)+'곳' : '');
+    return ' <span style="color:#b26a00;font-size:11.5px;font-weight:500" title="이 줄이 나간 사업장 (검색어가 사업장·묶음 이름에 걸렸습니다) — '+_cesc(all).replace(/"/g,'&quot;')+'">🏢 '+_cesc(txt)+'</span>';
   }
   function _salesQNote(){ return (window.slcDcNote?slcDcNote():'')+(_salesQ ? ' · <span style="color:#137a6c">🔎 \''+_cesc(_salesQ)+'\' 검색중</span>' : ''); }
   /* 출고미상 경고 — 정산서에는 있는데 출고 자료에 짝이 없어 이 마감에서 통째로 빠진 금액.
@@ -1616,7 +1639,7 @@
   function _salesItemRow(o, indent){   // 품목 상세행 — indent 만큼 앞 빈칸(들여쓰기)
     var inU=o.outQty?o.costAmt/o.outQty:0, saU=o.outQty?o.salesAmt/o.outQty:0, pad='';
     for(var i=0;i<indent;i++) pad+='<td></td>';
-    return '<tr>'+pad+'<td>'+_cesc(o.s.itemCd)+'</td><td class="txt-l">'+_cesc(o.s.itemNm)+'</td>'
+    return '<tr>'+pad+'<td>'+_cesc(o.s.itemCd)+'</td><td class="txt-l">'+_cesc(o.s.itemNm)+_salesWhyTag(o)+'</td>'
       +'<td style="text-align:right">'+_cnum(o.outQty)+'</td>'
       +'<td style="text-align:right">'+_cnum(inU)+_srcBadge(o.inSrc)+'</td>'
       +'<td style="text-align:right">'+_cnum(saU)+_srcBadge(o.saleSrc)+'</td>'
@@ -1687,13 +1710,18 @@
     var rows=_salesView();   // 검색 적용 행 — 합계·소계·페이징 모두 이 기준
     // 전체 합계 (원천 finest 행 기준)
     var gQ=0,gS=0,gC=0,gM=0; rows.forEach(function(r){ gQ+=(+r.outQty||0); gS+=(+r.salesAmt||0); gC+=(+r.costAmt||0); gM+=(+r.marginAmt||0); });
-    if(!rows.length){ sum.textContent=(_salesRows.length&&_salesQ)?('\''+_salesQ+'\' 검색 결과가 없습니다. (품목코드/품목명/사업장)'):'해당 기간 출고 자료가 없습니다.'; wrap.innerHTML=''; wrap._lz=null; pg.innerHTML=''; return; }
+    if(!rows.length){ sum.textContent=(_salesRows.length&&_salesQ)?('\''+_salesQ+'\' 검색 결과가 없습니다. (품목코드/품목명/사업장/직접판매 묶음)'):'해당 기간 출고 자료가 없습니다.';
+      /* 이 달엔 없음 → 어느 달에 있는지 안내 (2026-12-31 · logi-oh.js konetFindHint). 출고장 콤보로 좁힌 때는 띄우지 않는다 */
+      var _hf=(document.getElementById('closeSalesFrom')||{}).value||'', _ht=(document.getElementById('closeSalesTo')||{}).value||'';
+      wrap.innerHTML=(_salesRows.length && _salesQ && _hf && _ht && window.konetFindHint && !(window.slcDcNote && slcDcNote()))
+        ? konetFindHint({ id:'cs', scr:'close', month:true, wait:700, ic:_salesQ, f:_hf, t:_ht, put:function(){ salesRenderTab(); } }) : ''; wrap._lz=null; pg.innerHTML=''; return; }
     var totalRow='<tr class="close-total"><td colspan="'+lead0+'" style="text-align:left">■ 총합계</td>'+_salesNumCells(gQ,0,0,gS,gC,gM,false)+'</tr>';
 
     var head='<table class="logi-tb">'+thead+'<tbody>'+totalRow;
     if(tab==='item'){
       // 품목 탭 = 평면 (총합계 상단) + 18행씩 자동 스크롤
       var agg=_closeAgg(rows, function(r){ return r.itemCd; });
+      _salesWhyMark(rows, agg, function(r){ return r.itemCd; });
       sum.innerHTML='총 <b>'+agg.length.toLocaleString()+'</b>품목 · 매출 <b>'+_cnum(gS)+'</b> · 매입 <b>'+_cnum(gC)+'</b> · 매출총이익 <b style="color:'+(gM<0?'#c0392b':'#137a6c')+'">'+_cnum(gM)+'</b>'+_salesNote();
       /* fill·pad — 재고마감과 동일(화면 바닥까지, 2026-08-28 「매출마감 매입마감 마감현황도 동일하게」) */
       lzMount({ wrap:wrap, pager:'closeSalesPager', head:head, list:agg, rows:SALES_PAGE, capTop:320, fill:true, pad:84,
@@ -1703,6 +1731,7 @@
 
     if(tab==='zone'){   // 출고장별 = 2단 트리(대표 오산센터 묶음 → 개별 물류센터 출고장 → 품목)
       var itemAggZ=_closeAgg(rows, function(r){ return _zoneGroup(r)+'~'+(r.dcCd||'')+'~'+r.itemCd; });
+      _salesWhyMark(rows, itemAggZ, function(r){ return _zoneGroup(r)+'~'+(r.dcCd||'')+'~'+r.itemCd; });
       var L1=[], l1m={};
       itemAggZ.forEach(function(o){
         var k1=_zoneGroup(o.s);
@@ -4224,8 +4253,10 @@
       #stkStatusWrap table.logi-tb tbody tr.close-total td:first-child{ text-align:center; }
       /* 조회 진행바 — 정산서 대사가 붙으면서 마감·매출내역 조회가 무거워졌다(2026-07-25).
          응답이 올 때까지 표 자리에 띄운다. 진행률을 알 수 없는 조회라 좌우로 흐르는 무한 바. */
-      .qprog{ height:3px; background:#e8efed; border-radius:2px; overflow:hidden; margin:2px 0 8px; }
-      .qprog > i{ display:block; height:100%; width:34%; border-radius:2px;
+      .qbox{ margin:28px auto; max-width:480px; padding:20px 24px 16px; border:1px solid #d5e4e0; border-radius:10px; background:#f7fbfa; text-align:center; }
+      .qbox .qmsg{ padding:0; color:#37475a; font-size:13.5px; font-weight:600; } .qbox .qmsg small{ color:#7a8794; font-weight:400; }
+      .qprog{ height:14px; background:#dfeae7; border-radius:7px; overflow:hidden; margin:0 0 12px; }
+      .qprog > i{ display:block; height:100%; width:34%; border-radius:7px;
                   background:linear-gradient(90deg,#0f6b5f,#3fbfae); animation:qslide 1.05s infinite ease-in-out; }
       @keyframes qslide{ 0%{ margin-left:-34%; } 100%{ margin-left:100%; } }
       .qmsg{ padding:10px 2px 4px; color:#5a6b7a; font-size:12.5px; }
@@ -4284,7 +4315,7 @@
               <div class="ohdc-pop" id="ohDcPop"></div>
             </div>
           </div>
-          <div class="fld" style="flex:0 0 200px"><label>품목·사업장 (코드/명)</label><input type="text" id="slsItemCd" placeholder="전체 (부분검색)" title="품목코드·품목명 또는 사업장코드·사업장명으로 찾습니다(부분일치). 사업장은 발주현황표(출고내역)에만 있어 사업장으로 찾으면 출고내역만 나옵니다." onkeydown="if(event.keyCode===13)ohQuery()"></div>
+          <div class="fld" style="flex:0 0 200px"><label>품목·사업장 (코드/명)</label><input type="text" id="slsItemCd" placeholder="전체 (부분검색)" title="품목코드·품목명 또는 사업장코드·사업장명으로 찾습니다(부분일치). 사업장은 발주현황표(출고내역)에만 있어 사업장으로 찾으면 출고내역만 나옵니다. 직접판매는 묶음 이름(대상·동원·토더)이나 거래처로 찾습니다." onkeydown="if(event.keyCode===13)ohQuery()"></div>
           <div class="fld" style="flex:0 0 90px"><button class="btn-teal" style="width:100%" onclick="ohQuery()">조회</button></div>
           <div class="fld" style="flex:0 0 auto; margin-left:auto">
             <span class="tipx" title="[관점 환산] 엑셀은 출고장 기준이라 우리 기준으로 뒤집어 담습니다.&#10;  입고량→우리 출고량 · 단가→우리 판매단가 · 매입금액→우리 매출액 · 입고일자→우리 출고일자&#10;  ※ 엑셀의 '매입금액'은 우리 매입이 아닙니다(우리 매입가는 상품관리가 담당).&#10;&#10;[읽는 규칙] 품목코드 없는 행(합계행)은 제외 · 발주번호 병합셀은 위 값 승계 · 수량은 소수/음수 보존 · 납품일자는 엑셀 값, 출고장만 파일명에서 인식.&#10;&#10;[저장 단위] (납품일자+출고장) 1배치. 같은 배치를 다시 올리면 기존 자료를 이력마감한 뒤 새로 적재(이전 자료는 이력으로 남음).&#10;&#10;[판매단가 이력] 저장 시 판매가 이력에도 반영(적용일자=납품일자=납기일자) → 매출마감 출고단가가 (마스터) 대신 (이력) 확정가로 잡힘. 같은 품목·같은 날 단가가 다르면 건너뜀.&#10;&#10;[조회기간] 진입 시=당일(오늘 하루) / 엑셀 업로드 시=납품일자가 속한 달 전체.&#10;  · 기간 버튼 — 당일 / 1주일(오늘 포함 최근 7일) / 해당월(1일~오늘, 말일 아님)&#10;  · 누르는 즉시 조회합니다. 그 밖의 기간은 날짜칸을 직접 고른 뒤 [조회]를 누르세요(버튼 강조가 자동으로 풀립니다).&#10;&#10;[기간 기준] 납품일자(=납기일자)로 양쪽을 맞춥니다. 출고내역은 출고일자로만 조회되는데 먼 지역이 하루 당겨 출고하므로, 앞뒤 한 달을 넉넉히 읽어 납기일자로 다시 걸러 정산과 같은 기간으로 맞춥니다.&#10;&#10;[대사 규칙] ★납기일자 + 출고장 + 품목코드 로 짝을 맞춥니다(합계 대 합계).&#10;  · 출고는 사업장이 여럿이면 자동으로 합쳐집니다(정산서에 사업장 칸이 없음).&#10;  · 짝 없는 출고 = 미정산(보냈는데 청구 안 됨) / 짝 없는 정산 = 출고미상(보낸 적 없는데 청구됨).&#10;  · 발주번호는 키로 쓰지 않습니다(참고 표시만) — 발주현황표에 비어 있는 행이 있고(2026-07 실측 4,184행 중 424행),&#10;    발주번호로 대사하면 매칭률이 88%→82%로 오히려 떨어집니다. 발주번호로만 짝이 맞는 금액은 0원이었습니다.">ℹ️ 도움말</span>
@@ -4396,7 +4427,7 @@
           <div class="fld" style="flex:0 0 150px"><label>마감월</label><input type="month" id="closeSalesYm" onchange="salesYmSync()"></div>
           <div class="fld" style="flex:0 0 160px"><label>시작일자</label><input type="date" id="closeSalesFrom"></div>
           <div class="fld" style="flex:0 0 160px"><label>종료일자</label><input type="date" id="closeSalesTo"></div>
-          <div class="fld" style="flex:0 0 230px"><label>품목·사업장 (코드/명)</label><input type="search" id="salesQ" placeholder="전체 (부분검색)" title="품목코드·품목명 또는 사업장(거래처)코드·이름으로 찾습니다. 세 탭(출고장별·사업장별·품목코드) 모두에 적용되고, 치는 대로 걸러집니다. Esc = 검색 해제" oninput="salesSearch()" onkeydown="if(event.key==='Escape'){ this.value=''; salesSearch(); }"></div>
+          <div class="fld" style="flex:0 0 230px"><label>품목·사업장 (코드/명)</label><input type="search" id="salesQ" placeholder="전체 (부분검색)" title="품목코드·품목명 또는 사업장(거래처)코드·이름으로 찾습니다. 세 탭(출고장별·사업장별·품목코드) 모두에 적용되고, 직접판매는 묶음 이름(대상·동원·토더)으로도 찾습니다. 치는 대로 걸러집니다. Esc = 검색 해제" oninput="salesSearch()" onkeydown="if(event.key==='Escape'){ this.value=''; salesSearch(); }"></div>
           <div class="fld" style="flex:0 0 76px; min-width:76px; align-self:flex-end"><button class="btn-teal" style="width:100%" onclick="closeLoad('sales')">조회</button></div>
           <div class="fld" style="align-self:flex-end; margin-left:auto">
             <span class="tipx" title="[매출액 계산] 정산서(출고장이 준 청구금액) 우선 → 정산서가 아직 안 온 건만 판매단가로 계산합니다.&#10;총 매출액이 매출내역 화면과 항상 일치합니다(같은 기간으로 조회했을 때).&#10;&#10;[근거 배지 — 매출액이 어디서 왔나]&#10;  · 정산      = 정산서 금액이 이 줄 하나로 통째로 들어감. 표시 단가는 매출액÷출고수량 역산값&#10;                (정산수량과 출고수량이 다르면 정산서 단가와 달라 보입니다)  ★★★ 확정&#10;  · 정산안분  = 그 키의 출고가 여러 줄로 나뉘어(주로 사업장이 여러 곳) 정산금액을 출고수량 비율로 배분.&#10;                정산서엔 사업장 칸이 없어(발주 단위) 불가피합니다. 출고장별 탭에서는 합쳐져 정산서 금액과 일치.&#10;                출고수량 합이 0인 키(반품 상쇄)는 행수로 균등 배분.  ★★☆ 확정(배분)&#10;  · 이력      = 정산서 미도착. 판매단가 이력(적용일 ≤ 납품일자 중 최신, 공통가만)으로 계산한 추정  ★☆☆&#10;  · 마스터    = 정산서도 단가 이력도 없음 → 상품마스터 판매가. 마스터에도 없으면 0원  ☆☆☆ 가장 약함&#10;  · 출고미상  = 정산서엔 있는데 출고 자료가 없는 건. 매출액은 정산서 확정, 수량은 정산서 OUT_QTY,&#10;                매입액만 추정(정산수량×매입단가). 발주현황표를 올리면 정상 줄로 흡수됩니다&#10;&#10;[매입단가 배지] 대상이 매입가라 별개입니다 — 이력 / 마스터 / 추정(출고미상 줄). 매입엔 '정산'이 없습니다.&#10;&#10;[기간 귀속] 납품일자(DLV_DT) 기준 — 매출내역과 동일합니다. 정산서에는 출고일자가 없어 출고일자로 귀속하면 월 경계에서 어긋납니다.&#10;&#10;[출고장] 대시보드1 물류센터 그룹(왜관·김해·광주·제주·오산 → 오산센터).&#10;&#10;[검색] 품목코드/품목명 검색은 3탭 공통이며 합계·소계도 검색 결과 기준으로 다시 집계됩니다.">ℹ️ 도움말</span>

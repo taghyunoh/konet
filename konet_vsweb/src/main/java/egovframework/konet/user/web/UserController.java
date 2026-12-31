@@ -2686,7 +2686,9 @@ public class UserController {
 		public Map<String,Object> selectShipoutMst(@ModelAttribute("DTO") egovframework.konet.user.model.ShipoutDTO dto,
 		                                            HttpSession session) throws Exception {
 			Map<String,Object> response = new HashMap<String,Object>();
-			response.put("data", svc.selectShipoutMst(dto));
+			/* 매출내역이 검색어(ohFind)를 보내면 걸러서 준다 — 안 보내는 화면은 종전 그대로 (2026-12-31 속도) */
+			response.put("data", (dto.getOhFind() != null && !dto.getOhFind().trim().isEmpty() && session.getAttribute("s_comp_cd") != null)
+					? svc.selectShipoutMstFind(dto, String.valueOf(session.getAttribute("s_comp_cd"))) : svc.selectShipoutMst(dto));
 			return response;
 		}
 
@@ -5643,6 +5645,26 @@ public class UserController {
 			Map<String,Object> response = new HashMap<String,Object>();
 			response.put("data", svc.selectSalesTrxHist(dto));
 			return response;
+		}
+		/* 매출내역 — 검색어가 조회 기간에 없을 때 «언제부터 조회해야 나오는지» (2026-12-31). 읽기 전용.
+		   data = { minDt, maxDt, cnt, prevDt(기간 바로 앞), nextDt(기간 바로 뒤) } — 어디에도 없으면 cnt 0 */
+		@RequestMapping(value="/mangr/salesFindRange.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> salesFindRange(@RequestParam(value="fromDt", required=false) String fr, @RequestParam(value="toDt", required=false) String to,
+		                                         @RequestParam(value="findData", required=false) String find,
+		                                         @RequestParam(value="scr", required=false) String scr, HttpSession session) {   /* scr = 부른 화면 (없음=매출내역 · settle=정산실적 · close=매출마감) */
+			Map<String,Object> res = new HashMap<String,Object>();
+			try {
+				if (session.getAttribute("s_comp_cd") == null) { res.put("error", "로그인이 끊겼습니다 — 다시 로그인한 뒤 해 주세요."); return res; }
+				String f = fr == null ? "" : fr.trim(), t = to == null ? "" : to.trim(), q = find == null ? "" : find.trim();
+				if (q.isEmpty() || !f.matches("[0-9]{4}-?[0-9]{2}-?[0-9]{2}") || !t.matches("[0-9]{4}-?[0-9]{2}-?[0-9]{2}")) { res.put("error", "검색어와 조회 기간을 넣어 주세요."); return res; }
+				Map<String,Object> p = new HashMap<String,Object>();
+				p.put("compCd", session.getAttribute("s_comp_cd")); p.put("fromDt", f); p.put("toDt", t); p.put("findData", q);
+				p.put("scr", "settle".equals(scr) || "close".equals(scr) ? scr : "");
+				java.util.List<Map<String,Object>> l = svc.selectSalesFindRange(p);
+				res.put("data", l == null || l.isEmpty() ? new HashMap<String,Object>() : l.get(0));
+			} catch (Exception e) { log.error(" salesFindRange ERROR : " + e.getMessage()); res.put("error", "조회하지 못했습니다."); }
+			return res;
 		}
 		/** 품명 클릭 → 거래처 × 상품 판매단가 이력(최대 3년) */
 		@RequestMapping(value="/mangr/salesPriceHist.do", method = RequestMethod.POST)
