@@ -124,7 +124,7 @@ function mLogin(){
     }catch(e){}
     /* 판매·수금·재고 주소에서 로그인 화면이 떴으면(서버가 넘기지 않고 그 자리에서 보여 준다) 그 화면으로 되돌아간다 */
     var here=location.pathname.replace(/^.*\/m\//,'');
-    location.replace(/^(sales|settle|stock|whstock)\.do$/.test(here) ? location.pathname+location.search : CTX+'/m/index.do');
+    location.replace(/^(sales|settle|stock|whstock|whmove|summary)\.do$/.test(here) ? location.pathname+location.search : CTX+'/m/index.do');
   })
   .catch(function(e){
     btn.disabled=false; btn.textContent='로그인';

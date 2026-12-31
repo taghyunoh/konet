@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261226b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261226a"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261231a"></script>
 <style>
   .sbar{ display:flex; gap:6px; max-width:560px; margin:10px auto 0; }
   .sbar input{ flex:1; height:42px; border:0; border-radius:10px; padding:0 12px; font-size:17.5px; min-width:0; color:var(--ink); }
@@ -41,6 +41,7 @@
   .wh .t .k small{ display:block; font-size:14.5px; color:var(--mute); }
   .wh .t .v{ font-size:18px; font-weight:800; white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
   .wh .t .v small{ display:block; font-size:13.5px; font-weight:500; color:var(--mute); }
+  .cd{ font-style:normal; font-weight:700; color:#37475a; }   /* 품목코드 조금 진하게 — 창고이동과 같게 (2026-12-31) */
   .chips{ display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
   .chips span{ font-size:14.5px; padding:2px 8px; border-radius:7px; background:#eef3f1; color:#37475a; }
   .chips span.on{ background:var(--teal-l); color:var(--teal-d); }
@@ -128,7 +129,7 @@ function draw(){
   if(!rows.length){ $('body').innerHTML=h+'<div class="empty">맞는 품목이 없습니다.</div>'; return; }
   $('body').innerHTML=h+'<div class="list" style="margin-top:0">'+rows.slice(0,MAX).map(function(o){
     var v=wc ? (o.q[wc]||0) : o.tot;
-    return '<div class="wh"><div class="t"><div class="k">'+esc(o.nm||o.cd)+'<small>'+esc(o.cd)+(o.spec?' · '+esc(o.spec):'')+'</small></div>'
+    return '<div class="wh"><div class="t"><div class="k">'+esc(o.nm||o.cd)+'<small><i class="cd">'+esc(o.cd)+'</i>'+(o.spec?' · '+esc(o.spec):'')+'</small></div>'
       +'<div class="v'+(v<0?' neg':'')+'">'+M.fmtQ(v)+(wc?'<small>전체 '+M.fmtQ(o.tot)+'</small>':'')+'</div></div>'
       +'<div class="chips">'+_cols.filter(function(c){ return !!(o.q[c.cd]||0); }).map(function(c){
         return '<span'+(wc===c.cd?' class="on"':'')+'>'+esc(c.nm)+'<b'+(o.q[c.cd]<0?' class="neg"':'')+'>'+M.fmtQ(o.q[c.cd])+'</b></span>'; }).join('')+'</div></div>';

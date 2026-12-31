@@ -15,7 +15,7 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "판매등록", "url": "sales.do", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "창고이동", "url": "whmove.do", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "수금 등록", "url": "settle.do?gb=RCV", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "재고 조회", "url": "stock.do", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "재고조정 내역", "url": "adjhis.do", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },

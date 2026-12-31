@@ -73,11 +73,10 @@
 
   /* ---------- 아래 탭 ---------- */
   M.TABS = [
-    { k:'index',  href:'/m/index.do',  i:'📊', t:'요약' },
-    { k:'sales',  href:'/m/sales.do',  i:'🧾', t:'판매등록' },
+    /* 2026-12-31 요약·판매등록·조정내역을 메뉴에서 뺐다 — 화면(/m/summary.do · sales.do · adjhis.do)은 남아 있다. 앱을 열면 나오는 첫 화면(/m/index.do)은 창고이동 */
+    { k:'whmove', href:'/m/whmove.do', i:'🔁', t:'창고이동' },
     { k:'whstock', href:'/m/whstock.do', i:'🏬', t:'창고별재고' },   // 2026-12-26 「수금·지급」 자리 (수금·지급 화면 /m/settle.do 는 남아 있고 메뉴만 뺐다)
     { k:'stock',  href:'/m/stock.do',  i:'📦', t:'재고·상품' },
-    { k:'adjhis', href:'/m/adjhis.do', i:'📝', t:'조정내역' },   // 2026-09-14 재고조정 내역(대표 확인용)
     { k:'photo',  href:'/m/photo.do',  i:'📷', t:'사진' }        // 2026-11-26 사진 올리기 → PC 「사진함」
   ];
   M.tabbar = function(active){
@@ -103,6 +102,7 @@
     try{ var p = cnt ? (navigator.setAppBadge && navigator.setAppBadge(cnt)) : (navigator.clearAppBadge && navigator.clearAppBadge()); if(p && p.catch) p.catch(function(){}); }catch(e){}
   };
   M.adjBadge = function(){
+    if(!M.TABS.some(function(t){ return t.k==='adjhis'; })){ M.adjBadgeSet(0); return Promise.resolve(0); }   // 메뉴에 조정내역이 없으면 알리지 않는다 (2026-12-31)
     if(document.body && document.body.getAttribute('data-page')==='adjhis') return Promise.resolve(0);   // 그 화면은 스스로 0 으로
     var seen=M.adjSeen(), me=String((M.user && M.user.userId) || '');
     return M.form('/prod/stockAdjHisList.do',{ regFrom:M.addDay(M.ymd(),-6) }).then(function(res){

@@ -1,5 +1,5 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<%-- 모바일(PWA) 요약 — /m/index.do (MobileController, 로그인 필수).
+<%-- 모바일(PWA) 요약 — /m/summary.do (MobileController, 로그인 필수).
      카드 6장 : ①그날 장부(일계장) ②이번 달 매출·순마진 ③출고 ④받을금액·지급할금액 ⑤재고 마이너스 ⑥이번 달 휴가자(2026-10-21 「KONET_VSAPP 에서 당월 휴가자 볼 수 있게」)
      자료는 PC 화면과 **같은 조회(*.do)** 를 부르고, 금액 규칙도 PC 와 같게 계산한다(할인 뺀 금액 · 라벨수량 등).
      ★자료를 부르기 전에 /m/session.do 로 로그인부터 확인한다 — 기존 조회는 세션을 안 봐서
@@ -18,16 +18,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261226b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261226a"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20261231a"></script>
 <style>
   .btn2{ display:inline-block; margin-top:10px; height:34px; padding:0 14px; border:1px solid var(--teal); border-radius:8px;
     background:#fff; color:var(--teal-d); font:inherit; font-size:15.5px; font-weight:700; }
-  .quick{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }   /* 판매등록 · 휴가자조회 — 수금·지급은 뺐다 (2026-12-26) */
-  .quick a{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 4px; border-radius:12px; background:#fff;
-    border:1px solid var(--bd); text-decoration:none; color:var(--teal-d); font-size:16px; font-weight:800; }
-  .quick a i{ font-style:normal; font-size:24px; }
-  @media (max-width:420px){ .quick a{ font-size:14.5px; padding:10px 2px; } .quick a i{ font-size:22px; } }
-  @media (min-width:768px){ .quick a{ flex-direction:row; justify-content:center; gap:8px; font-size:18px; padding:14px 4px; } }
   .lvchip{ display:inline-block; font-size:14px; font-weight:800; line-height:1.4; padding:1px 8px; border-radius:7px; color:#fff; background:#5a6b7a; margin:2px 4px 2px 0; white-space:nowrap; }
   .lvchip.pend{ opacity:.75; outline:2px dashed rgba(0,0,0,.3); outline-offset:-2px; }
   .lvday{ flex:0 0 76px; font-weight:800; color:var(--teal-d); } .lvday.today{ color:var(--red); }
@@ -52,10 +46,6 @@
 </header>
 
 <main class="lay2"><%-- 태블릿 = 카드 두 단(m.css .lay2) --%>
-  <nav class="quick span" aria-label="바로 가기">
-    <a href="<%=request.getContextPath()%>/m/sales.do"><i>🧾</i>판매등록</a>
-    <a href="<%=request.getContextPath()%>/m/leave.do"><i>🏖</i>휴가자조회</a>
-  </nav>
   <section class="card"><h2>📒 그날 장부 <small id="dayLbl"></small></h2><div id="cDay" class="loading">불러오는 중…</div></section>
   <section class="card"><h2>💰 이번 달 매출 <small id="monLbl"></small><span class="badge" id="closeBadge" hidden></span></h2><div id="cMon" class="loading">불러오는 중…</div></section>
   <section class="card"><h2>🚚 출고 <small id="shipLbl"></small></h2><div id="cShip" class="loading">불러오는 중…</div></section>

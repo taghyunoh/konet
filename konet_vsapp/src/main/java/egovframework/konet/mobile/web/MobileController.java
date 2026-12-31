@@ -33,9 +33,15 @@ public class MobileController {
 		return session.getAttribute("q_user_id") != null && session.getAttribute("s_comp_cd") != null;
 	}
 
-	/** 모바일 첫 화면 — 로그인 전이면 모바일 로그인 화면 */
+	/** 모바일 첫 화면 = 창고이동 (2026-12-31, 종전 요약) — 설치한 앱의 시작 주소가 이것이라 주소는 그대로 두고 화면만 바꿨다. 로그인 전이면 모바일 로그인 화면 */
 	@RequestMapping(value = "/m/index.do")
 	public String index(HttpSession session) {
+		return loggedIn(session) ? ".raw/m/whmove" : ".raw/m/login";
+	}
+
+	/** 요약(종전 첫 화면) — 들어가는 단추는 모두 뺐고 주소로만 열린다 (2026-12-31) */
+	@RequestMapping(value = "/m/summary.do")
+	public String summary(HttpSession session) {
 		return loggedIn(session) ? ".raw/m/index" : ".raw/m/login";
 	}
 
@@ -59,6 +65,12 @@ public class MobileController {
 	@RequestMapping(value = "/m/stock.do")
 	public String stock(HttpSession session) {
 		return loggedIn(session) ? ".raw/m/stock" : ".raw/m/login";
+	}
+
+	/** 창고이동(2026-12-31, 아래 탭 맨 앞) — 저장·취소는 PC 와 같은 /prod/stockMoveSave.do · stockMoveCancel.do */
+	@RequestMapping(value = "/m/whmove.do")
+	public String whmove(HttpSession session) {
+		return loggedIn(session) ? ".raw/m/whmove" : ".raw/m/login";
 	}
 
 	/** 창고별 재고 조회(2026-12-26, 아래 탭 「수금·지급」 자리) — 자료 = /prod/whStockList.do (PC 창고별 재고현황과 같은 조회) — 조회 전용 */
