@@ -472,7 +472,7 @@ function svNoRowCust(){
     return '<div style="margin-top:6px;color:#0f6b5e">「'+esc(o.vendorNm)+'」 의 원장을 오른쪽에 보였습니다.</div>';
   }
   return '<div style="margin-top:8px;color:#3d4d5c">원장을 볼 거래처를 누르세요'+(hit.length>12?' (맞는 거래처 '+hit.length+'곳 중 12곳 — 이름을 더 적으면 줄어듭니다)':'')+'</div><div style="margin-top:6px">'
-    + hit.slice(0,12).map(function(o){ return '<button class="sv-btn" style="height:26px;margin:2px 3px;font-size:12.5px" title="이 거래처를 골라 원장·현잔고를 봅니다" onclick="svCustPick(\''+esc(String(o.vendorCd)).replace(/'/g,'')+'\')">'+esc(o.vendorNm)+' <span style="color:#8a97a3">'+esc(o.vendorCd)+'</span></button>'; }).join('')+'</div>';
+    + hit.slice(0,12).map(function(o,k){ return '<button class="sv-btn" style="height:26px;margin:2px 3px;font-size:12.5px" title="이 거래처를 골라 원장·현잔고를 봅니다" onclick="svCustPick(\''+esc(String(o.vendorCd)).replace(/'/g,'')+'\')">'+esc(o.vendorNm)+' <span style="color:#8a97a3">'+esc(o.vendorCd)+'</span></button>'+((k+1)%5===0?'<br>':''); }).join('')+'</div>';
 }
 function svListRender(){
   document.getElementById('svTotal').textContent = _list.length;

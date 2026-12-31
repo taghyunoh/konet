@@ -41,6 +41,7 @@
   .dd div small{ color:var(--gray); margin-left:6px; } .dd div.no{ color:var(--gray); cursor:default; } .dd div.no:hover{ background:none; }
   .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px 4px 10px; border-radius:14px; background:#e6f4f1; color:#0f6457; font-size:13px; font-weight:700; }
   .chip small{ font-weight:400; color:var(--gray); } .chip b{ cursor:pointer; color:var(--red); }
+  label.solo{ margin-left:12px; font-size:13px; font-weight:700; color:#b45309; cursor:pointer; white-space:nowrap; } label.solo input{ vertical-align:middle; }
   /* 소속 순서 (2026-12-31) — 번호 · ◀ ▶ · 끌어다 놓기 */
   .chip{ cursor:grab; } .chip.over{ outline:2px dashed var(--teal); outline-offset:1px; }
   .chip i.no{ font-style:normal; display:inline-block; min-width:18px; height:18px; line-height:18px; text-align:center; border-radius:9px; background:#0f6457; color:#fff; font-size:11.5px; }
@@ -63,7 +64,7 @@
 </div>
 <script>
 var CTX='${pageContext.request.contextPath}';
-var _ven=[], _groups=[];
+var _ven=[], _groups=[], _ssDays=null;   /* _ssDays = 수금등록 「삼성 미수현황」의 묶음 일수 — 같은 설정 덩어리에 있어, 여기서 저장할 때 지우지 않고 그대로 돌려 준다 (2026-12-31) */
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function post(url, body, json){
   return fetch(CTX+url,{ method:'POST', credentials:'same-origin', headers:{ 'Content-Type': json?'application/json;charset=UTF-8':'application/x-www-form-urlencoded' }, body: json?JSON.stringify(body):(body||'') })
@@ -79,7 +80,8 @@ function load(){
     window._venAllRaw=(r[0]&&r[0].data)||[];
     _ven=window._venAllRaw.filter(venSale).sort(function(a,b){ return String(a.vendorNm).localeCompare(String(b.vendorNm),'ko'); });
     var raw={}; try{ raw=(r[1]&&r[1].setJson)?JSON.parse(r[1].setJson):{}; }catch(e){ raw={}; }
-    _groups=((raw.custGrp&&raw.custGrp.groups)||[]).map(function(g){ return { mainCd:String(g.mainCd||''), members:(g.members||[]).map(function(m){ return { cd:String(m.cd||m), nm:m.nm||venNm(m.cd||m) }; }) }; });
+    _ssDays=(raw.custGrp && raw.custGrp.ssDays!=null) ? raw.custGrp.ssDays : null;
+    _groups=((raw.custGrp&&raw.custGrp.groups)||[]).map(function(g){ return { mainCd:String(g.mainCd||''), solo:!!g.solo, members:(g.members||[]).map(function(m){ return { cd:String(m.cd||m), nm:m.nm||venNm(m.cd||m) }; }) }; });
     render();
   }).catch(function(e){ swErr('읽지 못했습니다 — '+e.message); });
 }
@@ -89,6 +91,8 @@ function render(){
   box.innerHTML=_groups.map(function(g,i){
     return '<div class="grp">'
       +'<div class="row"><label>대표 거래처</label><span class="pick"><input type="text" class="main" id="mainIn'+i+'" value="'+esc(g.mainCd?venNm(g.mainCd)+' '+g.mainCd:'')+'" placeholder="이름/코드 입력" autocomplete="off" oninput="dd('+i+',\'main\',this.value)" onfocus="dd('+i+',\'main\',\'\')" onblur="ddHide(this)"><div class="dd" id="ddMain'+i+'"></div></span>'
+      /* ★출고장별 수금 (2026-12-31 사용자 「삼성은 출고장별 잔고수금」) — 켜면 수금등록에서 이 묶음의 거래처를 고를 때 「개별입금」이 미리 체크된다(원장·잔고·잔고 수금 = 고른 거래처 한 곳). 조회는 체크를 풀면 통합 */
+      +'<label class="solo" title="켜면 수금등록에서 이 묶음은 «고른 거래처 한 곳»의 잔고로 수금합니다(개별입금이 미리 체크됨). 끄면 묶음 전체 잔고로 수금합니다"><input type="checkbox"'+(g.solo?' checked':'')+' onchange="_groups['+i+'].solo=this.checked"> 출고장별 수금</label>'
       +'<button class="x" onclick="delGrp('+i+')">✕ 묶음 삭제</button></div>'
       +'<div class="row"><label>소속 거래처</label><span class="pick"><input type="text" id="memIn'+i+'" placeholder="이름/코드 입력 → 목록에서 선택" autocomplete="off" oninput="dd('+i+',\'mem\',this.value)" onfocus="dd('+i+',\'mem\',this.value)" onblur="ddHide(this)" onkeydown="ddKey(event,'+i+')"><div class="dd" id="ddMem'+i+'"></div></span>'
       /* ★소속 거래처의 «순서»를 정한다 (2026-12-31 사용자 「소속 거래처 나열 순서를 정하게 해줘」) — 칩 앞의 번호가 순서. ◀ ▶ 로 한 칸씩, 또는 칩을 끌어다 놓아 옮긴다.
@@ -125,7 +129,7 @@ function pick(i, kind, cd){
   if(kind==='main'){ _groups[i].mainCd=cd; _groups[i].members=_groups[i].members.filter(function(m){ return m.cd!==cd; }); render(); }
   else { _groups[i].members.push({ cd:cd, nm:venNm(cd) }); render(); var inp=document.getElementById('memIn'+i); if(inp) inp.focus(); }
 }
-function addGrp(){ _groups.push({ mainCd:'', members:[] }); render(); var inp=document.getElementById('mainIn'+(_groups.length-1)); if(inp) inp.focus(); }
+function addGrp(){ _groups.push({ mainCd:'', solo:false, members:[] }); render(); var inp=document.getElementById('mainIn'+(_groups.length-1)); if(inp) inp.focus(); }
 function delGrp(i){ var g=_groups[i]; var go=function(){ _groups.splice(i,1); render(); };
   if(window._confirmBox) _confirmBox({ msg:'<b>'+esc(g.mainCd?venNm(g.mainCd):'(대표 없음)')+'</b> 묶음을 뺄까요?<br><small>저장을 눌러야 반영됩니다.</small>', icon:'🗑', okText:'빼기', okColor:'red', onOk:go }); else if(confirm('뺄까요?')) go(); }
 function delMem(i,j){ _groups[i].members.splice(j,1); render(); }
@@ -143,8 +147,8 @@ function save(){
     if(!g.members.length) continue;   /* 소속이 없는 묶음은 뺀다 */
     var cds=[g.mainCd].concat(g.members.map(function(m){ return m.cd; }));
     for(var k=0;k<cds.length;k++){ if(seen[cds[k]]){ swErr(venNm(cds[k])+' 은(는) 두 묶음에 들어 있습니다 — 한 묶음에만 넣으세요.'); return; } seen[cds[k]]=1; }
-    out.push({ mainCd:g.mainCd, mainNm:venNm(g.mainCd), members:g.members.map(function(m){ return { cd:m.cd, nm:venNm(m.cd) }; }) }); }
-  post('/user/compSetPatch.do', { key:'custGrp', val:{ groups:out } }, true).then(function(){ toast('저장했습니다'); try{ if(parent && typeof parent.konetSetReload==='function') parent.konetSetReload(); }catch(e){} load(); }).catch(function(e){ swErr(e.message); });
+    out.push({ mainCd:g.mainCd, mainNm:venNm(g.mainCd), solo:!!g.solo, members:g.members.map(function(m){ return { cd:m.cd, nm:venNm(m.cd) }; }) }); }
+  post('/user/compSetPatch.do', { key:'custGrp', val:(_ssDays!=null ? { groups:out, ssDays:_ssDays } : { groups:out }) }, true).then(function(){ toast('저장했습니다'); try{ if(parent && typeof parent.konetSetReload==='function') parent.konetSetReload(); }catch(e){} load(); }).catch(function(e){ swErr(e.message); });
 }
 window.konetShown=load;
 load();

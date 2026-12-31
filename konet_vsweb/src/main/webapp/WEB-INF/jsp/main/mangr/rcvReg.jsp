@@ -63,6 +63,11 @@
   .sv-tab.on{ background:#137a6c; border-color:#137a6c; color:#fff; }
   #arQ{ height:30px; width:200px; border:1px solid var(--sv-bd); border-radius:7px; padding:0 10px; font-size:13px; font-family:inherit; }
   #arList tr.on td{ background:#e3f2ee; }
+  /* 삼성 미수현황 (2026-12-31) */
+  #ssList tr.ss-hd td{ background:#eef5fb; border-top:2px solid #c9d9e8; } #ssList td.nm{ text-align:left; } #ssList td.nm small{ color:#8a97a5; font-weight:400; }
+  #ssList tr.ss-hd{ cursor:pointer; } #ssList tr.ss-hd:hover td{ background:#e2eef8; } .ss-car{ display:inline-block; width:16px; color:#137a6c; font-size:11px; }
+  #ssList tr.ss-row td{ font-size:14px; } #ssList tr.ss-mon td{ background:#e8f6ec; font-size:14px; } #ssList tr.ss-hd td{ font-size:14.5px; }   /* 한 단계 크게 (2026-12-31 사용자 「한폰트크게」) */ #ssList td{ text-align:center; } #ssList td.num{ text-align:right; }
+  .ss-btn{ height:24px; padding:0 9px; border:1px solid #137a6c; border-radius:6px; background:#137a6c; color:#fff; font-size:12px; font-weight:700; cursor:pointer; } .ss-btn:hover{ background:#0f6457; }
   #arList td.nm{ text-align:left; }
   .ar-due{ display:inline-block; padding:1px 7px; border-radius:10px; font-size:11.5px; font-weight:800; }
   .ar-due.ok{ background:#e3f2ee; color:#0f6b5e; } .ar-due.w{ background:#fff3cd; color:#8a4c0d; } .ar-due.b{ background:#fde2e2; color:#b42318; }
@@ -226,6 +231,9 @@
       <div class="sv-tabs">
         <button type="button" class="sv-tab on" id="svTabLg" onclick="svRTab('lg')">📒 원장</button>
         <button type="button" class="sv-tab" id="svTabAr" onclick="svRTab('ar')" title="판매(정산서·판매전표·발주 등록)는 있는데 수금이 덜 된 거래처를 한눈에 — 줄을 누르면 그 거래처가 왼쪽 전표에 올라갑니다">💰 미수 현황</button>
+        <%-- ★삼성 미수현황 (2026-12-31 사용자 「미수현황 옆에 삼성미수현황 에서 출고장 10일 씩 묶음서 매출금액 합하고 입금처리할수있게 … 10일은 설정하게」)
+               출고장별 수금 묶음(거래처 통합 화면의 체크 · 없으면 이름에 「삼성」이 든 묶음)의 소속 거래처마다 매출을 기간(기본 10일)으로 묶어 보이고 [입금] 으로 그 금액을 전표에 올린다. 묶음이 없으면 단추를 숨긴다 --%>
+        <button type="button" class="sv-tab" id="svTabSs" style="display:none" onclick="svRTab('ss')" title="출고장별로 매출을 기간 단위로 묶어 보입니다 — [입금] 을 누르면 그 출고장·그 금액이 왼쪽 전표에 올라갑니다">🏬 삼성웰스토리 미수현황</button>
         <span style="margin-left:auto; font-size:11.5px; color:#5a6b7a" id="svRTabHint">* 일자를 클릭하면 아래에 그 날 매출품목이 나옵니다.</span>
       </div>
       <div id="svRLg">
@@ -253,6 +261,31 @@
           <tbody id="lgFoot"></tbody>
         </table>
       </div>
+      </div>
+      <div id="svRSs" style="display:none">
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px; flex-wrap:wrap">
+          <label style="font-size:12.5px; display:flex; align-items:center; gap:4px" title="매출을 며칠씩 묶을지 — 10 이면 1~10일 · 11~20일 · 21~말일, 20 이면 1~20일 · 21~말일. 고치고 Enter 또는 [저장] (회사 설정에 남습니다)">묶음 일수 <input type="number" id="ssDays" min="1" max="31" value="10" style="width:56px; height:28px; text-align:right; border:1px solid var(--sv-bd); border-radius:6px; padding:0 6px" onkeydown="if(event.key==='Enter'){ ssDaysSave(); }"> 일</label>
+          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="ssDaysSave()">저장</button>
+          <label style="font-size:12.5px; display:flex; align-items:center; gap:4px"><input type="checkbox" id="ssOnly" checked onchange="ssRender()"> 미수 있는 기간만</label>
+          <button type="button" class="sv-btn" id="ssFoldAll" style="height:30px; padding:0 10px; font-size:12.5px" onclick="ssFoldAll()" title="모든 출고장의 기간 줄을 펴거나 접습니다 — 출고장 줄을 누르면 그 출고장만">▼ 모두 펼치기</button>
+          <button type="button" class="sv-btn" style="height:30px; padding:0 10px; font-size:12.5px" onclick="ssLoad(true)" title="서버에서 다시 읽습니다">🔄</button>
+          <span id="ssInfo" style="margin-left:auto; font-size:12.5px; color:#5a6b7a"></span>
+        </div>
+        <%-- 원장과 같은 모양 (2026-12-31 사용자 「이미지 스타일로 삼성미수현황도」) — 매출 · DC · 수금 칸을 따로, 달마다 [월 계], 합계는 스크롤 밖 아래에 고정(.sv-lgfoot) --%>
+        <div class="sv-list" id="ssWrap" style="max-height:max(440px, 52vh); border-radius:8px 8px 0 0">
+          <table>
+            <colgroup><col style="width:24%"><col style="width:18%"><col style="width:14%"><col style="width:9%"><col style="width:13%"><col style="width:14%"><col style="width:8%"></colgroup>
+            <thead><tr><th>출고장</th><th>기간</th><th>매출</th><th>DC</th><th>수금</th><th>미수</th><th>입금</th></tr></thead>
+            <tbody id="ssList"><tr><td colspan="7" class="sv-msg">읽는 중…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="sv-lgfoot" id="ssFootWrap">
+          <table>
+            <colgroup><col style="width:24%"><col style="width:18%"><col style="width:14%"><col style="width:9%"><col style="width:13%"><col style="width:14%"><col style="width:8%"></colgroup>
+            <tbody id="ssFoot"></tbody>
+          </table>
+        </div>
+        <div style="font-size:11.5px; color:#5a6b7a; margin-top:6px">※ 매출·DC = 그 출고장 원장의 매출·매출DC 를 기간별로 합한 값 · 수금 = 그 출고장의 수금(할인 포함)을 «오래된 기간부터» 채운 값 · 미수 = 매출 − DC − 수금. [입금] = 그 출고장·그 미수 금액을 왼쪽 새 전표에 올립니다(저장은 직접).</div>
       </div>
       <%-- 미수 현황 — 원천 = 거래처별 채권·채무와 같은 selectCustBalance(전 거래처 × 월 누계). 받을금액 = (매출 − 매출DC) − 수금 · 화면에서 거래처로 접는다 --%>
       <div id="svRAr" style="display:none">
@@ -449,7 +482,7 @@ function svSave(){
         /* 무엇이 저장됐는지 분명히 — '저장했습니다' 만으로는 신규인지 수정인지 알 수 없다 */
         swOk(edit ? ('전표를 수정했습니다 — '+dto.trxDt+' / '+dto.trxNo)
                   : ('새 수금 전표로 저장했습니다 — '+dto.trxDt+' / '+dto.trxNo));
-        svNewKeep(); svLoad(); arLoad(true);
+        svNewKeep(); svLoad(); arLoad(true); _ssLoaded=false; if(_arTab==='ss') ssLoad(true);
       })
       .catch(function(e){ swErr('저장에 실패했습니다.<br><span style="font-size:13px;color:#3d4d5c">'+esc(e.message)+'</span>'); });
   });
@@ -460,7 +493,7 @@ function svDelete(){
   svClosedAsk([_cur.trxDt], '삭제').then(function(ok0){ return ok0 ? swConfirm('이 수금 전표를 삭제할까요?', '삭제') : false; }).then(function(ok){
     if(!ok) return;
     post('/mangr/settleDelete.do', { trxSeq:_cur.trxSeq }, true)
-      .then(function(r){ if(!r.ok) return r.text().then(function(t){ throw new Error(t); }); swOk('삭제했습니다.'); svNewKeep(); svLoad(); arLoad(true); })
+      .then(function(r){ if(!r.ok) return r.text().then(function(t){ throw new Error(t); }); swOk('삭제했습니다.'); svNewKeep(); svLoad(); arLoad(true); _ssLoaded=false; if(_arTab==='ss') ssLoad(true); })
       .catch(function(e){ swErr('삭제에 실패했습니다.<br><span style="font-size:13px;color:#3d4d5c">'+esc(e.message)+'</span>'); });
   });
 }
@@ -470,7 +503,7 @@ function svReload(){ svLoadMasters(); svLoad(); var cd=document.getElementById('
      읽는 때 = 화면을 열 때 · 🔄 새로고침 · 거래처 창을 열 때 · 셸이 이 화면을 다시 보여 줄 때(konetShown, 3초 안 중복은 한 번만).
      도착하면 열려 있는 거래처 창을 그 자리에서 다시 그린다. 이미 고른 거래처·입력 중인 전표는 건드리지 않는다. */
 function svLoadMasters(){
-  post('/vendor/selectVendorMst.do','').then(function(r){return r.json();}).then(function(j){ _vendors=(j&&j.data)||[]; svCustRefreshed(); }).catch(function(){});
+  post('/vendor/selectVendorMst.do','').then(function(r){return r.json();}).then(function(j){ _vendors=(j&&j.data)||[]; svCustRefreshed(); ssTabShow(); if(_arTab==='ss' && _ssLoaded) ssRender(); }).catch(function(){});
 }
 var _svMastersAt=0;
 window.konetShown=function(){
@@ -523,7 +556,7 @@ function svNoRowCust(){
     return '<div style="margin-top:6px;color:#0f6b5e">「'+esc(o.vendorNm)+'」 의 원장을 오른쪽에 보였습니다.</div>';
   }
   return '<div style="margin-top:8px;color:#3d4d5c">원장을 볼 거래처를 누르세요'+(hit.length>12?' (맞는 거래처 '+hit.length+'곳 중 12곳 — 이름을 더 적으면 줄어듭니다)':'')+'</div><div style="margin-top:6px">'
-    + hit.slice(0,12).map(function(o){ return '<button class="sv-btn" style="height:26px;margin:2px 3px;font-size:12.5px" title="이 거래처를 골라 원장·현잔고를 봅니다" onclick="svCustPick(\''+esc(String(o.vendorCd)).replace(/'/g,'')+'\')">'+esc(o.vendorNm)+' <span style="color:#8a97a3">'+esc(o.vendorCd)+'</span></button>'; }).join('')+'</div>';
+    + hit.slice(0,12).map(function(o,k){ return '<button class="sv-btn" style="height:26px;margin:2px 3px;font-size:12.5px" title="이 거래처를 골라 원장·현잔고를 봅니다" onclick="svCustPick(\''+esc(String(o.vendorCd)).replace(/'/g,'')+'\')">'+esc(o.vendorNm)+' <span style="color:#8a97a3">'+esc(o.vendorCd)+'</span></button>'+((k+1)%5===0?'<br>':''); }).join('')+'</div>';
 }
 function svListRender(){
   document.getElementById('svTotal').textContent = _list.length;
@@ -660,16 +693,28 @@ function svCustPick(cd){
   svFocusAmt();                     // 거래처를 고르면 곧바로 금액 입력으로(2026-08-04)
 }
 /* 현잔고 = 매출 − 매출할인(DC) − 수금 − 할인 누계 (미수 잔액) */
+/* 개별입금 — 체크돼 있으면 통합 묶음이어도 고른 거래처 한 곳만 (2026-12-31). 묶음이 아닌 거래처에서는 체크칸을 숨긴다 */
+var _solo=false;   /* 체크칸은 뺐다(2026-12-31 「개별입금 제거」) — 삼성 미수현황·미수 현황의 소속 줄에서 고르면 켜지고, 그 밖에는 묶음 설정(출고장별 수금)을 따른다 */
+function svSolo(){ return _solo; }
+/* ★개별입금의 «기본값» (2026-12-31 사용자 「삼성은 출고장별 잔고수금」 — 미수 현황에서 삼성웰스토리 평택을 눌렀는데 잔고 수금이 통합 8곳 금액이었다)
+     · 거래처가 바뀔 때 : 그 묶음이 「출고장별 수금」(거래처 통합 화면의 체크 · solo)이면 체크, 아니면 해제.
+     · 미수 현황에서 누른 줄(_soloNext) : 소속 줄(└) = 체크 · 통합 줄 = 해제 — 묶음 설정보다 먼저다.
+     그 뒤에는 사람이 체크칸을 고친 대로 둔다(같은 거래처를 다시 읽을 때 덮지 않는다) */
+var _soloCd=null, _soloNext=null;
+function arGroupSolo(cd){ var c=arGroupCodes(cd); if(c.length<2) return false; var g=arGroups().filter(function(x){ return String(x.mainCd)===c[0]; })[0]; return !!(g && g.solo); }
+function svCds(cd){ cd=String(cd||''); var g=arGroupCodes(cd);
+  if(_soloNext!==null || cd!==_soloCd){ _solo = g.length>1 && (_soloNext!==null ? _soloNext : arGroupSolo(cd)); _soloNext=null; _soloCd=cd; }
+  return (g.length>1 && svSolo()) ? [cd] : g; }
 function svBal(cd){
   if(!cd){ _balNow=0; document.getElementById('svBal').textContent='0'; svCalc(); svBalBtnUpd(); return; }
   /* 통합 묶음의 대표 거래처면 소속 거래처 원장까지 합친다 — 입금이 대표로 같이 들어오므로 (2026-11-05 거래처 통합) */
-  var cds=arGroupCodes(cd);
+  var cds=svCds(cd);
   Promise.all(cds.map(function(c){ return post('/mangr/custLedger.do','custCd='+encodeURIComponent(c)).then(function(r){ return r.json(); }).then(function(j){ return (j&&j.data)||[]; }); })).then(function(ls){
     if((document.getElementById('svCustNm').dataset.cd||'')!==String(cd)) return;   // 그새 다른 거래처를 골랐으면 버린다
     var bal=0;
     ls.forEach(function(l){ l.forEach(function(o){ bal += n(o.saleAmt) - n(o.dcAmt) - n(o.rcvAmt) - n(o.discAmt); }); });
     _balNow = bal;
-    document.getElementById('svBal').textContent = fmt(bal)+(cds.length>1?' (통합 '+cds.length+'곳)':'');
+    document.getElementById('svBal').textContent = fmt(bal)+(cds.length>1?' (통합 '+cds.length+'곳)':(arGroupCodes(cd).length>1?' (개별)':''));
     svCalc();                                // 수금 후 잔고 다시 계산
     svBalBtnUpd();
   }).catch(function(){});
@@ -731,7 +776,8 @@ function svLedger(cd){
   if(!cd){ tb.innerHTML='<tr><td colspan="8" class="sv-msg">거래처를 선택하세요.</td></tr>'; document.getElementById('lgFoot').innerHTML=''; return; }
   tb.innerHTML='<tr><td colspan="8" class="sv-msg">불러오는 중…</td></tr>';
   /* 통합 묶음의 대표면 소속 거래처 원장도 같이 받아 날짜순으로 합친다 — 줄마다 거래처 이름(cnm) (2026-11-05) */
-  var cds=arGroupCodes(cd), grp=cds.length>1;
+  var cds=svCds(cd), grp=cds.length>1, solo=!grp && arGroupCodes(cd).length>1;
+  if(solo) document.getElementById('lgCust').textContent=(document.getElementById('svCustNm').value||cd)+' (개별 — 통합 '+arGroupCodes(cd).length+'곳 중 이 거래처만)';
   if(grp) document.getElementById('lgCust').textContent=(cds[0]!==String(cd) ? (arGroupMainNm(cd)||cds[0])+' — '+(document.getElementById('svCustNm').value||cd)+' 포함' : (document.getElementById('svCustNm').value||cd))+' (통합 '+cds.length+'곳)';
   Promise.all(cds.map(function(c){ return post('/mangr/custLedger.do','custCd='+encodeURIComponent(c)).then(function(r){ return r.json(); }).then(function(j){ return ((j&&j.data)||[]).map(function(o){ o.cnm=grp?(function(){ var v=_vendors.filter(function(x){ return String(x.vendorCd)===c; })[0]; return v?v.vendorNm:c; })():''; o.ccd=c; return o; }); }); })).then(function(ls){
     if(_lgCd!==String(cd)) return;   // 그새 다른 거래처를 골랐으면 버린다
@@ -872,8 +918,89 @@ function svRTab(t){
   _arTab=t;
   document.getElementById('svTabLg').classList.toggle('on', t==='lg'); document.getElementById('svTabAr').classList.toggle('on', t==='ar');
   document.getElementById('svRLg').style.display=(t==='lg')?'':'none'; document.getElementById('svRAr').style.display=(t==='ar')?'':'none';
+  document.getElementById('svTabSs').classList.toggle('on', t==='ss'); document.getElementById('svRSs').style.display=(t==='ss')?'':'none';
+  if(t==='ss'){ var hs=document.getElementById('svRTabHint'); if(hs) hs.textContent='* [입금] 을 누르면 그 출고장·금액이 왼쪽 전표에 올라갑니다.'; svDayClose();   /* 아래 「매출품목」 칸은 원장 탭의 것 — 삼성 미수현황에서는 닫는다 (2026-12-31 사용자 「삼성미수현황으로 가면 하단 안보이게」) */ if(!_ssLoaded) ssLoad(false); else ssRender(); return; }
   var h=document.getElementById('svRTabHint'); if(h) h.textContent=(t==='lg')?'* 일자를 클릭하면 아래에 그 날 매출품목이 나옵니다.':'* 줄을 누르면 그 거래처가 왼쪽 전표에 올라갑니다.';
   if(t==='ar'){ if(!_arLoaded) arLoad(false); else arRender(); var q=document.getElementById('arQ'); if(q) q.focus(); }
+}
+/* ── 삼성 미수현황 (2026-12-31) ─────────────────────────────
+     대상 묶음 = 「출고장별 수금」을 켠 묶음(거래처 통합 화면). 하나도 없으면 대표 이름에 「삼성」이 든 묶음.
+     출고장(대표·소속)마다 원장(/mangr/custLedger.do)을 읽어 날짜를 기간으로 묶는다 — 묶음 일수 N(회사 설정 custGrp.ssDays, 기본 10) :
+       기간 번호 = min( (일−1)÷N , 올림(30÷N)−1 ) → 10 이면 1~10 · 11~20 · 21~말일 · 20 이면 1~20 · 21~말일(31일은 마지막 기간에 든다).
+       ★올림이다 — 처음엔 내림이라 20일이 «한 달 통째»가 됐다(2026-12-31 사용자 「20일 했는데 한달로 됨」).
+     수금(할인 포함)은 전표에 «어느 기간 것»이라는 표시가 없으므로 오래된 기간부터 채운다(미수 현황의 통합 배분과 같은 생각). 남는 수금 = 선수금 */
+var _ss=[], _ssLoaded=false, _ssBusy=false;
+function ssGroups(){ var gs=arGroups(), f=gs.filter(function(g){ return g.solo; }); if(!f.length) f=gs.filter(function(g){ return String(g.mainNm||'').indexOf('삼성')>=0; }); return f; }
+function ssDays(){ var v=0; try{ v=Number(konetSet._raw.custGrp.ssDays); }catch(e){}   /* 거래처 통합 설정(custGrp) 안에 둔다 — 서버가 받는 설정 이름이 정해져 있어 새 이름(ssAr)은 「알 수 없는 설정」으로 막혔다 (2026-12-31) */ return (isFinite(v) && v>=1 && v<=31) ? Math.floor(v) : 10; }
+function ssBucket(dt, N){ dt=String(dt||'').replace(/\D/g,''); var d=Number(dt.slice(6,8))||1, nb=Math.max(1,Math.ceil(30/N)), k=Math.min(Math.floor((d-1)/N), nb-1);
+  var fr=k*N+1, last=new Date(Number(dt.slice(0,4)), Number(dt.slice(4,6)), 0).getDate(), to=(k===nb-1)?last:(k+1)*N;
+  return { key:dt.slice(0,6)+('0'+k).slice(-2), lbl:dt.slice(0,4)+'-'+dt.slice(4,6)+' · '+fr+'~'+to+'일' }; }
+function ssFold(rows, N){   /* 한 출고장의 원장 줄 → { per:[{key,lbl,gross,dc,sale(=gross−dc),rcv,recv}], gross, dc, sale, rcv, recv, pre } */
+  var m={}, ks=[], paid=0; rows.forEach(function(o){ var g=n(o.saleAmt), d=n(o.dcAmt); paid+=n(o.rcvAmt)+n(o.discAmt); if(!g && !d) return; var b=ssBucket(o.dt,N); if(!m[b.key]){ m[b.key]={ key:b.key, ym:b.key.slice(0,6), lbl:b.lbl, gross:0, dc:0, sale:0, rcv:0, recv:0 }; ks.push(b.key); } m[b.key].gross+=g; m[b.key].dc+=d; m[b.key].sale+=g-d; });
+  ks.sort(); var left=paid, T={ per:[], gross:0, dc:0, sale:0, rcv:paid, recv:0, pre:0 };
+  ks.forEach(function(k){ var p=m[k], use=Math.max(0, Math.min(left, p.sale)); p.rcv=use; p.recv=p.sale-use; left-=use; T.per.push(p); T.sale+=p.sale; T.gross+=p.gross; T.dc+=p.dc; });
+  T.recv=T.sale-paid; T.pre=Math.max(0,left); return T; }
+function ssTabShow(){ var b=document.getElementById('svTabSs'); if(!b) return; var g=ssGroups(); b.style.display=g.length?'':'none';
+  if(g.length){ var nm=String(g[0].mainNm||''); b.textContent='🏬 '+(nm||'삼성웰스토리')+' 미수현황';   /* 대표 거래처 이름 그대로 (2026-12-31 사용자 「삼성웰스토리 미수현황으로」) */ } var d=document.getElementById('ssDays'); if(d && document.activeElement!==d) d.value=ssDays(); }
+function ssLoad(force){
+  if(_ssBusy) return; if(_ssLoaded && !force) return;
+  var cds=[]; ssGroups().forEach(function(g){ arGroupCodes(g.mainCd).forEach(function(c){ if(cds.indexOf(c)<0) cds.push(c); }); });
+  var tb=document.getElementById('ssList'); if(!cds.length){ tb.innerHTML='<tr><td colspan="7" class="sv-msg">출고장별 수금 묶음이 없습니다 — 거래처 통합 화면에서 묶음의 「출고장별 수금」을 체크하세요.</td></tr>'; return; }
+  _ssBusy=true; tb.innerHTML='<tr><td colspan="7" class="sv-msg">읽는 중…</td></tr>';
+  Promise.all(cds.map(function(c){ return post('/mangr/custLedger.do','custCd='+encodeURIComponent(c)).then(function(r){ return r.json(); }).then(function(j){ var v=_vendors.filter(function(x){ return String(x.vendorCd)===c; })[0]; return { cd:c, nm:v?v.vendorNm:c, rows:(j&&j.data)||[] }; }); }))
+    .then(function(l){ _ss=l; _ssLoaded=true; _ssBusy=false; ssRender(); })
+    .catch(function(e){ _ssBusy=false; tb.innerHTML='<tr><td colspan="7" class="sv-msg">읽지 못했습니다 — '+esc(e.message||e)+'</td></tr>'; });
+}
+function ssRender(){
+  var tb=document.getElementById('ssList'); if(!tb || !_ssLoaded) return;
+  var N=ssDays(), only=document.getElementById('ssOnly').checked, h='', cnt=0, nHd=0, nOp=0, A={ g:0, d:0, r:0, v:0 };
+  var num=function(v, red, bold){ return '<td class="num"'+((red||bold)?' style="'+(red?'color:#c62828;':'')+(bold?'font-weight:700':'')+'"':'')+'>'+fmt(v)+'</td>'; };
+  _ss.forEach(function(c){ var T=ssFold(c.rows, N), per=T.per.filter(function(p){ return !only || p.recv>0; }); if(!T.per.length || (only && !per.length && !(T.recv>0))) return;
+    A.g+=T.gross; A.d+=T.dc; A.r+=T.rcv; A.v+=T.recv;
+    var op=!!_ssOpen[c.cd]; nHd++; if(op) nOp++;
+    h+='<tr class="ss-hd" onclick="ssFoldTgl(\''+esc(c.cd)+'\')" title="누르면 기간 줄을 '+(op?'접습니다':'펼칩니다')+'"><td class="nm"><span class="ss-car">'+(op?'▼':'▶')+'</span><b>'+esc(c.nm)+'</b> <small>'+esc(c.cd)+'</small></td><td>'+(T.pre>0?'<span style="color:#1565c0">선수금 '+fmt(T.pre)+'</span>':'소계')+'</td>'+num(T.gross)+num(T.dc)+num(T.rcv)+num(T.recv,true,true)
+      +'<td>'+(T.recv>0?'<button type="button" class="ss-btn" onclick="event.stopPropagation(); ssTake(\''+esc(c.cd)+'\','+T.recv+',\'전체 미수\')" title="이 출고장의 미수 전부를 전표에 올립니다">전체</button>':'')+'</td></tr>';
+    cnt+=per.length; if(!op) return;
+    var M=null, mrow=function(){ return (M && M.n>1) ? '<tr class="ss-mon"><td></td><td>[월 계] '+M.ym.slice(0,4)+'-'+M.ym.slice(4)+'</td>'+num(M.g)+num(M.d)+num(M.r)+num(M.v)+'<td></td></tr>' : ''; };
+    per.forEach(function(p){ if(!M || M.ym!==p.ym){ h+=mrow(); M={ ym:p.ym, n:0, g:0, d:0, r:0, v:0 }; } M.n++; M.g+=p.gross; M.d+=p.dc; M.r+=p.rcv; M.v+=p.recv;
+      h+='<tr class="ss-row"><td></td><td>'+esc(p.lbl)+'</td>'+num(p.gross)+num(p.dc)+num(p.rcv)+num(p.recv, p.recv>0, true)
+      +'<td>'+(p.recv>0?'<button type="button" class="ss-btn" onclick="ssTake(\''+esc(c.cd)+'\','+p.recv+',\''+esc(p.lbl)+'분\')">입금</button>':'')+'</td></tr>'; });
+    h+=mrow(); });
+  tb.innerHTML=h||'<tr><td colspan="7" class="sv-msg">'+(only?'미수가 남은 기간이 없습니다.':'매출이 없습니다.')+'</td></tr>';
+  document.getElementById('ssFoot').innerHTML=h?('<tr><td colspan="2" style="text-align:center">합 계</td><td>'+fmt(A.g)+'</td><td>'+fmt(A.d)+'</td><td>'+fmt(A.r)+'</td><td>'+fmt(A.v)+'</td><td></td></tr>'):'';
+  ssFit();
+  _ssAllOpen=(nHd>0 && nOp===nHd); var fb=document.getElementById('ssFoldAll'); if(fb) fb.textContent=_ssAllOpen?'▲ 모두 접기':'▼ 모두 펼치기';
+  document.getElementById('ssInfo').innerHTML='묶음 '+N+'일 · 기간 '+cnt+'줄 · 미수 합계 <b style="color:#c62828">'+fmt(A.v)+'</b>';
+}
+/* [입금] — 그 출고장을 왼쪽 «새 전표»에 올리고 수금액 = 그 기간 미수, 메모 = 기간. 저장은 사람이 한다(잔고 수금과 같은 원칙) */
+/* 접기·펼치기 (2026-12-31 사용자 「접기 펼치기」) — 출고장 줄을 누르면 그 출고장의 기간 줄을 접고 편다. 처음에는 모두 접혀 출고장 소계만 보인다(8곳 × 36기간이라 길다) */
+var _ssOpen={}, _ssAllOpen=false;
+/* 표 높이 = 왼쪽 열(전표·목록)의 아래 끝까지 (2026-12-31 사용자 「기본 선까지」 — 종전 max(440px,52vh) 라 아래가 비었다). 왼쪽 끝을 못 재면 창 아래까지 */
+function ssFit(){ var w=document.getElementById('ssWrap'), box=document.getElementById('svRSs'); if(!w || !box || box.style.display==='none') return;
+  var nh=0, e=w.nextElementSibling; while(e){ nh+=e.offsetHeight+6; e=e.nextElementSibling; } var top=w.getBoundingClientRect().top, bot=window.innerHeight-12;
+  try{ var col=box.parentNode.parentNode, left=col.previousElementSibling; if(left){ var lb=left.getBoundingClientRect().bottom; if(lb>top+200) bot=lb; } }catch(e){}
+  w.style.maxHeight=Math.max(300, Math.round(bot-top-nh-12))+'px';
+  var f=document.getElementById('ssFootWrap'); if(f) f.style.paddingRight=Math.max(0, w.offsetWidth-w.clientWidth-2)+'px'; }
+window.addEventListener('resize', function(){ ssFit(); });
+function ssFoldTgl(cd){ _ssOpen[cd]=!_ssOpen[cd]; ssRender(); }
+function ssFoldAll(){ var on=!_ssAllOpen; _ssOpen={}; if(on) _ss.forEach(function(c){ _ssOpen[c.cd]=true; }); ssRender(); }
+function ssTake(cd, amt, lbl){
+  if(!_vendors.some(function(x){ return String(x.vendorCd)===String(cd); })){ swErr('거래처 목록에 없는 코드입니다 — '+cd); return; }
+  _soloNext=true; _cur=null; _curNet=0;
+  svCustPick(cd);
+  document.getElementById('svDt').value=today(); document.getElementById('svAmt').value=Math.round(amt);
+  document.getElementById('svDc').value='0'; document.getElementById('svSaleDc').value='0'; document.getElementById('svRemark').value=lbl;
+  document.getElementById('svState').textContent='삼성웰스토리 미수현황 — '+document.getElementById('svCustNm').value+' '+lbl+' '+fmt(Math.round(amt))+' 원 · 내용 확인 후 [저장]';
+  Array.prototype.forEach.call(document.querySelectorAll('#svListBody tr'), function(tr){ tr.classList.remove('on'); });
+  svNextNo(); svCalc(); svFocusAmt();
+}
+/* 저장할 덩어리 = 지금의 거래처 통합 설정 그대로 + ssDays (묶음 목록을 건드리지 않는다) */
+function ssGrpVal(v){ var o={}, g={}; try{ g=(konetSet._raw && konetSet._raw.custGrp)||{}; }catch(e){} for(var k in g){ if(Object.prototype.hasOwnProperty.call(g,k)) o[k]=g[k]; } if(!o.groups) o.groups=[]; o.ssDays=v; return o; }
+function ssDaysSave(){ var el=document.getElementById('ssDays'), v=Math.floor(Number(el.value));
+  if(!(v>=1 && v<=31)){ swErr('묶음 일수는 1~31 사이로 넣으세요.'); el.value=ssDays(); return; }
+  fetch(CTX+'/user/compSetPatch.do',{ method:'POST', credentials:'same-origin', headers:{ 'Content-Type':'application/json;charset=UTF-8' }, body:JSON.stringify({ key:'custGrp', val:ssGrpVal(v) }) })
+    .then(function(r){ if(!r.ok) return r.text().then(function(t){ throw new Error(t||('HTTP '+r.status)); }); try{ if(window.konetSet && konetSet._raw) konetSet._raw.custGrp=ssGrpVal(v); }catch(e){} ssRender(); swOk('묶음 일수를 '+v+'일로 저장했습니다.'); })
+    .catch(function(e){ swErr('저장하지 못했습니다 — '+(e.message||e)); });
 }
 function arLoad(force){
   if(_arBusy) return; if(_arLoaded && !force && _arTab!=='ar') return;
@@ -923,7 +1050,7 @@ function arRender(){
   var row=function(o, mem, G){ var d=arDueDays(o), lv=(d==null)?'':(d>=arDueBad()?'b':(d>=arDueWarn()?'w':'ok'));
     var al=(mem && G && _arAlloc[G.custCd] && _arAlloc[G.custCd][o.custCd]) || null;   /* 분리 줄 : 배분된 수금·미수 (2026-11-05) */
     if(al){ o={ custCd:o.custCd, custNm:o.custNm, sale:o.sale, rcv:al.rcv, recv:al.recv, lastSaleDt:o.lastSaleDt, lastRcvDt:o.lastRcvDt }; }
-    return '<tr data-cd="'+esc(o.custCd)+'" class="'+(mem?'ar-mem':'')+(o.custCd===cur&&!mem?' on':'')+'" onclick="arPick(\''+esc(o.custCd)+'\')" title="'+(mem?'소속 거래처(분리) — 누르면 이 거래처가 전표에 올라갑니다':(o.grp?'통합 묶음 — 누르면 대표 거래처가 왼쪽 전표에 올라갑니다(현잔고·잔고 수금은 통합 금액)':'누르면 이 거래처가 왼쪽 전표에 올라갑니다'))+'">'
+    return '<tr data-cd="'+esc(o.custCd)+'" class="'+(mem?'ar-mem':'')+(o.custCd===cur&&!mem?' on':'')+'" onclick="arPick(\''+esc(o.custCd)+'\','+(mem?1:0)+')" title="'+(mem?'소속 거래처(분리) — 누르면 이 거래처가 전표에 올라갑니다':(o.grp?'통합 묶음 — 누르면 대표 거래처가 왼쪽 전표에 올라갑니다(현잔고·잔고 수금은 통합 금액)':'누르면 이 거래처가 왼쪽 전표에 올라갑니다'))+'">'
       +'<td class="nm">'+(mem?'└ ':'')+'<b>'+esc(o.custNm)+'</b> <span style="color:#5a6b7a;font-size:12px">'+esc(o.custCd)+'</span>'+(o.grp?'<span class="ar-grp" title="소속 '+o.members.map(function(m){ return esc(m.custNm); }).join(' · ')+'">통합 '+o.members.length+'곳</span>':'')+'</td>'
       +'<td class="num">'+fmt(o.sale)+'</td><td class="num"'+(al?' title="통합 입금을 오래된 매출부터 배분한 값(표시용 — 전표는 대표 거래처에)"':'')+'>'+fmt(o.rcv)+(al?' <span style="color:#8a4c0d; font-size:10.5px">배분</span>':'')+'</td>'
       +'<td class="num" style="font-weight:'+(mem?'600':'800')+';color:'+(Math.round(o.recv)>0?'#c0392b':(Math.round(o.recv)<0?'#1b5fb3':'#37475a'))+'">'+fmt(o.recv)+'</td>'
@@ -934,8 +1061,9 @@ function arRender(){
   if(info) info.innerHTML='<b>'+v.length+'</b>곳'+(v.length<_ar.length?' / '+_ar.length:'')+' · 미수 합계 <b style="color:#c0392b">'+fmt(sum)+'</b>';
 }
 /* 줄 클릭 → 기존 svCustPick(거래처 칸·담당자·현잔고·원장·금액칸 커서). 거래처 마스터에 없는 코드(옛 거래처)면 이름만 넣는다 */
-function arPick(cd){
-  var o=arFindCd(cd); if(!o) return;   /* 통합 줄 → 대표 거래처 · 소속 줄 → 그 거래처 (2026-11-05) */
+function arPick(cd, mem){
+  var o=arFindCd(cd); if(!o) return;
+  _soloNext = !!mem;   /* 소속 줄 = 그 거래처 한 곳의 잔고로(개별입금) · 통합 줄 = 묶음 전체 (2026-12-31) */   /* 통합 줄 → 대표 거래처 · 소속 줄 → 그 거래처 (2026-11-05) */
   if(_cur) svNewKeep();                                   // 저장된 전표를 보고 있었으면 새 전표로(엉뚱한 전표에 거래처가 덮이지 않게)
   if(_vendors.some(function(x){ return String(x.vendorCd)===o.custCd; })) svCustPick(o.custCd);
   else { var c=document.getElementById('svCustNm'); c.value=o.custNm; c.dataset.cd=o.custCd; svBal(o.custCd); svLedger(o.custCd); svFocusAmt(); }
