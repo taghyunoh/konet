@@ -7378,7 +7378,9 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	         SUM(x.rcvAmt)   AS rcvAmt,
 	         SUM(x.purchAmt) AS purchAmt,
 	         SUM(x.payAmt)   AS payAmt,
-	         SUM(x.discAmt)  AS discAmt
+	         SUM(x.discAmt)  AS discAmt,
+	         /* etcSale = 그 날 매출에 «판매등록 전표가 아닌 것»(정산서 · 발주 등록(대상·동원·토더))이 들어 있으면 1 (2026-12-31 사용자 「판매등록을 판매 안한것은 구분 표시 · 간단하게」) — 수금등록 원장이 일자 앞에 점을 찍는다. 금액 칸은 그대로 */
+	         MAX(x.etcSale)  AS etcSale
 	    FROM (
 	          /* ★2026-07-26 수정 : 이 줄이 'LEFT(...,6) AS ym' 이었다.
 	               UNION 의 첫 가지가 컬럼명을 정하므로 파생표 컬럼이 dt 가 아니라 ym 이 되어
@@ -7388,7 +7390,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	               삼성웰스토리 평택은 정산서가 18,847줄 — 줄마다 밖으로 내보내 다른 가지와 함께 정렬하던 것을, 날짜 284줄로 줄여 내보낸다.
 	               더하는 순서만 바뀌므로 결과는 같다(거래처 7곳 결과 대조 — 전부 같음). 색인 IX_SALES_DC 가 이 가지가 쓰는 칸을 모두 담는다(docs/sql/20261211_ledger_dc_index.sql). */
 	          SELECT sg.dt AS dt, sg.saleAmt AS saleAmt,
-	                 0 AS dcAmt, 0 AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt
+	                 0 AS dcAmt, 0 AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt, 1 AS etcSale
 	            FROM ( SELECT ISNULL(NULLIF(s.DLV_DT,''), s.OUT_DT) AS dt, SUM(ISNULL(s.SALE_AMT,0)) AS saleAmt
 	                     FROM TBL_SALES_MST s
 	                    WHERE s.ACTION_YN = 'Y'
@@ -7403,7 +7405,7 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	          --     ★판매금액은 «공통» (2026-12-31 사용자 「동원홈푸드도 … 판매액은 공통」) — 거래처 부가세 구분(거래처관리 VAT_GB)이 「별도」인 출고장(지금은 대상·동원홈푸드)은 부가세를 얹고, 「포함」(토더)·면세는 그대로다. 대상은 구분과 무관하게 늘 얹는다(대상 발주 화면이 그렇다).
 	          --     부가세 = 대상 발주 화면과 같은 규칙 : 손으로 넣은 값(DS_VAT_AMT) → 영세 0 → 면세 품목 0 → 공급가의 10% 반올림. 토더·동원은 종전 그대로. 잔액(selectCustBalance)·그날 매출품목(selectCustDayDetail)도 같은 식.
 	          SELECT o.DLV_DT AS dt, (CASE WHEN ISNULL(o.DS_TRX_GB,'') = N'반품' THEN -1 ELSE 1 END * ((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0) + (CASE WHEN ISNULL(o.DC_CD,'') <> 'DAESANG' AND NOT EXISTS (SELECT 1 FROM TBL_VENDOR_MST vx WHERE vx.COMP_CD = o.COMP_CD AND vx.DC_CD = o.DC_CD AND vx.ACTION_YN = 'Y' AND vx.VAT_GB = N'별도') THEN 0 WHEN o.DS_VAT_AMT IS NOT NULL THEN ROUND(o.DS_VAT_AMT,0) WHEN ISNULL(o.DS_ZERO_YN,'N') = 'Y' THEN 0 WHEN EXISTS (SELECT 1 FROM TBL_PROD_MST px WHERE px.COMP_CD = o.COMP_CD AND px.PROD_CD = o.ITEM_CD AND px.ACTION_YN = 'Y' AND px.TAX_GB = N'면세') THEN 0 ELSE ROUND(((CASE WHEN ABS(o.CUR_QTY) > ABS(o.LABEL_QTY) AND '20261214' > ISNULL(NULLIF(o.SHPOUT_DT,''), o.DLV_DT) THEN o.CUR_QTY ELSE ISNULL(o.LABEL_QTY, ISNULL(o.CUR_QTY,0)) END) * ISNULL(o.SALE_PRICE,0) - ISNULL(o.DS_DC_AMT,0)) * 0.1, 0) END))) AS saleAmt,
-	                 0 AS dcAmt, 0 AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt
+	                 0 AS dcAmt, 0 AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt, 1 AS etcSale
 	            FROM TBL_SHIPOUT_MST o
 	           WHERE o.ACTION_YN = 'Y' AND o.PROD_KIND = 'TD' AND ISNULL(o.DLV_DT,'') <> ''
 	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR o.COMP_CD = #{compCd,jdbcType=VARCHAR} )
@@ -7411,19 +7413,19 @@ UPDATE l SET l.ACTION_YN = ''Y'', l.REF_GB = ''SALEK'', l.REF_NO = l.REF_NO + ''
 	          UNION ALL
 	          -- 판매전표(정산서 밖에서 직접 판 건) — 거래처코드로 바로 붙는다
 	          SELECT ISNULL(NULLIF(t2.DLV_DT,''), t2.SALE_DT) AS dt, ISNULL(t2.TOT_AMT,0) AS saleAmt,
-	                 ISNULL(t2.DC_AMT,0) AS dcAmt, ISNULL(t2.PAY_AMT,0) AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt
+	                 ISNULL(t2.DC_AMT,0) AS dcAmt, ISNULL(t2.PAY_AMT,0) AS rcvAmt, 0 AS purchAmt, 0 AS payAmt, 0 AS discAmt, 0 AS etcSale
 	            FROM TBL_SALES_TRX_MST t2
 	           WHERE t2.ACTION_YN = 'Y' AND t2.CUST_CD = #{custCd,jdbcType=VARCHAR}
 	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR t2.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	          UNION ALL
 	          SELECT m.PURCH_DT AS dt, 0 AS saleAmt, 0 AS dcAmt, 0 AS rcvAmt,
-	                 ISNULL(m.TOT_AMT,0) AS purchAmt, ISNULL(m.PAY_AMT,0) AS payAmt, ISNULL(m.DC_AMT,0) AS discAmt
+	                 ISNULL(m.TOT_AMT,0) AS purchAmt, ISNULL(m.PAY_AMT,0) AS payAmt, ISNULL(m.DC_AMT,0) AS discAmt, 0 AS etcSale
 	            FROM TBL_PURCHASE_MST m
 	           WHERE m.ACTION_YN = 'Y' AND m.VENDOR_CD = #{custCd,jdbcType=VARCHAR}
 	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR m.COMP_CD = #{compCd,jdbcType=VARCHAR} )
 	          UNION ALL
 	          SELECT t.TRX_DT, 0, ISNULL(t.SALE_DC_AMT,0), CASE WHEN t.TRX_GB='RCV' THEN ISNULL(t.AMT,0) ELSE 0 END,
-	                 0, CASE WHEN t.TRX_GB='PAY' THEN ISNULL(t.AMT,0) ELSE 0 END, ISNULL(t.DC_AMT,0)
+	                 0, CASE WHEN t.TRX_GB='PAY' THEN ISNULL(t.AMT,0) ELSE 0 END, ISNULL(t.DC_AMT,0), 0
 	            FROM TBL_SETTLE_TRX t
 	           WHERE t.ACTION_YN = 'Y' AND t.CUST_CD = #{custCd,jdbcType=VARCHAR}
 	             AND ( ISNULL(#{compCd,jdbcType=VARCHAR},'') = '' OR t.COMP_CD = #{compCd,jdbcType=VARCHAR} )

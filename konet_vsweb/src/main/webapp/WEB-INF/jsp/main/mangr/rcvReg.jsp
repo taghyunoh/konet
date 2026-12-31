@@ -62,6 +62,8 @@
   .sv-tab{ height:30px; padding:0 12px; border:1px solid var(--sv-bd); border-radius:7px; background:#fff; font-size:13px; font-weight:700; color:#37475a; cursor:pointer; white-space:nowrap; }
   .sv-tab.on{ background:#137a6c; border-color:#137a6c; color:#fff; }
   #arQ{ height:30px; width:200px; border:1px solid var(--sv-bd); border-radius:7px; padding:0 10px; font-size:13px; font-family:inherit; }
+  /* 원장 일자 앞 점 = 판매등록 전표가 아닌 매출(발주 등록·정산서) (2026-12-31 「간단하게 구분되게」). 점이 없는 줄도 같은 폭을 비워 일자가 나란하다 */
+  i.lg-etc{ display:inline-block; width:12px; font-style:normal; font-size:9px; color:#e08a00; vertical-align:middle; }
   #arList tr.on td{ background:#e3f2ee; }
   /* 삼성 미수현황 (2026-12-31) */
   #ssList tr.ss-hd td{ background:#eef5fb; border-top:2px solid #c9d9e8; } #ssList td.nm{ text-align:left; } #ssList td.nm small{ color:#8a97a5; font-weight:400; }
@@ -234,7 +236,7 @@
         <%-- ★삼성 미수현황 (2026-12-31 사용자 「미수현황 옆에 삼성미수현황 에서 출고장 10일 씩 묶음서 매출금액 합하고 입금처리할수있게 … 10일은 설정하게」)
                출고장별 수금 묶음(거래처 통합 화면의 체크 · 없으면 이름에 「삼성」이 든 묶음)의 소속 거래처마다 매출을 기간(기본 10일)으로 묶어 보이고 [입금] 으로 그 금액을 전표에 올린다. 묶음이 없으면 단추를 숨긴다 --%>
         <button type="button" class="sv-tab" id="svTabSs" style="display:none" onclick="svRTab('ss')" title="출고장별로 매출을 기간 단위로 묶어 보입니다 — [입금] 을 누르면 그 출고장·그 금액이 왼쪽 전표에 올라갑니다">🏬 삼성웰스토리 미수현황</button>
-        <span style="margin-left:auto; font-size:11.5px; color:#5a6b7a" id="svRTabHint">* 일자를 클릭하면 아래에 그 날 매출품목이 나옵니다.</span>
+        <span style="margin-left:auto; font-size:11.5px; color:#5a6b7a" id="svRTabHint">* 일자를 클릭하면 아래에 그 날 매출품목이 나옵니다. ● = 판매등록이 아닌 매출</span>
       </div>
       <div id="svRLg">
       <div style="border:1px solid var(--sv-bd); border-radius:6px; padding:6px 8px; margin-bottom:6px; font-size:13px">
@@ -803,7 +805,7 @@ function svLedger(cd){
       t.s+=s;t.d+=d;t.r+=r;t.p+=p;t.y+=y;t.c+=c;
       /* 일자 줄 클릭 → 아래 카드에 그 날 매출품목. [월 계]·[합 계] 줄은 클릭 대상이 아니다 */
       h += '<tr data-dt="'+esc(dt)+'" data-cd="'+esc(o.ccd||'')+'" onclick="'+(grp?'_lgCd=\''+esc(o.ccd)+'\'; ':'')+'svDayOpen(\''+dt+'\')" title="클릭 → 이 날 매출품목 보기'+(grp?' ('+esc(o.cnm)+')':'')+'">'
-         + '<td style="white-space:nowrap">'+esc(fmtDt(dt))+(grp?' <span style="color:#5a6b7a; font-size:11.5px">'+esc(o.cnm)+'</span>':'')+'</td><td class="num">'+fmt(s)+'</td><td class="num">'+fmt(d)+'</td><td class="num">'+fmt(r)
+         + '<td style="white-space:nowrap">'+(n(o.etcSale)?'<i class="lg-etc" title="판매등록 전표가 아닌 매출 — 발주 등록(대상·동원·토더) 또는 정산서">●</i>':'<i class="lg-etc"></i>')+esc(fmtDt(dt))+(grp?' <span style="color:#5a6b7a; font-size:11.5px">'+esc(o.cnm)+'</span>':'')+'</td><td class="num">'+fmt(s)+'</td><td class="num">'+fmt(d)+'</td><td class="num">'+fmt(r)
          + '</td><td class="num">'+fmt(p)+'</td><td class="num">'+fmt(y)+'</td><td class="num">'+fmt(c)
          + '</td><td class="num"><b>'+fmt(bal)+'</b></td></tr>';
     });
@@ -920,7 +922,7 @@ function svRTab(t){
   document.getElementById('svRLg').style.display=(t==='lg')?'':'none'; document.getElementById('svRAr').style.display=(t==='ar')?'':'none';
   document.getElementById('svTabSs').classList.toggle('on', t==='ss'); document.getElementById('svRSs').style.display=(t==='ss')?'':'none';
   if(t==='ss'){ var hs=document.getElementById('svRTabHint'); if(hs) hs.textContent='* [입금] 을 누르면 그 출고장·금액이 왼쪽 전표에 올라갑니다.'; svDayClose();   /* 아래 「매출품목」 칸은 원장 탭의 것 — 삼성 미수현황에서는 닫는다 (2026-12-31 사용자 「삼성미수현황으로 가면 하단 안보이게」) */ if(!_ssLoaded) ssLoad(false); else ssRender(); return; }
-  var h=document.getElementById('svRTabHint'); if(h) h.textContent=(t==='lg')?'* 일자를 클릭하면 아래에 그 날 매출품목이 나옵니다.':'* 줄을 누르면 그 거래처가 왼쪽 전표에 올라갑니다.';
+  var h=document.getElementById('svRTabHint'); if(h) h.textContent=(t==='lg')?'* 일자를 클릭하면 아래에 그 날 매출품목이 나옵니다. ● = 판매등록이 아닌 매출':'* 줄을 누르면 그 거래처가 왼쪽 전표에 올라갑니다.';
   if(t==='ar'){ if(!_arLoaded) arLoad(false); else arRender(); var q=document.getElementById('arQ'); if(q) q.focus(); }
 }
 /* ── 삼성 미수현황 (2026-12-31) ─────────────────────────────
