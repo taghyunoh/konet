@@ -1,3 +1,6 @@
+/* 앱이 올라간 주소의 앞부분(맨 앞이면 빈 글자 · /web 에 올리면 "/web") — 이 파일 자신의 주소에서 알아낸다 (2027-01-01 「물류를 /web 으로 옮길 예정」) */
+var KONET_CTX = (typeof window.KONET_CTX === "string") ? window.KONET_CTX : (function(){ try { var s = (document.currentScript && document.currentScript.getAttribute("src")) || ""; var m = s.replace(/^https?:\/\/[^\/]+/, "").match(/^(.*?)\/(js|asset)\//); return m ? m[1] : ""; } catch (e) { return ""; } })();
+window.KONET_CTX = KONET_CTX;
 
 // Clear 처리
 function clearForm(form) { 
@@ -57,7 +60,7 @@ function fn_close(){
 	 
 	$.ajax( {
 		type : "post",
-		url : "/user/loginOut.do", 
+		url : KONET_CTX + "/user/loginOut.do", 
 		dataType : "json",
 		success : function(data) {  
 			 
@@ -374,7 +377,7 @@ function checkBtnYn(pgrm_id, pgrm_btn){
 	var result = null;
 	$.ajax( {
   		type : "post",
-  		url : "/com/checkBtnYn.do",
+  		url : KONET_CTX + "/com/checkBtnYn.do",
   		data : {"pgrm_id": pgrm_id, "pgrm_btn": pgrm_btn},
   		async : false,
   		error : function(){

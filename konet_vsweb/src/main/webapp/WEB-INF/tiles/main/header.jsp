@@ -21,19 +21,19 @@
 <meta name="description" content="">  </meta>
 
 <!-- 부트스트랩 js -->
-<script type="text/javascript" src="/bootstrap/js/bootstrap.bundle.js"></script> 
+<script type="text/javascript" src="${pageContext.request.contextPath}/bootstrap/js/bootstrap.bundle.js"></script> 
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <!-- datepicker js -->
-<script type="text/javascript" src="/asset/js/datepicker/jquery.min.js"></script>
-<script type="text/javascript" src="/asset/js/datepicker/moment.min.js"></script>
-<script type="text/javascript" src="/asset/js/datepicker/daterangepicker.min.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/datepicker/jquery.min.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/datepicker/moment.min.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/datepicker/daterangepicker.min.js"></script>
 <!-- Page js -->   
-<script type="text/javascript" src="/asset/js/pagination.js"></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/pagination.js"></script>
 <!-- 데이트피커 년월 js -->
-<script type="text/javascript" src="/asset/js/monthpicker/bootstrap-monthpicker.js"></script>
-<c:if test="${param.embed ne '1'}"><script src="/js/layout.js"></script></c:if>
-<script src="/js/common.js"></script>
-<script type="text/javascript" src='/asset/js/jquery/common.js'></script>
+<script type="text/javascript" src="${pageContext.request.contextPath}/asset/js/monthpicker/bootstrap-monthpicker.js"></script>
+<c:if test="${param.embed ne '1'}"><script src="${pageContext.request.contextPath}/js/layout.js"></script></c:if>
+<script src="${pageContext.request.contextPath}/js/common.js"></script>
+<script type="text/javascript" src='${pageContext.request.contextPath}/asset/js/jquery/common.js'></script>
 
 <script type="text/javascript">
  sessionStorage.setItem("contextPath", '<c:out value="${pageContext.request.contextPath}"/>');
@@ -45,9 +45,9 @@
 <link rel="stylesheet" type="text/css" href="<c:url value='/asset/css/style.css'/>?v=<%= nowTime.getTime() %>"/>
 	
 <!-- JQuery 관련 -->
-<!-- <script type="text/javascript" src='/asset/js/jquery/common.js'></script>  --> 
+<!-- <script type="text/javascript" src='${pageContext.request.contextPath}/asset/js/jquery/common.js'></script>  --> 
 <script type="text/javascript" src="<c:url value='/asset/js/jquery/common.js'/>"></script> 
-<link   rel="stylesheet" href="/js/jquery/grid/css/jquery-ui.css" />
+<link   rel="stylesheet" href="${pageContext.request.contextPath}/js/jquery/grid/css/jquery-ui.css" />
 <script type="text/javascript" src="<c:url value='/asset/js/jquery-3.5.1.min.js'/>"></script> 
 <script type="text/javascript" src="<c:url value='/asset/js/commonUtil.js'/>?date=<%= nowTime %>"></script> 
 <script type="text/javascript" src="<c:url value='/asset/js/app-common.js'/>?date=<%= nowTime %>"></script> 
@@ -92,7 +92,7 @@
   <nav class="navbar navbar-expand-lg bg-primary-v1 gnb-container">
     <div class="container-fluid">
          <div class="logo-wrap">
-               <img src="/asset/img/logo_01.png" alt="allCare" />
+               <img src="${pageContext.request.contextPath}/asset/img/logo_01.png" alt="allCare" />
         </div> 
       <div class="collapse navbar-collapse" id="navbarNav">
         <ul class="navbar-nav">
@@ -108,8 +108,8 @@
       <div class="login-info">
 			<span class="user-name">${sessionScope['q_user_nm']}님</span>
         <button class="btn btn-sm btn-outline-dark" onclick="javascript:fnPwdChange();">비밀번호 변경</button> 
-        <a class="logout" href="/user/loginOutAct.do">
-          <img src="/asset/img/icon_logout_white.png" alt="로그아웃" />
+        <a class="logout" href="${pageContext.request.contextPath}/user/loginOutAct.do">
+          <img src="${pageContext.request.contextPath}/asset/img/icon_logout_white.png" alt="로그아웃" />
         </a>
       </div>
     </nav>

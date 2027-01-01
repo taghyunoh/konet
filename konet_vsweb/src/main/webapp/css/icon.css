@@ -9,52 +9,52 @@
   background-repeat: no-repeat;
 }
 .icon.icon-search {
-  background-image: url(/asset/img/icon_search.png);
+  background-image: url(../asset/img/icon_search.png);
 }
 .icon.icon-close {
-  background-image: url(/asset/img/icon_close.png);
+  background-image: url(../asset/img/icon_close.png);
 }
 .icon.icon-view {
-  background-image: url(/asset/img/icon_view.png);
+  background-image: url(../asset/img/icon_view.png);
 }
 .icon.icon-regist {
-  background-image: url(/asset/img/icon_regist.png);
+  background-image: url(../asset/img/icon_regist.png);
 }
 .icon.icon-edit {
-  background-image: url(/asset/img/icon_edit.png);
+  background-image: url(../asset/img/icon_edit.png);
 }
 .icon.icon-del {
-  background-image: url(/asset/img/icon_del.png);
+  background-image: url(../asset/img/icon_del.png);
 }
 .icon.icon-process {
-  background-image: url(/asset/img/icon_process.png);
+  background-image: url(../asset/img/icon_process.png);
 }
 .icon.icon-print {
-  background-image: url(/asset/img/icon_print.png);
+  background-image: url(../asset/img/icon_print.png);
 }
 .icon.icon-download {
-  background-image: url(/asset/img/icon_download.png);
+  background-image: url(../asset/img/icon_download.png);
 }
 .icon.icon-xls {
-  background-image: url(/asset/img/icon_xls.png);
+  background-image: url(../asset/img/icon_xls.png);
 }
 .icon.icon-send {
-  background-image: url(/asset/img/icon_send.png);
+  background-image: url(../asset/img/icon_send.png);
 }
 .icon.icon-img {
-  background-image: url(/asset/img/icon_img.png);
+  background-image: url(../asset/img/icon_img.png);
 }
 .icon.icon-calendar {
-  background-image: url(/asset/img/icon_calendar.png);
+  background-image: url(../asset/img/icon_calendar.png);
 }
 .icon.icon-check {
-  background-image: url(/asset/img/icon_check.png);
+  background-image: url(../asset/img/icon_check.png);
 }
 .icon.icon-upload {
-  background-image: url(/asset/img/icon_upload.png);
+  background-image: url(../asset/img/icon_upload.png);
 }
 .icon.icon-add {
-  background-image: url(/asset/img/icon_add.png);
+  background-image: url(../asset/img/icon_add.png);
 }
 
 /* 버트콘 */
@@ -92,11 +92,11 @@
 }
 /* 버튼아이콘 bg */
 .btn-upload::before {
-  background-image: url(/asset/img/cloud_upload.svg);
+  background-image: url(../asset/img/cloud_upload.svg);
 }
 .btn-create::before {
-  background-image: url(/asset/img/assignment_add.png);
+  background-image: url(../asset/img/assignment_add.png);
 }
 .btn-excel::before {
-  background-image: url(/asset/img/icon_xls.png);
+  background-image: url(../asset/img/icon_xls.png);
 }

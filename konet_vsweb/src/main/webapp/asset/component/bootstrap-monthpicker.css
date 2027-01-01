@@ -34,14 +34,14 @@
   gap: 20px;
 }
 .mp-title i.mp-year-prev {
-  background-image: url(/asset/img/icon_prev.png);
+  background-image: url(../../asset/img/icon_prev.png);
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 20px;
 }
 .mp-title i.mp-year-next {
-  background-image: url(/asset/img/icon_next.png);
+  background-image: url(../../asset/img/icon_next.png);
 }
 .mp-content {
 }

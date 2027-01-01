@@ -14,7 +14,7 @@
 }
 
 .insert2__btn::before {
-    background-image: url("/images/icons/insert.png");
+    background-image: url("../../../images/icons/insert.png");
 }
 
 .filter__options {

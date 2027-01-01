@@ -9,15 +9,15 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link href="/bootstrap/css/bootstrap.css" rel="stylesheet">
-<link href="/asset/css/common.css" rel="stylesheet">
-<link href="/css/login.css" rel="stylesheet">
-<script src="/bootstrap/js/bootstrap.bundle.js"></script>
+<link href="${pageContext.request.contextPath}/bootstrap/css/bootstrap.css" rel="stylesheet">
+<link href="${pageContext.request.contextPath}/asset/css/common.css" rel="stylesheet">
+<link href="${pageContext.request.contextPath}/css/login.css" rel="stylesheet">
+<script src="${pageContext.request.contextPath}/bootstrap/js/bootstrap.bundle.js"></script>
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-<script type="text/javascript" src='/js/jqgrid_common.js'></script>
-<script type="text/javascript" src='/js/jquery/common.js'></script>
-<script type="text/javascript" src='/asset/js/commonUtil.js'></script>
-<script type="text/javascript" src='/asset/js/ui-message.js'></script>
+<script type="text/javascript" src='${pageContext.request.contextPath}/js/jqgrid_common.js'></script>
+<script type="text/javascript" src='${pageContext.request.contextPath}/js/jquery/common.js'></script>
+<script type="text/javascript" src='${pageContext.request.contextPath}/asset/js/commonUtil.js'></script>
+<script type="text/javascript" src='${pageContext.request.contextPath}/asset/js/ui-message.js'></script>
 <script type="text/javascript">
   sessionStorage.setItem("contextPath", '<c:out value="${pageContext.request.contextPath}"/>');
 </script>
@@ -267,7 +267,7 @@ $(function(){
         </div>
 
         <div class="set-btn-box w-100">
-          <button type="button" class="btn btn-outline-dark" onclick="location.href='/patient/login.do';">취소</button>
+          <button type="button" class="btn btn-outline-dark" onclick="location.href='${pageContext.request.contextPath}/patient/login.do';">취소</button>
           <button type="button" class="btn btn-reg-teal" onclick="registerProc();">가입</button>
         </div>
       </div>

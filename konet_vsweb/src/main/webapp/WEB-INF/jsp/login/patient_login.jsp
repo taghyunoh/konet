@@ -9,13 +9,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link href="/bootstrap/css/bootstrap.css" rel="stylesheet">
-<link href="/asset/css/common.css" rel="stylesheet">
-<link href="/css/login.css" rel="stylesheet">
-<script src="/bootstrap/js/bootstrap.bundle.js"></script>
+<link href="${pageContext.request.contextPath}/bootstrap/css/bootstrap.css" rel="stylesheet">
+<link href="${pageContext.request.contextPath}/asset/css/common.css" rel="stylesheet">
+<link href="${pageContext.request.contextPath}/css/login.css" rel="stylesheet">
+<script src="${pageContext.request.contextPath}/bootstrap/js/bootstrap.bundle.js"></script>
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-<script type="text/javascript" src='/js/jqgrid_common.js'></script>
-<script type="text/javascript" src='/js/jquery/common.js'></script>
+<script type="text/javascript" src='${pageContext.request.contextPath}/js/jqgrid_common.js'></script>
+<script type="text/javascript" src='${pageContext.request.contextPath}/js/jquery/common.js'></script>
 <title>환자 로그인</title>
 <script type="text/javaScript">
 $(function() { $("#phone").focus(); });
@@ -63,7 +63,7 @@ function hitEnter(e){ if (e.keyCode === 13) loginProc(); }
         <button type="button" class="btn btn-primary btn-lg w-100 mt-2" onclick="loginProc();">로그인</button>
         <div class="set-btn-box w-100">
           <button type="button" class="btn btn-outline-dark" onclick="goRegister();">회원가입</button>
-          <button type="button" class="btn btn-outline-dark" onclick="location.href='/login.do';">의료진 로그인</button>
+          <button type="button" class="btn btn-outline-dark" onclick="location.href='${pageContext.request.contextPath}/login.do';">의료진 로그인</button>
         </div>
       </div>
     </div>

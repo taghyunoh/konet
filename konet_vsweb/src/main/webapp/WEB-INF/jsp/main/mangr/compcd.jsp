@@ -3773,7 +3773,7 @@ $(document).on('init.dt', function(e, settings) {
 		        console.log(`🔹 Key: ${pair[0]}, Value:`, pair[1]);
 		    }
 		    
-		    fetch("/sftp/fileupload.do", {
+		    fetch("${pageContext.request.contextPath}/sftp/fileupload.do", {
 		        method: "POST",
 		        body: formData
 		    })
