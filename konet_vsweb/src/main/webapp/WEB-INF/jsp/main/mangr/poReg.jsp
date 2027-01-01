@@ -1905,7 +1905,7 @@ function cvGo(){ if(!_cur) return; var dt=document.getElementById('cvDt').value;
   if(window._confirmBox) _confirmBox({ msg:msg, icon:'🏬', okText:split ? '이대로 만들기' : '이 창고로 만들기', okColor:'blue', onOk:run });
   else confirmBox(msg, run); }
 /* ── 시작 ── */
-(function(){ var d=new Date(); document.getElementById('toDt').value=today(); d.setDate(1); document.getElementById('frDt').value=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-01'; })();
+(function(){ var d=new Date(); document.getElementById('toDt').value=today(); d.setDate(1); d.setMonth(d.getMonth()-1); /* 지난달 1일부터 — 매입등록과 같게 (2027-01-01 「발주서관리도 기간 기본으로」 · 종전 = 이달 1일이라 1일에는 하루치만 보였다) */ document.getElementById('frDt').value=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-01'; })();
 loadMasters(); poNew(); poLoad();
 /* 코드 칸 후보 목록은 fixed 로 떠 있으므로 표를 굴리거나 창 크기가 바뀌면 닫는다 (2026-09-10) */
 (function(){ var g=document.querySelector('.gridwrap'); if(g) g.addEventListener('scroll', pinClose); window.addEventListener('resize', pinClose); })();
