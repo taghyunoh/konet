@@ -4044,7 +4044,7 @@
     <div class="sub-menu" id="sub-quote">
       <a class="mi" data-key="quoteMng" onclick="logiFrame('quoteMng','${pageContext.request.contextPath}/mangr/quoteMng.do', this)"><span class="ic">📄</span>견적서 목록</a>
       <%-- 견적서 작성 (2026-09-17) — 새로 쓰거나(수정은 목록 [✏]) 저장 · 출력. iframe 화면(mangr/quoteEdit.jsp, panel-quoteEdit) --%>
-      <a class="mi" data-key="quoteEdit" onclick="logiFrame('quoteEdit','${pageContext.request.contextPath}/mangr/quoteEdit.do', this)"><span class="ic">🧾</span>견적서 작성</a>
+      <a class="mi" data-key="quoteEdit" onclick="logiFrame('quoteEdit','${pageContext.request.contextPath}/mangr/quoteEdit.do', this)"><span class="ic">🧾</span>견적서 작성</a><a class="mi" data-key="boxInfo" onclick="logiFrame('boxInfo','${pageContext.request.contextPath}/mangr/boxInfo.do', this)" title="품목별 박스 기본 정보(이미지·입수·중량·체적) — 견적서 엑셀로 거래처 양식(소모품 기본 정보) 만들기 (2027-01-01)"><span class="ic">📦</span>박스 기본 정보</a>
       <%-- 원가·마진 계산 — 메뉴 내림 (2026-09-17 「견적서 작성에서 품명 연관으로 · 메뉴에서는 없애고」). 계산은 견적서 작성 품목 줄의 [🧮] 로.
            화면(costCalc.jsp)·엔드포인트(costCalc.do)·panel-costCalc 는 그대로 — 되살리려면 아래 주석만 풀 것. 자주쓰는메뉴 칩은 favRun 실패 분기가 스스로 내린다.
       <a class="mi" data-key="costCalc" onclick="logiFrame('costCalc','${pageContext.request.contextPath}/mangr/costCalc.do', this)"><span class="ic">🧮</span>원가·마진 계산</a> --%>
@@ -5645,7 +5645,7 @@
       <iframe id="if-perfSummary" src="" title="종합 실적" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
     <section id="panel-quoteMng" class="panel" style="padding:0;">
-      <iframe id="if-quoteMng" src="" title="견적서 관리" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
+      <iframe id="if-quoteMng" src="" title="견적서 관리" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe></section><section id="panel-boxInfo" class="panel" style="padding:0;"><iframe id="if-boxInfo" src="" title="박스 기본 정보" style="width:100%; height:calc(100vh - 70px); border:0; display:block;"></iframe>
     </section>
     <%-- 토더 발주 등록 (2026-09-21) — 메뉴 logiFrame('toderPo',…) 의 짝 --%>
     <%-- 매입 반품내역 (2026-11-18) — 메뉴 logiFrame('purchReturn',…) 의 짝 --%>

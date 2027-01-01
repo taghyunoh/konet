@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 박스 기본 정보 (2027-01-01 사용자 「견적서관리 하단에 박스 기본 정보 · 견적서 엑셀에 근거해 거래처 양식(소모품 기본 정보)을 채워서」)
+     표 = docs/sql/20270101_box_info.sql (TBL_BOX_INFO).
+     ★모든 조회·저장에 COMP_CD 를 건다. 목록에는 그림(IMG)을 싣지 않는다 — 그림은 selectBoxInfoImg 가 따로. -->
+<mapper namespace="egovframework.konet.boxinfo.mapper.BoxInfoMapper">
+
+	<sql id="cols">
+	  BOX_SEQ AS boxSeq, ISNULL(PROD_CD,'') AS prodCd, PROD_NM AS prodNm, ISNULL(SPEC,'') AS spec, ISNULL(MAKER_NM,'') AS makerNm,
+	  PACK_QTY AS packQty, ISNULL(ORDER_UNIT,'') AS orderUnit, ISNULL(MATERIAL,'') AS material,
+	  WEIGHT_KG AS weightKg, VOL_W AS volW, VOL_D AS volD, VOL_H AS volH,
+	  ISNULL(CENTER_TXT,'') AS centerTxt, ISNULL(LEAD_TXT,'') AS leadTxt, ISNULL(SHIP_TXT,'') AS shipTxt, ISNULL(QUOTE_KEY,'') AS quoteKey,
+	  CASE WHEN IMG IS NULL THEN 0 ELSE 1 END AS hasImg, ISNULL(IMG_W,0) AS imgW, ISNULL(IMG_H,0) AS imgH, ISNULL(IMG_DTTM,'') AS imgDttm,
+	  ISNULL(UPD_DTTM, REG_DTTM) AS updDttm
+	</sql>
+
+	<select id="selectBoxInfoList" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+	  SELECT <include refid="cols"/>
+	    FROM TBL_BOX_INFO WHERE COMP_CD = #{compCd} AND ACTION_YN = 'Y'
+	   ORDER BY PROD_NM, BOX_SEQ
+	</select>
+
+	<select id="selectBoxInfoOne" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+	  SELECT <include refid="cols"/>
+	    FROM TBL_BOX_INFO WHERE COMP_CD = #{compCd} AND BOX_SEQ = #{boxSeq} AND ACTION_YN = 'Y'
+	</select>
+
+	<select id="selectBoxInfoImg" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT IMG AS img FROM TBL_BOX_INFO WHERE COMP_CD = #{compCd} AND BOX_SEQ = #{boxSeq} AND ACTION_YN = 'Y'
+	]]></select>
+
+	<insert id="insertBoxInfo" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="boxSeq" keyColumn="BOX_SEQ"><![CDATA[
+	  INSERT INTO TBL_BOX_INFO (COMP_CD, PROD_CD, PROD_NM, SPEC, MAKER_NM, PACK_QTY, ORDER_UNIT, MATERIAL, WEIGHT_KG, VOL_W, VOL_D, VOL_H,
+	                            CENTER_TXT, LEAD_TXT, SHIP_TXT, QUOTE_KEY, ACTION_YN, REG_DTTM, REG_USER)
+	  VALUES (#{compCd}, #{prodCd,jdbcType=NVARCHAR}, #{prodNm,jdbcType=NVARCHAR}, #{spec,jdbcType=NVARCHAR}, #{makerNm,jdbcType=NVARCHAR},
+	          #{packQty,jdbcType=DECIMAL}, #{orderUnit,jdbcType=NVARCHAR}, #{material,jdbcType=NVARCHAR},
+	          #{weightKg,jdbcType=DECIMAL}, #{volW,jdbcType=DECIMAL}, #{volD,jdbcType=DECIMAL}, #{volH,jdbcType=DECIMAL},
+	          #{centerTxt,jdbcType=NVARCHAR}, #{leadTxt,jdbcType=NVARCHAR}, #{shipTxt,jdbcType=NVARCHAR}, #{quoteKey,jdbcType=NVARCHAR},
+	          'Y', CONVERT(VARCHAR(19), GETDATE(), 120), #{user,jdbcType=NVARCHAR})
+	]]></insert>
+
+	<update id="updateBoxInfo" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_BOX_INFO
+	     SET PROD_CD = #{prodCd,jdbcType=NVARCHAR}, PROD_NM = #{prodNm,jdbcType=NVARCHAR}, SPEC = #{spec,jdbcType=NVARCHAR}, MAKER_NM = #{makerNm,jdbcType=NVARCHAR},
+	         PACK_QTY = #{packQty,jdbcType=DECIMAL}, ORDER_UNIT = #{orderUnit,jdbcType=NVARCHAR}, MATERIAL = #{material,jdbcType=NVARCHAR},
+	         WEIGHT_KG = #{weightKg,jdbcType=DECIMAL}, VOL_W = #{volW,jdbcType=DECIMAL}, VOL_D = #{volD,jdbcType=DECIMAL}, VOL_H = #{volH,jdbcType=DECIMAL},
+	         CENTER_TXT = #{centerTxt,jdbcType=NVARCHAR}, LEAD_TXT = #{leadTxt,jdbcType=NVARCHAR}, SHIP_TXT = #{shipTxt,jdbcType=NVARCHAR},
+	         QUOTE_KEY = CASE WHEN ISNULL(#{quoteKey,jdbcType=NVARCHAR},'') = '' THEN QUOTE_KEY ELSE #{quoteKey,jdbcType=NVARCHAR} END,
+	         UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{user,jdbcType=NVARCHAR}
+	   WHERE COMP_CD = #{compCd} AND BOX_SEQ = #{boxSeq} AND ACTION_YN = 'Y'
+	]]></update>
+
+	<!-- 그림만 바꾸기 — img 가 null 이면 그림을 지운다 -->
+	<update id="updateBoxInfoImg" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_BOX_INFO
+	     SET IMG = #{img,jdbcType=VARBINARY}, IMG_W = #{imgW,jdbcType=INTEGER}, IMG_H = #{imgH,jdbcType=INTEGER}, IMG_BYTES = #{imgBytes,jdbcType=INTEGER},
+	         IMG_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120)
+	   WHERE COMP_CD = #{compCd} AND BOX_SEQ = #{boxSeq} AND ACTION_YN = 'Y'
+	]]></update>
+
+	<!-- 견적서 줄과 맞춘 것을 기억 -->
+	<update id="updateBoxInfoKey" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_BOX_INFO SET QUOTE_KEY = #{quoteKey,jdbcType=NVARCHAR}
+	   WHERE COMP_CD = #{compCd} AND BOX_SEQ = #{boxSeq} AND ACTION_YN = 'Y'
+	]]></update>
+
+	<update id="deleteBoxInfo" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_BOX_INFO SET ACTION_YN = 'N', UPD_DTTM = CONVERT(VARCHAR(19), GETDATE(), 120), UPD_USER = #{user,jdbcType=NVARCHAR}
+	   WHERE COMP_CD = #{compCd} AND BOX_SEQ = #{boxSeq} AND ACTION_YN = 'Y'
+	]]></update>
+
+	<!-- ═══ 만든 양식 이력 (TBL_BOX_FORM_HIST) — 목록에는 내용(REQ_JSON)을 싣지 않는다 ═══ -->
+	<insert id="insertBoxFormHist" parameterType="java.util.HashMap" useGeneratedKeys="true" keyProperty="histSeq" keyColumn="HIST_SEQ"><![CDATA[
+	  INSERT INTO TBL_BOX_FORM_HIST (COMP_CD, DOC_NO, RECV_NM, QUOTE_DT, QUOTE_NM, FORM_NM, FILE_NM, LINE_CNT, SUM_AMT, REQ_JSON, ACTION_YN, REG_DTTM, REG_USER, REG_NM)
+	  VALUES (#{compCd}, #{docNo,jdbcType=NVARCHAR}, #{recvNm,jdbcType=NVARCHAR}, #{quoteDt,jdbcType=VARCHAR}, #{quoteNm,jdbcType=NVARCHAR}, #{formNm,jdbcType=NVARCHAR},
+	          #{fileNm,jdbcType=NVARCHAR}, #{lineCnt,jdbcType=INTEGER}, #{sumAmt,jdbcType=DECIMAL}, #{reqJson,jdbcType=NVARCHAR},
+	          'Y', CONVERT(VARCHAR(19), GETDATE(), 120), #{user,jdbcType=NVARCHAR}, #{userNm,jdbcType=NVARCHAR})
+	]]></insert>
+
+	<select id="selectBoxFormHistList" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 500 HIST_SEQ AS histSeq, ISNULL(DOC_NO,'') AS docNo, ISNULL(RECV_NM,'') AS recvNm, ISNULL(QUOTE_DT,'') AS quoteDt, ISNULL(QUOTE_NM,'') AS quoteNm,
+	         ISNULL(FORM_NM,'') AS formNm, ISNULL(FILE_NM,'') AS fileNm, ISNULL(LINE_CNT,0) AS lineCnt, ISNULL(SUM_AMT,0) AS sumAmt,
+	         ISNULL(REG_DTTM,'') AS regDttm, ISNULL(NULLIF(REG_NM,''), ISNULL(REG_USER,'')) AS regNm
+	    FROM TBL_BOX_FORM_HIST WHERE COMP_CD = #{compCd} AND ACTION_YN = 'Y'
+	   ORDER BY HIST_SEQ DESC
+	]]></select>
+
+	<select id="selectBoxFormHistOne" parameterType="java.util.HashMap" resultType="java.util.HashMap"><![CDATA[
+	  SELECT HIST_SEQ AS histSeq, ISNULL(FILE_NM,'') AS fileNm, ISNULL(DOC_NO,'') AS docNo, ISNULL(RECV_NM,'') AS recvNm, ISNULL(REG_DTTM,'') AS regDttm, REQ_JSON AS reqJson
+	    FROM TBL_BOX_FORM_HIST WHERE COMP_CD = #{compCd} AND HIST_SEQ = #{histSeq} AND ACTION_YN = 'Y'
+	]]></select>
+
+	<update id="deleteBoxFormHist" parameterType="java.util.HashMap"><![CDATA[
+	  UPDATE TBL_BOX_FORM_HIST SET ACTION_YN = 'N' WHERE COMP_CD = #{compCd} AND HIST_SEQ = #{histSeq} AND ACTION_YN = 'Y'
+	]]></update>
+</mapper>
