@@ -79,6 +79,10 @@
   tr.ar-mem td.nm{ padding-left:16px; } tr.ar-mem td.nm b{ font-weight:600; color:#3d4d5c; }
   .sv-list tr:hover td{ background:#f3f8f6; }
   .sv-list tr.on td{ background:#fdeef0; font-weight:700; }
+  /* 원장에서 고른 줄 — 왼쪽 빨간 막대 + 조금 진한 바탕 (2027-01-01) */
+  #svDayTb td{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-left:6px; padding-right:6px; }
+  #lgBody tr.on td{ background:#ffe1c4; }
+  #lgBody tr.on td:first-child{ box-shadow:inset 4px 0 0 #d9480f; }
   .sv-sum{ display:flex; border:1px solid var(--sv-bd); border-top:0; border-radius:0 0 8px 8px; overflow:hidden; }
   .sv-sum div{ flex:1; padding:8px 10px; font-size:13.5px; }
   .sv-sum div.k{ background:#eef3f2; font-weight:700; flex:0 0 90px; text-align:center; }
@@ -322,8 +326,10 @@
         <span class="sv-btn" style="cursor:pointer" onclick="svDayClose()">✕ 닫기</span>
       </div>
       <div class="sv-list" id="svDayWrap" style="max-height:max(300px, 34vh)">
-        <table>
-          <colgroup><col style="width:90px"><col style="width:130px"><col style="width:110px"><col><col style="width:80px"><col style="width:90px"><col style="width:100px"></colgroup>
+        <%-- 표를 칸 폭에 맞춰 고정 — 품목명이 길어도 옆으로 밀리지 않고 「…」로 줄여, 금액 칸이 늘 보인다 (2027-01-01 「품목명 조금 줄이기 합계보이게」).
+             줄인 품목명은 마우스를 대면 전체가 뜬다 --%>
+        <table id="svDayTb" style="table-layout:fixed; width:100%; min-width:0">
+          <colgroup><col style="width:98px"><col style="width:160px"><col style="width:108px"><col><col style="width:44px"><col style="width:64px"><col style="width:80px"></colgroup>
           <thead><tr><th>구분</th><th>전표·발주</th><th>품목코드</th><th>품목명</th><th>수량</th><th>단가</th><th>금액</th></tr></thead>
           <tbody id="svDayBody"></tbody>
         </table>
@@ -719,16 +725,23 @@ function arGroupSolo(cd){ var c=arGroupCodes(cd); if(c.length<2) return false; v
 function svCds(cd){ cd=String(cd||''); var g=arGroupCodes(cd);
   if(_soloNext!==null || cd!==_soloCd){ _solo = g.length>1 && (_soloNext!==null ? _soloNext : arGroupSolo(cd)); _soloNext=null; _soloCd=cd; }
   return (g.length>1 && svSolo()) ? [cd] : g; }
+/* ★출고장별 수금 묶음(삼성웰스토리 — 지역마다 사업자가 다르다)의 «소속» 거래처를 고르면
+     오른쪽 원장은 통합으로 보여 주되, 왼쪽 현잔고·수금 후 잔고·[잔고 수금] 은 그 지역 한 곳의 금액으로 한다
+     (2027-01-01 사용자 「삼성은 통합으로 보여주지만 우리푸드와 달리 지역 사업자가 달라서 잔고수금은 지역별 합계」).
+     대표 거래처를 고르면 묶음 전체 · 우리푸드 같은 보통 묶음은 종전대로 통합 금액. 대상 묶음 = ssGroups()(삼성웰스토리 미수현황 탭과 같다) */
+function svBalCds(cd){ cd=String(cd||''); var cds=svCds(cd);
+  if(cds.length>1 && cd!==cds[0] && ssGroups().some(function(g){ return arGroupCodes(g.mainCd).indexOf(cd)>=0; })) return [cd];
+  return cds; }
 function svBal(cd){
   if(!cd){ _balNow=0; document.getElementById('svBal').textContent='0'; svCalc(); svBalBtnUpd(); return; }
   /* 통합 묶음의 대표 거래처면 소속 거래처 원장까지 합친다 — 입금이 대표로 같이 들어오므로 (2026-11-05 거래처 통합) */
-  var cds=svCds(cd);
+  var cds=svBalCds(cd);
   Promise.all(cds.map(function(c){ return post('/mangr/custLedger.do','custCd='+encodeURIComponent(c)).then(function(r){ return r.json(); }).then(function(j){ return (j&&j.data)||[]; }); })).then(function(ls){
     if((document.getElementById('svCustNm').dataset.cd||'')!==String(cd)) return;   // 그새 다른 거래처를 골랐으면 버린다
     var bal=0;
     ls.forEach(function(l){ l.forEach(function(o){ bal += n(o.saleAmt) - n(o.dcAmt) - n(o.rcvAmt) - n(o.discAmt); }); });
     _balNow = bal;
-    document.getElementById('svBal').textContent = fmt(bal)+(cds.length>1?' (통합 '+cds.length+'곳)':(arGroupCodes(cd).length>1?' (개별)':''));
+    document.getElementById('svBal').textContent = fmt(bal)+(cds.length>1?' (통합 '+cds.length+'곳)':(arGroupCodes(cd).length>1?' (이 출고장만)':''));
     svCalc();                                // 수금 후 잔고 다시 계산
     svBalBtnUpd();
   }).catch(function(){});
@@ -816,7 +829,7 @@ function svLedger(cd){
       m.s+=s;m.d+=d;m.r+=r;m.p+=p;m.y+=y;m.c+=c;
       t.s+=s;t.d+=d;t.r+=r;t.p+=p;t.y+=y;t.c+=c;
       /* 일자 줄 클릭 → 아래 카드에 그 날 매출품목. [월 계]·[합 계] 줄은 클릭 대상이 아니다 */
-      h += '<tr data-dt="'+esc(dt)+'" data-cd="'+esc(o.ccd||'')+'" onclick="'+(grp?'_lgCd=\''+esc(o.ccd)+'\'; ':'')+'svDayOpen(\''+dt+'\')" title="클릭 → 이 날 매출품목 보기'+(grp?' ('+esc(o.cnm)+')':'')+'">'
+      h += '<tr data-dt="'+esc(dt)+'" data-cd="'+esc(o.ccd||'')+'" data-nm="'+esc(o.cnm||'')+'" onclick="'+(grp?'svLgRow(\''+esc(o.ccd)+'\'); ':'')+'svDayOpen(\''+dt+'\')" title="클릭 → 이 날 매출품목 보기'+(grp?' ('+esc(o.cnm)+')':'')+'">'
          + '<td style="white-space:nowrap">'+(n(o.etcSale)?'<i class="lg-etc" title="판매등록 전표가 아닌 매출 — 발주 등록(대상·동원·토더) 또는 정산서">●</i>':'<i class="lg-etc"></i>')+esc(fmtDt(dt))+(grp?' <span style="color:#5a6b7a; font-size:11.5px">'+esc(o.cnm)+'</span>':'')+'</td><td class="num">'+fmt(s)+'</td><td class="num">'+fmt(d)+'</td><td class="num">'+fmt(r)
          + '</td><td class="num">'+fmt(p)+'</td><td class="num">'+fmt(y)+'</td><td class="num">'+fmt(c)
          + '</td><td class="num"><b>'+fmt(bal)+'</b></td></tr>';
@@ -835,6 +848,20 @@ function svLedger(cd){
      원장 금액과 같은 원천(selectCustDayDetail)에서 그 날 것만 읽어
      정산서 매출(SALE)과 판매전표 명세(STRX)만 보여준다 — '무엇을 팔아서 이 금액이 됐는지'.
      수금등록에는 명세 그리드가 없으므로 조회 전용이다(불러오기 없음). */
+/* 통합 원장의 줄을 눌렀을 때 — 그 줄의 거래처를 기억한다(아래 매출품목이 그 거래처 것으로 나온다).
+   ★출고장별 수금 묶음(삼성웰스토리)이면 왼쪽 전표의 거래처·현잔고·[잔고 수금] 도 그 줄의 거래처로 바꾼다
+     (2027-01-01 사용자 「1번(거래처 단추) 선택이 아니고 2번(원장 줄) 선택에 따라」). 원장은 다시 읽지 않는다 — 통합 그대로.
+     저장된 전표를 고치는 중(_cur)에는 거래처를 바꾸지 않는다. 우리푸드 같은 보통 묶음은 종전대로(입금이 대표로 들어온다). */
+function svLgRow(ccd){
+  ccd=String(ccd||''); _lgCd=ccd;
+  var c=document.getElementById('svCustNm'); if(!ccd || _cur || String(c.dataset.cd||'')===ccd) return;
+  if(!ssGroups().some(function(g){ return arGroupCodes(g.mainCd).indexOf(ccd)>=0; })) return;
+  var o=_vendors.filter(function(x){ return String(x.vendorCd)===ccd; })[0]; if(!o) return;
+  c.value=o.vendorNm||''; c.dataset.cd=o.vendorCd||'';
+  var cds=arGroupCodes(ccd);
+  document.getElementById('lgCust').textContent=(cds[0]!==ccd ? (arGroupMainNm(ccd)||cds[0])+' — '+(o.vendorNm||ccd)+' 포함' : (o.vendorNm||ccd))+' (통합 '+cds.length+'곳)';
+  svBal(ccd);
+}
 function svDayClose(){
   document.getElementById('svDayCard').style.display = 'none';
   Array.prototype.forEach.call(document.querySelectorAll('#lgBody tr'), function(tr){ tr.classList.remove('on'); });
@@ -844,10 +871,16 @@ function svDayOpen(dt){
   if (!dt) return;
   if (!cd) { swErr('거래처를 먼저 선택하세요.'); return; }
   /* 고른 줄을 표시해 둔다 — 어느 날을 펼쳐 놓았는지 원장에서 바로 보인다 */
+  /* 통합 원장은 같은 날짜에 거래처 줄이 여럿이다 — 날짜만 보면 그 날 줄이 모두 칠해져 어느 줄을 골랐는지 알 수 없었다.
+     누른 그 거래처 줄 하나만 표시하고, 아래 제목에도 그 거래처 이름을 쓴다 (2027-01-01 「상단 선택표시가 없어서」) */
+  var pickNm = '';
   Array.prototype.forEach.call(document.querySelectorAll('#lgBody tr'), function(tr){
-    tr.classList.toggle('on', tr.getAttribute('data-dt') === dt);
+    var rc = tr.getAttribute('data-cd') || '';
+    var on = tr.getAttribute('data-dt') === dt && (!rc || rc === cd);
+    tr.classList.toggle('on', on);
+    if (on && rc) pickNm = tr.getAttribute('data-nm') || '';
   });
-  document.getElementById('svDayTitle').textContent = fmtDt(dt) + ' · ' + (document.getElementById('lgCust').textContent||cd);
+  document.getElementById('svDayTitle').textContent = fmtDt(dt) + ' · ' + (pickNm || document.getElementById('lgCust').textContent || cd);
   document.getElementById('svDaySum').textContent = '0';
   document.getElementById('svDayBody').innerHTML = '<tr><td colspan="7" class="sv-msg">불러오는 중…</td></tr>';
   document.getElementById('svDayCard').style.display = '';
@@ -858,7 +891,7 @@ function svDayOpen(dt){
       document.getElementById('svDayBody').innerHTML = l.length ? l.map(function(o){
         sum += n(o.amt);
         return '<tr><td>'+esc(o.gbNm)+'</td><td>'+esc(o.docNo)+'</td><td>'+esc(o.itemCd)+'</td>'
-          + '<td class="txt" style="text-align:left">'+esc(o.itemNm)+'</td>'
+          + '<td class="txt" style="text-align:left" title="'+esc(o.itemNm)+'">'+esc(o.itemNm)+'</td>'
           + '<td class="num">'+fmt(o.qty)+'</td><td class="num">'+fmt(o.price)+'</td><td class="num">'+fmt(o.amt)+'</td></tr>';
       }).join('') : '<tr><td colspan="7" class="sv-msg">이 날 매출품목이 없습니다(수금·매입만 있는 날).</td></tr>';
       document.getElementById('svDaySum').textContent = fmt(sum);
