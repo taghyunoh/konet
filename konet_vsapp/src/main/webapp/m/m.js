@@ -64,12 +64,54 @@
       var w=M.$('who'); if(w) w.textContent=(s.compNm||'')+(s.userNm?' · '+s.userNm:'');
       M.user=s;
       if(!M._adjInit){ M._adjInit=1; setTimeout(M.adjBadge, 400); adjWatch(); }   // 새 재고조정 알림(아래)
+      idleWatch();                                                                 // 장시간 미사용 자동 로그아웃(아래)
       return s;
     });
   };
   M.logout = function(){
-    _confirmBox({ msg:'로그아웃할까요?', icon:'🚪', okText:'로그아웃', okColor:'blue', onOk:function(){ location.href=CTX+'/m/logout.do'; } });
+    _confirmBox({ msg:'로그아웃할까요?', icon:'🚪', okText:'로그아웃', okColor:'blue', onOk:function(){ idleClear(); location.href=CTX+'/m/logout.do'; } });
   };
+
+  /* ---------- 장시간 미사용 자동 로그아웃 (2027-01-01 「konet_vsapp 장시간 미사용시 로그아웃」) ----------
+     PC 화면(logi-oh.js KONET_IDLE_MIN)과 같은 규칙 — 마지막 손놀림(터치·키·스크롤·입력)에서 IDLE_MIN 분이 지나면
+     /m/logout.do 로 보내 로그아웃한다. 1분 전에 한 번 알린다.
+     · 폰은 앱을 내려 두면 타이머가 멈춘다 → 마지막 손놀림 시각을 이 기기에 적어 두고(localStorage konetMLast),
+       앱으로 돌아올 때(visibilitychange · pageshow)와 다음 손놀림 때 먼저 지난 시간을 따진다.
+     · 로그인하면 login.jsp 가 그 시각을 새로 적는다(안 그러면 옛 시각 때문에 로그인하자마자 다시 나간다).
+     · 시간을 바꾸려면 IDLE_MIN 을 고치고, web.xml 의 session-timeout 을 그보다 조금 길게 맞춘다
+       (2027-01-01 30분 → 60분 · session-timeout 70). 서버 세션이 먼저 끊기면 이 시간 전에 로그인으로 넘어간다. */
+  var IDLE_MIN=60, IDLE_KEY='konetMLast', _idleOn=0, _idleLast=0, _idleSaved=0, _idleOut=0, _idleWarn=0;
+  function idleRead(){ var v=0; try{ v=+(localStorage.getItem(IDLE_KEY)||0) || 0; }catch(e){} return Math.max(v, _idleLast); }
+  function idleClear(){ try{ localStorage.removeItem(IDLE_KEY); }catch(e){} }
+  function idleGo(){
+    if(_idleOut) return; _idleOut=1;
+    idleClear();
+    try{ sessionStorage.setItem('konetMIdleOut', String(IDLE_MIN)); }catch(e){}
+    location.replace(CTX+'/m/logout.do');
+  }
+  /** 지난 시간 따지기 — 넘었으면 로그아웃(true), 1분 전이면 알림 */
+  function idleCheck(){
+    if(_idleOut) return true;
+    var idle=Date.now()-idleRead();
+    if(idle >= IDLE_MIN*60000){ idleGo(); return true; }
+    if(idle >= (IDLE_MIN-1)*60000 && !_idleWarn){ _idleWarn=1; _toast('⏰ 1분 뒤 자동 로그아웃됩니다 — 계속 쓰시려면 화면을 한 번 눌러 주세요', 'warn'); }
+    return false;
+  }
+  function idleTouch(){
+    if(idleCheck()) return;                       // 이미 시간이 넘은 화면을 누른 것이면 손놀림으로 치지 않고 로그아웃
+    var now=Date.now(); _idleLast=now; _idleWarn=0;
+    if(now-_idleSaved > 10000){ _idleSaved=now; try{ localStorage.setItem(IDLE_KEY, String(now)); }catch(e){} }
+  }
+  function idleWatch(){
+    if(_idleOn) return; _idleOn=1;
+    if(!idleRead()){ _idleLast=Date.now(); try{ localStorage.setItem(IDLE_KEY, String(_idleLast)); }catch(e){} }   // 적힌 시각이 없으면 지금부터 센다
+    if(idleCheck()) return;
+    ['touchstart','pointerdown','keydown','input','wheel'].forEach(function(ev){ document.addEventListener(ev, idleTouch, { capture:true, passive:true }); });
+    document.addEventListener('scroll', idleTouch, { capture:true, passive:true });
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden) idleCheck(); });
+    window.addEventListener('pageshow', idleCheck);
+    setInterval(function(){ if(!document.hidden) idleCheck(); }, 20000);
+  }
 
   /* ---------- 아래 탭 ---------- */
   M.TABS = [

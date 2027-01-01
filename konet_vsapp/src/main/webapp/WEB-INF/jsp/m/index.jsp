@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261231j"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
   .btn2{ display:inline-block; margin-top:10px; height:34px; padding:0 14px; border:1px solid var(--teal); border-radius:8px;
     background:#fff; color:var(--teal-d); font:inherit; font-size:15.5px; font-weight:700; }

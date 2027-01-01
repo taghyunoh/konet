@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
-<script src="<%=request.getContextPath()%>/m/m.js?v=20261231j"></script>
+<script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
   /* 찾기 · 창고 · 체크 = 한 줄 (2026-12-31). 좁은 폰에서는 체크만 아래로 내려간다. 넓은 화면은 위 탭(.seg)과 왼쪽·오른쪽 끝을 맞춘다 */
   .flt{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; max-width:560px; margin:10px auto 0; font-size:16px; }
@@ -79,7 +79,7 @@
   <div id="hdMv">
     <form class="flt" onsubmit="$('q').blur(); return false;"><input type="search" id="q" placeholder="상품코드 · 품명 · 규격" autocomplete="off" enterkeyhint="search" oninput="draw()">
       <button type="button" class="sel" onclick="pickSel('whSel','창고 선택')"><span id="whSelT">전체 창고</span></button><select id="whSel" onchange="draw()" aria-label="창고"><option value="">전체 창고</option></select>
-      <label><input type="checkbox" id="onlyOut" onchange="draw()">기본창고 밖 재고만</label>
+      <label><input type="checkbox" id="onlyOut" onchange="draw()">본사(A1)제외 재고</label>
       <button type="button" class="qrb" onclick="scan()">📷 QR 찍기</button>
     </form>
   </div>

@@ -83,6 +83,9 @@
        localhost 쿠키는 포트를 가리지 않아 9071(web)·9072(app)을 같은 브라우저로 열면
        같은 이름의 쿠키를 서로 덮어써 한쪽 로그인이 끊긴다. -->
   <session-config>
+    <!-- 모바일 자동 로그아웃 = 미사용 60분(m/m.js IDLE_MIN). 서버 세션은 그보다 조금 길게 둔다 —
+         짧으면(톰캣 기본 30분) 60분이 되기 전에 세션이 먼저 끊겨 로그인으로 넘어간다 (2027-01-01) -->
+    <session-timeout>70</session-timeout>
     <cookie-config>
       <name>KONETAPP_SID</name>
     </cookie-config>

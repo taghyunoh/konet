@@ -54,6 +54,8 @@
     <img src="<%=request.getContextPath()%>/m/icons/icon-192.png" alt="">
     <div><h1>코네트</h1><p>물류·매출 (모바일)</p></div>
   </div>
+  <%-- 장시간 미사용으로 자동 로그아웃된 직후에만 보인다 (2027-01-01 · m.js idleGo) --%>
+  <p id="idleMsg" hidden style="margin:0 0 14px; padding:10px 12px; border-radius:10px; background:#fff6e5; color:#8a5a00; font-size:15px; line-height:1.45"></p>
   <form id="f" autocomplete="on" onsubmit="mLogin(); return false;">
     <label for="compCd">회사코드</label>
     <input type="text" id="compCd" autocomplete="organization" autocapitalize="characters">
@@ -122,6 +124,7 @@ function mLogin(){
       if(document.getElementById('saveId').checked){ localStorage.setItem(K_COMP,comp); localStorage.setItem(K_ID,id); }
       else { localStorage.removeItem(K_COMP); localStorage.removeItem(K_ID); }
     }catch(e){}
+    try{ localStorage.setItem('konetMLast', String(Date.now())); }catch(e){}   // 미사용 시간은 로그인한 지금부터 센다 (m.js idleWatch)
     /* 판매·수금·재고 주소에서 로그인 화면이 떴으면(서버가 넘기지 않고 그 자리에서 보여 준다) 그 화면으로 되돌아간다 */
     var here=location.pathname.replace(/^.*\/m\//,'');
     location.replace(/^(sales|settle|stock|whstock|whmove|summary)\.do$/.test(here) ? location.pathname+location.search : CTX+'/m/index.do');
@@ -131,6 +134,10 @@ function mLogin(){
     _alertBox(e.message||'로그인 요청 중 오류가 발생했습니다.',{icon:'❌',okColor:'red'});
   });
 }
+try{   /* 자동 로그아웃으로 왔으면 이유를 한 번 알린다 */
+  var _im=sessionStorage.getItem('konetMIdleOut');
+  if(_im){ sessionStorage.removeItem('konetMIdleOut'); var _ie=document.getElementById('idleMsg'); _ie.textContent='⏰ '+_im+'분 동안 사용하지 않아 자동 로그아웃되었습니다. 다시 로그인해 주세요.'; _ie.hidden=false; }
+}catch(e){}
 if('serviceWorker' in navigator){ navigator.serviceWorker.register(CTX+'/m/sw.js',{scope:CTX+'/m/'}).catch(function(){}); }
 
 /* ── 📲 휴대폰에 설치 ──

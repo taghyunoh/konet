@@ -148,7 +148,11 @@
           <button class="sv-btn teal" tabindex="-1" onclick="svCustOpen()">거래처</button>
           <span class="sv-lbl">담당자</span><input type="text" id="svMgrNm" readonly tabindex="-1" style="width:110px">
           <span class="sv-lbl">현잔고</span><span class="sv-bal" id="svBal">0</span>
-          <span class="sv-lbl">수금 후 잔고</span><span class="sv-bal" id="svBalAfter">0</span>
+          <%-- 수금 후 잔고 = 제 줄로 내려, 숫자 오른쪽 끝을 아래 「수금액」 칸의 오른쪽 끝에 맞춘다 (2027-01-01 「수금액 위치에 맞게」).
+               종전엔 줄 끝에서 숫자만 다음 줄 맨 왼쪽으로 떨어졌다. 폭은 svAfterFit() 이 수금액 칸을 재서 맞춘다 --%>
+          <div id="svAfterLine" style="display:flex; justify-content:space-between; align-items:baseline; white-space:nowrap; margin-top:5px; width:230px">
+            <span class="sv-lbl" style="margin-left:0">수금 후 잔고</span><span class="sv-bal" id="svBalAfter" style="margin:0; padding-right:9px">0</span>
+          </div>
         </td>
       </tr>
       <tr>
@@ -427,6 +431,14 @@ function svNextNo(){
     .then(function(r){return r.json();}).then(function(j){ document.getElementById('svNo').value=(j&&j.data)||'0001'; })
     .catch(function(){ document.getElementById('svNo').value='0001'; });
 }
+/* 「수금 후 잔고」 줄의 폭을 아래 수금액 칸의 오른쪽 끝에 맞춘다 (2027-01-01) */
+function svAfterFit(){
+  var d=document.getElementById('svAfterLine'), a=document.getElementById('svAmt'); if(!d || !a) return;
+  var w=a.getBoundingClientRect().right - d.getBoundingClientRect().left;
+  if(w > 120) d.style.width = Math.round(w)+'px';
+}
+window.addEventListener('load', svAfterFit); window.addEventListener('resize', svAfterFit); setTimeout(svAfterFit, 300);
+
 function svCalc(){
   var a = n(document.getElementById('svAmt').value), d = n(document.getElementById('svDc').value);
   var s = n(document.getElementById('svSaleDc').value);

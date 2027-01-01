@@ -90,7 +90,7 @@
     <div class="card lf">
       <div class="hd">품목
         <input type="text" id="q" placeholder="품목코드 · 품목명" autocomplete="off">
-        <label class="ck" title="기본창고가 아닌 창고에 재고가 남아 있는 품목만 봅니다"><input type="checkbox" id="onlyOut" checked> 기본창고 밖 재고만</label>
+        <label class="ck" title="본사A1 창고가 아닌 창고에 재고가 남아 있는 품목만 봅니다"><input type="checkbox" id="onlyOut" checked> 본사(A1)제외 재고</label>
         <select id="whSel" title="창고를 고르면 그 창고에 재고가 있는 품목만 봅니다" style="height:32px; border:1px solid var(--bd); border-radius:6px; font-size:14px; font-weight:600; min-width:124px; padding:0 6px"><option value="">전체 창고</option></select>
         <span class="sp" id="itCnt"></span>
       </div>
