@@ -8,14 +8,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 창고별재고</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20270102b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
@@ -36,7 +36,7 @@
   #sum .tile.nl{ grid-column-start:1; }
   @media (max-width:480px){ #sum.tiles{ gap:6px; } #sum .tile{ padding:8px; } #sum .tile span{ font-size:13.5px; letter-spacing:-.4px; } #sum .tile b{ font-size:18px; } }
   .tile.tap{ cursor:pointer; } .tile.on{ border-color:var(--teal-d); box-shadow:inset 0 0 0 1px var(--teal-d); background:var(--teal-l); }
-  .wh{ padding:10px 2px; border-bottom:1px solid #edf2f0; }
+  .wh{ padding:10px 2px; border-bottom:1px solid #edf2f8; }
   .wh .t{ display:flex; gap:8px; align-items:flex-start; }
   .wh .t .k{ flex:1; min-width:0; font-size:17px; line-height:1.35; word-break:break-all; }
   .wh .t .k small{ display:block; font-size:14.5px; color:var(--mute); }
@@ -44,7 +44,7 @@
   .wh .t .v small{ display:block; font-size:13.5px; font-weight:500; color:var(--mute); }
   .cd{ font-style:normal; font-weight:700; color:#37475a; }   /* 품목코드 조금 진하게 — 창고이동과 같게 (2026-12-31) */
   .chips{ display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
-  .chips span{ font-size:14.5px; padding:2px 8px; border-radius:7px; background:#eef3f1; color:#37475a; }
+  .chips span{ font-size:14.5px; padding:2px 8px; border-radius:7px; background:#eef4fb; color:#37475a; }
   .chips span.on{ background:var(--teal-l); color:var(--teal-d); }
   .chips b{ margin-left:4px; font-variant-numeric:tabular-nums; }
   .sub-hint{ font-size:15.5px; color:var(--teal-d); background:var(--teal-l); border-radius:8px; padding:7px 10px; margin-bottom:8px; }

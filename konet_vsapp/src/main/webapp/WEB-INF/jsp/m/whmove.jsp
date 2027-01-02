@@ -10,14 +10,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 창고이동</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20270102b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
@@ -31,15 +31,15 @@
   .flt .qrb{ margin-left:auto; }
   .flt input[type=checkbox]{ width:17px; height:17px; accent-color:#fff; }
   @media (min-width:768px){ .flt{ flex-wrap:nowrap; margin-left:max(0px, calc((100% - var(--wmax)) / 2)); margin-right:auto; } }
-  .it{ padding:11px 2px; border-bottom:1px solid #edf2f0; cursor:pointer; }
-  .it:active{ background:#f3f8f6; }
+  .it{ padding:11px 2px; border-bottom:1px solid #edf2f8; cursor:pointer; }
+  .it:active{ background:#f1f7ff; }
   .it .t{ display:flex; gap:8px; align-items:flex-start; }
   .it .k{ flex:1; min-width:0; font-size:17px; line-height:1.35; word-break:break-all; }
   .it .k small{ display:block; font-size:14.5px; color:var(--mute); }
   .it .v{ font-size:18px; font-weight:800; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .cd{ font-style:normal; font-weight:700; color:#37475a; }   /* 품목코드 — 회색 글자 속에서 조금 진하게 (2026-12-31) */
   .chips{ display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
-  .chips span{ font-size:14.5px; padding:2px 8px; border-radius:7px; background:#eef3f1; color:#37475a; }
+  .chips span{ font-size:14.5px; padding:2px 8px; border-radius:7px; background:#eef4fb; color:#37475a; }
   .chips span.out{ background:#fdf0df; color:#8a4c0d; }   /* 기본창고가 아닌 곳의 재고 — PC 의 주황 숫자 */
   .chips b{ margin-left:4px; font-variant-numeric:tabular-nums; }
   .ptop{ display:flex; gap:10px; align-items:center; }
@@ -54,13 +54,13 @@
   /* 옮길 창고 = 주황 칸(누르면 아래에서 선택 창) — 아이폰 기본 선택 창은 줄 간격이 넓어 자체 창으로 바꿨다 (2026-12-31) */
   .wr .to{ display:flex; align-items:center; gap:8px; text-align:left; background:#fff4e3; border-color:#e9c08a; color:#7a4408; font-weight:700; }
   .wr .to::after{ content:"▾"; margin-left:auto; font-size:18px; }
-  .whl button{ display:flex; align-items:center; width:100%; height:46px; padding:0 12px; border:0; border-bottom:1px solid #edf2f0; background:#fff; color:var(--ink); font-size:17.5px; font-weight:700; text-align:left; }
+  .whl button{ display:flex; align-items:center; width:100%; height:46px; padding:0 12px; border:0; border-bottom:1px solid #edf2f8; background:#fff; color:var(--ink); font-size:17.5px; font-weight:700; text-align:left; }
   .whl button b{ margin-left:auto; font-size:18px; color:var(--teal-d); font-variant-numeric:tabular-nums; }
   .whl button b.z{ color:#b3bdc7; font-weight:500; }
   .whl button.on{ background:#fff4e3; color:#7a4408; border-radius:8px; }
   .wr .q{ font-size:20px; font-weight:800; text-align:right; }
   .wr .aft{ margin-top:8px; padding:7px 11px; border-radius:9px; background:var(--teal-l); font-size:15.5px; line-height:1.5; font-variant-numeric:tabular-nums; }
-  .mv{ padding:10px 2px; border-bottom:1px solid #edf2f0; display:flex; gap:8px; align-items:center; }
+  .mv{ padding:10px 2px; border-bottom:1px solid #edf2f8; display:flex; gap:8px; align-items:center; }
   .mv .k{ flex:1; min-width:0; font-size:16.5px; line-height:1.4; word-break:break-all; }
   .mv .k small{ display:block; font-size:14.5px; color:var(--mute); }
   .mv .k em{ display:block; font-style:normal; font-weight:700; color:var(--teal-d); }

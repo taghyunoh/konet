@@ -10,14 +10,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 사진 올리기</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20270102b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
@@ -31,12 +31,12 @@
   .qgrid .q{ position:relative; aspect-ratio:1/1; border-radius:8px; overflow:hidden; background:#eef2f4; }
   .qgrid .q img{ width:100%; height:100%; object-fit:cover; display:block; }
   .qgrid .q .x{ position:absolute; right:3px; top:3px; width:26px; height:26px; border:0; border-radius:13px; background:rgba(0,0,0,.6); color:#fff; font-size:15px; line-height:26px; padding:0; }
-  .qgrid .q.ok::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(19,122,108,.55); color:#fff; font-size:30px; font-weight:900; }
+  .qgrid .q.ok::after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(33,142,203,.55); color:#fff; font-size:30px; font-weight:900; }
   .qgrid .q.bad{ outline:3px solid var(--red); outline-offset:-3px; }
   .qgrid .q.run::after{ content:'⏳'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.55); font-size:26px; }
   .up{ width:100%; height:56px; margin-top:12px; border:0; border-radius:12px; background:#1f6fb8; color:#fff; font:inherit; font-size:18px; font-weight:800; }
   .up:disabled{ background:#aab6c2; }
-  .pg{ height:10px; background:#e6ecef; border-radius:6px; overflow:hidden; margin-top:10px; } .pg i{ display:block; height:100%; width:0; background:linear-gradient(90deg,#0f6b5f,#3fbfae); transition:width .25s; }
+  .pg{ height:10px; background:#e6ecef; border-radius:6px; overflow:hidden; margin-top:10px; } .pg i{ display:block; height:100%; width:0; background:linear-gradient(90deg,#1668a8,#68baf2); transition:width .25s; }
   .pgl{ margin-top:6px; font-size:15px; color:var(--mute); text-align:center; }
   .rg{ padding:10px 0; border-top:1px solid #eef1f3; } .rg:first-child{ border-top:0; }
   .rg .h{ display:flex; justify-content:space-between; gap:8px; font-size:15.5px; } .rg .h b{ color:var(--teal-d); } .rg .h small{ color:var(--mute); white-space:nowrap; }

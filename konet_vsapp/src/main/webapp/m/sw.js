@@ -5,7 +5,7 @@
  * - 경로는 모두 이 파일 기준 상대경로 — 컨텍스트 경로가 붙어 배포돼도 그대로 동작한다.
  * - 파일을 고치면 VER 를 올린다(옛 캐시를 지운다).
  */
-var VER = 'konet-m-20261231a';   // 20261231a : manifest 바로가기 창고이동 · 20261126a : 📷 사진 올리기(아래 탭 6번째 · manifest 바로가기) ·  20260914a : 재고조정 내역 화면 + manifest 바로가기 추가 (b : 판매·수금지급·재고 화면)
+var VER = 'konet-m-20270102b';   // 20261231a : manifest 바로가기 창고이동 · 20261126a : 📷 사진 올리기(아래 탭 6번째 · manifest 바로가기) ·  20260914a : 재고조정 내역 화면 + manifest 바로가기 추가 (b : 판매·수금지급·재고 화면)
 var SHELL = ['manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -22,9 +22,9 @@ self.addEventListener('activate', function (e) {
 
 var OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<body style="font-family:sans-serif;padding:40px 20px;text-align:center;color:#334;background:#f4f7f6">' +
-  '<h2 style="color:#137a6c">연결 없음</h2><p>인터넷 연결을 확인한 뒤 다시 열어 주세요.</p>' +
-  '<button onclick="location.reload()" style="padding:10px 22px;border:0;border-radius:8px;background:#137a6c;color:#fff;font-size:15px">다시 시도</button></body>';
+  '<body style="font-family:sans-serif;padding:40px 20px;text-align:center;color:#334;background:#f5faff">' +
+  '<h2 style="color:#218ecb">연결 없음</h2><p>인터넷 연결을 확인한 뒤 다시 열어 주세요.</p>' +
+  '<button onclick="location.reload()" style="padding:10px 22px;border:0;border-radius:8px;background:#218ecb;color:#fff;font-size:15px">다시 시도</button></body>';
 
 self.addEventListener('fetch', function (e) {
   var req = e.request;

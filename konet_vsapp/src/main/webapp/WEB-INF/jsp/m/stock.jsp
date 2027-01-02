@@ -11,14 +11,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 재고·상품</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20270102b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
@@ -39,7 +39,7 @@
   .dt dt{ color:var(--mute); font-weight:600; font-size:16px; }
   .dt dd{ margin:0; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; word-break:break-all; }
   .io{ font-size:14.5px; font-weight:800; padding:1px 6px; border-radius:6px; margin-right:4px; }
-  .io.I{ background:#e3f2ee; color:#0f6b5e; } .io.O{ background:#fdecec; color:var(--red); }
+  .io.I{ background:#e3f0fc; color:#1668a8; } .io.O{ background:#fdecec; color:var(--red); }
   .io.R{ background:#fff4e0; color:var(--amber); } .io.A{ background:#e8eefc; color:var(--blue); }
   .sub-hint{ font-size:15.5px; color:var(--teal-d); background:var(--teal-l); border-radius:8px; padding:7px 10px; margin-bottom:8px; }
 </style>
@@ -113,7 +113,7 @@ function search(qr){
       var p=_prodBy[String(o.prodCd)]||{}, neg=n(o.curQty)<0, stop=p.stopYn==='Y';
       return '<div class="row tap" onclick="detail('+i+')"><div class="k">'+esc(o.prodNm)
         +(stop?' <span class="badge gray" style="font-size:13.5px;padding:1px 6px">중지</span>':'')
-        +'<small>'+esc(o.prodCd)+(o.spec?' · '+esc(o.spec):'')+' · <b style="color:#0e6657">입수 '+n(o.packQty)+'</b></small></div>'
+        +'<small><i style="font-style:normal;font-weight:700;color:#37475a">'+esc(o.prodCd)+'</i>'+(o.spec?' · '+esc(o.spec):'')+' · <b style="color:#1668a8">입수 '+n(o.packQty)+'</b></small></div>'
         +'<div class="v'+(neg?' neg':'')+'">'+M.fmtQ(o.curQty)+'<small>'+boxEa(o)+'</small></div></div>';
     }).join('')+'</div>'+(_list.length>200?'<p class="note">앞 200품목만 보입니다(전체 '+_list.length.toLocaleString()+'). 검색어를 더 좁혀 주세요.</p>':'');
     if(qr){ var cd=M.norm(r.hit?r.hit.main:q), L=_list, ix=L.map(function(o){ return M.norm(o.prodCd); }).indexOf(cd);
@@ -128,7 +128,7 @@ function detail(i){
   var o=_list[i]; if(!o) return;
   var p=_prodBy[String(o.prodCd)]||{};
   var head='<div style="padding:4px 0 10px"><div style="font-size:17.5px;font-weight:800;line-height:1.35">'+esc(o.prodNm)+'</div>'
-    +'<div class="pq">'+esc(o.prodCd)+(o.spec?' · '+esc(o.spec):'')+'</div></div>'
+    +'<div class="pq"><i style="font-style:normal;font-weight:700;color:#37475a">'+esc(o.prodCd)+'</i>'+(o.spec?' · '+esc(o.spec):'')+'</div></div>'
     +'<div class="tiles"><div class="tile"><span>현재고</span><b class="'+(n(o.curQty)<0?'red':'teal')+'">'+M.fmtQ(o.curQty)+'</b><em>'+boxEa(o)+'</em></div>'
     +'<div class="tile"><span>입수</span><b>'+n(o.packQty)+'</b><em>입고 '+M.fmtQ(o.inQty)+' · 출고 '+M.fmtQ(o.outQty)+'</em></div></div>'
     +'<dl class="dt" style="margin:12px 0 0">'

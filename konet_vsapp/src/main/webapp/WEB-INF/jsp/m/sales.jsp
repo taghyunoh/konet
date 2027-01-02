@@ -13,18 +13,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 판매등록</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20270102b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
-  .it{ border:1px solid #e3ebe8; border-radius:12px; padding:10px 11px; margin-bottom:8px; background:#fbfdfc; }
+  .it{ border:1px solid #e1e9f3; border-radius:12px; padding:10px 11px; margin-bottom:8px; background:#fbfdff; }
   .it.ret{ background:#fff7f7; border-color:#f0d3d3; }
   .it .t1{ display:flex; align-items:flex-start; gap:8px; }
   .it .nm{ flex:1; min-width:0; font-size:18px; font-weight:700; line-height:1.3; word-break:break-all; }
@@ -46,7 +46,7 @@
   .gb button.on.r{ background:#fdecec; color:var(--red); }
   .vat{ font-size:14.5px; font-weight:700; padding:2px 7px; border-radius:10px; background:#eef1f3; color:#546e7a; white-space:nowrap; }
   .sumtb{ width:100%; border-collapse:collapse; font-size:17px; }
-  .sumtb td{ padding:6px 2px; border-bottom:1px solid #edf2f0; }
+  .sumtb td{ padding:6px 2px; border-bottom:1px solid #edf2f8; }
   .sumtb td:last-child{ text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
   .sumtb tr.big td{ font-size:17.5px; font-weight:800; }
   .state{ font-size:15.5px; font-weight:700; color:var(--amber); margin:0 0 10px; display:flex; align-items:center; gap:8px; }
@@ -222,7 +222,7 @@ function pickProd(){
       out.sort(function(a,b){ return a.s-b.s || String(a.p.prodCd).localeCompare(String(b.p.prodCd)); });
       return out.slice(0,60).map(function(o){ var p=o.p, stop=p.stopYn==='Y';
         return { v:p, dis:stop, html:'<div class="k">'+esc(nmFor(p.prodCd))+'<small>'+esc(p.prodCd)+(p.spec?' · '+esc(p.spec):'')
-          +' · <b style="color:#0e6657">입수 '+(n(p.packQty)||1)+'</b>'+(stop?' · <b style="color:#546e7a">거래중지</b>':'')+'</small></div>'
+          +' · <b style="color:#1668a8">입수 '+(n(p.packQty)||1)+'</b>'+(stop?' · <b style="color:#546e7a">거래중지</b>':'')+'</small></div>'
           +'<div class="v">'+M.fmtP(p.salePrice)+'<small>판매가</small></div>' };
       });
     },

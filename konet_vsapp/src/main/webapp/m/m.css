@@ -1,8 +1,8 @@
 /* 코네트 모바일(PWA) 공통 모양 — 요약·판매·수금지급·재고 네 화면이 함께 쓴다 (2026-09-11).
-   화면 규칙(konet CLAUDE.md) : 청록 #137a6c · Pretendard · 숫자 tabular-nums · 빈 값 — · 채운 단추는 화면당 하나.
+   화면 규칙(konet CLAUDE.md) : 청록 #218ecb · Pretendard · 숫자 tabular-nums · 빈 값 — · 채운 단추는 화면당 하나.
    ⚠이 파일을 고치면 각 JSP 의 m.css?v= 를 올릴 것(서비스워커는 이 파일을 캐시하지 않지만 브라우저 캐시가 남는다). */
-:root{ --teal:#137a6c; --teal-d:#0e6657; --teal-l:#eaf2f0; --bd:#dbe4e1; --ink:#1f2a37; --mute:#6b7785;
-       --bg:#f4f7f6; --card:#fff; --red:#c62828; --blue:#1f5fbf; --amber:#a15c00; --tabh:58px;
+:root{ --teal:#218ecb; --teal-d:#1668a8; --teal-l:#e9f2ff; --bd:#dfe6f0; --ink:#2d303f; --mute:#6b7785;
+       --bg:#f5faff; --card:#fff; --red:#c62828; --blue:#1f5fbf; --amber:#a15c00; --tabh:58px;
        --wmax:560px;   /* 화면 폭 상한 — 태블릿(768px~)은 맨 아래 @media 에서 넓힌다 */ }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 /* ★hidden 속성이 이긴다 — 아래 .tiles·.btnrow·.btn·.sopt 처럼 display 를 준 규칙이 브라우저 기본 [hidden] 을 덮어써
@@ -58,7 +58,7 @@ nav.tabbar a .tbn{ position:absolute; top:5px; left:calc(50% + 7px); min-width:1
 .badge.gray{ background:#eef1f3; color:#546e7a; }
 
 .tiles{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.tile{ background:#f8fbfa; border:1px solid #e6eeeb; border-radius:10px; padding:9px 11px; min-width:0; }
+.tile{ background:#f8fbff; border:1px solid #e3ecf7; border-radius:10px; padding:9px 11px; min-width:0; }
 .tile span{ display:block; font-size:15px; font-weight:600; color:var(--mute); }
 .tile b{ display:block; font-size:21px; font-weight:800; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tile b.long{ font-size:17.5px; letter-spacing:-.2px; }
@@ -66,15 +66,15 @@ nav.tabbar a .tbn{ position:absolute; top:5px; left:calc(50% + 7px); min-width:1
 .tile em{ display:block; font-style:normal; font-size:14.5px; color:var(--mute); margin-top:1px; }
 
 .note{ font-size:15px; color:var(--mute); margin:8px 0 0; line-height:1.45; }
-.list{ margin-top:10px; border-top:1px solid #edf2f0; }
-.row{ display:flex; align-items:center; gap:8px; padding:9px 2px; border-bottom:1px solid #edf2f0; font-size:17px; }
+.list{ margin-top:10px; border-top:1px solid #edf2f8; }
+.row{ display:flex; align-items:center; gap:8px; padding:9px 2px; border-bottom:1px solid #edf2f8; font-size:17px; }
 .row.tap{ cursor:pointer; }
-.row.tap:active{ background:#f3f8f6; }
+.row.tap:active{ background:#f1f7ff; }
 .row .k{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .row .k small{ display:block; font-size:14.5px; color:var(--mute); white-space:normal; }
 .row .v{ font-weight:700; white-space:nowrap; text-align:right; }
 .row .v small{ display:block; font-weight:500; font-size:14.5px; color:var(--mute); }
-.bar{ height:5px; border-radius:3px; background:#e6eeeb; margin-top:4px; overflow:hidden; }
+.bar{ height:5px; border-radius:3px; background:#e3ecf7; margin-top:4px; overflow:hidden; }
 .bar i{ display:block; height:100%; background:var(--teal); border-radius:3px; }
 .jk{ color:var(--red); }
 
@@ -96,8 +96,8 @@ details[open] summary::before{ content:'▾ '; }
 .frm .full{ grid-column:1 / -1; }
 .inp{ width:100%; height:44px; border:1px solid var(--bd); border-radius:10px; padding:0 12px; font-size:17.5px;
   color:var(--ink); background:#fff; min-width:0; }
-.inp:focus{ outline:none; border-color:var(--teal); box-shadow:0 0 0 3px rgba(19,122,108,.16); }
-.inp[readonly]{ background:#f3f6f5; }
+.inp:focus{ outline:none; border-color:var(--teal); box-shadow:0 0 0 3px rgba(33,142,203,.16); }
+.inp[readonly]{ background:#f3f6fa; }
 .inp.num{ text-align:right; }
 select.inp{ -webkit-appearance:none; appearance:none; padding-right:30px;
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7785' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center; }
@@ -137,7 +137,7 @@ main.has-savebar{ padding-bottom:calc(var(--tabh) + 96px + env(safe-area-inset-b
 .scan video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .scan .fr{ position:absolute; left:50%; top:45%; width:min(80vw,340px); aspect-ratio:1; transform:translate(-50%,-50%); border:3px solid #fff; border-radius:18px; box-shadow:0 0 0 200vmax rgba(0,0,0,.45); }
 .scan p{ position:absolute; left:20px; right:20px; bottom:calc(104px + env(safe-area-inset-bottom)); margin:0; text-align:center; font-size:17.5px; font-weight:700; line-height:1.5; word-break:keep-all; }
-.scan button{ position:absolute; left:50%; bottom:calc(32px + env(safe-area-inset-bottom)); transform:translateX(-50%); height:50px; padding:0 40px; border:0; border-radius:25px; background:#fff; color:#1f2a37; font-size:18px; font-weight:700; }
+.scan button{ position:absolute; left:50%; bottom:calc(32px + env(safe-area-inset-bottom)); transform:translateX(-50%); height:50px; padding:0 40px; border:0; border-radius:25px; background:#fff; color:#2d303f; font-size:18px; font-weight:700; }
 .scan .fr.on{ border-color:#35d07f; }
 .scan.bad video,.scan.bad .fr{ display:none; } .scan.bad p{ bottom:auto; top:38%; }
 .qrb{ flex:none; height:36px; padding:0 13px; border:0; border-radius:10px; background:#fff; color:var(--teal-d); font-size:16px; font-weight:700; white-space:nowrap; }
@@ -186,4 +186,32 @@ main.has-savebar{ padding-bottom:calc(var(--tabh) + 96px + env(safe-area-inset-b
   nav.tabbar a .tbn{ position:static; }
   .sheet{ max-width:680px; }
   .savebar .btn{ min-width:180px; }
+}
+
+/* ================= sejong_app 화면 스타일 — 2027-01-02 「konet_vsapp 를 sejong_app 화면 스타일로」 =================
+   본 = sejong_app asset/css (layout.css 머리줄 · common.css .footerNav · login/main.jsp 카드).
+   · 색 : 청록 → 파랑(#218ecb · 머리줄 #4591e7→#418be1 · 고른 메뉴 #e9f2ff/#1360e0). 변수 이름(--teal…)은 그대로 두고 값만 바꿨다 — 화면마다 쓰고 있어서.
+   · 글꼴 : Gmarket Sans(이 폴더 fonts/ — sejong_app 것과 같은 파일) · 자간 -.04em.
+   · 아래 메뉴 : 아이콘+글자 한 줄 · 고른 메뉴는 옅은 파랑 알약.
+   ⚠되돌리려면 이 덩어리와 :root 색 값(git 이력)만 보면 된다. */
+@font-face{ font-family:"Gmarket Sans"; font-weight:500; font-display:swap; src:url(fonts/GmarketSansMedium.otf) format("opentype"); }
+@font-face{ font-family:"Gmarket Sans"; font-weight:700; font-display:swap; src:url(fonts/GmarketSansBold.otf) format("opentype"); }
+html,body{ font-family:"Gmarket Sans","Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif; letter-spacing:-.04em; }
+header{ background:linear-gradient(#4591e7,#418be1); }
+.card{ border-color:#dfe6f0; border-radius:12px; box-shadow:0 2px 8px rgba(18,38,99,.08); }
+nav.tabbar{ border-top:1px solid #dee2e6; }
+nav.tabbar .in{ justify-content:space-evenly; align-items:center; padding:0 4px; }
+nav.tabbar a{ flex:0 0 auto; flex-direction:row; gap:3px; height:44px; padding:0 clamp(5px,1.8vw,12px); border-radius:9px;
+  color:#343a40; font-size:clamp(13.5px,3.9vw,16px); font-weight:500; letter-spacing:-.05em; transition:background-color .12s ease; }
+nav.tabbar a i{ font-size:clamp(15px,4.4vw,19px); filter:none; opacity:1; }
+nav.tabbar a:active,nav.tabbar a.on{ background:#e9f2ff; }
+nav.tabbar a.on{ color:#1360e0; font-weight:700; }
+nav.tabbar a .tbn{ position:static; }
+@media (min-width:768px){
+  nav.tabbar .in{ justify-content:center; gap:20px; }
+  nav.tabbar a{ font-size:17px; padding:0 14px; }
+  /* 넓은 화면(PC·태블릿) 좌우 끝 맞춤 (2027-01-02 캡처 「피씨에서 정렬 안맞는」) — 제목줄 720 · 탭/검색줄 560 · 목록 680 으로 셋이 달랐다.
+     이제 셋 다 제목줄 폭(--wmax)에 맞춘다. header 를 앞에 붙인 것은 화면별 <style> 의 .sbar/.opts/.flt (560px) 보다 세게 하려고. */
+  header .datebar,header .seg,header .sbar,header .opts,header .flt{ max-width:var(--wmax); margin-left:auto; margin-right:auto; }
+  main{ max-width:calc(var(--wmax) + 40px); }
 }

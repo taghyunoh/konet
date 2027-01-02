@@ -9,14 +9,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 휴가자 조회</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20270102b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
@@ -31,7 +31,7 @@
   .legend i{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
   .chips{ display:flex; gap:6px; overflow-x:auto; padding:2px 2px 8px; scrollbar-width:none; } .chips::-webkit-scrollbar{ display:none; }
   .chip{ flex:0 0 auto; height:36px; padding:0 13px; border:1px solid var(--bd); border-radius:18px; background:#fff; color:var(--ink); font-size:16px; font-weight:700; white-space:nowrap; }
-  .chip small{ font-weight:600; color:var(--mute); margin-left:5px; } .chip.on{ background:var(--teal); border-color:var(--teal); color:#fff; } .chip.on small{ color:#d9efe9; }
+  .chip small{ font-weight:600; color:var(--mute); margin-left:5px; } .chip.on{ background:var(--teal); border-color:var(--teal); color:#fff; } .chip.on small{ color:#dcebfb; }
 </style>
 </head>
 <body data-page="leave">

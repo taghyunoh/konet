@@ -11,14 +11,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 재고조정 내역</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20261231j">
+<link rel="stylesheet" href="<%=request.getContextPath()%>/m/m.css?v=20270102b">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <script src="<%=request.getContextPath()%>/m/m.js?v=20270101b"></script>
 <style>
@@ -27,7 +27,7 @@
   .chip{ flex:0 0 auto; height:36px; padding:0 13px; border:1px solid var(--bd); border-radius:18px; background:#fff; color:var(--ink);
     font-size:16px; font-weight:700; white-space:nowrap; }
   .chip small{ font-weight:600; color:var(--mute); margin-left:5px; font-variant-numeric:tabular-nums; }
-  .chip.on{ background:var(--teal); border-color:var(--teal); color:#fff; } .chip.on small{ color:#d9efe9; }
+  .chip.on{ background:var(--teal); border-color:var(--teal); color:#fff; } .chip.on small{ color:#dcebfb; }
   .chip.none{ color:var(--amber); }
   .optl{ display:flex; align-items:center; gap:6px; font-size:15.5px; color:var(--mute); }
   .optl input{ width:18px; height:18px; accent-color:var(--teal); }
@@ -47,7 +47,7 @@
   .up{ color:var(--blue) !important; } .dn{ color:var(--red) !important; }
   .adj.cancel{ opacity:.62; } .adj.cancel .ba{ text-decoration:line-through; }
   .cxl{ margin-top:6px; font-size:15px; font-weight:700; color:var(--amber); background:#fff4e0; border-radius:8px; padding:5px 9px; }
-  .adj.new{ border-color:var(--teal); box-shadow:0 0 0 2px rgba(19,122,108,.18); }
+  .adj.new{ border-color:var(--teal); box-shadow:0 0 0 2px rgba(33,142,203,.18); }
   .newb{ font-size:13px; font-weight:800; color:#fff; background:var(--red); border-radius:10px; padding:1px 7px; margin-left:6px; vertical-align:2px; }
   .nouser{ color:var(--amber); }
   .more{ margin-top:8px; }

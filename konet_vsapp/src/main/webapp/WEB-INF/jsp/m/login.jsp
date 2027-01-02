@@ -5,26 +5,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#137a6c">
+<meta name="theme-color" content="#218ecb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 로그인</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <style>
-  :root{ --teal:#137a6c; --teal-d:#0e6657; --bd:#d5e0dd; --ink:#1f2a37; --mute:#6b7785; --bg:#f4f7f6; }
+  /* sejong_app 화면 스타일 — Gmarket Sans · 파랑 (2027-01-02 「konet_vsapp 를 sejong_app 화면 스타일로」 · 공통은 m/m.css 맨 아래) */
+  @font-face{ font-family:"Gmarket Sans"; font-weight:500; font-display:swap; src:url(<%=request.getContextPath()%>/m/fonts/GmarketSansMedium.otf) format("opentype"); }
+  @font-face{ font-family:"Gmarket Sans"; font-weight:700; font-display:swap; src:url(<%=request.getContextPath()%>/m/fonts/GmarketSansBold.otf) format("opentype"); }
+  :root{ --teal:#218ecb; --teal-d:#1668a8; --bd:#d3dcea; --ink:#2d303f; --mute:#6b7785; --bg:#f5faff; }
   *{ box-sizing:border-box; }
   html,body{ margin:0; background:var(--bg); color:var(--ink);
-    font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif; -webkit-text-size-adjust:100%; }
+    font-family:"Gmarket Sans","Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif; letter-spacing:-.04em; -webkit-text-size-adjust:100%; }
   /* 뒤배경 — 옅은 청록 번짐 두 곳(오른쪽 위·왼쪽 아래) + 잔 점무늬. 이미지 없이 CSS 만 */
   body{ min-height:100vh; min-height:100dvh;
     background:
-      radial-gradient(rgba(19,122,108,.07) 1px, transparent 1.6px) 0 0/18px 18px,
-      radial-gradient(460px 460px at 108% -8%, rgba(19,122,108,.24), transparent 70%),
-      radial-gradient(420px 420px at -12% 108%, rgba(19,122,108,.18), transparent 70%),
-      linear-gradient(180deg,#f4f7f6 0%,#e6efec 100%); }
+      radial-gradient(rgba(33,142,203,.07) 1px, transparent 1.6px) 0 0/18px 18px,
+      radial-gradient(460px 460px at 108% -8%, rgba(33,142,203,.24), transparent 70%),
+      radial-gradient(420px 420px at -12% 108%, rgba(33,142,203,.18), transparent 70%),
+      linear-gradient(180deg,#f5faff 0%,#e3ecf7 100%); }
   .wrap{ min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; justify-content:center;
     padding:24px 20px calc(24px + env(safe-area-inset-bottom)); max-width:440px; margin:0 auto; }
   .brand{ display:flex; align-items:center; gap:12px; margin-bottom:28px; }
@@ -34,14 +37,14 @@
   label{ display:block; font-size:16px; font-weight:600; color:var(--mute); margin:14px 0 6px; }
   input[type=text],input[type=password]{ width:100%; height:50px; border:1px solid var(--bd); border-radius:10px;
     padding:0 14px; font-size:19px; font-family:inherit; background:#fff; color:var(--ink); }
-  input:focus{ outline:none; border-color:var(--teal); box-shadow:0 0 0 3px rgba(19,122,108,.18); }
+  input:focus{ outline:none; border-color:var(--teal); box-shadow:0 0 0 3px rgba(33,142,203,.18); }
   .save{ display:flex; align-items:center; gap:8px; margin:14px 0 0; font-size:17px; color:var(--ink); }
   .save input{ width:20px; height:20px; accent-color:var(--teal); }
   button{ width:100%; height:52px; margin-top:22px; border:0; border-radius:10px; background:var(--teal);
     color:#fff; font-size:20px; font-weight:700; font-family:inherit; }
   button:disabled{ opacity:.6; }
   /* 📲 휴대폰에 설치 (2026-12-25 「연결만 되고 설치 메뉴가 안 뜸」) — 브라우저가 설치를 허락하면 단추, 아니면 그 브라우저의 설치 길 안내 */
-  .inst{ margin-top:22px; padding:14px 14px 12px; border:1px dashed #9cc7bd; border-radius:12px; background:rgba(255,255,255,.78); }
+  .inst{ margin-top:22px; padding:14px 14px 12px; border:1px dashed #9cc3e6; border-radius:12px; background:rgba(255,255,255,.78); }
   .inst b{ display:block; font-size:17px; color:var(--teal-d); margin-bottom:4px; }
   .inst p{ margin:0; font-size:15.5px; line-height:1.55; color:var(--ink); }
   .inst em{ font-style:normal; font-weight:700; color:var(--teal-d); }
@@ -51,7 +54,7 @@
 <body>
 <div class="wrap">
   <div class="brand">
-    <img src="<%=request.getContextPath()%>/m/icons/icon-192.png" alt="">
+    <img src="<%=request.getContextPath()%>/m/icons/icon-192.png?v=20270102a" alt="">
     <div><h1>코네트</h1><p>물류·매출 (모바일)</p></div>
   </div>
   <%-- 장시간 미사용으로 자동 로그아웃된 직후에만 보인다 (2027-01-01 · m.js idleGo) --%>
