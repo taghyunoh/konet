@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="코네트">
 <title>코네트 로그인</title>
 <link rel="manifest" href="<%=request.getContextPath()%>/m/manifest.json">
-<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102a">
+<link rel="apple-touch-icon" href="<%=request.getContextPath()%>/m/icons/apple-touch-icon.png?v=20270102c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script src="<%=request.getContextPath()%>/asset/js/ui-message.js"></script>
 <style>
@@ -54,7 +54,7 @@
 <body>
 <div class="wrap">
   <div class="brand">
-    <img src="<%=request.getContextPath()%>/m/icons/icon-192.png?v=20270102a" alt="">
+    <img src="<%=request.getContextPath()%>/m/icons/icon-192.png?v=20270102c" alt="">
     <div><h1>코네트</h1><p>물류·매출 (모바일)</p></div>
   </div>
   <%-- 장시간 미사용으로 자동 로그아웃된 직후에만 보인다 (2027-01-01 · m.js idleGo) --%>
