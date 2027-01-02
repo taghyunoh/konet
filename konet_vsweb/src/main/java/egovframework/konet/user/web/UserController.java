@@ -5666,7 +5666,8 @@ public class UserController {
 		   한 줄 = 파일 하나의 한 번 가져오기(SRC_FILE × JOB_SEQ). useYn N = 같은 파일을 다시 가져와 앞의 것이 바뀐 줄. 기간은 가져온 날짜 기준 */
 		@RequestMapping(value="/sales/salesImpHist.do", method = RequestMethod.POST)
 		@ResponseBody
-		public Map<String,Object> salesImpHist(@RequestParam(value="fromDt", required=false) String fr, @RequestParam(value="toDt", required=false) String to, HttpSession session) {
+		public Map<String,Object> salesImpHist(@RequestParam(value="fromDt", required=false) String fr, @RequestParam(value="toDt", required=false) String to,
+		                                        @RequestParam(value="base", required=false) String base, HttpSession session) {   /* base = dlv(납기일자 · 기본) | reg(가져온 날) */
 			Map<String,Object> res = new HashMap<String,Object>();
 			try {
 				if (session.getAttribute("s_comp_cd") == null) { res.put("error", "로그인이 끊겼습니다 — 다시 로그인한 뒤 해 주세요."); return res; }
@@ -5674,6 +5675,7 @@ public class UserController {
 				if (!f.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || !t.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) { res.put("error", "조회 기간을 넣어 주세요."); return res; }
 				Map<String,Object> p = new HashMap<String,Object>();
 				p.put("compCd", session.getAttribute("s_comp_cd")); p.put("fromDt", f); p.put("toDt", t);
+				p.put("base", "reg".equals(base) ? "reg" : "dlv");
 				res.put("data", svc.selectSalesImpHist(p));
 			} catch (Exception e) { log.error(" salesImpHist ERROR : " + e.getMessage()); res.put("error", "조회하지 못했습니다."); }
 			return res;

@@ -7743,8 +7743,9 @@ function ssOutQty(o){
       +'<div class="card">'
       +  '<div class="form-row" style="margin-bottom:6px; align-items:flex-end">'
       +    '<div class="fld" style="flex:0 0 auto"><label>&nbsp;</label><b style="display:block; height:36px; line-height:36px; font-size:15px; color:#137a6c">🕘 가져온 이력</b></div>'
-      +    '<div class="fld" style="flex:0 0 150px"><label>가져온 날짜(시작)</label><input type="date" id="spImpFrom"></div>'
-      +    '<div class="fld" style="flex:0 0 150px"><label>가져온 날짜(종료)</label><input type="date" id="spImpTo"></div>'
+      +    '<div class="fld" style="flex:0 0 120px"><label>기준</label><select id="spImpBase" onchange="spImpBaseChg()"><option value="dlv" selected>납기일자</option><option value="reg">가져온 날</option></select></div>'
+      +    '<div class="fld" style="flex:0 0 150px"><label id="spImpFromL">납기일자(시작)</label><input type="date" id="spImpFrom"></div>'
+      +    '<div class="fld" style="flex:0 0 150px"><label id="spImpToL">납기일자(종료)</label><input type="date" id="spImpTo"></div>'
       +    '<div class="fld" style="flex:0 0 auto"><label>기간</label><div style="display:flex; gap:4px">'
       +      '<button type="button" class="btn-line" style="height:36px; padding:0 12px" onclick="spImpRange(0)">오늘</button>'
       +      '<button type="button" class="btn-line" style="height:36px; padding:0 12px" onclick="spImpRange(7)">1주일</button>'
@@ -7772,18 +7773,26 @@ function ssOutQty(o){
     document.getElementById('spImpFrom').value=_spYmd(f); document.getElementById('spImpTo').value=_spYmd(t);
     spImpLoad();
   }
+  function _spImpBase(){ var e=document.getElementById('spImpBase'); return (e && e.value==='reg') ? 'reg' : 'dlv'; }
+  function spImpBaseChg(){   /* 기준을 바꾸면 날짜 칸 이름을 맞추고 다시 조회 (2027-01-02) */
+    var nm=(_spImpBase()==='reg') ? '가져온 날짜' : '납기일자';
+    document.getElementById('spImpFromL').textContent=nm+'(시작)'; document.getElementById('spImpToL').textContent=nm+'(종료)';
+    spImpLoad();
+  }
+  var _spImpBy='dlv';   /* 지금 목록이 어떤 기준으로 조회된 것인지 */
   function spImpLoad(){
     var f=document.getElementById('spImpFrom').value, t=document.getElementById('spImpTo').value, w=document.getElementById('spImpWrap');
-    if(!f || !t){ ssToast('⚠️ 가져온 날짜(시작·종료)를 넣어 주세요.'); return; }
+    var by=_spImpBase();
+    if(!f || !t){ ssToast('⚠️ '+(by==='reg' ? '가져온 날짜' : '납기일자')+'(시작·종료)를 넣어 주세요.'); return; }
     if(f>t){ ssToast('⚠️ 시작 날짜가 종료 날짜보다 뒤입니다.'); return; }
     if(_spImpBusy) return; _spImpBusy=true;
     document.getElementById('spImpSum').textContent='불러오는 중…';
     fetch(KONET_CTX+'/sales/salesImpHist.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'},
-            body:'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t) })
+            body:'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t)+'&base='+by })
       .then(function(r){ return r.json(); })
       .then(function(j){ _spImpBusy=false;
         if(!j || j.error){ _spImpRows=[]; document.getElementById('spImpSum').textContent=''; w.innerHTML='<div style="padding:24px; text-align:center; color:#b23b3b">'+ssHistEsc((j && j.error) || '이력을 읽지 못했습니다.')+'</div>'; return; }
-        _spImpRows=j.data||[]; spImpRender(); })
+        _spImpRows=j.data||[]; _spImpBy=by; spImpRender(); })
       .catch(function(){ _spImpBusy=false; _spImpRows=[]; document.getElementById('spImpSum').textContent=''; w.innerHTML='<div style="padding:24px; text-align:center; color:#b23b3b">이력을 읽지 못했습니다. 잠시 뒤 다시 [조회]를 눌러 주세요.</div>'; });
   }
   function spImpRender(){
@@ -7795,28 +7804,30 @@ function ssOutQty(o){
     });
     if(!rows.length){
       sum.textContent='';
-      w.innerHTML='<div style="padding:28px; text-align:center; color:#9aa7b3">'+(_spImpRows.length ? '검색에 맞는 이력이 없습니다.' : '이 기간에 가져온 정산서가 없습니다. 기간을 넓혀 보세요.')+'</div>';
+      w.innerHTML='<div style="padding:28px; text-align:center; color:#9aa7b3">'+(_spImpRows.length ? '검색에 맞는 이력이 없습니다.' : (_spImpBy==='reg' ? '이 기간에 가져온 정산서가 없습니다. 기간을 넓혀 보세요.' : '납기일자가 이 기간인 정산서가 없습니다. 기간을 넓혀 보세요.'))+'</div>';
       return;
     }
-    var nY=0, nN=0, tR=0, tA=0, days={};
-    rows.forEach(function(r){ if(r.useYn==='Y'){ nY++; tR+=(+r.rowCnt||0); tA+=(+r.saleAmt||0); } else nN++; days[(''+(r.upDttm||'')).slice(0,10)]=1; });
-    sum.innerHTML='가져온 날 <b>'+Object.keys(days).length+'</b>일 · 파일 <b>'+nY+'</b>개 · 행 <b>'+tR.toLocaleString()+'</b> · 정산금액 <b style="color:#137a6c">'+_cnum(tA)+'</b>원'
+    var nY=0, nN=0, tR=0, tA=0, days={}, byD=(_spImpBy!=='reg');
+    var dayOf=function(r){ return byD ? _spD8(r.dlvTo) : (''+(r.upDttm||'')).slice(0,10); };
+    rows.forEach(function(r){ if(r.useYn==='Y'){ nY++; tR+=(+r.rowCnt||0); tA+=(+r.saleAmt||0); } else nN++; days[dayOf(r)]=1; });
+    sum.innerHTML=(byD ? '납기일자 ' : '가져온 날 ')+'<b>'+Object.keys(days).length+'</b>일 · 정산서 <b>'+nY+'</b>건 · 행 <b>'+tR.toLocaleString()+'</b> · 정산금액 <b style="color:#137a6c">'+_cnum(tA)+'</b>원'
                  +(nN ? ' &nbsp;<span style="color:#7d8b9c">(다시 가져와 바뀐 것 '+nN+'건은 합계에서 뺌)</span>' : '')
                  +(_spImpRows.length>=1000 ? ' &nbsp;<span style="color:#9a4b00">· 1000건까지만 보입니다 — 기간을 줄여 보세요</span>' : '');
     var h='<table class="logi-tb" style="width:100%"><thead><tr>'
-         +'<th style="width:150px">가져온 일시</th><th style="width:230px; text-align:left">파일</th><th style="width:110px">출고장</th><th style="width:200px">출고일자</th><th style="width:200px">납품일자</th>'
+         +'<th style="width:230px; text-align:left">파일명</th><th style="width:110px">출고장</th><th style="width:200px">출고일자</th><th style="width:200px">납기일자</th>'
          +'<th style="width:80px; text-align:right">행 수</th><th style="width:100px; text-align:right">출고량</th><th style="width:130px; text-align:right">정산금액</th>'
-         +'<th style="width:110px">가져온 사람</th><th style="width:80px">상태</th><th style="width:160px">작업일시</th></tr></thead><tbody>', day='';
+         +'<th style="width:110px">작업자</th><th style="width:80px">상태</th><th style="width:160px">작업일시</th></tr></thead><tbody>', day='';
     h=h.replace(/<th style="/g, '<th style="position:sticky; top:0; z-index:2; box-shadow:inset 0 -1px 0 #dfe6e3; ');   /* 스크롤해도 머리줄 고정 (2027-01-02) */
     rows.forEach(function(r){
-      var d=(''+(r.upDttm||'')).slice(0,10), on=(r.useYn==='Y'), fr=_spD8(r.dlvFr), to=_spD8(r.dlvTo), ofr=_spD8(r.outFr), oto=_spD8(r.outTo);
-      if(d!==day){ day=d; h+='<tr><td colspan="11" style="background:#eef4fb; border-left:4px solid #5b84b8; font-weight:800; color:#37475a; text-align:left; padding:5px 10px">'+ssHistEsc(d)+' 가져옴</td></tr>'; }
+      var d=dayOf(r), on=(r.useYn==='Y'), fr=_spD8(r.dlvFr), to=_spD8(r.dlvTo), ofr=_spD8(r.outFr), oto=_spD8(r.outTo);
+      if(d!==day){ day=d; h+='<tr><td colspan="10" style="background:#eef4fb; border-left:4px solid #5b84b8; font-weight:800; color:#37475a; text-align:left; padding:5px 10px">'+(byD ? '납기일자 '+ssHistEsc(d) : ssHistEsc(d)+' 가져옴')+'</td></tr>'; }
+      var dfS=(ofr && fr && (ofr!==fr || (oto||ofr)!==(to||fr))) ? '; background:#fff3dc'+(on ? '; color:#8a4a00' : '')+'" title="출고일자와 납기일자가 다릅니다' : '';   /* 출고일자 ≠ 납기일자 → 두 칸을 옅은 주황으로 (2027-01-02) */
+      var dfC=dfS ? '; background:#fff3dc'+(on ? '; color:#8a4a00' : '') : '';   /* 파일·출고장 칸도 같은 색 (2027-01-02) */
       h+='<tr style="'+(on?'':'color:#9aa7b3')+'">'
-        +'<td style="text-align:center; white-space:nowrap">'+ssHistEsc(r.upDttm||'')+'</td>'
-        +'<td style="text-align:left; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="'+ssHistEsc(r.srcFile||'')+'">'+ssHistEsc(r.srcFile||'')+'</td>'
-        +'<td style="text-align:center">'+ssHistEsc(r.dcNm||'')+((+r.dcCnt||0)>1 ? ' 외 '+((+r.dcCnt)-1) : '')+'</td>'
-        +'<td style="text-align:center; white-space:nowrap">'+ssHistEsc(ofr)+(oto && oto!==ofr ? ' ~ '+ssHistEsc(oto) : '')+'</td>'
-        +'<td style="text-align:center; white-space:nowrap">'+ssHistEsc(fr)+(to && to!==fr ? ' ~ '+ssHistEsc(to) : '')+'</td>'
+        +'<td style="text-align:left; padding-left:18px; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap'+dfC+'" title="'+ssHistEsc(r.srcFile||'')+'">'+ssHistEsc(r.srcFile||'')+'</td>'
+        +'<td style="text-align:center'+dfC+'">'+ssHistEsc(r.dcNm||'')+((+r.dcCnt||0)>1 ? ' 외 '+((+r.dcCnt)-1) : '')+'</td>'
+        +'<td style="text-align:center; white-space:nowrap'+dfS+'">'+ssHistEsc(ofr)+(oto && oto!==ofr ? ' ~ '+ssHistEsc(oto) : '')+'</td>'
+        +'<td style="text-align:center; white-space:nowrap'+dfS+'">'+ssHistEsc(fr)+(to && to!==fr ? ' ~ '+ssHistEsc(to) : '')+'</td>'
         +'<td style="text-align:right">'+(+r.rowCnt||0).toLocaleString()+'</td>'
         +'<td style="text-align:right">'+_cnum(r.outQty)+'</td>'
         +'<td style="text-align:right; font-weight:'+(on?'700':'400')+'">'+_cnum(r.saleAmt)+'</td>'

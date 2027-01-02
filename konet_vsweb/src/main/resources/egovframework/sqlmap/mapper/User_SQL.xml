@@ -1381,11 +1381,13 @@
 	   ORDER BY 2, 1
 	]]></select>
 
-	<!-- 정산실적 가져온 이력 (2027-01-02) — 파일 하나의 한 번 가져오기(SRC_FILE × JOB_SEQ)가 한 줄. 기간 = 가져온 날짜. 읽기 전용 -->
+	<!-- 정산실적 가져온 이력 (2027-01-02) — 한 줄 = 파일 × 납기일자 × 출고장의 한 번 저장. 기간 = 납기일자(기본) 또는 가져온 날. 읽기 전용 -->
 	<select id="selectSalesImpHist" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
 	  SELECT TOP 1000
 	         s.SRC_FILE AS srcFile, s.JOB_SEQ AS jobSeq, s.ACTION_YN AS useYn,
-	         LEFT(s.REG_DTTM,16) AS upDttm, s.REG_DTTM AS workDttm,   /* 작업일시 = 저장한 때(초까지). 같은 이름의 파일을 다른 날 또 가져오면 줄이 따로 나온다 */
+	         LEFT(MAX(s.REG_DTTM),16) AS upDttm, MAX(s.REG_DTTM) AS workDttm,   /* 작업일시 = 저장한 때(초까지) */
+	         /* ★한 줄 = 저장 단위(파일 × 납기일자 × 출고장 × JOB_SEQ) — 저장이 «납기일자+출고장»마다 바뀌므로 이 단위가 「반영/바뀜」과 정확히 맞는다.
+	            REG_DTTM 으로 묶으면 이틀치 파일이 한 줄로 합쳐지고, 저장 도중 초가 넘어가면 같은 날이 두 줄로 쪼개졌다(실측 용인.xlsx 12-18 : 18줄 + 11줄) (2027-01-02) */
 	         MAX(s.DC_NM) AS dcNm, COUNT(DISTINCT s.DC_NM) AS dcCnt,
 	         MIN(s.DLV_DT) AS dlvFr, MAX(s.DLV_DT) AS dlvTo,
 	         /* 출고일자 = 발주현황표의 출고일자(같은 납기일자 × 물류센터) — 정산서에는 출고일자가 납기일자와 같게 들어와, 하루·이틀 먼저 나가는 김해·제주가 틀리게 보였다 (2027-01-02 사용자 「김해,제주는 출고일자 납기일자 틀린데」). 발주현황표가 없는 줄만 정산서 값 */
@@ -1402,10 +1404,11 @@
 	      ON d.DLV_DT = s.DLV_DT AND d.DCK = ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[
 	   WHERE ISNULL(s.SRC_FILE,'') <> ''
 	     AND s.COMP_CD = #{compCd,jdbcType=VARCHAR}
-	     AND s.REG_DTTM >= #{fromDt,jdbcType=VARCHAR}
-	     AND s.REG_DTTM <= #{toDt,jdbcType=VARCHAR} + ' 23:59:59'
-	   GROUP BY s.SRC_FILE, s.JOB_SEQ, s.ACTION_YN, s.REG_DTTM
-	   ORDER BY s.REG_DTTM DESC, s.SRC_FILE
+	     /* 기준(base): reg = 가져온 날(작업일시) · dlv = 납기일자(기본) — 납기일자는 그 줄의 납기일자가 기간 안이면 나온다 (2027-01-02) */
+	     AND ( #{base,jdbcType=VARCHAR} <> 'dlv' OR ( s.DLV_DT >= REPLACE(#{fromDt,jdbcType=VARCHAR},'-','') AND s.DLV_DT <= REPLACE(#{toDt,jdbcType=VARCHAR},'-','') ) )
+	   GROUP BY s.SRC_FILE, s.DLV_DT, s.DC_CD, s.JOB_SEQ, s.ACTION_YN
+	  HAVING ( #{base,jdbcType=VARCHAR} = 'dlv' OR ( MAX(s.REG_DTTM) >= #{fromDt,jdbcType=VARCHAR} AND MAX(s.REG_DTTM) <= #{toDt,jdbcType=VARCHAR} + ' 23:59:59' ) )
+	   ORDER BY CASE WHEN #{base,jdbcType=VARCHAR} = 'dlv' THEN s.DLV_DT ELSE LEFT(MAX(s.REG_DTTM),10) END DESC, MAX(s.REG_DTTM) DESC, MAX(s.DLV_DT) DESC, s.SRC_FILE
 	]]></select>
 
 	<!-- ④-1 이미 업로드(반영)된 매출 엑셀 파일 목록 — 업로드 화면 '이미 반영' 배지용 -->
