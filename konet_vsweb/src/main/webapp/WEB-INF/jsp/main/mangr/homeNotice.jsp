@@ -131,9 +131,9 @@
   .hn-cal .nt2{ margin-top:8px; font-size:12.5px; color:#6b7a89; }
   /* [2026-12-09] 「도래 3일전것부터는 깜박깜박」 — D-3 이내·지났는데 덜 들어온 날 : 날짜 꼬리표(D-n) 와 그 날 덜 들어온 줄의 상태 표시가 1.1초마다 깜박(빨강 바탕 ↔ 옅게).
        눈이 피로하지 않게 꼬리표·상태 알약만(줄 전체는 안 깜박). ⚠「움직임 줄이기」(prefers-reduced-motion) 예외는 두지 않는다 — 윈도 「애니메이션 효과」를 끈 사무실 PC 가 많아 그러면 아예 안 깜박인다(내장 브라우저에서 실제로 그랬다) */
-  @keyframes hnBlink{ 0%,55%{ opacity:1; } 70%,90%{ opacity:.18; } 100%{ opacity:1; } }
-  #hnPoBody .pd-d.soon i{ background:#e04545; color:#fff; animation:hnBlink 1.1s infinite; }
-  #hnPoBody .pd-i.soon .tg{ background:#e04545; color:#fff; animation:hnBlink 1.1s infinite; }
+  @keyframes hnBlink{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }   /* 2027-01-02 「자연스럽게 깜박이게」 — 뚝 끊기던 것을 서서히 흐려졌다 돌아오게 */
+  #hnPoBody .pd-d.soon i{ background:#e04545; color:#fff; animation:hnBlink 1.5s ease-in-out infinite; }
+  #hnPoBody .pd-i.soon .tg{ background:#e04545; color:#fff; animation:hnBlink 1.5s ease-in-out infinite; }
   .pd-sep{ margin:16px 0 2px; font-size:13.5px; font-weight:800; color:#7d8b9c; letter-spacing:.3px; }
   /* 칸 = 발주일·번호 | 거래처 | 품목 | 수량·금액 | 비고(담당 · 비고) | 상태 — 비고는 첫 줄 상태 앞 (2026-12-09 사용자 「비고를 미입고표시 앞으로 첫줄에」, 종전엔 둘째 줄) */
   /* ★[같은 날] 「표시 조금 앞으로」 — 거래처 칸이 넓어(1fr) 품목이 한참 오른쪽에서 시작했고, 품목 수량은 품목 칸 오른쪽 끝에 붙어 이름과 멀었다.
@@ -158,6 +158,17 @@
   .pd-hd{ padding:9px 8px; } .nt-hd{ padding:10px 8px; }
   .pd-i{ border-radius:0; border-bottom:1px solid #eef1f4; }
   .pd-d{ margin-top:14px !important; }
+  /* 일자 줄 구분 (2027-01-02 「일자영역 조금 구분되게」) — 옅은 바탕 띠 + 왼쪽 색 막대. 오늘·지남은 붉은 띠, 지난 것(입고 끝)은 회색 */
+  #hnPoBody .pd-d{ padding:6px 10px; border:1px solid #d5e0ee; border-left:4px solid #5b84b8; border-radius:6px; background:#eef4fb; }
+  #hnPoBody .pd-d.tdy, #hnPoBody .pd-d.late{ background:#fdf1f1; border-color:#f1cfcf; border-left-color:#d9534f; }
+  .hn-fa{ flex:0 0 auto; height:26px; padding:0 11px; border:1px solid #b9c7d8; border-radius:13px; background:#fff; color:var(--navy); font-size:13px; font-weight:700; font-family:inherit; cursor:pointer; white-space:nowrap; }
+  .hn-fa:hover{ background:#eef4fc; border-color:var(--navy); }
+  #hnPoBody .pd-d{ cursor:pointer; user-select:none; }
+  #hnPoBody .pd-d .pd-fd{ display:inline-block; width:14px; font-size:12px; color:#5a6b7a; transition:transform .12s; }
+  #hnPoBody .pd-d.fold .pd-fd{ transform:rotate(-90deg); }
+  #hnPoBody .pd-d .pd-fn{ display:none; font-size:12.5px; font-weight:600; color:#5a6b7a; }
+  #hnPoBody .pd-d.fold .pd-fn{ display:inline; }
+  #hnPoBody .pd-d.past{ background:#f3f5f7; border-color:#e1e6eb; border-left-color:#a9b4c0; }
   .pd-i .no{ color:#5a6b7a; font-size:13.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .pd-i .vn{ font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pd-i .pn{ color:#37475a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -283,7 +294,8 @@
     <section class="hn-card" id="hnPo" data-tab="po">
       <div class="hn-ch">
         <b class="t">📦 입고 예정 발주</b>
-        <span style="font-size:13.5px; color:#6b7a89">발주서 관리에서 적은 입고예정일 · 오늘 포함 이후 전부</span>
+        <%-- 설명 글을 빼고 건수·[모두 접기]를 이 줄로 올렸다 (2027-01-02 「1번없애고 아래 표시 위에 한선상」) --%>
+        <span class="hn-sum" id="hnPoSum" style="padding:0; border:0">불러오는 중…</span>
         <%-- 거래처 검색 (2026-12-09 사용자 「거래처 검색가능하게」) — 거래처 이름 일부를 치면 그 거래처 발주만 남긴다. 받아 둔 목록을 화면에서 거른다(서버에 다시 안 묻는다).
              ★검색어는 저장하지 않는다 — 로그인하면 먼저 뜨는 화면이라, 남아 있으면 다른 거래처의 입고 예정이 조용히 가려진다. 탭 숫자도 거르기 전 건수 그대로 --%>
         <input type="search" class="hn-ven" id="hnVen" placeholder="🔍 거래처 검색" autocomplete="off" title="거래처 이름 일부를 치면 그 거래처의 입고 예정만 보입니다. 지우면 전부 보입니다(검색어는 저장되지 않습니다)">
@@ -299,8 +311,8 @@
              바꾸는 곳은 기준정보관리 ▸ 회사 정보 수정 ▸ ④ 화면 기준설정 한 곳(아무 직원이나 여기서 고르면 회사 전체가 바뀌던 것을 막았다). 지났는데 덜 들어온 것은 「끄기」가 아니면 늘 깜박 --%>
         <span class="hn-bk" id="hnBlinkInfo">⚡ 알림 <b id="hnBlinkTxt">3일 전부터</b></span>
         <button type="button" class="btn btn-navy" id="hnGoPo" title="왼쪽 메뉴 「발주서 관리」 화면을 엽니다">📋 발주서 관리로 →</button>
+        <button type="button" class="hn-fa" id="hnFoldAll" style="display:none">▲ 모두 접기</button>
       </div>
-      <div class="hn-sum" id="hnPoSum">불러오는 중…</div>
       <div class="hn-b" id="hnPoBody"></div>
     </section>
 
@@ -580,6 +592,7 @@ function hnCalPaint(){
 function hnCalGo(day){
   hnCalClose();
   var el = document.querySelector('#hnPoBody .pd-d[data-day="'+day+'"]'); if(!el) return;
+  if(HN_FOLD[day]){ delete HN_FOLD[day]; hnFoldApply(); }
   try { el.scrollIntoView({ block:'start' }); } catch(e){ el.scrollIntoView(); }
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
@@ -642,8 +655,9 @@ function hnPoPaint(){
         var cls = isPast ? (left ? 'late' : 'past') : (df === 0 ? 'tdy' : (df > 7 ? 'far' : ''));
         /* [같은 날] 「도래 3일전것부터는 깜박깜박」 → [같은 날] 「언제부터 깜박하는지 설정하게」(⚡ 깜박임 고르기, 기본 3일) — 예정일이 고른 날 안이거나 지났는데 덜 들어온 날은 날짜 꼬리표가 깜박인다 */
         if(bn >= 0 && df <= bn && left) cls += ' soon';
-        h += '<div class="pd-d '+cls+'" data-day="'+day+'">'+esc(ymdw(day))+' 입고 예정 <i>'+(df < 0 ? Math.abs(df)+'일 지남' : (df === 0 ? '오늘' : 'D-'+df))+'</i>'
-           + '<button type="button" class="pd-cal" data-cal="'+day+'" title="이 날짜가 든 달을 달력으로 봅니다 — 날짜마다 입고 예정 거래처가 놓입니다">📅 달력 보기</button></div>';
+        var dn = list.filter(function(y){ return y._d === day; }).length;
+        h += '<div class="pd-d '+cls+(HN_FOLD[day] ? ' fold' : '')+'" data-day="'+day+'" title="누르면 이 날짜를 접거나 펼칩니다"><span class="pd-fd">▼</span>'+esc(ymdw(day))+' 입고 예정 <i>'+(df < 0 ? Math.abs(df)+'일 지남' : (df === 0 ? '오늘' : 'D-'+df))+'</i>'
+           + '<button type="button" class="pd-cal" data-cal="'+day+'" title="이 날짜가 든 달을 달력으로 봅니다 — 날짜마다 입고 예정 거래처가 놓입니다">📅 달력 보기</button><span class="pd-fn">접힘 · '+dn+'건</span></div>';
       }
       /* 그 날의 줄 중 덜 들어온 것은 상태 표시(미입고·부분 입고)도 깜박인다 — 다 들어온 줄은 안 깜박 */
       x._soon = (a && bn >= 0) ? (Math.round((d8(x._d) - d8(a)) / 86400000) <= bn && Number(x.remainSum) > 0) : false;
@@ -659,9 +673,31 @@ function hnPoPaint(){
   else if(fNm) h += '<div class="hn-e">'+esc(fNm)+' 의 오늘 이후 입고 예정 발주서가 없습니다.<br><span style="font-size:13.5px">검색어를 지우면 전부 보입니다.</span></div>';
   else h += '<div class="hn-e">오늘 이후 입고 예정인 발주서가 없습니다.<br><span style="font-size:13.5px">발주서 관리에서 발주서를 열어 「입고예정일」을 적으면 여기에 보입니다.</span></div>';
   document.getElementById('hnPoBody').innerHTML = h;
+  hnFoldApply();
   if(hnCalIsOpen()) hnCalPaint();
 }
-document.getElementById('hnPoBody').addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-cal]') : null; if(b) hnCalOpen(b.getAttribute('data-cal')); });   /* 📅 달력 보기 */
+/* 일자 접기·펼치기 (2027-01-02 「일자 접기 펼치기 기능 기본은 펼치기」) — 일자 줄을 누르면 그 날의 줄을 숨긴다. 기억하지 않는다(화면을 다시 열면 모두 펼침) */
+var HN_FOLD = {};
+function hnFoldApply(){
+  var hide = false;
+  Array.prototype.forEach.call(document.getElementById('hnPoBody').children, function(el){
+    var c = el.classList;
+    if(c.contains('pd-d')){ hide = !!HN_FOLD[el.getAttribute('data-day')]; c.toggle('fold', hide); return; }
+    if(c.contains('pd-sep') || c.contains('pd-hd') || c.contains('hn-e')){ hide = false; return; }
+    el.style.display = hide ? 'none' : '';
+  });
+  /* 전체 접기·펼치기 단추 (2027-01-02) — 하나라도 펼쳐져 있으면 「모두 접기」, 전부 접혀 있으면 「모두 펼치기」 */
+  var ds = hnFoldDays(), bt = document.getElementById('hnFoldAll'), allF = ds.length > 0 && ds.every(function(k){ return HN_FOLD[k]; });
+  bt.style.display = ds.length ? '' : 'none'; bt.textContent = allF ? '▼ 모두 펼치기' : '▲ 모두 접기';
+}
+function hnFoldDays(){ return Array.prototype.map.call(document.querySelectorAll('#hnPoBody .pd-d'), function(el){ return el.getAttribute('data-day'); }); }
+document.getElementById('hnFoldAll').addEventListener('click', function(){
+  var ds = hnFoldDays(), allF = ds.length > 0 && ds.every(function(k){ return HN_FOLD[k]; });
+  HN_FOLD = {}; if(!allF) ds.forEach(function(k){ HN_FOLD[k] = 1; });
+  hnFoldApply();
+});
+document.getElementById('hnPoBody').addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-cal]') : null; if(b){ hnCalOpen(b.getAttribute('data-cal')); return; }
+  var d = e.target.closest ? e.target.closest('.pd-d') : null; if(d){ var k = d.getAttribute('data-day'); if(HN_FOLD[k]) delete HN_FOLD[k]; else HN_FOLD[k] = 1; hnFoldApply(); } });   /* 📅 달력 보기 */
 function hnPastOn(){ document.getElementById('hnPast').checked = true; hnPoOpt(false); }
 /* 단추·칸 — 화면 글(HTML)에 onclick 을 달지 않고 여기서 한 번에 */
 /* 줄 클릭 → 발주서 관리 이동은 뺐다(같은 날 사용자 「상단 버튼 제공하니까」) — 위 [📋 발주서 관리로 →] 만 */
