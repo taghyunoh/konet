@@ -129,6 +129,8 @@
       <button class="btn btn-teal" id="drop" onclick="document.getElementById('file').click()" style="margin-left:10px"
         title="입고예약서 PDF 또는 발주서 엑셀 — 여러 개를 한 번에 골라도 됩니다. 이 카드 위로 파일을 끌어다 놓아도 됩니다.&#10;출고장은 납품장소 이름으로 정합니다. 엑셀처럼 납품장소가 비어 있으면 평택물류센터로 둡니다(미리보기에서 바꿀 수 있습니다).">📄 DC 발주 PDF·엑셀</button>
       <button class="btn" onclick="pvManual()" title="서류가 없거나 읽지 못한 발주는 줄을 더해 납기일자·품목코드·수량을 직접 적고 [💾 저장]">✏ 수동 입력 줄 추가</button>
+      <%-- 정산서 가져오기 (2027-01-02 사용자 「dc 발주등록도 정산서 가져오기 기능추가」) — 판매 등록·정산실적의 것과 같은 창(바깥 화면 konetSlsExcelPick). 저장이 끝나면 바깥 화면이 dcPoAfterSettle 을 불러 아래 목록을 다시 읽는다 --%>
+      <button class="btn" onclick="dcSettlePick()" title="출고장이 준 정산 엑셀을 고릅니다(여러 개 가능). 고르면 확인·저장 창이 열립니다.&#10;출고장은 파일명에서 인식합니다 — 2026.07.11_평택.xlsx → 평택">📥 정산서 가져오기</button>
       <span class="sp tot" id="pvTot"></span>
     </div>
     <input type="file" id="file" accept=".pdf,.xlsx,.xls" multiple hidden onchange="pickFiles(this.files); this.value='';">
@@ -211,6 +213,12 @@ function post(url, body, isJson){ return fetch(CTX+url,{ method:'POST', credenti
   headers:{'Content-Type': isJson?'application/json':'application/x-www-form-urlencoded; charset=UTF-8'}, body: isJson?JSON.stringify(body):body }); }
 function ok(m){ _alertBox(m,{icon:'✅'}); }   /* 가운데 알림창으로(2026-09-17 「가운데 메세지 뜨게」) — 토스트는 이 iframe 에서 아래로 밀려 글자가 안 보였다 */
 function err(m){ _alertBox(m,{icon:'❌', okColor:'red'}); }
+/* 정산서 가져오기 (2027-01-02) — 파일 고르기·확인·저장 창은 바깥 화면(물류관리)에 있다 */
+function dcSettlePick(){
+  try{ if(window.parent && window.parent !== window && typeof window.parent.konetSlsExcelPick === 'function' && window.parent.konetSlsExcelPick()) return; }catch(e){}
+  _alertBox('정산 엑셀은 <b>물류관리</b> 화면 안에서만 올릴 수 있습니다.<br>왼쪽 메뉴로 들어와 다시 눌러 주세요.',{icon:'⚠️'});
+}
+window.dcPoAfterSettle = function(){ try{ load(); }catch(e){} };
 function ask(m, okText){ return new Promise(function(res){ _confirmBox({ msg:m, icon:'❓', okText:okText||'확인', onOk:function(){res(true);}, onCancel:function(){res(false);} }); }); }
 
 /* ── 파일 → 서버 해석 ── */

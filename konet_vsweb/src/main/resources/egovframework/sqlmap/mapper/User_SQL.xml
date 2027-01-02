@@ -1352,6 +1352,62 @@
 	         'Y', CONVERT(VARCHAR(19),GETDATE(),120), #{regUser,jdbcType=VARCHAR}, #{regIp,jdbcType=VARCHAR} );
 	]]></update>
 
+	<!-- 발주현황표 대비 정산서 한눈 표 (2027-01-02) — 납기일자 × 물류센터마다 발주현황표 줄 수와 정산서 줄 수·금액. 읽기 전용.
+	     센터 열쇠는 정산서 누락 조회와 같다(발주현황표 = DC_CD · 정산서 = dcKeyOf). 발주현황표는 토더·대상·동원(TD)을 빼고 DC 발주는 넣는다 -->
+	<select id="selectSalesImpBoard" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT ISNULL(o.DLV_DT, s.DLV_DT) AS dlvDt, ISNULL(o.DCK, s.DCK) AS dcCd,
+	         ISNULL(s.DC_NM, o.DC_NM) AS dcNm,
+	         ISNULL(o.LN,0) AS ordLn, ISNULL(o.DCLN,0) AS dcLn,
+	         ISNULL(s.LN,0) AS setLn, ISNULL(s.AMT,0) AS setAmt, s.UP AS upDttm,
+	         o.SMN AS outFr, o.SMX AS outTo   /* 발주현황표의 출고일자 — 칸 설명(팁)에 보인다 */
+	    FROM ( SELECT a.DLV_DT, UPPER(LTRIM(RTRIM(ISNULL(a.DC_CD,'')))) AS DCK, MAX(a.DC_NM) AS DC_NM, COUNT(*) AS LN,
+	                  SUM(CASE WHEN ISNULL(a.PROD_KIND,'') = 'DC' THEN 1 ELSE 0 END) AS DCLN,
+	                  MIN(NULLIF(a.SHPOUT_DT,'')) AS SMN, MAX(NULLIF(a.SHPOUT_DT,'')) AS SMX
+	             FROM TBL_SHIPOUT_MST a
+	            WHERE a.ACTION_YN = 'Y' AND a.COMP_CD = #{compCd,jdbcType=VARCHAR} AND ISNULL(a.PROD_KIND,'') <> 'TD'
+	              AND a.DLV_DT >= #{frDt,jdbcType=VARCHAR} AND a.DLV_DT <= #{toDt,jdbcType=VARCHAR}
+	              AND ( ISNULL(a.CUR_QTY,0) <> 0 OR ISNULL(a.LABEL_QTY,0) <> 0 )
+	            GROUP BY a.DLV_DT, UPPER(LTRIM(RTRIM(ISNULL(a.DC_CD,'')))) ) o
+	    FULL JOIN
+	         ( SELECT x.DLV_DT, x.DCK, MAX(x.DC_NM) AS DC_NM, COUNT(*) AS LN, SUM(ISNULL(x.SALE_AMT,0)) AS AMT,
+	                  CONVERT(varchar(16), MAX(x.UPLOAD_DTTM), 120) AS UP
+	             FROM ( SELECT v.DLV_DT, v.DC_NM, v.SALE_AMT, v.UPLOAD_DTTM,
+	                           ]]><include refid="dcKeyOf"><property name="a" value="v."/></include><![CDATA[ AS DCK
+	                      FROM TBL_SALES_MST v
+	                     WHERE v.ACTION_YN = 'Y' AND v.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	                       AND v.DLV_DT >= #{frDt,jdbcType=VARCHAR} AND v.DLV_DT <= #{toDt,jdbcType=VARCHAR} ) x
+	            GROUP BY x.DLV_DT, x.DCK ) s
+	      ON s.DLV_DT = o.DLV_DT AND s.DCK = o.DCK
+	   ORDER BY 2, 1
+	]]></select>
+
+	<!-- 정산실적 가져온 이력 (2027-01-02) — 파일 하나의 한 번 가져오기(SRC_FILE × JOB_SEQ)가 한 줄. 기간 = 가져온 날짜. 읽기 전용 -->
+	<select id="selectSalesImpHist" parameterType="java.util.Map" resultType="java.util.HashMap"><![CDATA[
+	  SELECT TOP 1000
+	         s.SRC_FILE AS srcFile, s.JOB_SEQ AS jobSeq, s.ACTION_YN AS useYn,
+	         LEFT(s.REG_DTTM,16) AS upDttm, s.REG_DTTM AS workDttm,   /* 작업일시 = 저장한 때(초까지). 같은 이름의 파일을 다른 날 또 가져오면 줄이 따로 나온다 */
+	         MAX(s.DC_NM) AS dcNm, COUNT(DISTINCT s.DC_NM) AS dcCnt,
+	         MIN(s.DLV_DT) AS dlvFr, MAX(s.DLV_DT) AS dlvTo,
+	         /* 출고일자 = 발주현황표의 출고일자(같은 납기일자 × 물류센터) — 정산서에는 출고일자가 납기일자와 같게 들어와, 하루·이틀 먼저 나가는 김해·제주가 틀리게 보였다 (2027-01-02 사용자 「김해,제주는 출고일자 납기일자 틀린데」). 발주현황표가 없는 줄만 정산서 값 */
+	         MIN(ISNULL(d.MN, NULLIF(s.OUT_DT,''))) AS outFr, MAX(ISNULL(d.MX, NULLIF(s.OUT_DT,''))) AS outTo,
+	         COUNT(*) AS rowCnt, SUM(ISNULL(s.OUT_QTY,0)) AS outQty, SUM(ISNULL(s.SALE_AMT,0)) AS saleAmt,
+	         MAX(s.REG_USER) AS regUser,
+	         MAX(ISNULL(u.USER_NM,'')) AS regNm
+	    FROM TBL_SALES_MST s
+	    LEFT JOIN TBL_USER_MST u ON u.USER_ID = s.REG_USER AND u.ACTION_YN = 'Y'
+	    LEFT JOIN ( SELECT a.DLV_DT, UPPER(LTRIM(RTRIM(ISNULL(a.DC_CD,'')))) AS DCK, MIN(NULLIF(a.SHPOUT_DT,'')) AS MN, MAX(NULLIF(a.SHPOUT_DT,'')) AS MX
+	                  FROM TBL_SHIPOUT_MST a
+	                 WHERE a.ACTION_YN = 'Y' AND a.COMP_CD = #{compCd,jdbcType=VARCHAR} AND ISNULL(a.PROD_KIND,'') <> 'TD'
+	                 GROUP BY a.DLV_DT, UPPER(LTRIM(RTRIM(ISNULL(a.DC_CD,'')))) ) d
+	      ON d.DLV_DT = s.DLV_DT AND d.DCK = ]]><include refid="dcKeyOf"><property name="a" value="s."/></include><![CDATA[
+	   WHERE ISNULL(s.SRC_FILE,'') <> ''
+	     AND s.COMP_CD = #{compCd,jdbcType=VARCHAR}
+	     AND s.REG_DTTM >= #{fromDt,jdbcType=VARCHAR}
+	     AND s.REG_DTTM <= #{toDt,jdbcType=VARCHAR} + ' 23:59:59'
+	   GROUP BY s.SRC_FILE, s.JOB_SEQ, s.ACTION_YN, s.REG_DTTM
+	   ORDER BY s.REG_DTTM DESC, s.SRC_FILE
+	]]></select>
+
 	<!-- ④-1 이미 업로드(반영)된 매출 엑셀 파일 목록 — 업로드 화면 '이미 반영' 배지용 -->
 	<select id="selectSalesSrcFiles" resultType="egovframework.konet.user.model.SalesDTO"><![CDATA[
 	  SELECT SRC_FILE AS srcFile,

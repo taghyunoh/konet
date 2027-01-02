@@ -4786,6 +4786,8 @@ function ssOutQty(o){
     _slsFiles=_slsFiles.filter(function(f){ return !savedNames[f.name]; });
     var left=_slsFiles.length;
     slsLoadDone();                       // 반영 파일 목록 갱신(내부에서 slsRender)
+    if(_spTab==='imp'){ spImpLoad(); spBdLoad(); }   // 정산실적 ▸ 가져오기 탭의 이력·한눈 표도 새로 (2027-01-02)
+    try{ Array.prototype.forEach.call(document.querySelectorAll('iframe'), function(fr){ try{ var w=fr.contentWindow; if(w && typeof w.dcPoAfterSettle==='function') w.dcPoAfterSettle(); }catch(e){} }); }catch(e){}   // DC 발주 등록이 열려 있으면 그 목록(정산서 칸)도 새로 (2027-01-02)
     slsQuery();
     if(left) slsRender(); else slsUpClose();
     return left;
@@ -7696,9 +7698,189 @@ function ssOutQty(o){
     if(b) b.innerHTML = _spAllCol ? '⊞ 전체 펼치기' : '⊟ 전체 접기';
   }
   function spEnter(){
+    spTabsEnsure();
     var f=document.getElementById('spFrom');
     if(f && !f.value){ spRange('m'); return; }     // 첫 진입 = 이번 달
     if(!_spRows.length) spLoad();
+  }
+  /* ══ 정산실적 ▸ 「정산실적 가져오기」 탭 (2027-01-02 사용자 「정산실적 메뉴에 정산실적가져오기 탭추가 · 가져온 이력 및 가져오기 추가」) ══
+     · 가져오기 = 판매 등록의 [📥 정산서 가져오기] 와 같은 것(konetSlsExcelPick → 확인·저장 창). 판매 등록 쪽 단추는 그대로 둔다(사용자 「설명 후 결정」).
+     · 이력 = /sales/salesImpHist.do (읽기 전용) — 파일 하나의 한 번 가져오기가 한 줄. 같은 파일을 다시 가져와 바뀐 앞의 것은 회색 「바뀜」.
+     ★셸 JSP 에 글을 더 못 넣어(_jspService 65,535) 탭·내용을 여기서 만든다. */
+  var _spTab='list', _spImpRows=[], _spImpBusy=false;
+  function _spYmd(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+  function _spD8(v){ v=''+(v||''); return v.length===8 ? v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6,8) : v; }
+  function spTabsEnsure(){
+    if(document.getElementById('spTabs')) return;
+    var pn=document.getElementById('panel-settlePerf'), hd=pn && pn.querySelector('.logi-head'); if(!hd) return;
+    var tb=document.createElement('div'); tb.className='close-tabs'; tb.id='spTabs'; tb.style.marginTop='0';
+    tb.innerHTML='<button type="button" class="ctab on" data-t="list" onclick="spTab(\'list\')">🧾 정산실적 조회</button>'
+                +'<button type="button" class="ctab" data-t="imp" onclick="spTab(\'imp\')">📥 정산실적 관리</button>';
+    hd.parentNode.insertBefore(tb, hd.nextSibling);
+    var bx=document.createElement('div'); bx.id='spImpBox'; bx.style.display='none';
+    bx.innerHTML=
+       '<div class="card" style="padding-top:10px; padding-bottom:10px">'
+      +  '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px">'
+      +    '<b style="font-size:15px; color:#137a6c">📊 발주현황표 대비 정산서</b>'
+      +    '<button type="button" class="btn-line" style="height:30px; padding:0 9px" onclick="spBdMove(-1)" title="앞 달">◀</button>'
+      +    '<input type="month" id="spBdYm" onchange="spBdLoad()" style="height:30px; border:1px solid #dfe6e3; border-radius:6px; padding:0 6px; font-family:inherit; font-size:13.5px">'
+      +    '<button type="button" class="btn-line" style="height:30px; padding:0 9px" onclick="spBdMove(1)" title="다음 달">▶</button>'
+      +    '<span id="spBdSum" style="font-size:13.5px; color:#37475a"></span>'
+      +    '<span style="margin-left:auto; font-size:12.5px; color:#5a6b7a; white-space:nowrap">'
+      +      '<i style="display:inline-block; width:12px; height:12px; border-radius:3px; background:#3fa98f; vertical-align:-1px"></i> 정산서 옴 &nbsp;'
+      +      '<i style="display:inline-block; width:12px; height:12px; border-radius:3px; background:#e05a5a; vertical-align:-1px"></i> 안 옴 &nbsp;'
+      +      '<i style="display:inline-block; width:12px; height:12px; border-radius:3px; background:#f0b64a; vertical-align:-1px"></i> 정산서만 있음 &nbsp;'
+      +      '<i style="display:inline-block; width:12px; height:12px; border-radius:3px; background:#cfd8e2; vertical-align:-1px"></i> 납기 전</span>'
+      +  '</div>'
+      +  '<div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap">'
+      +    '<div id="spBdWrap" style="flex:0 1 auto; min-width:0; overflow-x:auto"></div>'
+      +    '<div style="flex:1 1 260px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:8px 0">'
+      +      '<button type="button" style="height:42px; padding:0 22px; font-size:15px; font-weight:800; font-family:inherit; color:#fff; background:#e8792b; border:1px solid #d96a1c; border-radius:8px; cursor:pointer; white-space:nowrap" onclick="konetSlsExcelPick()" title="출고장이 준 정산 엑셀을 고릅니다(여러 개 가능). 고르면 확인·저장 창이 열립니다.">📥 정산서 가져오기</button>'
+      +      '<span style="font-size:13.5px; color:#5a6b7a; line-height:1.5; text-align:center">출고장이 보내준 <b>정산서</b> 엑셀을 고르면 확인·저장 창이 열립니다 (여러 개 가능).<br>출고장은 파일명에서 인식합니다 — 2026.07.11_평택.xlsx → 평택</span>'
+      +    '</div>'
+      +  '</div>'
+      +'</div>'
+      +'<div class="card">'
+      +  '<div class="form-row" style="margin-bottom:6px; align-items:flex-end">'
+      +    '<div class="fld" style="flex:0 0 auto"><label>&nbsp;</label><b style="display:block; height:36px; line-height:36px; font-size:15px; color:#137a6c">🕘 가져온 이력</b></div>'
+      +    '<div class="fld" style="flex:0 0 150px"><label>가져온 날짜(시작)</label><input type="date" id="spImpFrom"></div>'
+      +    '<div class="fld" style="flex:0 0 150px"><label>가져온 날짜(종료)</label><input type="date" id="spImpTo"></div>'
+      +    '<div class="fld" style="flex:0 0 auto"><label>기간</label><div style="display:flex; gap:4px">'
+      +      '<button type="button" class="btn-line" style="height:36px; padding:0 12px" onclick="spImpRange(0)">오늘</button>'
+      +      '<button type="button" class="btn-line" style="height:36px; padding:0 12px" onclick="spImpRange(7)">1주일</button>'
+      +      '<button type="button" class="btn-line" style="height:36px; padding:0 12px" onclick="spImpRange(30)">1개월</button>'
+      +      '<button type="button" class="btn-line" style="height:36px; padding:0 12px" onclick="spImpRange(90)">3개월</button></div></div>'
+      +    '<div class="fld" style="flex:0 0 200px"><label>파일·출고장</label><input type="search" id="spImpQ" placeholder="전체 (부분검색)" oninput="spImpRender()"></div>'
+      +    '<div class="fld" style="flex:0 0 90px"><button type="button" class="btn-teal" style="width:100%" onclick="spImpLoad()">조회</button></div>'
+      +    '<label style="flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; height:36px; margin:0 0 0 4px; cursor:pointer; font-size:13.5px; color:#37475a; white-space:nowrap"><input type="checkbox" id="spImpOld" checked onchange="spImpRender()" style="flex:0 0 15px; width:15px; height:15px; margin:0; padding:0"> 다시 가져와 바뀐 것도 보기</label>'
+      +  '</div>'
+      +  '<div class="close-summary" id="spImpSum" style="margin:0 0 6px"></div>'
+      +  '<div id="spImpWrap" style="max-height:calc(100vh / var(--kz,1) - 490px); min-height:180px; overflow:auto"></div>'
+      +'</div>';
+    pn.appendChild(bx);
+  }
+  function spTab(t){
+    spTabsEnsure(); _spTab = (t==='imp') ? 'imp' : 'list';
+    var pn=document.getElementById('panel-settlePerf'); if(!pn) return;
+    Array.prototype.forEach.call(pn.querySelectorAll('#spTabs .ctab'), function(b){ b.classList.toggle('on', b.getAttribute('data-t')===_spTab); });
+    Array.prototype.forEach.call(pn.children, function(el){ if(el.classList.contains('card')) el.style.display = (_spTab==='imp') ? 'none' : ''; });
+    document.getElementById('spImpBox').style.display = (_spTab==='imp') ? '' : 'none';
+    if(_spTab==='imp'){ if(!document.getElementById('spImpFrom').value) spImpRange(30); else spImpLoad(); spBdLoad(); }
+  }
+  function spImpRange(n){
+    var t=new Date(), f=new Date(); f.setDate(f.getDate()-n);
+    document.getElementById('spImpFrom').value=_spYmd(f); document.getElementById('spImpTo').value=_spYmd(t);
+    spImpLoad();
+  }
+  function spImpLoad(){
+    var f=document.getElementById('spImpFrom').value, t=document.getElementById('spImpTo').value, w=document.getElementById('spImpWrap');
+    if(!f || !t){ ssToast('⚠️ 가져온 날짜(시작·종료)를 넣어 주세요.'); return; }
+    if(f>t){ ssToast('⚠️ 시작 날짜가 종료 날짜보다 뒤입니다.'); return; }
+    if(_spImpBusy) return; _spImpBusy=true;
+    document.getElementById('spImpSum').textContent='불러오는 중…';
+    fetch(KONET_CTX+'/sales/salesImpHist.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:'fromDt='+encodeURIComponent(f)+'&toDt='+encodeURIComponent(t) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ _spImpBusy=false;
+        if(!j || j.error){ _spImpRows=[]; document.getElementById('spImpSum').textContent=''; w.innerHTML='<div style="padding:24px; text-align:center; color:#b23b3b">'+ssHistEsc((j && j.error) || '이력을 읽지 못했습니다.')+'</div>'; return; }
+        _spImpRows=j.data||[]; spImpRender(); })
+      .catch(function(){ _spImpBusy=false; _spImpRows=[]; document.getElementById('spImpSum').textContent=''; w.innerHTML='<div style="padding:24px; text-align:center; color:#b23b3b">이력을 읽지 못했습니다. 잠시 뒤 다시 [조회]를 눌러 주세요.</div>'; });
+  }
+  function spImpRender(){
+    var w=document.getElementById('spImpWrap'), sum=document.getElementById('spImpSum'); if(!w) return;
+    var q=(document.getElementById('spImpQ').value||'').trim().toLowerCase(), old=document.getElementById('spImpOld').checked;
+    var rows=_spImpRows.filter(function(r){
+      if(!old && r.useYn!=='Y') return false;
+      return !q || (''+(r.srcFile||'')).toLowerCase().indexOf(q)>=0 || (''+(r.dcNm||'')).toLowerCase().indexOf(q)>=0;
+    });
+    if(!rows.length){
+      sum.textContent='';
+      w.innerHTML='<div style="padding:28px; text-align:center; color:#9aa7b3">'+(_spImpRows.length ? '검색에 맞는 이력이 없습니다.' : '이 기간에 가져온 정산서가 없습니다. 기간을 넓혀 보세요.')+'</div>';
+      return;
+    }
+    var nY=0, nN=0, tR=0, tA=0, days={};
+    rows.forEach(function(r){ if(r.useYn==='Y'){ nY++; tR+=(+r.rowCnt||0); tA+=(+r.saleAmt||0); } else nN++; days[(''+(r.upDttm||'')).slice(0,10)]=1; });
+    sum.innerHTML='가져온 날 <b>'+Object.keys(days).length+'</b>일 · 파일 <b>'+nY+'</b>개 · 행 <b>'+tR.toLocaleString()+'</b> · 정산금액 <b style="color:#137a6c">'+_cnum(tA)+'</b>원'
+                 +(nN ? ' &nbsp;<span style="color:#7d8b9c">(다시 가져와 바뀐 것 '+nN+'건은 합계에서 뺌)</span>' : '')
+                 +(_spImpRows.length>=1000 ? ' &nbsp;<span style="color:#9a4b00">· 1000건까지만 보입니다 — 기간을 줄여 보세요</span>' : '');
+    var h='<table class="logi-tb" style="width:100%"><thead><tr>'
+         +'<th style="width:150px">가져온 일시</th><th style="width:230px; text-align:left">파일</th><th style="width:110px">출고장</th><th style="width:200px">출고일자</th><th style="width:200px">납품일자</th>'
+         +'<th style="width:80px; text-align:right">행 수</th><th style="width:100px; text-align:right">출고량</th><th style="width:130px; text-align:right">정산금액</th>'
+         +'<th style="width:110px">가져온 사람</th><th style="width:80px">상태</th><th style="width:160px">작업일시</th></tr></thead><tbody>', day='';
+    h=h.replace(/<th style="/g, '<th style="position:sticky; top:0; z-index:2; box-shadow:inset 0 -1px 0 #dfe6e3; ');   /* 스크롤해도 머리줄 고정 (2027-01-02) */
+    rows.forEach(function(r){
+      var d=(''+(r.upDttm||'')).slice(0,10), on=(r.useYn==='Y'), fr=_spD8(r.dlvFr), to=_spD8(r.dlvTo), ofr=_spD8(r.outFr), oto=_spD8(r.outTo);
+      if(d!==day){ day=d; h+='<tr><td colspan="11" style="background:#eef4fb; border-left:4px solid #5b84b8; font-weight:800; color:#37475a; text-align:left; padding:5px 10px">'+ssHistEsc(d)+' 가져옴</td></tr>'; }
+      h+='<tr style="'+(on?'':'color:#9aa7b3')+'">'
+        +'<td style="text-align:center; white-space:nowrap">'+ssHistEsc(r.upDttm||'')+'</td>'
+        +'<td style="text-align:left; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="'+ssHistEsc(r.srcFile||'')+'">'+ssHistEsc(r.srcFile||'')+'</td>'
+        +'<td style="text-align:center">'+ssHistEsc(r.dcNm||'')+((+r.dcCnt||0)>1 ? ' 외 '+((+r.dcCnt)-1) : '')+'</td>'
+        +'<td style="text-align:center; white-space:nowrap">'+ssHistEsc(ofr)+(oto && oto!==ofr ? ' ~ '+ssHistEsc(oto) : '')+'</td>'
+        +'<td style="text-align:center; white-space:nowrap">'+ssHistEsc(fr)+(to && to!==fr ? ' ~ '+ssHistEsc(to) : '')+'</td>'
+        +'<td style="text-align:right">'+(+r.rowCnt||0).toLocaleString()+'</td>'
+        +'<td style="text-align:right">'+_cnum(r.outQty)+'</td>'
+        +'<td style="text-align:right; font-weight:'+(on?'700':'400')+'">'+_cnum(r.saleAmt)+'</td>'
+        +'<td style="text-align:center">'+ssHistEsc(r.regNm || r.regUser || '')+'</td>'
+        +'<td style="text-align:center">'+(on ? '<span style="padding:1px 8px; border-radius:9px; background:#e3f3ee; color:#137a6c; font-weight:700; font-size:12.5px">반영</span>'
+                                              : '<span style="padding:1px 8px; border-radius:9px; background:#eef1f4; color:#7d8b9c; font-size:12.5px" title="같은 파일을 다시 가져와서 이 내용은 새 것으로 바뀌었습니다">바뀜</span>')+'</td>'
+        +'<td style="text-align:center; white-space:nowrap">'+ssHistEsc(r.workDttm || r.upDttm || '')+'</td>'
+        +'</tr>';
+    });
+    w.innerHTML=h+'</tbody></table>';
+  }
+  /* ── 발주현황표 대비 정산서 한눈 표 (2027-01-02 사용자 「발주현황표에 대하여 정산실적 가져온 것 한눈에 볼 수 있게」) ──
+     줄 = 출고장(물류센터) · 칸 = 그 달의 날짜(납기일자). 초록 = 발주현황표도 있고 정산서도 옴 · 빨강 = 발주현황표는 있는데 정산서 안 옴 ·
+     주황 = 정산서만 있음(발주현황표 없음) · 회색 = 납기일이 아직 안 지남(오늘 포함). 자료 /sales/salesImpBoard.do (읽기 전용 — DC 발주 포함 · 토더·대상·동원 제외) */
+  var _spBdReq=0;
+  function spBdMove(n){
+    var el=document.getElementById('spBdYm'), v=el.value||_spYmd(new Date()).slice(0,7), d=new Date(+v.slice(0,4), +v.slice(5,7)-1+n, 1);
+    el.value=_spYmd(d).slice(0,7); spBdLoad();
+  }
+  function spBdLoad(){
+    var el=document.getElementById('spBdYm'), w=document.getElementById('spBdWrap'), sm=document.getElementById('spBdSum'); if(!el) return;
+    if(!el.value) el.value=_spYmd(new Date()).slice(0,7);
+    var ym=el.value, my=++_spBdReq; sm.textContent='불러오는 중…';
+    fetch(KONET_CTX+'/sales/salesImpBoard.do', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'ym='+encodeURIComponent(ym) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if(my!==_spBdReq) return;
+        if(!j || j.error){ sm.textContent=''; w.innerHTML='<div style="padding:14px; text-align:center; color:#b23b3b">'+ssHistEsc((j && j.error) || '읽지 못했습니다.')+'</div>'; return; }
+        spBdRender(ym, j.data||[]); })
+      .catch(function(){ if(my!==_spBdReq) return; sm.textContent=''; w.innerHTML='<div style="padding:14px; text-align:center; color:#b23b3b">읽지 못했습니다. 달을 다시 골라 주세요.</div>'; });
+  }
+  function spBdRender(ym, rows){
+    var w=document.getElementById('spBdWrap'), sm=document.getElementById('spBdSum');
+    if(!rows.length){ sm.textContent=''; w.innerHTML='<div style="padding:14px; text-align:center; color:#9aa7b3">이 달에는 발주현황표도 정산서도 없습니다.</div>'; return; }
+    var y=+ym.slice(0,4), m=+ym.slice(5,7), last=new Date(y, m, 0).getDate(), today=_spYmd(new Date()).replace(/-/g,''), WD=['일','월','화','수','목','금','토'];
+    var dcs={}, ord=[];
+    rows.forEach(function(r){ var k=r.dcCd||''; if(!dcs[k]){ dcs[k]={ cd:k, nm:'', cell:{}, amt:0, miss:0 }; ord.push(k); }
+      var o=dcs[k]; if(r.dcNm && (!o.nm || (''+r.dcNm).length<o.nm.length)) o.nm=''+r.dcNm;   /* 짧은 이름(정산서 쪽 「평택」)을 쓴다 */
+      o.cell[+(''+r.dlvDt).slice(6,8)]=r; o.amt+=(+r.setAmt||0); });
+    ord.sort();
+    var nOk=0, nMiss=0, nOnly=0, nWait=0, missTxt=[];
+    var h='<table style="border-collapse:separate; border-spacing:2px; font-size:12.5px; white-space:nowrap"><thead><tr><th style="text-align:left; padding:0 8px 0 2px; color:#5a6b7a; font-weight:700">출고장</th>';
+    for(var d=1; d<=last; d++){ var wd=new Date(y, m-1, d).getDay();
+      h+='<th style="width:30px; min-width:30px; padding:0; font-weight:700; line-height:1.15; color:'+(wd===0?'#c0392b':(wd===6?'#2f6fd6':'#5a6b7a'))+'">'+d+'<br><span style="font-weight:400; font-size:11px">'+WD[wd]+'</span></th>'; }
+    h+='<th style="text-align:right; padding:0 2px 0 10px; color:#5a6b7a; font-weight:700">정산금액</th></tr></thead><tbody>';
+    ord.forEach(function(k){ var o=dcs[k];
+      h+='<tr><td style="text-align:left; padding:0 8px 0 2px; font-weight:700; color:#37475a">'+ssHistEsc(o.nm||k||'(출고장 없음)')+'</td>';
+      for(var d=1; d<=last; d++){
+        var r=o.cell[d], ds=ym+'-'+('0'+d).slice(-2);
+        if(!r){ h+='<td style="height:26px; background:#f6f8fa; border-radius:4px"></td>'; continue; }
+        var ol=+r.ordLn||0, sl=+r.setLn||0, bg, tx, ofr=_spD8(r.outFr), oto=_spD8(r.outTo);
+        var tip='납기일자 '+ds+(ofr ? ' · 출고일자 '+ofr+(oto && oto!==ofr ? ' ~ '+oto : '') : '')+' · '+(o.nm||k)+' — ';   /* 출고일자도 팁에 (2027-01-02) */
+        if(ol && sl){ bg='#3fa98f'; tx='✔'; nOk++; tip+='정산서 옴 · '+_cnum(r.setAmt)+'원 ('+sl+'줄) · 발주현황표 '+ol+'줄'+(r.upDttm ? ' · 가져온 때 '+r.upDttm : ''); }
+        else if(ol && (''+r.dlvDt)>=today){ bg='#cfd8e2'; tx='·'; nWait++; tip+='납기 전 · 발주현황표 '+ol+'줄 (정산서는 아직 올 때가 아님)'; }
+        else if(ol){ bg='#e05a5a'; tx='✖'; nMiss++; o.miss++; missTxt.push((o.nm||k)+' '+m+'/'+d); tip+='정산서 안 옴 · 발주현황표 '+ol+'줄'; }
+        else { bg='#f0b64a'; tx='!'; nOnly++; tip+='정산서만 있음 · '+_cnum(r.setAmt)+'원 ('+sl+'줄) · 발주현황표 없음'+(r.upDttm ? ' · 가져온 때 '+r.upDttm : ''); }
+        if(+r.dcLn) tip+=' · DC 발주 '+(+r.dcLn)+'줄 포함';
+        h+='<td style="height:26px; text-align:center; background:'+bg+'; color:#fff; font-weight:800; border-radius:4px; cursor:default" title="'+ssHistEsc(tip)+'">'+tx+'</td>';
+      }
+      h+='<td style="text-align:right; padding:0 2px 0 10px; font-weight:700; color:#137a6c">'+_cnum(o.amt)+'</td></tr>';
+    });
+    w.innerHTML=h+'</tbody></table>';
+    sm.innerHTML='정산서 옴 <b style="color:#137a6c">'+nOk+'</b> · 안 옴 <b style="color:'+(nMiss?'#c0392b':'#37475a')+'">'+nMiss+'</b>'
+                +(nOnly ? ' · 정산서만 <b style="color:#9a4b00">'+nOnly+'</b>' : '')+(nWait ? ' · 납기 전 '+nWait : '')
+                +(nMiss ? ' &nbsp;<span style="color:#c0392b">→ '+ssHistEsc(missTxt.slice(0,6).join(', '))+(missTxt.length>6 ? ' 외 '+(missTxt.length-6)+'곳' : '')+'</span>' : '');
   }
   function spRange(k){
     var r=_ohRgRange(k==='d'?'d':(k==='w'?'w':'m'));

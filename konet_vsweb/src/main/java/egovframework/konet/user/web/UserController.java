@@ -5646,6 +5646,38 @@ public class UserController {
 			response.put("data", svc.selectSalesTrxHist(dto));
 			return response;
 		}
+		/* 정산실적 ▸ 「정산실적 가져오기」 탭의 한눈 표 (2027-01-02 사용자 「발주현황표에 대하여 정산실적 가져온 것 한눈에 볼 수 있게」). 읽기 전용.
+		   한 줄 = 납기일자 × 물류센터. ordLn = 발주현황표 줄 수(DC 발주 포함 · 토더·대상·동원 제외) · setLn/setAmt = 정산서 줄 수·금액. ym = yyyy-MM */
+		@RequestMapping(value="/sales/salesImpBoard.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> salesImpBoard(@RequestParam(value="ym", required=false) String ym, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			try {
+				if (session.getAttribute("s_comp_cd") == null) { res.put("error", "로그인이 끊겼습니다 — 다시 로그인한 뒤 해 주세요."); return res; }
+				String m = ym == null ? "" : ym.trim().replace("-", "");
+				if (!m.matches("[0-9]{6}")) { res.put("error", "조회할 달을 골라 주세요."); return res; }
+				Map<String,Object> p = new HashMap<String,Object>();
+				p.put("compCd", session.getAttribute("s_comp_cd")); p.put("frDt", m + "01"); p.put("toDt", m + "31");
+				res.put("data", svc.selectSalesImpBoard(p));
+			} catch (Exception e) { log.error(" salesImpBoard ERROR : " + e.getMessage()); res.put("error", "조회하지 못했습니다."); }
+			return res;
+		}
+		/* 정산실적 ▸ 「정산실적 가져오기」 탭의 가져온 이력 (2027-01-02 사용자 「정산실적가져온 이력및 가져오기 추가」). 읽기 전용.
+		   한 줄 = 파일 하나의 한 번 가져오기(SRC_FILE × JOB_SEQ). useYn N = 같은 파일을 다시 가져와 앞의 것이 바뀐 줄. 기간은 가져온 날짜 기준 */
+		@RequestMapping(value="/sales/salesImpHist.do", method = RequestMethod.POST)
+		@ResponseBody
+		public Map<String,Object> salesImpHist(@RequestParam(value="fromDt", required=false) String fr, @RequestParam(value="toDt", required=false) String to, HttpSession session) {
+			Map<String,Object> res = new HashMap<String,Object>();
+			try {
+				if (session.getAttribute("s_comp_cd") == null) { res.put("error", "로그인이 끊겼습니다 — 다시 로그인한 뒤 해 주세요."); return res; }
+				String f = fr == null ? "" : fr.trim(), t = to == null ? "" : to.trim();
+				if (!f.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || !t.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) { res.put("error", "조회 기간을 넣어 주세요."); return res; }
+				Map<String,Object> p = new HashMap<String,Object>();
+				p.put("compCd", session.getAttribute("s_comp_cd")); p.put("fromDt", f); p.put("toDt", t);
+				res.put("data", svc.selectSalesImpHist(p));
+			} catch (Exception e) { log.error(" salesImpHist ERROR : " + e.getMessage()); res.put("error", "조회하지 못했습니다."); }
+			return res;
+		}
 		/* 매출내역 — 검색어가 조회 기간에 없을 때 «언제부터 조회해야 나오는지» (2026-12-31). 읽기 전용.
 		   data = { minDt, maxDt, cnt, prevDt(기간 바로 앞), nextDt(기간 바로 뒤) } — 어디에도 없으면 cnt 0 */
 		@RequestMapping(value="/mangr/salesFindRange.do", method = RequestMethod.POST)

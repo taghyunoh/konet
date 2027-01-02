@@ -383,6 +383,8 @@ public interface UserService {
 	java.util.List<egovframework.konet.user.model.SalesTrxDtlDTO> selectSalesPriceHist(egovframework.konet.user.model.SalesTrxDtlDTO dto) throws Exception;
 	/** 매출내역 화면에 얹을 판매전표 명세 — 정산서 행과 같은 모양 */
 	java.util.List<egovframework.konet.user.model.ShipoutDTO> selectShipoutMstFind(egovframework.konet.user.model.ShipoutDTO dto, String compCd) throws Exception;   // 매출내역 — 출고내역을 검색어로 걸러서 (2026-12-31)
+	java.util.List<java.util.Map<String,Object>> selectSalesImpBoard(java.util.Map<String,Object> p) throws Exception;   // 발주현황표 대비 정산서 한눈 표 (2027-01-02)
+	java.util.List<java.util.Map<String,Object>> selectSalesImpHist(java.util.Map<String,Object> p) throws Exception;   // 정산실적 가져온 이력 (2027-01-02)
 	java.util.List<java.util.Map<String,Object>> selectSalesFindRange(java.util.Map<String,Object> p) throws Exception;   // 매출내역 — 검색어가 있는 날짜 범위 (2026-12-31)
 	java.util.List<java.util.Map<String,Object>> selectSalesTrxHist(egovframework.konet.user.model.SalesTrxDTO dto) throws Exception;
 	java.util.List<java.util.Map<String,Object>> selectSalesLedger(java.util.Map<String,Object> p) throws Exception;   // 거래처 매출장·마감장(2026-10-07)

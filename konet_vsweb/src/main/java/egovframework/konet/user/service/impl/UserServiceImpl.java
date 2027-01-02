@@ -2919,6 +2919,8 @@ public class UserServiceImpl implements UserService {
 		return out;
 	}
 	private static boolean ohHas(String v, String q) { return v != null && v.toLowerCase().indexOf(q) >= 0; }
+	@Override public java.util.List<java.util.Map<String,Object>> selectSalesImpBoard(java.util.Map<String,Object> p) throws Exception { return mapper.selectSalesImpBoard(p); }   // 발주현황표 대비 정산서 한눈 표 (2027-01-02)
+	@Override public java.util.List<java.util.Map<String,Object>> selectSalesImpHist(java.util.Map<String,Object> p) throws Exception { return mapper.selectSalesImpHist(p); }   // 정산실적 가져온 이력 (2027-01-02)
 	@Override public java.util.List<java.util.Map<String,Object>> selectSalesFindRange(java.util.Map<String,Object> p) throws Exception { return mapper.selectSalesFindRange(p); }   // 매출내역 — 검색어가 있는 날짜 범위 (2026-12-31)
 	@Override public java.util.List<java.util.Map<String,Object>> selectSalesTrxHist(egovframework.konet.user.model.SalesTrxDTO dto) throws Exception { return mapper.selectSalesTrxHist(dto); }
 
